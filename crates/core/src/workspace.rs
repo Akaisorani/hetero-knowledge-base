@@ -1,0 +1,275 @@
+//! Operations on registered sources and versioned references.
+use anyhow::{Context, Result, ensure};
+use rusqlite::{OptionalExtension, Transaction, params};
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::BTreeSet,
+    path::{Path, PathBuf},
+};
+
+use crate::{
+    ingestion,
+    model::{Message, Snapshot, SourceRef},
+    store::Workspace,
+};
+
+#[derive(Serialize)]
+pub struct Source {
+    pub source_id: String,
+    pub root: PathBuf,
+    pub enabled: bool,
+    pub scan_state: String,
+    pub last_attempt_utc: Option<String>,
+    pub last_success_utc: Option<String>,
+    pub last_success_generation: Option<i64>,
+    pub last_error: Option<String>,
+    pub retryable_failures: i64,
+    pub pending_jobs: i64,
+}
+
+pub(crate) fn source_list(ws: &Workspace) -> Result<Vec<Source>> {
+    let db = ws.catalog()?;
+    let writer = match std::fs::File::open(ws.root.join("writer.lock")) {
+        Ok(file) => match file.try_lock_shared() {
+            Ok(()) => false,
+            Err(std::fs::TryLockError::WouldBlock) => true,
+            Err(std::fs::TryLockError::Error(e)) => return Err(e.into()),
+        },
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
+        Err(e) => return Err(e.into()),
+    };
+    let mut stmt = db.prepare("SELECT s.source_id,s.root_uri,s.enabled,coalesce(a.phase,'idle'),a.last_attempt_utc,a.last_success_utc,a.last_success_generation,a.last_error,
+      (SELECT count(*) FROM index_jobs j WHERE j.object_id=('generation:' || a.pending_generation) AND j.state='failed'),
+      (SELECT count(*) FROM index_jobs j WHERE j.object_id=('generation:' || a.pending_generation) AND j.state IN ('pending','running'))
+      FROM sources s LEFT JOIN source_activity a USING(source_id) WHERE s.kind='filesystem' ORDER BY s.root_uri")?;
+    Ok(stmt
+        .query_map([], |r| {
+            let phase: String = r.get(3)?;
+            let interrupted = !writer && matches!(phase.as_str(), "scanning" | "building");
+            let failures: i64 = r.get(8)?;
+            Ok(Source {
+                source_id: r.get(0)?,
+                root: PathBuf::from(r.get::<_, String>(1)?),
+                enabled: r.get(2)?,
+                scan_state: if interrupted {
+                    "interrupted".into()
+                } else {
+                    phase.clone()
+                },
+                last_attempt_utc: r.get(4)?,
+                last_success_utc: r.get(5)?,
+                last_success_generation: r.get(6)?,
+                last_error: r.get(7)?,
+                retryable_failures: failures.max(i64::from(phase == "failed" || interrupted)),
+                pending_jobs: r.get(9)?,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
+pub(crate) fn scan_start(ws: &Workspace, id: &str) -> Result<()> {
+    ws.catalog()?.execute("INSERT INTO source_activity(source_id,phase,last_attempt_utc) VALUES (?1,'scanning',strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+        ON CONFLICT(source_id) DO UPDATE SET phase='scanning',last_attempt_utc=excluded.last_attempt_utc,last_error=NULL,pending_generation=NULL",[id])?;
+    Ok(())
+}
+
+pub(crate) fn scan_failed(ws: &Workspace, id: &str, error: &anyhow::Error) -> Result<()> {
+    ws.catalog()?.execute(
+        "UPDATE source_activity SET phase='failed',last_error=?2 WHERE source_id=?1",
+        params![
+            id,
+            format!("{error:#}").chars().take(1000).collect::<String>()
+        ],
+    )?;
+    Ok(())
+}
+
+pub(crate) fn scan_succeeded(db: &rusqlite::Connection, id: &str, generation: i64) -> Result<()> {
+    db.execute("UPDATE source_activity SET phase='succeeded',last_success_utc=strftime('%Y-%m-%dT%H:%M:%fZ','now'),last_success_generation=?2,last_error=NULL,pending_generation=NULL WHERE source_id=?1",params![id,generation])?;
+    Ok(())
+}
+
+pub fn sources(data: &Path) -> Result<Vec<Source>> {
+    source_list(&Workspace::open(data, None, false)?)
+}
+
+#[derive(Serialize)]
+pub struct Citation {
+    pub object_id: String,
+    pub generation: i64,
+    pub status: &'static str,
+    pub file_version: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub verified_at_utc: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<SourceRef>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub excerpt: Option<String>,
+    pub message: Option<Message>,
+    pub kind: Option<String>,
+}
+
+/// Apply the remote presentation boundary before SQL expressions inspect paths.
+pub(crate) fn logical_path(source: &SourceRef, root: &Path) -> Result<String> {
+    let relative = Path::new(&source.path)
+        .strip_prefix(root)
+        .context("file is outside its registered source")?;
+    Ok(format!(
+        "kb://{}/{}",
+        source.source_id,
+        relative.to_string_lossy().replace('\\', "/")
+    ))
+}
+
+pub fn evidence(data: &Path, id: &str, version: Option<i64>) -> Result<Citation> {
+    let ws = Workspace::open(data, None, false)?;
+    let _lease = ws.reader()?;
+    let generation = ws.active()?.context("no published generation")?;
+    let mut result = Citation {
+        object_id: id.into(),
+        generation,
+        status: "missing",
+        file_version: None,
+        verified_at_utc: None,
+        source: None,
+        text: None,
+        excerpt: None,
+        kind: None,
+        message: None,
+    };
+    let Some(object) = ws
+        .lookup(generation, &BTreeSet::from([id.to_owned()]))?
+        .pop()
+    else {
+        return Ok(result);
+    };
+    let roots = ws.roots()?;
+    let Some(root) = roots.get(&object.source.source_id) else {
+        return Ok(result);
+    };
+    result.file_version = Some(object.source.version);
+    if version.is_some_and(|v| v != object.source.version) {
+        result.status = "version_mismatch";
+    } else if ws.verify_source(&object.source, root).is_err() {
+        result.status = "stale";
+    } else {
+        result.status = "current";
+        result.verified_at_utc = Some(
+            chrono::DateTime::<chrono::Utc>::from(std::time::SystemTime::now())
+                .to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
+        );
+        result.source = Some(object.source);
+        result.excerpt = Some(object.text.chars().take(600).collect());
+        result.text = Some(object.text);
+        result.message = object.message;
+        result.kind = Some(object.kind);
+    }
+    Ok(result)
+}
+
+#[derive(Serialize, Deserialize)]
+pub(crate) struct Change {
+    id: String,
+    enabled: Option<bool>,
+}
+
+fn staged_change(db: &rusqlite::Connection, generation: i64) -> Result<Option<Change>> {
+    let json: Option<String> = db
+        .query_row(
+            "SELECT value FROM knowledge_state WHERE key=?1",
+            [format!("source_change:{generation}")],
+            |r| r.get(0),
+        )
+        .optional()?;
+    json.map(|s| Ok(serde_json::from_str(&s)?)).transpose()
+}
+
+pub(crate) fn publish_change(tx: &Transaction<'_>, generation: i64) -> Result<()> {
+    if let Some(change) = staged_change(tx, generation)? {
+        if let Some(enabled) = change.enabled {
+            tx.execute(
+                "UPDATE sources SET enabled=?1 WHERE source_id=?2",
+                params![enabled, change.id],
+            )?;
+        } else {
+            // Old generations may still hold a foreign key until their readers finish.
+            tx.execute(
+                "UPDATE sources SET kind='removed',root_uri=source_id,enabled=0 WHERE source_id=?1",
+                [change.id],
+            )?;
+        }
+        tx.execute(
+            "DELETE FROM knowledge_state WHERE key=?1",
+            [format!("source_change:{generation}")],
+        )?;
+    }
+    Ok(())
+}
+
+pub(crate) fn visible_sources(ws: &Workspace, generation: i64) -> Result<BTreeSet<String>> {
+    let mut enabled = ws.roots()?.into_keys().collect::<BTreeSet<_>>();
+    if let Some(change) = staged_change(&ws.catalog()?, generation)? {
+        if change.enabled == Some(true) {
+            enabled.insert(change.id);
+        } else {
+            enabled.remove(&change.id);
+        }
+    }
+    Ok(enabled)
+}
+
+pub(crate) fn visible_snapshot(
+    ws: &Workspace,
+    generation: i64,
+    snapshot: &Snapshot,
+) -> Result<Snapshot> {
+    let enabled = visible_sources(ws, generation)?;
+    let mut visible = snapshot.clone();
+    visible.files.retain(|f| enabled.contains(&f.source_id));
+    if visible.files.len() != snapshot.files.len() {
+        visible.edges = ingestion::relations(&visible.files);
+    }
+    Ok(visible)
+}
+
+pub async fn change_source(data: &Path, id: &str, enabled: Option<bool>) -> Result<i64> {
+    let ws = Workspace::open(data, None, false)?;
+    let _writer = ws.lock()?;
+    let source = source_list(&ws)?
+        .into_iter()
+        .find(|s| s.source_id == id)
+        .context("unknown source")?;
+    let active = ws.active()?.context("no published generation")?;
+    ensure!(
+        ws.pending()?.is_empty(),
+        "finish pending index repair before changing sources"
+    );
+    if enabled == Some(source.enabled) {
+        return Ok(active);
+    }
+    let mut snapshot = ws.snapshot(active)?;
+    if enabled == Some(true) {
+        for file in snapshot.files.iter().filter(|f| f.source_id == id) {
+            ingestion::verify_file(file, &source.root)
+                .context("source has changed; rescan this directory before enabling")?;
+        }
+    }
+    if enabled.is_none() {
+        snapshot.files.retain(|f| f.source_id != id);
+        snapshot.im_scopes.remove(id);
+        snapshot.im_history.remove(id);
+        snapshot.edges = ingestion::relations(&snapshot.files);
+    }
+    let generation = ws.stage_change(
+        &snapshot,
+        Some(&Change {
+            id: id.into(),
+            enabled,
+        }),
+    )?;
+    crate::build_generation(&ws, generation, &snapshot, false).await?;
+    ws.purge_inactive()?;
+    Ok(generation)
+}

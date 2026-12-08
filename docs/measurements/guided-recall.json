@@ -1,0 +1,1112 @@
+{
+  "kb_sha256": "bd825319c5f0cf45a3fec837da6121f4dbed1ac27139b827bd2d55b54ab7fa2e",
+  "model_sha256": "ca456c06b3a9505ddfd9131408916dd79290368331e7d76bb621f1cba6bc8665",
+  "token_usage": 0,
+  "context_bytes": 4800,
+  "date": "2026-12-03",
+  "raw_sha256": {
+    "guided-recall-final.json": "512f1e38da8e8fa8fab4265555709bc894b5cbdf236fb11745a15fd24a927a37",
+    "guided-professional.json": "56709fca1acbe61576e6abf880b1d2c2e107c65b94161e9df7623fcedae8a38c",
+    "guided-scope-final.json": "887e19f61d02b55a6f397fcf88928314a792a40710eb02cf766d4726fb05f651"
+  },
+  "benchmarks": {
+    "locomo": {
+      "annotated": 18,
+      "summary": {
+        "contextual": {
+          "with_gold": 9,
+          "with_all_gold": 6,
+          "gold_shown": 14,
+          "pruned": 0,
+          "median_ms": 48.52
+        },
+        "contextual_graph": {
+          "with_gold": 8,
+          "with_all_gold": 5,
+          "gold_shown": 12,
+          "pruned": 0,
+          "median_ms": 59.75
+        },
+        "guided": {
+          "with_gold": 11,
+          "with_all_gold": 7,
+          "gold_shown": 19,
+          "pruned": 0,
+          "median_ms": 39.52
+        },
+        "guided_graph": {
+          "with_gold": 11,
+          "with_all_gold": 8,
+          "gold_shown": 19,
+          "pruned": 201,
+          "median_ms": 64.08
+        },
+        "guided_wide": {
+          "with_gold": 13,
+          "with_all_gold": 9,
+          "gold_shown": 26,
+          "pruned": 0,
+          "median_ms": 45.08
+        }
+      },
+      "unrecovered": {
+        "outside measured candidate pool": 17,
+        "retrievable at wider budget": 10
+      },
+      "cases": [
+        {
+          "id": "conv-30/9",
+          "category": "multi_hop",
+          "gold": [
+            "D2:5",
+            "D15:1"
+          ],
+          "hits": {
+            "contextual": [],
+            "contextual_graph": [],
+            "guided": [],
+            "guided_graph": [],
+            "guided_wide": []
+          },
+          "misses": {
+            "D15:1": "outside measured candidate pool",
+            "D2:5": "outside measured candidate pool"
+          }
+        },
+        {
+          "id": "conv-30/1",
+          "category": "temporal",
+          "gold": [
+            "D1:3"
+          ],
+          "hits": {
+            "contextual": [
+              "D1:3"
+            ],
+            "contextual_graph": [
+              "D1:3"
+            ],
+            "guided": [
+              "D1:3"
+            ],
+            "guided_graph": [
+              "D1:3"
+            ],
+            "guided_wide": [
+              "D1:3"
+            ]
+          },
+          "misses": {}
+        },
+        {
+          "id": "conv-30/48",
+          "category": "single_hop",
+          "gold": [
+            "D3:4"
+          ],
+          "hits": {
+            "contextual": [],
+            "contextual_graph": [],
+            "guided": [],
+            "guided_graph": [],
+            "guided_wide": [
+              "D3:4"
+            ]
+          },
+          "misses": {
+            "D3:4": "retrievable at wider budget"
+          }
+        },
+        {
+          "id": "conv-30/90",
+          "category": "unanswerable",
+          "gold": [
+            "D3:6"
+          ],
+          "hits": {
+            "contextual": [
+              "D3:6"
+            ],
+            "contextual_graph": [
+              "D3:6"
+            ],
+            "guided": [
+              "D3:6"
+            ],
+            "guided_graph": [
+              "D3:6"
+            ],
+            "guided_wide": [
+              "D3:6"
+            ]
+          },
+          "misses": {}
+        },
+        {
+          "id": "conv-42/55",
+          "category": "multi_hop",
+          "gold": [
+            "D4:6",
+            "D7:6",
+            "D11:11",
+            "D26:3",
+            "D26:7",
+            "D25:10"
+          ],
+          "hits": {
+            "contextual": [],
+            "contextual_graph": [],
+            "guided": [
+              "D26:7"
+            ],
+            "guided_graph": [
+              "D26:3"
+            ],
+            "guided_wide": [
+              "D26:3",
+              "D26:7",
+              "D7:6"
+            ]
+          },
+          "misses": {
+            "D11:11": "outside measured candidate pool",
+            "D25:10": "outside measured candidate pool",
+            "D26:7": "retrievable at wider budget",
+            "D4:6": "outside measured candidate pool",
+            "D7:6": "retrievable at wider budget"
+          }
+        },
+        {
+          "id": "conv-42/31",
+          "category": "temporal",
+          "gold": [
+            "D17:1"
+          ],
+          "hits": {
+            "contextual": [
+              "D17:1"
+            ],
+            "contextual_graph": [
+              "D17:1"
+            ],
+            "guided": [
+              "D17:1"
+            ],
+            "guided_graph": [
+              "D17:1"
+            ],
+            "guided_wide": [
+              "D17:1"
+            ]
+          },
+          "misses": {}
+        },
+        {
+          "id": "conv-42/98",
+          "category": "single_hop",
+          "gold": [
+            "D2:5"
+          ],
+          "hits": {
+            "contextual": [],
+            "contextual_graph": [],
+            "guided": [],
+            "guided_graph": [],
+            "guided_wide": []
+          },
+          "misses": {
+            "D2:5": "outside measured candidate pool"
+          }
+        },
+        {
+          "id": "conv-42/233",
+          "category": "unanswerable",
+          "gold": [
+            "D21:6"
+          ],
+          "hits": {
+            "contextual": [],
+            "contextual_graph": [
+              "D21:6"
+            ],
+            "guided": [],
+            "guided_graph": [
+              "D21:6"
+            ],
+            "guided_wide": []
+          },
+          "misses": {}
+        },
+        {
+          "id": "conv-43/61",
+          "category": "multi_hop",
+          "gold": [
+            "D4:10",
+            "D11:26",
+            "D17:9",
+            "D19:16",
+            "D19:20",
+            "D22:12"
+          ],
+          "hits": {
+            "contextual": [],
+            "contextual_graph": [
+              "D19:20"
+            ],
+            "guided": [],
+            "guided_graph": [],
+            "guided_wide": []
+          },
+          "misses": {
+            "D11:26": "outside measured candidate pool",
+            "D17:9": "outside measured candidate pool",
+            "D19:16": "retrievable at wider budget",
+            "D19:20": "outside measured candidate pool",
+            "D22:12": "outside measured candidate pool",
+            "D4:10": "outside measured candidate pool"
+          }
+        },
+        {
+          "id": "conv-43/39",
+          "category": "temporal",
+          "gold": [
+            "D14:16"
+          ],
+          "hits": {
+            "contextual": [
+              "D14:16"
+            ],
+            "contextual_graph": [
+              "D14:16"
+            ],
+            "guided": [
+              "D14:16"
+            ],
+            "guided_graph": [
+              "D14:16"
+            ],
+            "guided_wide": [
+              "D14:16"
+            ]
+          },
+          "misses": {}
+        },
+        {
+          "id": "conv-43/87",
+          "category": "single_hop",
+          "gold": [
+            "D5:6"
+          ],
+          "hits": {
+            "contextual": [
+              "D5:6"
+            ],
+            "contextual_graph": [
+              "D5:6"
+            ],
+            "guided": [
+              "D5:6"
+            ],
+            "guided_graph": [
+              "D5:6"
+            ],
+            "guided_wide": [
+              "D5:6"
+            ]
+          },
+          "misses": {}
+        },
+        {
+          "id": "conv-43/189",
+          "category": "unanswerable",
+          "gold": [
+            "D6:13"
+          ],
+          "hits": {
+            "contextual": [],
+            "contextual_graph": [
+              "D6:13"
+            ],
+            "guided": [],
+            "guided_graph": [
+              "D6:13"
+            ],
+            "guided_wide": []
+          },
+          "misses": {}
+        },
+        {
+          "id": "conv-44/40",
+          "category": "multi_hop",
+          "gold": [
+            "D4:25",
+            "D14:2",
+            "D23:10"
+          ],
+          "hits": {
+            "contextual": [
+              "D4:25"
+            ],
+            "contextual_graph": [],
+            "guided": [
+              "D4:25"
+            ],
+            "guided_graph": [
+              "D4:25"
+            ],
+            "guided_wide": [
+              "D4:25"
+            ]
+          },
+          "misses": {
+            "D14:2": "outside measured candidate pool",
+            "D23:10": "retrievable at wider budget"
+          }
+        },
+        {
+          "id": "conv-44/45",
+          "category": "temporal",
+          "gold": [
+            "D12:1",
+            "D24:2",
+            "D28:6"
+          ],
+          "hits": {
+            "contextual": [],
+            "contextual_graph": [],
+            "guided": [],
+            "guided_graph": [],
+            "guided_wide": [
+              "D28:6"
+            ]
+          },
+          "misses": {
+            "D12:1": "outside measured candidate pool",
+            "D24:2": "outside measured candidate pool",
+            "D28:6": "retrievable at wider budget"
+          }
+        },
+        {
+          "id": "conv-44/88",
+          "category": "single_hop",
+          "gold": [
+            "D16:8"
+          ],
+          "hits": {
+            "contextual": [
+              "D16:8"
+            ],
+            "contextual_graph": [],
+            "guided": [
+              "D16:8"
+            ],
+            "guided_graph": [
+              "D16:8"
+            ],
+            "guided_wide": [
+              "D16:8"
+            ]
+          },
+          "misses": {}
+        },
+        {
+          "id": "conv-44/151",
+          "category": "unanswerable",
+          "gold": [
+            "D23:12"
+          ],
+          "hits": {
+            "contextual": [
+              "D23:12"
+            ],
+            "contextual_graph": [
+              "D23:12"
+            ],
+            "guided": [
+              "D23:12"
+            ],
+            "guided_graph": [
+              "D23:12"
+            ],
+            "guided_wide": [
+              "D23:12"
+            ]
+          },
+          "misses": {}
+        },
+        {
+          "id": "conv-47/9",
+          "category": "multi_hop",
+          "gold": [
+            "D1:14",
+            "D5:1"
+          ],
+          "hits": {
+            "contextual": [],
+            "contextual_graph": [],
+            "guided": [],
+            "guided_graph": [],
+            "guided_wide": []
+          },
+          "misses": {
+            "D1:14": "outside measured candidate pool",
+            "D5:1": "outside measured candidate pool"
+          }
+        },
+        {
+          "id": "conv-47/59",
+          "category": "temporal",
+          "gold": [
+            "D29:1"
+          ],
+          "hits": {
+            "contextual": [],
+            "contextual_graph": [],
+            "guided": [],
+            "guided_graph": [],
+            "guided_wide": []
+          },
+          "misses": {
+            "D29:1": "retrievable at wider budget"
+          }
+        },
+        {
+          "id": "conv-47/106",
+          "category": "single_hop",
+          "gold": [
+            "D17:1"
+          ],
+          "hits": {
+            "contextual": [],
+            "contextual_graph": [],
+            "guided": [
+              "D17:1"
+            ],
+            "guided_graph": [
+              "D17:1"
+            ],
+            "guided_wide": [
+              "D17:1"
+            ]
+          },
+          "misses": {}
+        },
+        {
+          "id": "conv-47/161",
+          "category": "unanswerable",
+          "gold": [
+            "D15:15"
+          ],
+          "hits": {
+            "contextual": [],
+            "contextual_graph": [],
+            "guided": [
+              "D15:15"
+            ],
+            "guided_graph": [
+              "D15:15"
+            ],
+            "guided_wide": [
+              "D15:15"
+            ]
+          },
+          "misses": {}
+        },
+        {
+          "id": "conv-49/81",
+          "category": "multi_hop",
+          "gold": [
+            "D1:14",
+            "D2:10",
+            "D2:11",
+            "D2:14",
+            "D8:18",
+            "D10:8",
+            "D11:8",
+            "D16:23",
+            "D18:7",
+            "D24:19",
+            "D24:21"
+          ],
+          "hits": {
+            "contextual": [
+              "D10:8",
+              "D11:8",
+              "D16:23",
+              "D2:10",
+              "D2:14"
+            ],
+            "contextual_graph": [
+              "D10:8",
+              "D16:23",
+              "D2:10",
+              "D2:14"
+            ],
+            "guided": [
+              "D10:8",
+              "D11:8",
+              "D16:23",
+              "D18:7",
+              "D24:19",
+              "D2:10",
+              "D2:14",
+              "D8:18"
+            ],
+            "guided_graph": [
+              "D10:8",
+              "D11:8",
+              "D16:23",
+              "D18:7",
+              "D2:10",
+              "D2:11",
+              "D2:14"
+            ],
+            "guided_wide": [
+              "D10:8",
+              "D11:8",
+              "D16:23",
+              "D18:7",
+              "D1:14",
+              "D24:19",
+              "D2:10",
+              "D2:11",
+              "D2:14",
+              "D8:18"
+            ]
+          },
+          "misses": {
+            "D1:14": "retrievable at wider budget",
+            "D24:19": "retrievable at wider budget",
+            "D24:21": "outside measured candidate pool",
+            "D8:18": "retrievable at wider budget"
+          }
+        },
+        {
+          "id": "conv-49/53",
+          "category": "temporal",
+          "gold": [
+            "D10:12",
+            "D10:13",
+            "D10:14"
+          ],
+          "hits": {
+            "contextual": [
+              "D10:13",
+              "D10:14"
+            ],
+            "contextual_graph": [
+              "D10:13",
+              "D10:14"
+            ],
+            "guided": [
+              "D10:13",
+              "D10:14"
+            ],
+            "guided_graph": [
+              "D10:12",
+              "D10:13",
+              "D10:14"
+            ],
+            "guided_wide": [
+              "D10:12",
+              "D10:13",
+              "D10:14"
+            ]
+          },
+          "misses": {}
+        },
+        {
+          "id": "conv-49/154",
+          "category": "single_hop",
+          "gold": [
+            "D25:2"
+          ],
+          "hits": {
+            "contextual": [
+              "D25:2"
+            ],
+            "contextual_graph": [
+              "D25:2"
+            ],
+            "guided": [
+              "D25:2"
+            ],
+            "guided_graph": [
+              "D25:2"
+            ],
+            "guided_wide": [
+              "D25:2"
+            ]
+          },
+          "misses": {}
+        },
+        {
+          "id": "conv-49/184",
+          "category": "unanswerable",
+          "gold": [
+            "D19:11"
+          ],
+          "hits": {
+            "contextual": [
+              "D19:11"
+            ],
+            "contextual_graph": [
+              "D19:11"
+            ],
+            "guided": [
+              "D19:11"
+            ],
+            "guided_graph": [
+              "D19:11"
+            ],
+            "guided_wide": [
+              "D19:11"
+            ]
+          },
+          "misses": {}
+        }
+      ]
+    },
+    "longmemeval_s": {
+      "annotated": 8,
+      "summary": {
+        "contextual": {
+          "with_gold": 8,
+          "with_all_gold": 4,
+          "gold_shown": 10,
+          "pruned": 0,
+          "median_ms": 1920.5
+        },
+        "contextual_graph": {
+          "with_gold": 6,
+          "with_all_gold": 5,
+          "gold_shown": 9,
+          "pruned": 0,
+          "median_ms": 91.14
+        },
+        "guided": {
+          "with_gold": 7,
+          "with_all_gold": 4,
+          "gold_shown": 9,
+          "pruned": 0,
+          "median_ms": 79.97
+        },
+        "guided_graph": {
+          "with_gold": 7,
+          "with_all_gold": 4,
+          "gold_shown": 9,
+          "pruned": 68,
+          "median_ms": 110.2
+        },
+        "guided_wide": {
+          "with_gold": 8,
+          "with_all_gold": 5,
+          "gold_shown": 11,
+          "pruned": 0,
+          "median_ms": 148.84
+        }
+      },
+      "unrecovered": {
+        "outside measured candidate pool": 8,
+        "evidence budget": 1,
+        "retrievable at wider budget": 2
+      },
+      "cases": [
+        {
+          "id": "15745da0_abs",
+          "category": "abstention",
+          "gold": [],
+          "hits": {
+            "contextual": [],
+            "contextual_graph": [],
+            "guided": [],
+            "guided_graph": [],
+            "guided_wide": []
+          },
+          "misses": {}
+        },
+        {
+          "id": "0862e8bf_abs",
+          "category": "abstention",
+          "gold": [],
+          "hits": {
+            "contextual": [],
+            "contextual_graph": [],
+            "guided": [],
+            "guided_graph": [],
+            "guided_wide": []
+          },
+          "misses": {}
+        },
+        {
+          "id": "gpt4_a56e767c",
+          "category": "multi-session",
+          "gold": [
+            "s6t0",
+            "s6t4",
+            "s6t10",
+            "s29t0",
+            "s29t6",
+            "s32t0"
+          ],
+          "hits": {
+            "contextual": [
+              "s32t0"
+            ],
+            "contextual_graph": [
+              "s32t0"
+            ],
+            "guided": [
+              "s32t0"
+            ],
+            "guided_graph": [
+              "s32t0"
+            ],
+            "guided_wide": [
+              "s32t0"
+            ]
+          },
+          "misses": {
+            "s29t0": "outside measured candidate pool",
+            "s29t6": "evidence budget",
+            "s6t0": "outside measured candidate pool",
+            "s6t10": "outside measured candidate pool",
+            "s6t4": "outside measured candidate pool"
+          }
+        },
+        {
+          "id": "88432d0a",
+          "category": "multi-session",
+          "gold": [
+            "s8t0",
+            "s22t0",
+            "s37t2",
+            "s39t0"
+          ],
+          "hits": {
+            "contextual": [
+              "s37t2"
+            ],
+            "contextual_graph": [],
+            "guided": [
+              "s37t2"
+            ],
+            "guided_graph": [
+              "s37t2"
+            ],
+            "guided_wide": [
+              "s37t2"
+            ]
+          },
+          "misses": {
+            "s22t0": "outside measured candidate pool",
+            "s39t0": "outside measured candidate pool",
+            "s8t0": "outside measured candidate pool"
+          }
+        },
+        {
+          "id": "8550ddae",
+          "category": "single-session-user",
+          "gold": [
+            "s5t2"
+          ],
+          "hits": {
+            "contextual": [
+              "s5t2"
+            ],
+            "contextual_graph": [
+              "s5t2"
+            ],
+            "guided": [
+              "s5t2"
+            ],
+            "guided_graph": [
+              "s5t2"
+            ],
+            "guided_wide": [
+              "s5t2"
+            ]
+          },
+          "misses": {}
+        },
+        {
+          "id": "ec81a493",
+          "category": "single-session-user",
+          "gold": [
+            "s38t6"
+          ],
+          "hits": {
+            "contextual": [
+              "s38t6"
+            ],
+            "contextual_graph": [
+              "s38t6"
+            ],
+            "guided": [
+              "s38t6"
+            ],
+            "guided_graph": [
+              "s38t6"
+            ],
+            "guided_wide": [
+              "s38t6"
+            ]
+          },
+          "misses": {}
+        },
+        {
+          "id": "1c0ddc50",
+          "category": "single-session-preference",
+          "gold": [
+            "s34t0",
+            "s34t4"
+          ],
+          "hits": {
+            "contextual": [
+              "s34t4"
+            ],
+            "contextual_graph": [],
+            "guided": [],
+            "guided_graph": [],
+            "guided_wide": [
+              "s34t0",
+              "s34t4"
+            ]
+          },
+          "misses": {
+            "s34t0": "retrievable at wider budget",
+            "s34t4": "retrievable at wider budget"
+          }
+        },
+        {
+          "id": "35a27287",
+          "category": "single-session-preference",
+          "gold": [
+            "s40t2",
+            "s40t4",
+            "s40t12"
+          ],
+          "hits": {
+            "contextual": [
+              "s40t12",
+              "s40t2"
+            ],
+            "contextual_graph": [
+              "s40t12",
+              "s40t2",
+              "s40t4"
+            ],
+            "guided": [
+              "s40t12",
+              "s40t2"
+            ],
+            "guided_graph": [
+              "s40t12",
+              "s40t2"
+            ],
+            "guided_wide": [
+              "s40t12",
+              "s40t2"
+            ]
+          },
+          "misses": {
+            "s40t4": "outside measured candidate pool"
+          }
+        },
+        {
+          "id": "71017276",
+          "category": "temporal-reasoning",
+          "gold": [
+            "s44t0"
+          ],
+          "hits": {
+            "contextual": [
+              "s44t0"
+            ],
+            "contextual_graph": [
+              "s44t0"
+            ],
+            "guided": [
+              "s44t0"
+            ],
+            "guided_graph": [
+              "s44t0"
+            ],
+            "guided_wide": [
+              "s44t0"
+            ]
+          },
+          "misses": {}
+        },
+        {
+          "id": "gpt4_59149c77",
+          "category": "temporal-reasoning",
+          "gold": [
+            "s4t0",
+            "s27t6"
+          ],
+          "hits": {
+            "contextual": [
+              "s27t6",
+              "s4t0"
+            ],
+            "contextual_graph": [
+              "s27t6",
+              "s4t0"
+            ],
+            "guided": [
+              "s27t6",
+              "s4t0"
+            ],
+            "guided_graph": [
+              "s27t6",
+              "s4t0"
+            ],
+            "guided_wide": [
+              "s27t6",
+              "s4t0"
+            ]
+          },
+          "misses": {}
+        }
+      ]
+    }
+  },
+  "verification": {
+    "workspace_tests_passed": 46,
+    "workspace_tests_ignored": 3,
+    "clippy_clean": true,
+    "sampling_follow_up_and_invalid_indices": true,
+    "guided_scope_focus_rejected": true,
+    "same_model_memory_cache_and_stale_model_recompute": true,
+    "memory_cache_invalidated_after_supersession_and_withdrawal": true
+  },
+  "professional_control": {
+    "holdout/vector": {
+      "queries": 24,
+      "answerable": 21,
+      "hit5": 20,
+      "recall5": 0.9047619047619048,
+      "ndcg5": 0.8179133733515717,
+      "hit20": 21,
+      "complete5": 18,
+      "direct_quotes": 21,
+      "replayed_quotes": 21,
+      "unjudged5": 93,
+      "p50_ms": 57.3434,
+      "p95_ms": 65.8994
+    },
+    "holdout/vector/language/zh-en": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 5,
+      "recall5": 0.8333333333333334,
+      "ndcg5": 0.5991737914868065,
+      "hit20": 6,
+      "complete5": 5,
+      "direct_quotes": 5,
+      "replayed_quotes": 5,
+      "unjudged5": 23,
+      "p50_ms": 60.343599999999995,
+      "p95_ms": 68.97680000000001
+    },
+    "holdout/vector/task/identifier": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 6,
+      "recall5": 1.0,
+      "ndcg5": 1.0,
+      "hit20": 6,
+      "complete5": 6,
+      "direct_quotes": 6,
+      "replayed_quotes": 6,
+      "unjudged5": 24,
+      "p50_ms": 57.794200000000004,
+      "p95_ms": 61.0208
+    },
+    "holdout/hybrid": {
+      "queries": 24,
+      "answerable": 21,
+      "hit5": 20,
+      "recall5": 0.9047619047619048,
+      "ndcg5": 0.8253799568251506,
+      "hit20": 21,
+      "complete5": 18,
+      "direct_quotes": 21,
+      "replayed_quotes": 21,
+      "unjudged5": 92,
+      "p50_ms": 59.24825,
+      "p95_ms": 65.9404
+    },
+    "holdout/hybrid/language/zh-en": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 5,
+      "recall5": 0.8333333333333334,
+      "ndcg5": 0.5991737914868065,
+      "hit20": 6,
+      "complete5": 5,
+      "direct_quotes": 5,
+      "replayed_quotes": 5,
+      "unjudged5": 23,
+      "p50_ms": 60.0021,
+      "p95_ms": 65.9404
+    },
+    "holdout/hybrid/task/identifier": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 6,
+      "recall5": 1.0,
+      "ndcg5": 1.0,
+      "hit20": 6,
+      "complete5": 6,
+      "direct_quotes": 6,
+      "replayed_quotes": 6,
+      "unjudged5": 24,
+      "p50_ms": 59.5637,
+      "p95_ms": 61.3149
+    },
+    "holdout/guided": {
+      "queries": 24,
+      "answerable": 21,
+      "hit5": 20,
+      "recall5": 0.9047619047619048,
+      "ndcg5": 0.8338877123274481,
+      "hit20": 21,
+      "complete5": 18,
+      "direct_quotes": 21,
+      "replayed_quotes": 21,
+      "unjudged5": 91,
+      "p50_ms": 45.364850000000004,
+      "p95_ms": 52.8765
+    },
+    "holdout/guided/language/zh-en": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 5,
+      "recall5": 0.8333333333333334,
+      "ndcg5": 0.5991737914868065,
+      "hit20": 6,
+      "complete5": 5,
+      "direct_quotes": 5,
+      "replayed_quotes": 5,
+      "unjudged5": 23,
+      "p50_ms": 46.22375,
+      "p95_ms": 57.820499999999996
+    },
+    "holdout/guided/task/identifier": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 6,
+      "recall5": 1.0,
+      "ndcg5": 1.0,
+      "hit20": 6,
+      "complete5": 6,
+      "direct_quotes": 6,
+      "replayed_quotes": 6,
+      "unjudged5": 24,
+      "p50_ms": 44.1815,
+      "p95_ms": 51.001
+    }
+  }
+}

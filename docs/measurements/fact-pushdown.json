@@ -1,0 +1,213 @@
+{
+  "source_files": {
+    "selected": 8,
+    "other": 80
+  },
+  "published_entities": 176,
+  "published_relations": 704,
+  "stale_selected_files": 1,
+  "model": "synthetic-loopback",
+  "repetitions_per_mode": 5,
+  "results": {
+    "details": {
+      "rows": 56,
+      "verified_relation_quotes": 56,
+      "plans": {
+        "off": "SortExec: expr=[evidence_id@0 ASC NULLS LAST, predicate@1 ASC NULLS LAST], preserve_partitioning=[false]\n  FilterExec: source_id@5 = <selected-source>, projection=[evidence_id@1, predicate@0, quote@2, path@3, file_version@4]\n    ProjectionExec: expr=[predicate@1 as predicate, evidence_id@3 as evidence_id, quote@4 as quote, path@7 as path, file_version@11 as file_version, source_id@15 as source_id]\n      CooperativeExec\n        KnowledgeFactScanExec: knowledge.relations, published evidence\n",
+        "on": "SortExec: expr=[evidence_id@0 ASC NULLS LAST, predicate@1 ASC NULLS LAST], preserve_partitioning=[false]\n  ProjectionExec: expr=[evidence_id@3 as evidence_id, predicate@1 as predicate, quote@4 as quote, path@7 as path, file_version@11 as file_version]\n    CooperativeExec\n      KnowledgeFactScanExec: knowledge.relations, SQLite selected fact array, source=<selected-source>, verify originals\n"
+      },
+      "trials": {
+        "off": [
+          {
+            "cli_ms": 101.19309998117387,
+            "peak_working_set_mib": 43.41796875,
+            "process_read_bytes": 1618039,
+            "process_read_ops": 925,
+            "sql_ms": 77.60010000000001
+          },
+          {
+            "cli_ms": 97.19929995480925,
+            "peak_working_set_mib": 43.46484375,
+            "process_read_bytes": 1618039,
+            "process_read_ops": 925,
+            "sql_ms": 74.1331
+          },
+          {
+            "cli_ms": 94.78919999673963,
+            "peak_working_set_mib": 43.53125,
+            "process_read_bytes": 1618039,
+            "process_read_ops": 925,
+            "sql_ms": 72.3414
+          },
+          {
+            "cli_ms": 92.05820003990084,
+            "peak_working_set_mib": 43.46484375,
+            "process_read_bytes": 1618039,
+            "process_read_ops": 925,
+            "sql_ms": 71.40639999999999
+          },
+          {
+            "cli_ms": 95.29930003918707,
+            "peak_working_set_mib": 43.68359375,
+            "process_read_bytes": 1618039,
+            "process_read_ops": 925,
+            "sql_ms": 74.05539999999999
+          }
+        ],
+        "on": [
+          {
+            "cli_ms": 62.91219999548048,
+            "peak_working_set_mib": 41.5859375,
+            "process_read_bytes": 850689,
+            "process_read_ops": 270,
+            "sql_ms": 41.4657
+          },
+          {
+            "cli_ms": 63.736499985679984,
+            "peak_working_set_mib": 41.78515625,
+            "process_read_bytes": 850689,
+            "process_read_ops": 270,
+            "sql_ms": 41.0655
+          },
+          {
+            "cli_ms": 63.614799990318716,
+            "peak_working_set_mib": 41.75390625,
+            "process_read_bytes": 850689,
+            "process_read_ops": 270,
+            "sql_ms": 41.5455
+          },
+          {
+            "cli_ms": 60.38899999111891,
+            "peak_working_set_mib": 41.83984375,
+            "process_read_bytes": 850689,
+            "process_read_ops": 270,
+            "sql_ms": 39.2084
+          },
+          {
+            "cli_ms": 65.84950000979006,
+            "peak_working_set_mib": 41.765625,
+            "process_read_bytes": 850689,
+            "process_read_ops": 270,
+            "sql_ms": 43.7271
+          }
+        ]
+      },
+      "median": {
+        "off": {
+          "cli_ms": 95.29930003918707,
+          "peak_working_set_mib": 43.46484375,
+          "process_read_bytes": 1618039,
+          "process_read_ops": 925,
+          "sql_ms": 74.05539999999999
+        },
+        "on": {
+          "cli_ms": 63.614799990318716,
+          "peak_working_set_mib": 41.765625,
+          "process_read_bytes": 850689,
+          "process_read_ops": 270,
+          "sql_ms": 41.4657
+        }
+      }
+    },
+    "count": {
+      "rows": 1,
+      "verified_relation_quotes": 56,
+      "plans": {
+        "off": "ProjectionExec: expr=[count(Int64(1))@0 as current_quotes]\n  AggregateExec: mode=Single, gby=[], aggr=[count(Int64(1))]\n    FilterExec: source_id@0 = <selected-source>, projection=[]\n      ProjectionExec: expr=[source_id@15 as source_id]\n        CooperativeExec\n          KnowledgeFactScanExec: knowledge.relations, published evidence\n",
+        "on": "ProjectionExec: expr=[count(Int64(1))@0 as current_quotes]\n  AggregateExec: mode=Single, gby=[], aggr=[count(Int64(1))]\n    CooperativeExec\n      KnowledgeFactScanExec: knowledge.relations, SQLite per-file row counts, source=<selected-source>, verify originals\n"
+      },
+      "trials": {
+        "off": [
+          {
+            "cli_ms": 95.48450005240738,
+            "peak_working_set_mib": 45.1796875,
+            "process_read_bytes": 1618039,
+            "process_read_ops": 925,
+            "sql_ms": 72.6498
+          },
+          {
+            "cli_ms": 98.64550002384931,
+            "peak_working_set_mib": 45.0625,
+            "process_read_bytes": 1618039,
+            "process_read_ops": 925,
+            "sql_ms": 75.3032
+          },
+          {
+            "cli_ms": 92.1618000138551,
+            "peak_working_set_mib": 45.15234375,
+            "process_read_bytes": 1618039,
+            "process_read_ops": 925,
+            "sql_ms": 69.7445
+          },
+          {
+            "cli_ms": 96.45770001225173,
+            "peak_working_set_mib": 45.078125,
+            "process_read_bytes": 1618039,
+            "process_read_ops": 925,
+            "sql_ms": 73.1952
+          },
+          {
+            "cli_ms": 90.91150003951043,
+            "peak_working_set_mib": 45.109375,
+            "process_read_bytes": 1618039,
+            "process_read_ops": 925,
+            "sql_ms": 68.9217
+          }
+        ],
+        "on": [
+          {
+            "cli_ms": 59.416100033558905,
+            "peak_working_set_mib": 42.7265625,
+            "process_read_bytes": 850689,
+            "process_read_ops": 270,
+            "sql_ms": 39.268299999999996
+          },
+          {
+            "cli_ms": 61.93700002040714,
+            "peak_working_set_mib": 42.69140625,
+            "process_read_bytes": 850689,
+            "process_read_ops": 270,
+            "sql_ms": 40.628299999999996
+          },
+          {
+            "cli_ms": 60.13240001630038,
+            "peak_working_set_mib": 42.66015625,
+            "process_read_bytes": 850689,
+            "process_read_ops": 270,
+            "sql_ms": 38.4922
+          },
+          {
+            "cli_ms": 63.63240000791848,
+            "peak_working_set_mib": 42.69921875,
+            "process_read_bytes": 850689,
+            "process_read_ops": 270,
+            "sql_ms": 43.0844
+          },
+          {
+            "cli_ms": 58.582100085914135,
+            "peak_working_set_mib": 42.56640625,
+            "process_read_bytes": 850689,
+            "process_read_ops": 270,
+            "sql_ms": 38.4928
+          }
+        ]
+      },
+      "median": {
+        "off": {
+          "cli_ms": 95.48450005240738,
+          "peak_working_set_mib": 45.109375,
+          "process_read_bytes": 1618039,
+          "process_read_ops": 925,
+          "sql_ms": 72.6498
+        },
+        "on": {
+          "cli_ms": 60.13240001630038,
+          "peak_working_set_mib": 42.69140625,
+          "process_read_bytes": 850689,
+          "process_read_ops": 270,
+          "sql_ms": 39.268299999999996
+        }
+      }
+    }
+  }
+}

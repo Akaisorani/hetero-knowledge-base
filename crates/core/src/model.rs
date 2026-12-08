@@ -1,0 +1,270 @@
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+
+pub const MODEL: &str = "test-hash-v1";
+pub const DIMENSIONS: usize = 64;
+
+pub fn hash(bytes: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(bytes))
+}
+
+/// Stream large artifacts through ring's accelerated SHA-256 implementation.
+pub(crate) fn file_sha256(path: &std::path::Path) -> std::io::Result<String> {
+    use std::fmt::Write;
+    use std::io::Read;
+    let mut file = std::fs::File::open(path)?;
+    let mut digest = ring::digest::Context::new(&ring::digest::SHA256);
+    let mut buffer = [0u8; 65536];
+    loop {
+        let count = file.read(&mut buffer)?;
+        if count == 0 {
+            break;
+        }
+        digest.update(&buffer[..count]);
+    }
+    let mut hex = String::with_capacity(64);
+    for byte in digest.finish().as_ref() {
+        write!(&mut hex, "{byte:02x}").expect("writing into String");
+    }
+    Ok(hex)
+}
+
+/// Domain-separated application IDs, never storage row IDs.
+pub fn id(domain: &str, parts: &[&str]) -> String {
+    let mut digest = Sha256::new();
+    for part in std::iter::once(domain).chain(parts.iter().copied()) {
+        digest.update((part.len() as u64).to_le_bytes());
+        digest.update(part.as_bytes());
+    }
+    format!("{domain}-{:x}", digest.finalize())
+}
+
+pub fn new_id(domain: &str) -> String {
+    format!("{domain}-{}", uuid::Uuid::new_v4())
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct SourceRef {
+    pub source_id: String,
+    pub file_id: String,
+    pub path: String,
+    pub start_line: usize,
+    pub end_line: usize,
+    pub start_offset: usize,
+    pub end_offset: usize,
+    #[serde(default = "offset_basis")]
+    pub offset_basis: String,
+    pub file_hash: String,
+    /// Filesystem modification time observed at scan, independent of content version.
+    #[serde(default)]
+    pub file_modified_utc: Option<String>,
+    pub version: i64,
+    pub message_id: Option<String>,
+    #[serde(default)]
+    pub page: Option<usize>,
+}
+
+pub fn offset_basis() -> String {
+    "decoded-utf8".into()
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Message {
+    pub conversation_id: String,
+    pub conversation_title: String,
+    pub role: String,
+    pub created_at: Option<String>,
+    #[serde(flatten, default)]
+    pub details: MessageDetails,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct MessageDetails {
+    pub raw_conversation_id: Option<String>,
+    pub logical_conversation_id: Option<String>,
+    pub logical_message_id: Option<String>,
+    pub provider: Option<String>,
+    pub tenant_id: Option<String>,
+    pub account_id: Option<String>,
+    pub conversation_kind: Option<String>,
+    pub author_id: Option<String>,
+    pub display_name: Option<String>,
+    pub created_at_utc: Option<String>,
+    pub edited_at_utc: Option<String>,
+    pub revision: Option<i64>,
+    pub thread_root_id: Option<String>,
+    pub reply_to_id: Option<String>,
+    #[serde(default)]
+    pub attachments: Vec<Attachment>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Attachment {
+    pub attachment_id: String,
+    pub export_relative_path: String,
+    pub display_name: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Object {
+    pub id: String,
+    pub kind: String,
+    pub title: String,
+    pub text: String,
+    pub source: SourceRef,
+    pub symbol: Option<String>,
+    pub message: Option<Message>,
+}
+
+impl Object {
+    pub fn searchable(&self) -> bool {
+        matches!(self.kind.as_str(), "chunk" | "message") && !self.text.trim().is_empty()
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FileRecord {
+    pub id: String,
+    pub source_id: String,
+    pub relative_path: String,
+    pub path: String,
+    pub hash: String,
+    pub version: i64,
+    pub encoding: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parser_profile: Option<String>,
+    pub objects: Vec<Object>,
+    /// Latest applied revision/digest for exported events, including withdrawn IDs.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub im_revisions: std::collections::BTreeMap<String, (i64, String)>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub im_heads: std::collections::BTreeMap<String, EventHead>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub im_conversations: std::collections::BTreeSet<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Edge {
+    pub from: String,
+    pub to: String,
+    pub relation: String,
+    pub evidence: String,
+    pub method: String,
+    pub confidence: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Snapshot {
+    pub model: String,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub im_scopes: std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub im_history:
+        std::collections::BTreeMap<String, std::collections::BTreeMap<String, EventHead>>,
+    #[serde(default)]
+    pub local_model: Option<crate::embedding::LocalModel>,
+    pub files: Vec<FileRecord>,
+    pub edges: Vec<Edge>,
+}
+
+impl Snapshot {
+    pub fn empty() -> Self {
+        Self {
+            model: MODEL.into(),
+            im_scopes: Default::default(),
+            im_history: Default::default(),
+            local_model: None,
+            files: vec![],
+            edges: vec![],
+        }
+    }
+    pub fn objects(&self) -> impl Iterator<Item = &Object> {
+        self.files.iter().flat_map(|f| &f.objects)
+    }
+    pub fn dimensions(&self) -> usize {
+        self.local_model
+            .as_ref()
+            .map(|model| model.dimensions)
+            .unwrap_or(DIMENSIONS)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EventHead {
+    pub revision: i64,
+    pub digest: String,
+    pub withdrawn: bool,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ScanReport {
+    pub discovered: usize,
+    pub indexed: usize,
+    pub unchanged: usize,
+    pub added: usize,
+    pub updated: usize,
+    #[serde(default)]
+    pub metadata_updated: usize,
+    pub moved: usize,
+    pub deleted: usize,
+    pub excluded: usize,
+    pub unsupported: usize,
+    pub filtered: usize,
+    pub oversized: usize,
+    pub invalid_text: usize,
+    #[serde(default)]
+    pub pdf_files: usize,
+    #[serde(default)]
+    pub pdf_pages: usize,
+    #[serde(default)]
+    pub pdf_empty_pages: usize,
+    #[serde(default)]
+    pub pdf_failed: usize,
+    #[serde(default)]
+    pub office_files: usize,
+    #[serde(default)]
+    pub office_failed: usize,
+    pub warnings: Vec<String>,
+}
+
+/// A replaceable provider contract. This implementation is explicitly a test
+/// feature hasher, not a learned embedding model or a semantic quality claim.
+pub trait EmbeddingProvider {
+    fn model_id(&self) -> &'static str;
+    fn embed(&self, text: &str) -> Vec<f32>;
+}
+
+pub struct TestEmbedding;
+impl EmbeddingProvider for TestEmbedding {
+    fn model_id(&self) -> &'static str {
+        MODEL
+    }
+    fn embed(&self, text: &str) -> Vec<f32> {
+        let mut vector = vec![0.0; DIMENSIONS];
+        let lower = text.to_lowercase();
+        for token in lower
+            .split(|c: char| !c.is_alphanumeric() && c != '_')
+            .filter(|t| !t.is_empty())
+        {
+            let chars = token.chars().collect::<Vec<_>>();
+            let mut features = vec![token.to_owned()];
+            if chars.len() > 2 {
+                features.extend(chars.windows(3).map(|w| w.iter().collect::<String>()));
+            }
+            for feature in features {
+                let feature_hash = feature.bytes().fold(0xcbf29ce484222325_u64, |value, byte| {
+                    (value ^ u64::from(byte)).wrapping_mul(0x100000001b3)
+                });
+                let slot = feature_hash as usize % DIMENSIONS;
+                vector[slot] += if feature_hash & 0x100 == 0 { 1.0 } else { -1.0 };
+            }
+        }
+        let norm = vector.iter().map(|x| x * x).sum::<f32>().sqrt();
+        if norm > 0.0 {
+            vector.iter_mut().for_each(|x| *x /= norm);
+        } else {
+            vector[0] = 1.0;
+        }
+        vector
+    }
+}

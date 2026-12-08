@@ -1,0 +1,17 @@
+{
+  "status": "PASS",
+  "generation": 1,
+  "workspace_messages": 8,
+  "group_messages": 6,
+  "mixed_export_intermediate_path_in_full": 2,
+  "mixed_export_intermediate_path_in_group": null,
+  "parameterized_graph": true,
+  "scoped_vectors": 6,
+  "denied_private_reference": true,
+  "live_revocation": true,
+  "fail_closed_without_scope": true,
+  "embedded_agent_count": 6,
+  "related_cursor_scope": true,
+  "related_path_authorized": true,
+  "source_unchanged": true
+}

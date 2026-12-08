@@ -1,0 +1,46 @@
+{
+  "status": "PASS",
+  "query": "线上回执 最多尝试三次",
+  "synthetic": true,
+  "model": "multilingual-e5-small",
+  "ranked": 10,
+  "page_lengths": [
+    2,
+    2,
+    2,
+    2,
+    2
+  ],
+  "threshold_0_05_top2": 0,
+  "top_k_2": 2,
+  "related_kinds": [
+    "symbol",
+    "symbol",
+    "document",
+    "message",
+    "document",
+    "chunk",
+    "chunk",
+    "document",
+    "import",
+    "document"
+  ],
+  "related_files": [
+    "retry_policy.py",
+    "test_retry_policy.py",
+    "room.json",
+    "room.json",
+    "decision.md",
+    "test_retry_policy.py",
+    "retry_policy.py",
+    "test_retry_policy.py",
+    "test_retry_policy.py",
+    "retry_policy.py"
+  ],
+  "max_proof_steps": 3,
+  "fixed_two_hops_rows": 20,
+  "fixed_two_hops_ms": 99.115,
+  "ranked_ms": 113.554,
+  "verified_proof": true,
+  "source_change_expired_cursor": true
+}

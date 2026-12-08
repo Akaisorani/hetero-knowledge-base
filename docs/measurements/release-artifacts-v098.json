@@ -1,0 +1,27 @@
+{
+  "release": "0.9.8",
+  "windows_authenticode_signed": false,
+  "artifacts": [
+    {
+      "filename": "heterokb-windows-x64-0.9.8-online-setup.exe",
+      "bytes": 97145429,
+      "sha256": "19cbba6078dafec620516c2c4bbe03a71659da835abda5a0ef2e95e00d73ae78"
+    },
+    {
+      "filename": "heterokb-windows-x64-0.9.8-offline-setup.exe",
+      "bytes": 667739564,
+      "sha256": "9811f2fde04a43320208ca20a177518585751b886ec107f1c77c48b7e8df05f7"
+    }
+  ],
+  "verification": {
+    "desktop_webview_regression": true,
+    "workspace_gui_migration_and_storage_usage": true,
+    "cross_drive_vector_search_and_reference": true,
+    "agent_memory_and_reference": true,
+    "installer_test_directory_reset_macro": true,
+    "installer_normal_custom_location_preserved_macro": true,
+    "reinstalled_user_existing_installation": false,
+    "clean_windows_acceptance": "CLI PASS and interactive desktop PASS in an isolated test VM",
+    "clean_windows_report": "clean-windows-v098.json"
+  }
+}

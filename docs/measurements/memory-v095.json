@@ -1,0 +1,120 @@
+{
+  "status": "PASS",
+  "windows": "Windows-11-10.0.26300-SP0",
+  "linux": "Ubuntu 24.04.5 LTS",
+  "windows_bridge_sha256": "3d6aa2f11c15295b0b38b493ebbedece9b75494bdbbe4d273aaacdb63dc7af27",
+  "linux_bridge_sha256": "7fb5fd186030af26bd33fd3d44612534c4b4101333d73cb19ecd7f25115fd405",
+  "windows_kb_sha256": "0ab17154f4b11e68f3b92f68dc91b00249bcfc5abd9337b9f4bb0ce48cd505c2",
+  "linux_kb_entry_sha256": "e28ffc7c553d59fbe2e4148ab40bd7810dffdf65c6aaeda83cfd182567244e47",
+  "transport": "loopback HTTP over SSH, pinned host key",
+  "embedding": "multilingual-e5-small",
+  "loopback_model_requests": 2,
+  "windows_gui": true,
+  "ubuntu_to_windows": {
+    "job_id": "59bb2dee-c10c-454e-921e-ed1ec55125c0",
+    "revision": 1,
+    "index_status": "indexed",
+    "generation": 2,
+    "source_sha256": "9a1a8002385212336171c5716f213c45b0885c8f05c7db228938f0857f98b377",
+    "host_restarted": true,
+    "device_revoked": true
+  },
+  "windows_to_ubuntu": {
+    "host_restarted": true,
+    "device_revoked": true,
+    "record_job_id": "337630d4-6c0b-4a03-a64d-fe4d0cf28a1d",
+    "job_id": "a4ef63b6-71b7-4ea0-a42f-1dbd643f66fe",
+    "revision": 2,
+    "index_status": "indexed",
+    "generation": 3,
+    "source_sha256": "9106abb54021db9d35771fe18ae33faea947fce6e9255c04a3c57f0792489cf8"
+  },
+  "remote_citations": {
+    "ubuntu_client_windows_host": {
+      "embedding": "multilingual-e5-small@614241f6-fp32-mean-l2-window480-v1",
+      "dimensions": 384,
+      "generation": 1,
+      "physical_pages": [
+        1,
+        2
+      ],
+      "pdf": {
+        "page": 2,
+        "quote": "The cobalt kiln cooled for seventeen minutes before weighing.",
+        "file_name": "\u7a91\u7089\u8bd5\u9a8c.pdf",
+        "rank": 1,
+        "object_id": "pdf-chunk-0145122ec76cc6faee2af552e90e7288ab1908ac3767d62457e0cb1cf3ea2de3",
+        "file_version": 1
+      },
+      "group_message": {
+        "message_id": "synthetic-msg-208",
+        "quote": "\u8fd9\u6b21\u5408\u6210\u6f14\u7ec3\u4f7f\u7528\u7684\u68c0\u67e5\u4ee3\u53f7\u662f\u9752\u6850\u3002",
+        "file_name": "\u503c\u73ed\u7fa4.json",
+        "rank": 1,
+        "object_id": "message-ee5c86ef9ec66648d669f94a7d2f157d1c1a0449452697a020c9bf8ff0dd16a1",
+        "file_version": 1
+      }
+    },
+    "windows_client_ubuntu_host": {
+      "embedding": "multilingual-e5-small@614241f6-fp32-mean-l2-window480-v1",
+      "dimensions": 384,
+      "generation": 1,
+      "physical_pages": [
+        1,
+        2
+      ],
+      "pdf": {
+        "page": 2,
+        "quote": "The cobalt kiln cooled for seventeen minutes before weighing.",
+        "file_name": "\u7a91\u7089\u8bd5\u9a8c.pdf",
+        "rank": 1,
+        "object_id": "pdf-chunk-374300a772f34c6632b5159f687c733229e5fae57caf80c7422aec9a03c57652",
+        "file_version": 1
+      },
+      "group_message": {
+        "message_id": "synthetic-msg-208",
+        "quote": "\u8fd9\u6b21\u5408\u6210\u6f14\u7ec3\u4f7f\u7528\u7684\u68c0\u67e5\u4ee3\u53f7\u662f\u9752\u6850\u3002",
+        "file_name": "\u503c\u73ed\u7fa4.json",
+        "rank": 1,
+        "object_id": "message-87d4663f3a39d69aaa21ee36447bb219cbf03490a9246828febc904c16d29398",
+        "file_version": 1
+      }
+    }
+  },
+  "memory": {
+    "ubuntu_client_windows_host": {
+      "citation": {
+        "object_id": "pdf-chunk-0145122ec76cc6faee2af552e90e7288ab1908ac3767d62457e0cb1cf3ea2de3",
+        "file_version": 1,
+        "file_name": "\u7a91\u7089\u8bd5\u9a8c.pdf",
+        "page": 2,
+        "message_id": null
+      },
+      "semantic_score": 0.8884569406509399,
+      "sql_rows": 1,
+      "project_isolation": true,
+      "source_isolation": true,
+      "private_owner_isolation": true,
+      "idempotency": true,
+      "version_conflict": true,
+      "withdrawal_revision": 3
+    },
+    "windows_client_ubuntu_host": {
+      "citation": {
+        "object_id": "message-87d4663f3a39d69aaa21ee36447bb219cbf03490a9246828febc904c16d29398",
+        "file_version": 1,
+        "file_name": "\u503c\u73ed\u7fa4.json",
+        "page": null,
+        "message_id": "synthetic-msg-208"
+      },
+      "semantic_score": 0.8884570002555847,
+      "sql_rows": 1,
+      "project_isolation": true,
+      "source_isolation": true,
+      "private_owner_isolation": true,
+      "idempotency": true,
+      "version_conflict": true,
+      "withdrawal_revision": 3
+    }
+  }
+}

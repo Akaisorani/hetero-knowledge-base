@@ -1,0 +1,1 @@
+A relational database query optimizer estimates operator costs and chooses an efficient join order and execution plan. Cardinality estimation predicts how many rows survive filters and joins. Accurate estimates reduce the cost of running SQL queries.

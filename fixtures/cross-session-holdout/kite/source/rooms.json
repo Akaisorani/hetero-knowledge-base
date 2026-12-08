@@ -1,0 +1,11 @@
+{"conversations":[
+  {"conv_id":"k-design","title":"KiteGateway 控制面群","messages":[
+    {"message_id":"k-q","author_id":"jia","role":"member","created_at":"2026-09-12T08:00:00+08:00","content":"KiteGateway 会话准入，旧世代客户端怎么办？"},
+    {"message_id":"k-a","author_id":"ren","role":"member","created_at":"2026-09-12T08:09:00+08:00","reply_to_id":"k-q","content":"先返回 resync，让它重新发现，不要继续接收。"}
+  ]},
+  {"conv_id":"k-release","title":"KiteGateway 运行群","messages":[
+    {"message_id":"k-old","author_id":"wu","role":"member","created_at":"2026-09-01T08:00:00+08:00","content":"Decision KiteGateway.Admission | 2026-09-01 | confirmed | observe-only"},
+    {"message_id":"k-plan","author_id":"ren","role":"member","created_at":"2026-09-29T08:00:00+08:00","content":"Decision KiteGateway.Admission | 2026-10-15 | confirmed | dual-signature"},
+    {"message_id":"k-proposal","author_id":"jia","role":"member","created_at":"2026-09-29T10:00:00+08:00","content":"Decision KiteGateway.Admission | 2026-09-29 | proposed | bypass"}
+  ]}
+]}

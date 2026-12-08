@@ -1,0 +1,6 @@
+[
+  {"id":"bounded-function","project":"structure","question":"Find the receipt_dispatch implementation and show the function signature, stale-watermark test and returned action in a single excerpt.","claims":{
+    "branch":{"value":"authoritative_replay","proof":[[["protocol.py","def receipt_dispatch[\\s\\S]*if watermark != source_watermark:[\\s\\S]*return \"authoritative_replay\""]]]}}},
+  {"id":"heading-rule","project":"structure","question":"In the Checkpoint approval section of design.md, what must be validated before the restart resumes? Find the heading and the rule in one excerpt.","claims":{
+    "rule":{"value":"signed index","proof":[[["design.md","Checkpoint approval[\\s\\S]*reviewer validates the signed index"]]]}}}
+]

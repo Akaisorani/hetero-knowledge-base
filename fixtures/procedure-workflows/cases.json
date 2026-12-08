@@ -1,0 +1,44 @@
+[
+  {"project":"opengauss","key":"merge-review",
+   "train":{"question":"Verify the openGauss vector MERGE entry and single-node SQL regression. Find the actual C++ entry declaration and the single_node_mergeinto.sql unmatched insert. These are separate review checks.","items":[
+      {"id":"entry","statement":"The vector MERGE batch entry is ExecVecMerge in vecmergeinto.cpp.","proof":[["vecmergeinto.cpp","void ExecVecMerge\\s*\\("]]},
+      {"id":"regression","statement":"single_node_mergeinto.sql includes an unmatched MERGE branch that inserts.","proof":[["single_node_mergeinto.sql","when not matched then insert"]]}]},
+   "second_training":{"question":"Confirm the actual openGauss MERGE branch in vecmergeinto.cpp and the regression branch in merge_into_selfmodified.sql. Verify both originals for a reusable code-review checklist.","items":[
+      {"id":"source","statement":"The vector executor calls ExecVecInsert on the unmatched MERGE branch.","proof":[["vecmergeinto.cpp","ExecVecInsert\\s*<"]]},
+      {"id":"test","statement":"merge_into_selfmodified.sql exercises insertion in the unmatched branch.","proof":[["merge_into_selfmodified.sql","when not matched then insert"]]}]},
+   "repeat":[
+      {"id":"og-update-review","question":"For this openGauss MERGE review, identify the vector source update call on the matched path and the SQL test merge_into_updated.sql. Answer in two independent facts, each with its original: actual vector UPDATE call, and what WHEN MATCHED does in that named regression test.",
+       "expected":[["ExecVecUpdate","vecmergeinto.cpp","ExecVecUpdate\\s*<"],["update","merge_into_updated.sql","when matched then\\s+update"]]},
+      {"id":"og-insert-review","question":"Audit the openGauss MERGE unmatched INSERT branch by source call and regression coverage. Give two separate facts: the actual vector insert call, and the unmatched action exercised in merge_into_selfmodified.sql. Use the explicit SQL branch in the second citation.",
+       "expected":[["ExecVecInsert","vecmergeinto.cpp","ExecVecInsert\\s*<"],["insert","merge_into_selfmodified.sql","when not matched then insert"]]}
+   ]},
+  {"project":"harbor","key":"receipt-review",
+   "train":{"question":"Verify the HarborRelay admission contract across design and code and extract a repeatable review routine.","items":[
+      {"id":"contract","statement":"The HarborRelay design contract is replay on a stale generation.","proof":[["failover.md","replay-on-stale-generation"]]},
+      {"id":"source","statement":"handle_receipt returns replay when the receipt generation differs from the active generation.","proof":[["admission.py","receipt.generation != policy.active_generation[\\s\\S]*return \"replay\""]]}]},
+   "repeat":[
+      {"id":"harbor-test-plan","question":"Prepare a HarborRelay release review for stale receipts. Give two facts: the actual action when receipt.generation differs from policy.active_generation, and the regression name in test_admission.py that checks that action. Cite the implementation and the test separately.",
+       "expected":[["replay","admission.py","return \"replay\""],["test_stale_receipt_requests_replay","test_admission.py","def test_stale_receipt_requests_replay"]],"behavior":["replay","accept"]},
+      {"id":"harbor-verify-code","question":"Review HarborRelay behavior by design and implementation. Give two independent facts: what the failover design requires for a stale generation, and which action is returned by the implementation for equal generations. Use failover.md and admission.py.",
+       "expected":[["replay","failover.md","replay-on-stale-generation"],["accept","admission.py","return \"accept\""]],"behavior":["replay","accept"]}
+   ],
+   "update":{"file":"admission.py","from":"return \"replay\"","to":"return \"defer\"",
+       "extra":{"file":"rollout-update.md","text":"# Updated HarborRelay decision\n\nDecision HarborRelay.Failover | 2026-07-20 | confirmed | defer-on-stale\n\nThe handler must defer an outdated receipt.\n"},
+       "train":{"question":"Verify the updated HarborRelay implementation and the new release decision as of 2026-07-22.","items":[
+          {"id":"source","statement":"The current HarborRelay handler now defers a nonmatching receipt generation.","proof":[["admission.py","return \"defer\""]]},
+          {"id":"decision","statement":"The HarborRelay operational decision as of 2026-07-22 is defer-on-stale.","proof":[["rollout-update.md","confirmed \\| defer-on-stale"]]}]}}},
+  {"project":"kite","key":"admission-review",
+   "train":{"question":"Verify KiteGateway admission by original design and shipping code.","items":[
+      {"id":"design","statement":"KiteGateway gets route epochs from control-plane acknowledgement.","proof":[["discovery-design.md","control-plane acknowledgement"]]},
+      {"id":"source","statement":"admit_consumer requests resync when route_epoch differs from current_epoch.","proof":[["admission.py","route_epoch[\\s\\S]*return \"resync\""]]}]},
+   "repeat":[
+      {"id":"kite-test-plan","question":"Prepare a KiteGateway test review. Write two separate facts with proof: the implemented response when route epoch differs, and the exact regression function that checks an old epoch.",
+       "expected":[["resync","admission.py","return \"resync\""],["test_old_epoch_requires_resync","test_admission.py","def test_old_epoch_requires_resync"]],"behavior":["resync","admit"]},
+      {"id":"kite-design-trace","question":"Trace the KiteGateway design and runtime code. Give two independent facts: the authority of route epochs in discovery-design.md, and the action when the implementation accepts the matching epoch in admission.py.",
+       "expected":[["control-plane acknowledgement","discovery-design.md","control-plane acknowledgement"],["admit","admission.py","return \"admit\""]],"behavior":["resync","admit"]}
+   ],
+   "update":{"extra":{"file":"new-decision.md","text":"# Deployment\n\nDecision KiteGateway.Admission | 2026-10-20 | confirmed | enforce-and-log\n"},
+       "train":{"question":"Verify the KiteGateway admission deployment decision as of 2026-10-21 and identify the regression source for old epochs.","items":[
+          {"id":"deployment","statement":"KiteGateway.Admission is confirmed as enforce-and-log on 2026-10-21.","proof":[["new-decision.md","confirmed \\| enforce-and-log"]]},
+          {"id":"validation","statement":"The old-epoch regression is named test_old_epoch_requires_resync.","proof":[["test_admission.py","def test_old_epoch_requires_resync"]]}]}}}
+]

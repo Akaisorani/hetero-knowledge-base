@@ -1,0 +1,1 @@
+Database transactions provide atomicity, consistency, isolation and durability. If a transaction fails, a rollback undoes all of its changes. Write-ahead logging enables recovery after a crash and preserves committed data.

@@ -1,0 +1,14 @@
+[
+  {"id":"kite-mixed","project":"kite","phase":"updated","question":"KiteGateway 会话准入的设计文档从何获取路由世代？实现检查什么字段，测试叫什么？控制面群确认旧客户端应该怎样处理？","claims":{
+    "origin":{"value":"control-plane acknowledgement","proof":[[["discovery-design.md","control-plane acknowledgement"]]]},
+    "field":{"value":"route_epoch","proof":[[["admission.py","header.get\\(\"route_epoch\"\\)"]]]},
+    "test":{"value":"^test_old_epoch_requires_resync","proof":[[["test_admission.py","def test_old_epoch_requires_resync"]]]},
+    "boundary":{"value":"resync","proof":[[["k-a","先返回 resync"]]]}}},
+  {"id":"kite-active","project":"kite","phase":"updated","question":"As of 2026-10-02, what confirmed decision applies to KiteGateway.Admission? Short exact value, with the source for that effective value.","claims":{
+    "gate":{"value":"^enforce-epoch$","proof":[[["review.md","confirmed \\| enforce-epoch"]]]}}},
+  {"id":"kite-initial","project":"kite","phase":"initial","question":"What was the confirmed KiteGateway.Admission value as of 2026-09-18 in the materials currently indexed? Quote the original decision.","claims":{
+    "gate":{"value":"^observe-only$","proof":[[["k-old","confirmed \\| observe-only"]]]}}},
+  {"id":"og-declarations-returning","project":"opengauss","question":"Which initialization function is declared in openGauss vecmergeinto.h, and does the separate UPSERT RETURNING regression exercise RETURNING *? Cite the header declaration and the SQL implementation of the test case.","claims":{
+    "init":{"value":"^ExecInitVecMerge","proof":[[["vecmergeinto.h","void ExecInitVecMerge\\s*\\("]]]},
+    "returning":{"value":"^yes|returning|是","proof":[[["upsert_returning.sql","returning\\s+\\*"]]]}}}
+]

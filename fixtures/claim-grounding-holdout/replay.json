@@ -1,0 +1,17 @@
+[
+  {"id":"relay-mixed","project":"relay","items":[
+    {"id":"boundary","statement":"RelaySync's design document and architecture group both require durable journal commit for acknowledgement."},
+    {"id":"key","statement":"RelaySync's replicator implementation reads batch_nonce from the envelope as its deduplication key."},
+    {"id":"test","statement":"The RelaySync restart deduplication regression is named test_duplicate_batch_after_reopen."},
+    {"id":"gate","statement":"The confirmed RelaySync rollout gate as of 2026-07-12 was canary-5pct."}
+  ]},
+  {"id":"beacon-mixed","project":"beacon","items":[
+    {"id":"clock","statement":"BeaconCache's design document and architecture group both specify a monotonic clock for cache age."},
+    {"id":"test","statement":"BeaconCache's implemented boundary test is named boundary_keeps_exactly_4500."},
+    {"id":"route","statement":"BeaconCache's confirmed fallback on 2026-05-20 was regional-mirror."}
+  ]},
+  {"id":"blind-og-selfmodified","project":"opengauss","items":[
+    {"id":"branch","statement":"The openGauss merge_into_selfmodified.sql regression inserts on the WHEN NOT MATCHED branch."},
+    {"id":"call","statement":"The vector executor calls ExecVecInsert on the unmatched MERGE branch."}
+  ]}
+]

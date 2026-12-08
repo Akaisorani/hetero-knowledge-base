@@ -1,0 +1,14 @@
+{
+  "provider": "fixture-im",
+  "tenant_id": "demo-team",
+  "account_id": "reader-a",
+  "conversations": [{
+    "conv_id":"dm-52",
+    "title":"回执联调",
+    "kind":"direct",
+    "messages":[
+      {"message_id":"101","author_id":"u-qiao","display_name":"小林","role":"member","created_at":"2026-09-02T02:00:00Z","content":"离线演练用五次尝试制造积压，只作用于演练回执。"},
+      {"message_id":"102","author_id":"reader-a","display_name":"小许","role":"member","created_at":"2026-11-20T02:00:00Z","reply_to_id":"101","content":"演练代号是青麦，复盘时按演练回执统计。"}
+    ]
+  }]
+}

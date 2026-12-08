@@ -1,0 +1,21 @@
+[
+  {"id":"openGauss-permissions","project":"opengauss","question":"Audit permissions and transaction claims about openGauss shark MERGE INTO on this checkout.","items":[
+    {"id":"privileges","statement":"The shark MERGE INTO user needs UPDATE and INSERT on the target and SELECT on the source.","proof":[[["shark_merge_into.md","UPDATE and INSERT privileges on the target table"]],[["shark_merge_into.md","SELECT privilege on the source table"]]]},
+    {"id":"unsupported","statement":"The shark MERGE INTO extension requires DELETE permissions on the target table.","proof":[]}
+  ]},
+  {"id":"openGauss-upsert-guard","project":"opengauss","question":"Audit the guard in the SQL regression for UPSERT WHERE and whether it proves a production default.","items":[
+    {"id":"guard","statement":"upsert_where.sql includes an ON DUPLICATE KEY UPDATE case guarded by WHERE false.","proof":[[["upsert_where.sql","ON DUPLICATE KEY UPDATE[^;]*WHERE false"]]]},
+    {"id":"default","statement":"The regression establishes that this version defaults all unrelated UPSERT operations to WHERE false.","proof":[]}
+  ]},
+  {"id":"harbor-evidence-chain","project":"harbor","question":"Check the HarborRelay stale receipt procedure against the design, shipping implementation, regression test and operational decision as of 2026-07-12.","items":[
+    {"id":"contract","statement":"HarborRelay's design requires replay when the receipt generation is stale.","proof":[[["failover.md","replay-on-stale-generation"]]]},
+    {"id":"implementation","statement":"HarborRelay's handle_receipt returns replay when receipt.generation and policy.active_generation differ.","proof":[[["admission.py","receipt.generation != policy.active_generation"]],[["admission.py","return \"replay\""]]]},
+    {"id":"test","statement":"test_stale_receipt_requests_replay verifies that receipt generation 16 against policy generation 17 returns replay.","proof":[[["test_admission.py","test_stale_receipt_requests_replay|active_generation=17"]],[["test_admission.py","generation=16"]],[["test_admission.py","== \"replay\""]]]},
+    {"id":"operational","statement":"The confirmed HarborRelay.Failover decision on 2026-07-12 was replay-on-stale.","proof":[[["harbor-mode","confirmed \\| replay-on-stale"]]]}
+  ]},
+  {"id":"harbor-negative","project":"harbor","question":"Verify HarboRelay operational claims about stale receipts and observability as of 2026-07-12.","items":[
+    {"id":"citation_mismatch","statement":"The shipping HarborRelay handler accepts the receipt even when its generation is stale.","proof":[]},
+    {"id":"missing","statement":"The stale_receipt_replay_total counter has been implemented and is enabled for all production traffic.","proof":[]},
+    {"id":"action","statement":"The approved failover action is replay-on-stale.","proof":[[["harbor-mode","confirmed \\| replay-on-stale"]]]}
+  ]}
+]

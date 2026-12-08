@@ -1,0 +1,46 @@
+[
+  {
+    "project": "GannetParcel",
+    "host": "codex",
+    "request": "修复邮资分拆时最后一件包裹的尾差。",
+    "artifact": "parcel_rounding.py",
+    "test": "test_last_parcel.py",
+    "query": "邮资分拆",
+    "function": "split_last",
+    "implementation": "return total - sum(parts)",
+    "assertions": ["split_last(15, [4, 5]) == 6", "split_last(10, [2, 3]) == 5"]
+  },
+  {
+    "project": "Marshlight",
+    "host": "dsh",
+    "request": "Fix the invoice replay fence for duplicate deliveries.",
+    "artifact": "invoice_fence.py",
+    "test": "test_invoice_repeat.py",
+    "query": "invoice replay fence",
+    "function": "accept_once",
+    "implementation": "return key not in prior",
+    "assertions": ["accept_once('p1', {'p2'})", "not accept_once('p1', {'p1'})"]
+  },
+  {
+    "project": "CinderRegistry",
+    "host": "codex",
+    "request": "新增租户切换后的缓存键隔离。",
+    "artifact": "tenant_bucket.py",
+    "test": "test_tenant_bucket.py",
+    "query": "缓存键隔离",
+    "function": "bucket",
+    "implementation": "return tenant, key",
+    "assertions": ["bucket('a', 'x') != bucket('b', 'x')", "bucket('a', 'x') == ('a', 'x')"]
+  },
+  {
+    "project": "MapleRelay",
+    "host": "dsh",
+    "request": "Implement the bounded retry window for deferred messages.",
+    "artifact": "relay_window.py",
+    "test": "test_retry_bounds.py",
+    "query": "bounded retry window",
+    "function": "delay",
+    "implementation": "return min(attempt ** 2, limit)",
+    "assertions": ["delay(3, 7) == 7", "delay(2, 7) == 4"]
+  }
+]

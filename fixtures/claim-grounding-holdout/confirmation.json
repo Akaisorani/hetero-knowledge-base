@@ -1,0 +1,15 @@
+[
+  {"id":"og-shark-extension","project":"opengauss","question":"Check what the openGauss shark MERGE documentation says about extension compatibility and its target permissions.","items":[
+    {"id":"extension","statement":"The shark MERGE INTO section adds syntax and leaves the original openGauss syntax available.","proof":[[["shark_merge_into.md","syntax newly added by shark"]],[["shark_merge_into.md","original openGauss syntax has not been deleted or modified"]]]},
+    {"id":"wrong_privileges","statement":"The documentation permits MERGE with only the SELECT privilege on the source and no target INSERT or UPDATE privilege.","proof":[]}
+  ]},
+  {"id":"og-upsert-returning-scope","project":"opengauss","question":"Audit the actual UPSERT RETURNING regression and whether it specifies a configuration default.","items":[
+    {"id":"returning","statement":"The openGauss upsert_returning.sql regression exercises RETURNING *, including a computed sum in at least one result.","proof":[[["upsert_returning.sql","RETURNING\\s+\\*"]],[["upsert_returning.sql","f1\\s*\\+\\s*f3\\s+AS sum"]]]},
+    {"id":"inference","statement":"That regression proves RETURNING all columns happens automatically without a RETURNING clause.","proof":[]}
+  ]},
+  {"id":"beacon-policy-implementation","project":"beacon","question":"Reconcile the BeaconCache implementation boundary with the regression test and the historical versus future fallback policy.","items":[
+    {"id":"boundary","statement":"The BeaconCache code goes stale above 4500, while the test keeps exactly 4500 warm.","proof":[[["cache.ts","ageMs > 4500"]],[["cache.test.ts","ageMs: 4500.*toBe\\(\"warm\"\\)"]]]},
+    {"id":"policy","statement":"BeaconCache.Fallback had confirmed value regional-mirror as of 2026-05-19.","proof":[[["approved.md","confirmed \\| regional-mirror"]]]},
+    {"id":"wrong_history","statement":"BeaconCache.Fallback had already confirmed regional-mirror as of 2026-05-13.","proof":[]}
+  ]}
+]

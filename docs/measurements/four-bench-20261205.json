@@ -1,0 +1,439 @@
+{
+  "date": "2026-12-05",
+  "qa": {
+    "LoCoMo": {
+      "source_files": [
+        "locomo.json"
+      ],
+      "ids": [
+        "conv-30/9",
+        "conv-30/1",
+        "conv-30/48",
+        "conv-30/90",
+        "conv-42/55",
+        "conv-42/31",
+        "conv-42/98",
+        "conv-42/233",
+        "conv-43/61",
+        "conv-43/39",
+        "conv-43/87",
+        "conv-43/189",
+        "conv-44/40",
+        "conv-44/45",
+        "conv-44/88",
+        "conv-44/151",
+        "conv-47/9",
+        "conv-47/59",
+        "conv-47/106",
+        "conv-47/161",
+        "conv-49/81",
+        "conv-49/53",
+        "conv-49/154",
+        "conv-49/184"
+      ],
+      "arms": {
+        "none": {
+          "n": 24,
+          "match": 6,
+          "f1": 0.25,
+          "annotated": 18,
+          "any_gold": 0,
+          "all_gold": 0,
+          "abstention_n": 6,
+          "correct_abstention": 6,
+          "graph_context_cases": 0,
+          "tokens": 3869
+        },
+        "contextual": {
+          "n": 24,
+          "match": 7,
+          "f1": 0.4105,
+          "annotated": 18,
+          "any_gold": 9,
+          "all_gold": 6,
+          "abstention_n": 6,
+          "correct_abstention": 6,
+          "graph_context_cases": 0,
+          "tokens": 14774
+        },
+        "prepared": {
+          "n": 24,
+          "match": 6,
+          "f1": 0.3926,
+          "annotated": 18,
+          "any_gold": 10,
+          "all_gold": 7,
+          "abstention_n": 6,
+          "correct_abstention": 5,
+          "graph_context_cases": 0,
+          "tokens": 16339
+        },
+        "prepared_graph": {
+          "n": 24,
+          "match": 7,
+          "f1": 0.4163,
+          "annotated": 18,
+          "any_gold": 9,
+          "all_gold": 7,
+          "abstention_n": 6,
+          "correct_abstention": 6,
+          "graph_context_cases": 18,
+          "tokens": 16446
+        }
+      },
+      "previous_matched_contextual": {
+        "n": 24,
+        "match": 7,
+        "f1": 0.3871,
+        "annotated": 18,
+        "any_gold": 9,
+        "all_gold": 6,
+        "abstention_n": 6,
+        "correct_abstention": 6,
+        "graph_context_cases": 0,
+        "tokens": 14784
+      },
+      "graph_vs_prepared": {
+        "better": 4,
+        "same": 17,
+        "worse": 3
+      },
+      "tokens": 51428,
+      "dataset_sha256": [
+        "79fa87e90f04081343b8c8debecb80a9a6842b76a7aa537dc9fdf651ea698ff4"
+      ],
+      "kb_sha256": "3271ca9901ddda437c1c49a9b44b030e1c30c37aa07ddc2b256f3f69994033de",
+      "e5_sha256": "ca456c06b3a9505ddfd9131408916dd79290368331e7d76bb621f1cba6bc8665"
+    },
+    "LongMemEval-S": {
+      "source_files": [
+        "long-initial.json",
+        "long-preference.json",
+        "long-temporal.json"
+      ],
+      "ids": [
+        "15745da0_abs",
+        "0862e8bf_abs",
+        "gpt4_a56e767c",
+        "88432d0a",
+        "8550ddae",
+        "ec81a493",
+        "1c0ddc50",
+        "35a27287",
+        "71017276",
+        "gpt4_59149c77"
+      ],
+      "arms": {
+        "none": {
+          "n": 10,
+          "match": 2,
+          "f1": 0.2,
+          "annotated": 8,
+          "any_gold": 0,
+          "all_gold": 0,
+          "abstention_n": 2,
+          "correct_abstention": 2,
+          "graph_context_cases": 0,
+          "tokens": 1689
+        },
+        "contextual": {
+          "n": 10,
+          "match": 3,
+          "f1": 0.4058,
+          "annotated": 8,
+          "any_gold": 8,
+          "all_gold": 4,
+          "abstention_n": 2,
+          "correct_abstention": 2,
+          "graph_context_cases": 0,
+          "tokens": 11326
+        },
+        "prepared": {
+          "n": 10,
+          "match": 2,
+          "f1": 0.3558,
+          "annotated": 8,
+          "any_gold": 7,
+          "all_gold": 3,
+          "abstention_n": 2,
+          "correct_abstention": 2,
+          "graph_context_cases": 0,
+          "tokens": 10984
+        },
+        "prepared_graph": {
+          "n": 10,
+          "match": 2,
+          "f1": 0.3558,
+          "annotated": 8,
+          "any_gold": 7,
+          "all_gold": 4,
+          "abstention_n": 2,
+          "correct_abstention": 2,
+          "graph_context_cases": 8,
+          "tokens": 11123
+        }
+      },
+      "previous_matched_contextual": {
+        "n": 10,
+        "match": 2,
+        "f1": 0.3558,
+        "annotated": 8,
+        "any_gold": 8,
+        "all_gold": 4,
+        "abstention_n": 2,
+        "correct_abstention": 2,
+        "graph_context_cases": 0,
+        "tokens": 11328
+      },
+      "graph_vs_prepared": {
+        "better": 0,
+        "same": 10,
+        "worse": 0
+      },
+      "tokens": 35122,
+      "dataset_sha256": [
+        "ce40d4d18bf1c17ff5fe2c174e0591e997bc3737de4ed2c415f983478681c81d",
+        "77b97548eb6463f80ebf57ae8c0d4955079c9aff2474a2fc06d51873969f4ab2",
+        "014661191053dab310143c2d94cd6807f54640896615b06b0f106772c5a3c52f"
+      ],
+      "kb_sha256": "3271ca9901ddda437c1c49a9b44b030e1c30c37aa07ddc2b256f3f69994033de",
+      "e5_sha256": "ca456c06b3a9505ddfd9131408916dd79290368331e7d76bb621f1cba6bc8665"
+    },
+    "MemoryAgentBench": {
+      "source_files": [
+        "memoryagentbench.json"
+      ],
+      "ids": [
+        "factconsolidation_mh_6k_no16",
+        "factconsolidation_mh_6k_no5",
+        "factconsolidation_mh_6k_no22",
+        "factconsolidation_mh_6k_no39",
+        "factconsolidation_mh_32k_no34",
+        "factconsolidation_mh_32k_no39",
+        "factconsolidation_mh_32k_no10",
+        "factconsolidation_mh_32k_no69",
+        "factconsolidation_sh_6k_no46",
+        "factconsolidation_sh_6k_no16",
+        "factconsolidation_sh_6k_no11",
+        "factconsolidation_sh_6k_no81",
+        "factconsolidation_sh_32k_no68",
+        "factconsolidation_sh_32k_no54",
+        "factconsolidation_sh_32k_no56",
+        "factconsolidation_sh_32k_no88"
+      ],
+      "arms": {
+        "none": {
+          "n": 16,
+          "match": 0,
+          "f1": 0.0,
+          "annotated": 0,
+          "any_gold": 0,
+          "all_gold": 0,
+          "abstention_n": 0,
+          "correct_abstention": 0,
+          "graph_context_cases": 0,
+          "tokens": 2630
+        },
+        "contextual": {
+          "n": 16,
+          "match": 2,
+          "f1": 0.1676,
+          "annotated": 0,
+          "any_gold": 0,
+          "all_gold": 0,
+          "abstention_n": 0,
+          "correct_abstention": 0,
+          "graph_context_cases": 0,
+          "tokens": 6992
+        },
+        "prepared": {
+          "n": 16,
+          "match": 3,
+          "f1": 0.2197,
+          "annotated": 0,
+          "any_gold": 0,
+          "all_gold": 0,
+          "abstention_n": 0,
+          "correct_abstention": 0,
+          "graph_context_cases": 0,
+          "tokens": 6965
+        },
+        "prepared_graph": {
+          "n": 16,
+          "match": 3,
+          "f1": 0.2335,
+          "annotated": 0,
+          "any_gold": 0,
+          "all_gold": 0,
+          "abstention_n": 0,
+          "correct_abstention": 0,
+          "graph_context_cases": 4,
+          "tokens": 6990
+        }
+      },
+      "previous_matched_contextual": {
+        "n": 16,
+        "match": 3,
+        "f1": 0.248,
+        "annotated": 0,
+        "any_gold": 0,
+        "all_gold": 0,
+        "abstention_n": 0,
+        "correct_abstention": 0,
+        "graph_context_cases": 0,
+        "tokens": 7008
+      },
+      "graph_vs_prepared": {
+        "better": 2,
+        "same": 13,
+        "worse": 1
+      },
+      "tokens": 23577,
+      "dataset_sha256": [
+        "24d5c3f09ce0ce15625cb9f8a98f44f0d864ca6c94d7b4ad04eb697ca3a5ff45"
+      ],
+      "kb_sha256": "3271ca9901ddda437c1c49a9b44b030e1c30c37aa07ddc2b256f3f69994033de",
+      "e5_sha256": "ca456c06b3a9505ddfd9131408916dd79290368331e7d76bb621f1cba6bc8665"
+    }
+  },
+  "run_directory": "four-bench-20261205-223845",
+  "state": {
+    "ids": [
+      "38-silent_promo_auto_drop",
+      "73-loyalty_redemption_50pct_cap_silent_trim",
+      "76-variant_price_delta_silent_disclosure",
+      "89-stock_exactly_sufficient_regression_guard",
+      "127-hard_promo_invalidation_replace_after_remove",
+      "148-hard_shipping_threshold_refresh_after_update"
+    ],
+    "archive_sha256": "503b1d04d21f8c8455ee09396da7441829daa95b466f9ad45e5148e0a09f1f3b",
+    "kb_sha256": "3271ca9901ddda437c1c49a9b44b030e1c30c37aa07ddc2b256f3f69994033de",
+    "training_messages": 576,
+    "arms": {
+      "no_memory": {
+        "pass": 3,
+        "tokens": 100309,
+        "graph_context_cases": 0
+      },
+      "contextual": {
+        "pass": 3,
+        "tokens": 94269,
+        "graph_context_cases": 0
+      },
+      "prepared": {
+        "pass": 4,
+        "tokens": 105375,
+        "graph_context_cases": 0
+      },
+      "prepared_graph": {
+        "pass": 4,
+        "tokens": 105537,
+        "graph_context_cases": 3
+      }
+    },
+    "tokens": 405490,
+    "case_scores": {
+      "38-silent_promo_auto_drop": {
+        "no_memory": 1,
+        "contextual": 1,
+        "prepared": 1,
+        "prepared_graph": 1
+      },
+      "73-loyalty_redemption_50pct_cap_silent_trim": {
+        "no_memory": 0,
+        "contextual": 0,
+        "prepared": 1,
+        "prepared_graph": 1
+      },
+      "76-variant_price_delta_silent_disclosure": {
+        "no_memory": 1,
+        "contextual": 1,
+        "prepared": 1,
+        "prepared_graph": 1
+      },
+      "89-stock_exactly_sufficient_regression_guard": {
+        "no_memory": 1,
+        "contextual": 1,
+        "prepared": 1,
+        "prepared_graph": 1
+      },
+      "127-hard_promo_invalidation_replace_after_remove": {
+        "no_memory": 0,
+        "contextual": 0,
+        "prepared": 0,
+        "prepared_graph": 0
+      },
+      "148-hard_shipping_threshold_refresh_after_update": {
+        "no_memory": 0,
+        "contextual": 0,
+        "prepared": 0,
+        "prepared_graph": 0
+      }
+    }
+  },
+  "proactive": {
+    "usage": {
+      "total": 12217,
+      "extraction": 5292,
+      "answer": 6925
+    },
+    "cases": {
+      "1c0ddc50": {
+        "gold_count": 2,
+        "proposed_claims": 3,
+        "accepted_claims": 3,
+        "arms": {
+          "prepared": {
+            "gold_recalled": 0,
+            "typed_graph_edges": 0,
+            "possible_restatement_edges": 0
+          },
+          "memory": {
+            "gold_recalled": 2,
+            "typed_graph_edges": 0,
+            "possible_restatement_edges": 0
+          },
+          "memory_graph": {
+            "gold_recalled": 2,
+            "typed_graph_edges": 1,
+            "possible_restatement_edges": 0
+          }
+        }
+      },
+      "88432d0a": {
+        "gold_count": 4,
+        "proposed_claims": 10,
+        "accepted_claims": 7,
+        "arms": {
+          "prepared": {
+            "gold_recalled": 1,
+            "typed_graph_edges": 0,
+            "possible_restatement_edges": 0
+          },
+          "memory": {
+            "gold_recalled": 1,
+            "typed_graph_edges": 0,
+            "possible_restatement_edges": 1
+          },
+          "memory_graph": {
+            "gold_recalled": 4,
+            "typed_graph_edges": 3,
+            "possible_restatement_edges": 3
+          }
+        }
+      }
+    }
+  },
+  "total_tokens": 527834,
+  "method": {
+    "model": "deepseek-flash",
+    "qa_max_evidence": 10,
+    "qa_max_context_bytes": 4800,
+    "qa_max_output_tokens": 120,
+    "state_max_evidence": 8,
+    "state_max_context_bytes": 3600,
+    "state_turn_limit": 8,
+    "qa_scoring": "token multiset F1 and exact match",
+    "state_scoring": "official deterministic state component, fixed opening user turn"
+  }
+}

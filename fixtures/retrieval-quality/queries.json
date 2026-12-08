@@ -1,0 +1,14 @@
+[
+  {"query":"数据库怎样决定表连接顺序和执行计划？","expected_file":"optimizer.txt"},
+  {"query":"事务失败时如何撤销修改并恢复已提交的数据？","expected_file":"transactions.txt"},
+  {"query":"如何利用文本向量找到语义相近的文档？","expected_file":"vectors.txt"},
+  {"query":"植物如何把阳光转化成糖并释放氧气？","expected_file":"photosynthesis.txt"},
+  {"query":"制作巧克力蛋糕需要什么材料和步骤？","expected_file":"cooking.txt"},
+  {"query":"科学家用什么观测遥远的星系？","expected_file":"astronomy.txt"},
+  {"query":"How does a query planner estimate result sizes?","expected_file":"optimizer.txt"},
+  {"query":"How can the database recover committed work after a crash?","expected_file":"transactions.txt"},
+  {"query":"What metrics rank nearest neighbours in a semantic index?","expected_file":"vectors.txt"},
+  {"query":"Which process turns carbon dioxide and water into plant food?","expected_file":"photosynthesis.txt"},
+  {"query":"How do I prepare batter for a cocoa dessert?","expected_file":"cooking.txt"},
+  {"query":"What instruments help researchers study stars and the universe?","expected_file":"astronomy.txt"}
+]

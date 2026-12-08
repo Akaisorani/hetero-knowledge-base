@@ -1,0 +1,16 @@
+{
+  "senders": [
+    {
+      "id": "demo-qq",
+      "token_env": "HETEROKB_IM_QQ_TOKEN",
+      "source": {"platform": "qq", "tenant_id": "personal", "account_id": "qq-bot-1"},
+      "conversations": [{"kind": "group", "id": "release-room"}]
+    },
+    {
+      "id": "demo-wechat",
+      "token_env": "HETEROKB_IM_WECHAT_TOKEN",
+      "source": {"platform": "wechat", "tenant_id": "personal", "account_id": "wx-bot-1"},
+      "conversations": [{"kind": "direct", "id": "friend-1"}]
+    }
+  ]
+}

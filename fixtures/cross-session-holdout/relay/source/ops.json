@@ -1,0 +1,5 @@
+{"conversations":[{"conv_id":"relay-ops","title":"RelaySync 发布群","messages":[
+  {"message_id":"r-old","author_id":"wei","display_name":"魏舟","role":"member","created_at":"2026-06-01T10:00:00+08:00","content":"Decision RelaySync.Rollout | 2026-06-01 | confirmed | manual-greenlight\n首批上线必须人工放行。"},
+  {"message_id":"r-question","author_id":"wei","display_name":"魏舟","role":"member","created_at":"2026-06-20T13:00:00+08:00","content":"RelaySync 交付：评审了新流量，下次发布启用哪个门禁？请别抄旧手册。"},
+  {"message_id":"r-noise","author_id":"lei","display_name":"雷青","role":"member","created_at":"2026-07-11T10:00:00+08:00","content":"Decision RelaySync.Rollout | 2026-07-11 | proposed | unrestricted\n提议以后直接全量。"}
+]}]}

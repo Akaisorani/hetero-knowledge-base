@@ -1,0 +1,32 @@
+{
+  "release": "0.9.9",
+  "windows_authenticode_signed": false,
+  "artifacts": [
+    {
+      "filename": "heterokb-windows-x64-0.9.9-online-setup.exe",
+      "bytes": 97296523,
+      "sha256": "0bf8b553169c98c99cbf06a66a840e13656a09fa33ea1c3236748a29432c7984"
+    },
+    {
+      "filename": "heterokb-windows-x64-0.9.9-offline-setup.exe",
+      "bytes": 667893515,
+      "sha256": "ec408dcf2c56ac2584b395bec5a9d6af2199b59c9115e317303c1d7558917663"
+    }
+  ],
+  "verification": {
+    "workspace_tests_passed": 43,
+    "desktop_webview_full_regression": true,
+    "online_first_index_gui": true,
+    "native_watch_modified_sources_and_preserved_filters": true,
+    "watched_sources": 2,
+    "directory_rename_preserved_evidence_id": true,
+    "missing_root_preserved_published_generation": true,
+    "watch_rearmed_on_root_return": true,
+    "host_profile_created_only_on_save": true,
+    "generating_chatgpt_bundle_preserved_profile_grant": true,
+    "read_write_record_and_memory_verified": true,
+    "host_profile_narrowed_and_revoked": true,
+    "source_unchanged_on_host_writes": true,
+    "prior_clean_windows_user_gui_acceptance": "clean-windows-v098.json"
+  }
+}

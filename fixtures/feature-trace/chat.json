@@ -1,0 +1,14 @@
+{
+  "conversations": [{
+    "conv_id": "fixture-conversation-1",
+    "title": "参数传递与批量图扩展的合成讨论",
+    "messages": [
+      {"message_id": "fixture-message-1", "role": "user", "created_at": "2026-01-01T09:00:00Z", "content": "参数传递应保留 root_id，避免并行结果乱序后关联错误。"},
+      {"message_id": "fixture-message-2", "role": "assistant", "created_at": "2026-01-01T09:01:00Z", "content": "使用 bind_parameters 收集稳定 ID，再执行一次批量图查询。"},
+      {"message_id": "fixture-message-3", "role": "user", "created_at": "2026-01-01T09:02:00Z", "content": "两个设计文档会共享 group_by_root。共享邻居不能跨 root 去重。"},
+      {"message_id": "fixture-message-4", "role": "assistant", "created_at": "2026-01-01T09:03:00Z", "content": "为批量图扩展准备重复边和缺失对象的测试。"},
+      {"message_id": "fixture-message-5", "role": "user", "created_at": "2026-01-01T09:04:00Z", "content": "请保留不用图扩展的向量基线，对比证据覆盖率。"},
+      {"message_id": "fixture-message-6", "role": "assistant", "created_at": "2026-01-01T09:05:00Z", "content": "测试向量只检查执行正确性，真实检索质量需要离线模型和标注查询。"}
+    ]
+  }]
+}

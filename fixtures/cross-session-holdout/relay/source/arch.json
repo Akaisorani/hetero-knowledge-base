@@ -1,0 +1,4 @@
+{"conversations":[{"conv_id":"relay-arch","title":"RelaySync 设计群","messages":[
+  {"message_id":"r-arch-q","author_id":"lin","display_name":"林江","role":"member","created_at":"2026-06-03T09:00:00+08:00","content":"RelaySync 中继协议在什么边界发确认？尤其是恢复后的重复投递。"},
+  {"message_id":"r-arch-a","author_id":"yu","display_name":"余禾","role":"member","reply_to_id":"r-arch-q","created_at":"2026-06-03T09:20:00+08:00","content":"需要 durable journal commit，HTTP 网关收包不能当作提交。"}
+]}]}

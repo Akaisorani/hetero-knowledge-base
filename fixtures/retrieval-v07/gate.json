@@ -1,0 +1,16 @@
+{
+  "version": "v07-1",
+  "required_modes": ["vector", "lexical", "hybrid"],
+  "min_holdout_chinese_ndcg5_gain": 0.035,
+  "max_holdout_english_ndcg5_loss": 0.015,
+  "max_holdout_identifier_ndcg5_loss": 0.015,
+  "min_holdout_replay_of_returned_direct_quotes": 1.0,
+  "max_wrong_scope_or_stale": 0,
+  "max_warm_p95_ms": 500,
+  "max_cold_p95_ms": 18000,
+  "max_peak_working_set_mib": 2048,
+  "min_independent_families_for_default": 12,
+  "requires_human_evidence_review": true,
+  "rrf_k": 60,
+  "branch_depth": 20
+}

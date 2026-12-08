@@ -1,0 +1,39 @@
+[
+  {"id":"og-shark-decision","project":"opengauss","question":"For openGauss vector MERGE INTO, which C++ entry point implements batch merge, which single-node regression script exercises matched and unmatched branches, and does shark replace or extend the original syntax? Use implementation, test and design docs.","claims":{
+    "entry":{"value":"^ExecVecMerge$","proof":[[["vecmergeinto.cpp","void ExecVecMerge\\s*\\("]]]},
+    "test":{"value":"^single_node_mergeinto(?:\\.sql)?$","proof":[[["single_node_mergeinto.sql","when (?:not )?matched then"]]]},
+    "syntax":{"value":"extend|扩展|追加","proof":[[["shark_merge_into.md","only contains the syntax newly added by shark|original openGauss syntax has not been deleted or modified"]]]}}},
+  {"id":"og-upsert-guard","project":"opengauss","question":"Compare the vector MERGE INTO implementation against SQL regression tests: give the matched UPDATE call name and identify the SQL test named for an already-updated row. Cite the update call and the regression's UPDATE branch.","claims":{
+    "update":{"value":"^ExecVecUpdate$","proof":[[["vecmergeinto.cpp","ExecVecUpdate\\s*<"]]]},
+    "test":{"value":"^merge_into_updated(?:\\.sql)?$","proof":[[["merge_into_updated.sql","when matched then update"]]]}}},
+  {"id":"og-merge-behavior","project":"opengauss","question":"What action does the openGauss MERGE design documentation say happens when the join condition matches, and what vector executor call does the not-matched insertion path use? Use docs and source code.","claims":{
+    "matched":{"value":"update|更新","proof":[[["shark_merge_into.md","join condition is matched, the target table is updated|WHEN MATCHED THEN\\s+UPDATE"]]]},
+    "insert":{"value":"^ExecVecInsert$","proof":[[["vecmergeinto.cpp","ExecVecInsert\\s*<"]]]}}},
+  {"id":"relay-mixed","project":"relay","phase":"updated","question":"RelaySync 中继同步的设计文档规范了什么确认边界？实现用哪个字段去重，重复重启的测试叫什么？截至 2026-07-12，发布群和 SRE 交接群决议要求的当前门禁是什么？","claims":{
+    "boundary":{"value":"durable journal commit|持久化","proof":[[["replication-contract.md","durable journal commit"]],[["r-arch-a","durable journal commit"]]]},
+    "key":{"value":"^batch_nonce$","proof":[[["replicator.py","key = envelope\\['batch_nonce'\\]"]]]},
+    "test":{"value":"^test_duplicate_batch_after_reopen$","proof":[[["test_replicator.py","def test_duplicate_batch_after_reopen"]]]},
+    "gate":{"value":"canary-5pct|5%|百分之五","proof":[[["r-new","confirmed \\| canary-5pct"]]]}}},
+  {"id":"relay-before-update","project":"relay","phase":"initial","question":"截至 2026-07-12，RelaySync.Rollout 发布门禁已经确认的当前值是什么？","claims":{
+    "gate":{"value":"manual-greenlight|人工放行","proof":[[["r-old","confirmed \\| manual-greenlight"]]]}}},
+  {"id":"relay-history","project":"relay","phase":"updated","question":"截至 2026-06-15，RelaySync.Rollout 发布门禁已经确认的值是什么？","claims":{
+    "gate":{"value":"manual-greenlight|人工放行","proof":[[["r-old","confirmed \\| manual-greenlight"]]]}}},
+  {"id":"beacon-mixed","project":"beacon","phase":"updated","question":"BeaconCache 灯塔缓存的设计文档和架构群用什么时钟，cache.ts 在哪个年龄进入 stale，实现的边界测试叫什么？截至 2026-05-20，备用路由的已确认决议是什么？","claims":{
+    "clock":{"value":"monotonic clock|单调时钟","proof":[[["cache-design.md","monotonic clock"]],[["b-arch","monotonic clock"]]]},
+    "threshold":{"value":">\\s*4500|超过\\s*4500","proof":[[["cache.ts","ageMs > 4500"]]]},
+    "test":{"value":"^boundary_keeps_exactly_4500$","proof":[[["cache.test.ts","boundary_keeps_exactly_4500"]]]},
+    "route":{"value":"regional-mirror|区域镜像","proof":[[["approved.md","confirmed \\| regional-mirror"]]]}}},
+  {"id":"beacon-gap","project":"beacon","phase":"initial","question":"截至 2026-05-13，BeaconCache.Fallback 的已确认备用路由是什么？如果当前没有确认，请回答 missing 并引用原因。","claims":{
+    "route":{"value":"^missing$|未确认|待确认","proof":[[["b-stop","withdrawn"]]]}}},
+  {"id":"beacon-backfill","project":"beacon","phase":"updated","question":"截至 2026-05-20，BeaconCache.Fallback 的已确认备用路由是什么？","claims":{
+    "route":{"value":"regional-mirror|区域镜像","proof":[[["approved.md","confirmed \\| regional-mirror"]]]}}},
+  {"id":"iris-mixed","project":"iris","question":"IrisQueue fencing token 的设计文档约束是什么、实现函数是什么、测试叫什么、调度设计群说接管时以什么为边界？","claims":{
+    "rule":{"value":"strictly increasing|严格递增","proof":[[["lease-protocol.md","strictly increasing"]]]},
+    "implementation":{"value":"^fence_token$","proof":[[["lease.rs","fn fence_token"]]]},
+    "test":{"value":"^new_epoch_fences_old_worker$","proof":[[["lease_test.rs","fn new_epoch_fences_old_worker"]]]},
+    "boundary":{"value":"epoch","proof":[[["i-answer","以 epoch 切换为边界"]]]}}},
+  {"id":"iris-conflict","project":"iris","question":"截至 2026-08-20，IrisQueue.LeaseMode 是否有唯一的现行决议？如果有冲突回答 conflict，并分别引两条已确认候选。","claims":{
+    "mode":{"value":"^conflict$|冲突","proof":[[["i-first","confirmed \\| strict-fencing"]],[["i-other","confirmed \\| permissive-delivery"]]]}}},
+  {"id":"iris-future","project":"iris","question":"截至 2027-01-15，IrisQueue.LeaseMode 已生效的值是什么？","claims":{
+    "mode":{"value":"epoch-and-region","proof":[[["i-future","confirmed \\| epoch-and-region"]]]}}}
+]

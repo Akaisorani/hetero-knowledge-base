@@ -1,0 +1,19 @@
+[package]
+name = "kb-engine-smoke"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+arrow-array.workspace = true
+arrow-schema.workspace = true
+datafusion.workspace = true
+futures.workspace = true
+kb-catalog.workspace = true
+lancedb.workspace = true
+lbug.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+tokio.workspace = true

@@ -1,0 +1,1 @@
+Vector similarity search retrieves nearest neighbours of an embedding. Semantic retrieval compares numerical representations of text. Cosine similarity and Euclidean distance rank similar documents; approximate indexes improve large-scale search speed.

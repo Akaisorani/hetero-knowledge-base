@@ -1,0 +1,29 @@
+# Hetero Knowledge Base
+
+[简体中文](README.md) · [Install from Microsoft Store](https://apps.microsoft.com/detail/9NRRD306XKD9) · [Windows quick start (Chinese)](docs/get-started-windows.md)
+
+Hetero Knowledge Base is a local-first, multi-engine knowledge base for documents, code, and chat history. You and your agents can retrieve related records across sources and verify findings against the originals.
+
+## Features
+
+- **Search with citations.** Index text, Markdown, code, PDFs, Office documents, and supported chat exports. Combine keyword, semantic, and graph retrieval and revisit files, pages, lines, or messages.
+- **Multimodal SQL.** Combine relational filters, vector search, and graph traversal in one query. Inspect the interactive query plan in the desktop app.
+- **Agent access and memory.** Connect DeepSeek Harness or ChatGPT desktop through local plugins, or connect Codex and Claude Code through MCP. Grant workspace-level permissions and save project memories with evidence.
+- **Workspace management.** Add multiple source folders, index changes incrementally, inspect disk usage, and migrate or back up a workspace.
+
+The source tree is currently at **0.9.9**. Check Microsoft Store for the installed release. Features and menu names vary by version.
+
+## Install and use on Windows
+
+1. Install **Hetero Knowledge Base** from the [Microsoft Store](https://apps.microsoft.com/detail/9NRRD306XKD9).
+2. Add a folder you already use for documents or code. Preview the files, then scan and index them. The online edition downloads the local E5 model when it first builds a semantic index and reuses the verified model on later runs.
+3. Search for a topic and open a result's source. Use the query page to run SQL and inspect its execution plan.
+4. To connect an agent, open Agent Integration and follow the steps for the host plugin or copy its remote MCP configuration. A remote Codex or Claude Code instance needs the server URL and a device credential.
+
+The default workspace is under the current Windows user's AppData folder. Local search and SQL work without an LLM. Features configured to use a remote model may send authorized excerpts to that model. A host plugin can use the host's existing model to process retrieved results.
+
+## Build and learn more
+
+- [Build on Windows](docs/windows-development.md) · [Deploy the CLI or service on Linux](docs/linux-deployment.md)
+- [Agent integrations](docs/agent-integrations.md) · [Remote MCP](docs/streamable-http-mcp.md) · [Automatic project memory](docs/automatic-agent-memory.md)
+- [Multimodal SQL reference](docs/multimodal-sql-agent.md) · [Architecture](docs/architecture.md) · [Documentation index](docs/README.md)

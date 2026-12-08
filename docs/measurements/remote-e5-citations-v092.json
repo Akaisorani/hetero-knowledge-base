@@ -1,0 +1,84 @@
+{
+  "status": "PASS",
+  "windows": "Windows-11-10.0.26300-SP0",
+  "linux": "Ubuntu 24.04.5 LTS",
+  "windows_bridge_sha256": "80a9e48b22e489805d8ec017aa611bb6a1e2441ab2d1a4fada6951cdc93c9207",
+  "linux_bridge_sha256": "0e6a3ec9713abaa34b54d70fcaf131e165bd98d86dd074a9db297e23aba0f38c",
+  "windows_kb_sha256": "49a82d3f73f4679cc6930815ca1e819e0fbe2a7ac8e0d4d5568e28f794403210",
+  "linux_kb_entry_sha256": "e28ffc7c553d59fbe2e4148ab40bd7810dffdf65c6aaeda83cfd182567244e47",
+  "transport": "loopback HTTP over SSH, pinned host key",
+  "embedding": "multilingual-e5-small",
+  "loopback_model_requests": 2,
+  "windows_gui": false,
+  "ubuntu_to_windows": {
+    "job_id": "01346287-78ae-406f-92e8-2f9853bfac20",
+    "revision": 1,
+    "index_status": "indexed",
+    "generation": 2,
+    "source_sha256": "9a1a8002385212336171c5716f213c45b0885c8f05c7db228938f0857f98b377",
+    "host_restarted": true,
+    "device_revoked": true
+  },
+  "windows_to_ubuntu": {
+    "host_restarted": true,
+    "device_revoked": true,
+    "record_job_id": "62e59f2c-0638-4a4a-adaa-009124c40b5a",
+    "job_id": "411ad66e-dd50-42e0-8fe9-5985fb396e2a",
+    "revision": 1,
+    "index_status": "indexed",
+    "generation": 2,
+    "source_sha256": "9106abb54021db9d35771fe18ae33faea947fce6e9255c04a3c57f0792489cf8"
+  },
+  "remote_citations": {
+    "ubuntu_client_windows_host": {
+      "embedding": "multilingual-e5-small@614241f6-fp32-mean-l2-window480-v1",
+      "dimensions": 384,
+      "generation": 1,
+      "physical_pages": [
+        1,
+        2
+      ],
+      "pdf": {
+        "page": 2,
+        "quote": "The cobalt kiln cooled for seventeen minutes before weighing.",
+        "file_name": "\u7a91\u7089\u8bd5\u9a8c.pdf",
+        "rank": 1,
+        "object_id": "pdf-chunk-ab01894d304f9ca1384ecda071de05dff1f06b907ded02538d8e2f307748e74d",
+        "file_version": 1
+      },
+      "group_message": {
+        "message_id": "synthetic-msg-208",
+        "quote": "\u8fd9\u6b21\u5408\u6210\u6f14\u7ec3\u4f7f\u7528\u7684\u68c0\u67e5\u4ee3\u53f7\u662f\u9752\u6850\u3002",
+        "file_name": "\u503c\u73ed\u7fa4.json",
+        "rank": 1,
+        "object_id": "message-78a91e18e6b4d29b72ec7d55eebfa62884b2037d8af538cd42aaf52d60ffcdd7",
+        "file_version": 1
+      }
+    },
+    "windows_client_ubuntu_host": {
+      "embedding": "multilingual-e5-small@614241f6-fp32-mean-l2-window480-v1",
+      "dimensions": 384,
+      "generation": 1,
+      "physical_pages": [
+        1,
+        2
+      ],
+      "pdf": {
+        "page": 2,
+        "quote": "The cobalt kiln cooled for seventeen minutes before weighing.",
+        "file_name": "\u7a91\u7089\u8bd5\u9a8c.pdf",
+        "rank": 1,
+        "object_id": "pdf-chunk-699ec758e5c9a1ec616fc3c606923180f745fb4fd15bfb94f895ec3f2569652e",
+        "file_version": 1
+      },
+      "group_message": {
+        "message_id": "synthetic-msg-208",
+        "quote": "\u8fd9\u6b21\u5408\u6210\u6f14\u7ec3\u4f7f\u7528\u7684\u68c0\u67e5\u4ee3\u53f7\u662f\u9752\u6850\u3002",
+        "file_name": "\u503c\u73ed\u7fa4.json",
+        "rank": 1,
+        "object_id": "message-ad4a9681f098a15a2654a7982e2a2cb052abdd21fa321ee913d621663087d25a",
+        "file_version": 1
+      }
+    }
+  }
+}

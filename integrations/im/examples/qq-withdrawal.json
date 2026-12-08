@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "source": {"platform": "qq", "tenant_id": "personal", "account_id": "qq-bot-1"},
+  "conversation": {"kind": "group", "id": "release-room", "title": "发布联调群"},
+  "event": {
+    "type": "message.withdraw",
+    "message_id": "msg-101",
+    "revision": 2,
+    "occurred_at": "2026-12-09T10:08:00+08:00"
+  }
+}

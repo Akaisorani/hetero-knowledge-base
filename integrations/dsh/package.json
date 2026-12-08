@@ -1,0 +1,9 @@
+{
+  "name": "dsh-heterokb",
+  "version": "0.9.9",
+  "type": "module",
+  "main": "./index.js",
+  "files": ["index.js", "cordis.patch.yml", "README.md"],
+  "engines": { "dsh": "0.2.1-rc.3" },
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } }
+}

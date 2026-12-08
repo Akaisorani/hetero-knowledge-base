@@ -1,0 +1,11 @@
+{"conversations":[
+  {"conv_id":"i-arch","title":"IrisQueue 调度设计群","messages":[
+    {"message_id":"i-q","author_id":"wu","role":"member","created_at":"2026-08-11T08:00:00+08:00","content":"IrisQueue fencing token 的严格递增，在异常接管时从哪条边界算？"},
+    {"message_id":"i-answer","author_id":"hu","role":"member","reply_to_id":"i-q","created_at":"2026-08-11T08:40:00+08:00","content":"以 epoch 切换为边界，接管方重新分配。"}
+  ]},
+  {"conv_id":"i-release","title":"IrisQueue 联调值班群","messages":[
+    {"message_id":"i-first","author_id":"song","role":"member","created_at":"2026-08-12T10:00:00+08:00","content":"Decision IrisQueue.LeaseMode | 2026-08-12 | confirmed | strict-fencing"},
+    {"message_id":"i-other","author_id":"xin","role":"member","created_at":"2026-08-12T11:00:00+08:00","content":"Decision IrisQueue.LeaseMode | 2026-08-12 | confirmed | permissive-delivery\n联调记录里签了不同模式，等待合并结论。"},
+    {"message_id":"i-future","author_id":"wu","role":"member","created_at":"2026-08-30T10:00:00+08:00","content":"Decision IrisQueue.LeaseMode | 2027-01-01 | confirmed | epoch-and-region\n下一季度才启用。"}
+  ]}
+]}

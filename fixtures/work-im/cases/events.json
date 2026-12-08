@@ -1,0 +1,11 @@
+{
+  "version":"work-im-1",
+  "origin":{"provider":"fixture-im","tenant_id":"demo-team","conv_id":"group-17"},
+  "events":[
+    {"event_id":"edit-101-r2","op":"edit","message_id":"101","revision":2,"event_at":"2026-12-01T01:00:00Z","content":"线上决议补充：最多尝试三次，含首次；发送成功立即停止。实现入口是 should_retry。"},
+    {"event_id":"withdraw-103-r2","op":"withdraw","message_id":"103","revision":2,"event_at":"2026-12-01T01:05:00Z"},
+    {"event_id":"late-103-r1","op":"upsert","message_id":"103","revision":1,"event_at":"2026-11-21T01:00:00Z","content":"临时回放标记 TRACE-DEMO-17，稍后撤回。"},
+    {"event_id":"withdraw-103-r2","op":"withdraw","message_id":"103","revision":2,"event_at":"2026-12-01T01:05:00Z"}
+  ],
+  "expected":{"active_message_count":5,"visible_revisions":{"101":2},"tombstones":{"103":2},"late_replay_restores_content":false,"duplicate_changes_state":false}
+}

@@ -1,0 +1,60 @@
+[workspace]
+members = ["crates/catalog", "crates/core", "crates/engine-sdk", "crates/engine-smoke", "crates/cli", "crates/agent-bridge", "examples/sqlite-plugin"]
+resolver = "2"
+
+[workspace.package]
+version = "0.9.9"
+edition = "2024"
+rust-version = "1.91"
+publish = false
+
+[workspace.dependencies]
+anyhow = "1"
+async-trait = "0.1"
+arrow-array = "=58.3.0"
+arrow-schema = "=58.3.0"
+datafusion = { version = "=54.1.0", default-features = false, features = ["sql"] }
+futures = "0.3"
+encoding_rs = "0.8"
+regex = "1"
+sha2 = "0.10"
+uuid = { version = "1", features = ["v4"] }
+ort = { version = "=2.0.0-rc.10", default-features = false, features = ["std", "load-dynamic"] }
+tokenizers = { version = "=0.22.2", default-features = false, features = ["fancy-regex"] }
+pdfium-render = { version = "=0.9.4", default-features = false, features = ["pdfium_7881", "thread_safe"] }
+lopdf = "=0.38.0"
+# Upstream job.rs references Error::Http even without remote; enable the
+# feature to compile 0.40.0. The application still opens only local paths.
+lancedb = { version = "=0.40.0", default-features = false, features = ["remote"] }
+lbug = { version = "=0.21.2", default-features = false }
+rusqlite = { version = "=0.40.2", features = ["bundled", "hooks"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time", "signal"] }
+kb-catalog = { path = "crates/catalog" }
+kb-engine-smoke = { path = "crates/engine-smoke" }
+kb-core = { path = "crates/core" }
+kb-engine-sdk = { path = "crates/engine-sdk", version = "1.0.0" }
+
+[profile.dev]
+debug = 0
+
+[profile.test]
+debug = 0
+
+# Unoptimized lbug C++ builds exceed MSVC archive/export limits.
+# These settings make cmake-rs select Release for the native dependency.
+[profile.dev.package.lbug]
+opt-level = 1
+debug = false
+
+[profile.test.package.lbug]
+opt-level = 1
+debug = false
+
+# Tokenization is CPU-heavy even in a development CLI.
+[profile.dev.package.tokenizers]
+opt-level = 2
+[profile.test.package.tokenizers]
+opt-level = 2

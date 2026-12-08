@@ -1,0 +1,9 @@
+[
+  {"id":"vibe-coding","scenario":"vibe coding","question":"把松桥工作区导出的设想转为最小 UI 原型，给出入口、断网反馈和默认输出格式。","expected":{"entry":"工作区工具栏","offline":"已加入队列","format":"CSV"},"gold":["plan-entry","design-format"]},
+  {"id":"requirements-design","scenario":"需求分析与设计文档撰写","question":"更新松桥导出接口设计的三个约束，填入默认格式、摘要文件名、幂等键。","expected":{"format":"CSV","manifest":"manifest.json","token":"export_token"},"gold":["design-format","design-token"]},
+  {"id":"implementation","scenario":"软件特性开发","question":"给 retry_allowed 与重启恢复编写实现约束，填入允许重试状态、最大提交次数、已确认时的动作。","expected":{"state":"queued","attempts":"3","accepted_action":"reconcile"},"gold":["impl-bound","exporter.py"]},
+  {"id":"software-qa","scenario":"软件相关问答","question":"松桥导出里第一次提交算重试预算吗？用哪个令牌做幂等？","expected":{"includes_initial":"算","token":"export_token"},"gold":["设计约束.md","design-token"]},
+  {"id":"test-design","scenario":"软件测试","question":"为导出断线回归指定两条测试函数和停止重试的尝试次数。","expected":{"budget_test":"test_retry_budget","resume_test":"test_resume_after_accept","stop_attempt":"3"},"gold":["测试矩阵.md","test_exporter.py"]},
+  {"id":"debugging","scenario":"问题定位与解决","question":"诊断 EXP-81，填入丢失字段、应先执行的修复和回归测试。","expected":{"missing":"receipt_id","first_fix":"持久化回执","regression":"test_resume_after_accept"},"gold":["故障记录.txt","qa-fix"]},
+  {"id":"team-communication","scenario":"开发工作群交流沟通","question":"起草松桥开发工作群的 EXP-81 放行交接，写清确认人、回复时间和放行条件。","expected":{"owner":"许澄","deadline":"周五 16:00 前","gate":"通过离线重启回归"},"gold":["release-root","release-owner"]}
+]

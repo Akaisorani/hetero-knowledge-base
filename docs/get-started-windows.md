@@ -1,0 +1,42 @@
+# Hetero KB Windows 快速入门
+
+## 安装并查到第一条引用
+
+1. 在 Microsoft Store 搜索 **Hetero Knowledge Base**，确认发布者为 **Han Yue** 后安装。已有独立离线安装包的用户可直接运行安装程序，并核对对应版本的校验值。 [Microsoft Store](https://apps.microsoft.com/detail/9NRRD306XKD9) · [0.9.9 制品校验值](measurements/release-artifacts-v099.json)
+2. 打开 Hetero Knowledge Base，在「来源目录」点击「＋ 添加来源」，选择已有的 Markdown、文本或 PDF 目录。保留默认的工作区，点击「预览文件」确认范围，再点「扫描并索引」。需要添加更多目录时回到同一个来源列表。
+3. Store 版和独立在线版在首次建立语义索引时会准备约 465 MiB 的本地 E5 模型。以后使用同版本模型时复用本机文件。完整离线版已带模型。完成后在「知识检索」输入一个资料里的词，点结果中的「核对原文」。下方关系图可拖动、缩放和展开。
+
+工作区默认保存在当前用户的 AppData 中。点击窗口底部的数据位置可以在资源管理器打开。普通索引、知识检索和直接 SQL 使用本地引擎。下面两种外部接入使用各自宿主的模型。用 Hetero KB 桌面自身的自然语言查询和后台维护时，可在「Agent 配置」为两者设置同一个模型服务。后台维护会把已索引来源的少量节选发送到所配置的模型，可以随时关闭。
+
+以下接入步骤使用开发版界面名称。如果已安装的版本没有「Agent 接入」页，可在「索引管理」查找插件设置。
+
+## 接入 DeepSeek Harness 桌面端
+
+1. 首次索引完成后打开「Agent 接入 → DeepSeek Harness」，点击「打开插件包位置」。安装包已带桥接组件。命令行用户可以复制安装命令，也可以复制提示词给宿主 Agent。
+2. 在 DeepSeek Harness 桌面端点「插件 → 添加插件」或「安装第三方插件」，选择上一步打开的 `dsh-heterokb` 插件包。按提示启用。`.tgz` 保持原样。[DSH 插件安装说明](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/client/ui-plugin-manager/README.md)
+3. 使用 DSH 已选的模型开启新会话，发送「请用 Hetero KB 查找关于〔资料主题〕的原文，告诉我文件名和引用」。首次安装 Harness 时在它自己的模型设置中配置一次。
+
+当前发行方式是本地安装包。命令行、独立配置和项目记忆可按需使用。[DSH 进阶接入](../integrations/dsh/README.md)
+
+## 接入 ChatGPT 桌面端
+
+1. 打开「Agent 接入 → ChatGPT」，点击「复制安装提示词」，交给支持运行本机命令的宿主 Agent。也可以在安装了 Codex CLI 的 PowerShell 粘贴本地市场命令。页面可定位生成的 ZIP，供检查和备份。依赖本机桥的这个版本通过本地插件市场安装。[OpenAI 桌面专用插件说明](https://developers.openai.com/plugins/deploy/desktop-only)
+2. 重启 ChatGPT 桌面应用。在支持本机插件的 Codex 或 Work 中打开「Plugins／插件」，选择 `heterokb-local`，安装 `heterokb`。在「此电脑」的新会话里用 `@` 从菜单选择 `heterokb`，再发测试问题。也可以在 ChatGPT 插件详情点击「立即试用」。[OpenAI 本机插件市场说明](https://developers.openai.com/plugins/build/plugins#build-your-own-curated-plugin-list)
+
+新建本机连接默认读写，允许保存知识和记忆。SQL 和来源原件为只读。升级保留已有只读选择。摘录可能进入所选宿主的模型请求和对话记录。「暂停插件访问」同时停用两种本机插件的访问。新版宿主原生调用复验可沿用 [V1.0 ChatGPT 桌面验收指导](chatgpt-desktop-acceptance.md)。
+
+## 同一局域网接入 Codex 或 Claude Code
+
+在「Agent 接入 → 远程 MCP」勾选局域网连接并启动服务。在设备列表添加远端设备，选择已索引的工作区和只读或读写权限，复制对应 Agent 的配置。远端只需使用自己的 Agent，无需安装 Hetero KB。Windows 防火墙的设置入口和连接说明在同一页面。 [远程 MCP 接入说明](streamable-http-mcp.md)
+
+## 自动维护来源
+
+在「来源目录」打开「打开应用期间自动维护已启用来源」，选择「文件变化时增量扫描」。本地文件新增、修改、删除和重命名会合并触发变化来源的增量扫描。目录内部移动沿用原来的来源。已登记的根目录移走时会显示不可用并保留旧索引，移回原路径会恢复监控。首次开启或重启时会补查一次。没有保存过文件类型选择的旧来源，需先手动扫描一次。网络盘无法启动文件监控时可以选定时扫描。[Windows 文件通知机制](https://docs.rs/crate/notify/8.2.0)
+
+开发版可在「来源目录 → 限定聊天导出的会话」选中 QQChatExporter JSON 或 ChatLab JSON/JSONL，预览并勾选要索引的聊天。[聊天记录导入与实时接收](im-connectors.md)
+
+## 升级与目录选择
+
+- 从 V0.9.6 切换到在线版时，直接运行新版安装程序。安装程序保留原包中的 E5 文件供新版本校验和复用，原工作区和引用沿用既有索引。
+- 预览会显示所选资料的合计大小。达到单次扫描上限时，可限定文件类型或选择更小的目录。如果已有成功索引的父目录，子目录已在其范围内。要独立管理，选择另一工作区；尚未成功发布的旧失败登记可以在重试时自动释放。
+- 「知识库管理 → 知识库工作区」可以查看磁盘占用，并通过「迁移当前工作区」将已发布索引迁到另一个盘。首次默认安装路径是 `%LOCALAPPDATA%\Hetero Knowledge Base`，桌面设置和工作区独立保存在 `%LOCALAPPDATA%\com.heterokb.desktop` 下。[容量与迁移](workspace-scale.md)

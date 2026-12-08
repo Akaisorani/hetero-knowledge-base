@@ -1,0 +1,16 @@
+{
+  "version": "kb 0.9.2",
+  "os": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "first_generation": 1,
+  "generation": 2,
+  "dimensions": 384,
+  "three_engine_rows": 4,
+  "native_calls": {
+    "vector": 1,
+    "graph": 2,
+    "lookup": 1
+  },
+  "pdf_page": 2,
+  "search_evidence": 5,
+  "restored_reference_current": true
+}

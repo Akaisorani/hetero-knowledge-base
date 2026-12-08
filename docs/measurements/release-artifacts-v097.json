@@ -1,0 +1,41 @@
+{
+  "release": "0.9.7",
+  "windows_authenticode_signed": false,
+  "artifacts": [
+    {
+      "filename": "heterokb-windows-x64-0.9.7-online-setup.exe",
+      "bytes": 97141145,
+      "sha256": "9ec2b3f8b513777b3f810c1aafe921015b0e0fbd23b144ed43db0ba36e835108"
+    },
+    {
+      "filename": "heterokb-windows-x64-0.9.7-offline-setup.exe",
+      "bytes": 667728758,
+      "sha256": "ea35675720ac57822446fc064df93b6cb1d5a80694e404daf207f4e0c3be53c7"
+    },
+    {
+      "filename": "dsh-heterokb-0.9.7.tgz",
+      "bytes": 3974,
+      "sha256": "33fd5154681d0e77c74b658fbff7fea5c54657eaaea53fc295e91b7bf0b7028f"
+    }
+  ],
+  "windows_verification": {
+    "status": "PASS",
+    "os": "Microsoft Windows NT 10.0.26300.0",
+    "environment": "Windows development machine, temporary installation and WebView profile",
+    "upgraded_from": "0.9.6",
+    "installed_worker_sha256": "ecad11c312e0f5a9add9e943d41bc10c959e429048fa58cfd879cca06912fe13",
+    "migrated_e5_hashes_verified": true,
+    "upgraded_with_model_network_blocked": true,
+    "existing_generation_and_reference_preserved": true,
+    "fresh_online_model_cache_requests_before_index": 0,
+    "fresh_online_first_index_ranges": 60,
+    "fresh_online_repeat_search_model_requests": 0,
+    "official_repository_resume_verified": true,
+    "fresh_offline_webview_regression": true,
+    "uninstall_preserved_workspace": true,
+    "dsh_default_connection_without_bridge_environment": true,
+    "first_pdf_citation_ms": 3809,
+    "clean_windows_acceptance": "pending",
+    "chatgpt_desktop_session_acceptance": "pending"
+  }
+}

@@ -1,0 +1,201 @@
+{
+  "model": "multilingual-e5-small@614241f6-fp32-mean-l2-window480-v1",
+  "samples_per_operation": 1,
+  "generation_disk_sample_interval_ms": 25.0,
+  "measurements": {
+    "initial": {
+      "process_ms": 3205.846199998632,
+      "observed_publish_ms": 3179.121399996802,
+      "sampled_peak_generation_bytes": 1346422,
+      "end_generation_bytes": 1346422,
+      "active_generation": 1,
+      "pending_generations": [],
+      "vector_build": {
+        "encoded": 32,
+        "reused": 0,
+        "previous_index_unavailable": false
+      },
+      "source_scan": {
+        "discovered": 32,
+        "indexed": 32,
+        "unchanged": 0,
+        "added": 32,
+        "updated": 0,
+        "metadata_updated": 0,
+        "moved": 0,
+        "deleted": 0,
+        "excluded": 0,
+        "unsupported": 0,
+        "filtered": 0,
+        "oversized": 0,
+        "invalid_text": 0,
+        "pdf_files": 0,
+        "pdf_pages": 0,
+        "pdf_empty_pages": 0,
+        "pdf_failed": 0,
+        "warnings": []
+      }
+    },
+    "single_edit": {
+      "process_ms": 2404.95130000636,
+      "observed_publish_ms": 2350.8694000774994,
+      "sampled_peak_generation_bytes": 3103408,
+      "end_generation_bytes": 1346421,
+      "active_generation": 2,
+      "pending_generations": [],
+      "concurrent_read": {
+        "generation": 1,
+        "elapsed_upper_bound_ms": 77.1326000103727
+      },
+      "vector_build": {
+        "encoded": 1,
+        "reused": 31,
+        "previous_index_unavailable": false
+      },
+      "source_scan": {
+        "discovered": 32,
+        "indexed": 32,
+        "unchanged": 31,
+        "added": 0,
+        "updated": 1,
+        "metadata_updated": 0,
+        "moved": 0,
+        "deleted": 0,
+        "excluded": 0,
+        "unsupported": 0,
+        "filtered": 0,
+        "oversized": 0,
+        "invalid_text": 0,
+        "pdf_files": 0,
+        "pdf_pages": 0,
+        "pdf_empty_pages": 0,
+        "pdf_failed": 0,
+        "warnings": []
+      }
+    },
+    "move": {
+      "process_ms": 361.53530003502965,
+      "observed_publish_ms": 336.0176000278443,
+      "sampled_peak_generation_bytes": 3103391,
+      "end_generation_bytes": 1346422,
+      "active_generation": 3,
+      "pending_generations": [],
+      "vector_build": {
+        "encoded": 0,
+        "reused": 32,
+        "previous_index_unavailable": false
+      },
+      "source_scan": {
+        "discovered": 32,
+        "indexed": 32,
+        "unchanged": 31,
+        "added": 0,
+        "updated": 0,
+        "metadata_updated": 0,
+        "moved": 1,
+        "deleted": 0,
+        "excluded": 0,
+        "unsupported": 0,
+        "filtered": 0,
+        "oversized": 0,
+        "invalid_text": 0,
+        "pdf_files": 0,
+        "pdf_pages": 0,
+        "pdf_empty_pages": 0,
+        "pdf_failed": 0,
+        "warnings": []
+      }
+    },
+    "delete": {
+      "process_ms": 363.33650001324713,
+      "observed_publish_ms": 337.4148999573663,
+      "sampled_peak_generation_bytes": 3067055,
+      "end_generation_bytes": 1307894,
+      "active_generation": 4,
+      "pending_generations": [],
+      "vector_build": {
+        "encoded": 0,
+        "reused": 31,
+        "previous_index_unavailable": false
+      },
+      "source_scan": {
+        "discovered": 31,
+        "indexed": 31,
+        "unchanged": 31,
+        "added": 0,
+        "updated": 0,
+        "metadata_updated": 0,
+        "moved": 0,
+        "deleted": 1,
+        "excluded": 0,
+        "unsupported": 0,
+        "filtered": 0,
+        "oversized": 0,
+        "invalid_text": 0,
+        "pdf_files": 0,
+        "pdf_pages": 0,
+        "pdf_empty_pages": 0,
+        "pdf_failed": 0,
+        "warnings": []
+      }
+    },
+    "cancel_after_stage": {
+      "process_ms": 114.54360000789165,
+      "observed_publish_ms": null,
+      "sampled_peak_generation_bytes": 1307894,
+      "end_generation_bytes": 1307894,
+      "active_generation": 4,
+      "pending_generations": [
+        5
+      ],
+      "readable_generation": 4
+    },
+    "interrupted_source": {
+      "scan_state": "interrupted",
+      "last_success_generation": 4,
+      "last_attempt_utc": "2026-12-01T20:04:42.192Z",
+      "last_success_utc": "2026-12-01T20:04:42.052Z",
+      "retryable_failures": 1,
+      "pending_jobs": 2
+    },
+    "repair": {
+      "process_ms": 2513.0303000332788,
+      "observed_publish_ms": 2457.443100051023,
+      "sampled_peak_generation_bytes": 3012143,
+      "end_generation_bytes": 1307894,
+      "active_generation": 5,
+      "pending_generations": [],
+      "vector_build": {
+        "encoded": 31,
+        "reused": 0,
+        "previous_index_unavailable": false
+      },
+      "source_scan": null
+    },
+    "repaired_source": {
+      "scan_state": "succeeded",
+      "last_success_generation": 5,
+      "last_attempt_utc": "2026-12-01T20:04:42.192Z",
+      "last_success_utc": "2026-12-01T20:04:44.822Z",
+      "retryable_failures": 0,
+      "pending_jobs": 0
+    },
+    "failed_source": {
+      "scan_state": "failed",
+      "last_success_generation": 5,
+      "last_attempt_utc": "2026-12-01T20:04:44.980Z",
+      "last_success_utc": "2026-12-01T20:04:44.822Z",
+      "retryable_failures": 1,
+      "pending_jobs": 0
+    },
+    "after_retry": {
+      "scan_state": "succeeded",
+      "last_success_generation": 5,
+      "last_attempt_utc": "2026-12-01T20:04:45.160Z",
+      "last_success_utc": "2026-12-01T20:04:45.192Z",
+      "retryable_failures": 0,
+      "pending_jobs": 0
+    }
+  },
+  "exe_sha256": "9744655f27b3835f4b425687306a31e9a273e0bd4c4822cf6f4b7fcba92299af"
+}

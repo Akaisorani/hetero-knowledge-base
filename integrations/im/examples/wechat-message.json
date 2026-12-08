@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "source": {"platform": "wechat", "tenant_id": "personal", "account_id": "wx-bot-1"},
+  "conversation": {"kind": "direct", "id": "friend-1", "title": "测试协作私聊"},
+  "event": {
+    "type": "message.upsert",
+    "message_id": "wx-204",
+    "revision": 1,
+    "occurred_at": "2026-12-09T11:00:00+08:00",
+    "message": {
+      "sent_at": "2026-12-09T11:00:00+08:00",
+      "sender": {"id": "friend-1", "name": "小陈"},
+      "reply_to_id": "wx-203",
+      "text": "同意用两次独立测试复现这次回归。"
+    }
+  }
+}

@@ -1,0 +1,979 @@
+{
+  "date": "2026-12-03",
+  "model": "deepseek-flash",
+  "main_benchmark_tokens": 651705,
+  "accounted_tokens": {
+    "prompt_tokens": 657599,
+    "completion_tokens": 13992,
+    "total_tokens": 671591,
+    "prompt_cache_hit_tokens": 273792,
+    "prompt_cache_miss_tokens": 383807
+  },
+  "estimated_peak_usd_including_superseded_attempt": 0.1336,
+  "longmemeval_s_combined": {
+    "none": {
+      "n": 10,
+      "correct": 2,
+      "mean_token_f1": 0.2,
+      "annotated": 8,
+      "any_gold": 0,
+      "all_gold": 0,
+      "with_graph_context": 0,
+      "tokens": 1689
+    },
+    "vector": {
+      "n": 10,
+      "correct": 2,
+      "mean_token_f1": 0.235,
+      "annotated": 8,
+      "any_gold": 6,
+      "all_gold": 3,
+      "with_graph_context": 0,
+      "tokens": 11466
+    },
+    "lexical": {
+      "n": 10,
+      "correct": 2,
+      "mean_token_f1": 0.3558,
+      "annotated": 8,
+      "any_gold": 7,
+      "all_gold": 4,
+      "with_graph_context": 0,
+      "tokens": 11065
+    },
+    "contextual": {
+      "n": 10,
+      "correct": 2,
+      "mean_token_f1": 0.3558,
+      "annotated": 8,
+      "any_gold": 8,
+      "all_gold": 4,
+      "with_graph_context": 0,
+      "tokens": 11328
+    },
+    "contextual_graph": {
+      "n": 10,
+      "correct": 2,
+      "mean_token_f1": 0.3058,
+      "annotated": 8,
+      "any_gold": 6,
+      "all_gold": 5,
+      "with_graph_context": 9,
+      "tokens": 11803
+    },
+    "oracle": {
+      "n": 4,
+      "correct": 0,
+      "mean_token_f1": 0.3333,
+      "annotated": 4,
+      "any_gold": 4,
+      "all_gold": 4,
+      "with_graph_context": 0,
+      "tokens": 1716
+    }
+  },
+  "longmemeval_s_scope": "Complete rows from a partial official S transfer; seeded selection within the available categories. Temporal questions include the question date. Oracle results stay separate.",
+  "qa_score": "Normalized token multiset exact match and multiset token F1; supplementary, not upstream leaderboard scoring.",
+  "state_score": "Upstream deterministic state component with a fixed opening turn and DeepSeek agent; no official GPT-5.4 evaluator.",
+  "paired_extremes": {
+    "locomo": {
+      "full": {
+        "n": 5,
+        "case_ids": [
+          "conv-30/9",
+          "conv-42/55",
+          "conv-43/61",
+          "conv-44/40",
+          "conv-47/9"
+        ],
+        "same_cases_f1": {
+          "none": 0.0,
+          "vector": 0.0296,
+          "lexical": 0.0737,
+          "contextual": 0.0381,
+          "contextual_graph": 0.1205,
+          "full": 0.1996
+        }
+      },
+      "oracle": {
+        "n": 5,
+        "case_ids": [
+          "conv-30/9",
+          "conv-42/55",
+          "conv-43/61",
+          "conv-44/40",
+          "conv-47/9"
+        ],
+        "same_cases_f1": {
+          "none": 0.0,
+          "vector": 0.0296,
+          "lexical": 0.0737,
+          "contextual": 0.0381,
+          "contextual_graph": 0.1205,
+          "oracle": 0.2534
+        }
+      }
+    },
+    "memoryagentbench": {
+      "full": {
+        "n": 2,
+        "case_ids": [
+          "factconsolidation_mh_6k_no16",
+          "factconsolidation_sh_6k_no46"
+        ],
+        "same_cases_f1": {
+          "none": 0.0,
+          "vector": 0.5,
+          "lexical": 0.5,
+          "contextual": 0.5,
+          "contextual_graph": 0.5,
+          "full": 0.5
+        }
+      }
+    },
+    "longmemeval_oracle": {
+      "full": {
+        "n": 2,
+        "case_ids": [
+          "08e075c7",
+          "gpt4_59149c78"
+        ],
+        "same_cases_f1": {
+          "none": 0.0,
+          "vector": 0.5,
+          "lexical": 0.1,
+          "contextual": 0.1,
+          "contextual_graph": 0.1,
+          "full": 0.0645
+        }
+      },
+      "oracle": {
+        "n": 2,
+        "case_ids": [
+          "08e075c7",
+          "gpt4_59149c78"
+        ],
+        "same_cases_f1": {
+          "none": 0.0,
+          "vector": 0.5,
+          "lexical": 0.1,
+          "contextual": 0.1,
+          "contextual_graph": 0.1,
+          "oracle": 0.5
+        }
+      }
+    }
+  },
+  "captures": {
+    "locomo": {
+      "capture": "locomo-results.json",
+      "sha256": "df3c57aae34e3d3b216f737cb176eac89c561ed20ea32aff569272129f2d8300",
+      "tokens": 203374,
+      "status": "complete",
+      "seed": 20261203,
+      "dataset_sha256": "79fa87e90f04081343b8c8debecb80a9a6842b76a7aa537dc9fdf651ea698ff4",
+      "kb_sha256": "829390457c051086967b33c8ca7bd8f3b5a43740d91f1790635752a97581884a",
+      "summary": {
+        "locomo": {
+          "none": {
+            "n": 24,
+            "correct": 6,
+            "mean_token_f1": 0.25,
+            "annotated": 18,
+            "any_gold": 0,
+            "all_gold": 0,
+            "with_graph_context": 0,
+            "tokens": 3869
+          },
+          "vector": {
+            "n": 24,
+            "correct": 6,
+            "mean_token_f1": 0.2964,
+            "annotated": 18,
+            "any_gold": 8,
+            "all_gold": 6,
+            "with_graph_context": 0,
+            "tokens": 15256
+          },
+          "lexical": {
+            "n": 24,
+            "correct": 7,
+            "mean_token_f1": 0.3779,
+            "annotated": 18,
+            "any_gold": 8,
+            "all_gold": 5,
+            "with_graph_context": 0,
+            "tokens": 14423
+          },
+          "contextual": {
+            "n": 24,
+            "correct": 7,
+            "mean_token_f1": 0.3871,
+            "annotated": 18,
+            "any_gold": 9,
+            "all_gold": 6,
+            "with_graph_context": 0,
+            "tokens": 14784
+          },
+          "contextual_graph": {
+            "n": 24,
+            "correct": 7,
+            "mean_token_f1": 0.3935,
+            "annotated": 18,
+            "any_gold": 8,
+            "all_gold": 5,
+            "with_graph_context": 24,
+            "tokens": 15014
+          },
+          "full": {
+            "n": 5,
+            "correct": 0,
+            "mean_token_f1": 0.1996,
+            "annotated": 5,
+            "any_gold": 5,
+            "all_gold": 5,
+            "with_graph_context": 0,
+            "tokens": 137975
+          },
+          "oracle": {
+            "n": 5,
+            "correct": 0,
+            "mean_token_f1": 0.2534,
+            "annotated": 5,
+            "any_gold": 5,
+            "all_gold": 5,
+            "with_graph_context": 0,
+            "tokens": 2053
+          }
+        }
+      },
+      "model": "deepseek-flash",
+      "cases": [
+        "conv-30/9",
+        "conv-30/1",
+        "conv-30/48",
+        "conv-30/90",
+        "conv-42/55",
+        "conv-42/31",
+        "conv-42/98",
+        "conv-42/233",
+        "conv-43/61",
+        "conv-43/39",
+        "conv-43/87",
+        "conv-43/189",
+        "conv-44/40",
+        "conv-44/45",
+        "conv-44/88",
+        "conv-44/151",
+        "conv-47/9",
+        "conv-47/59",
+        "conv-47/106",
+        "conv-47/161",
+        "conv-49/81",
+        "conv-49/53",
+        "conv-49/154",
+        "conv-49/184"
+      ]
+    },
+    "longmemeval_s_initial": {
+      "capture": "long-results.json",
+      "sha256": "20f8a6a46ea7fb69374b5d15ad410531b873db61963d32633f77089814092a0f",
+      "tokens": 29806,
+      "status": "complete",
+      "seed": 20261203,
+      "dataset_sha256": "ce40d4d18bf1c17ff5fe2c174e0591e997bc3737de4ed2c415f983478681c81d",
+      "kb_sha256": "829390457c051086967b33c8ca7bd8f3b5a43740d91f1790635752a97581884a",
+      "summary": {
+        "longmemeval": {
+          "none": {
+            "n": 6,
+            "correct": 2,
+            "mean_token_f1": 0.3333,
+            "annotated": 4,
+            "any_gold": 0,
+            "all_gold": 0,
+            "with_graph_context": 0,
+            "tokens": 969
+          },
+          "vector": {
+            "n": 6,
+            "correct": 2,
+            "mean_token_f1": 0.3404,
+            "annotated": 4,
+            "any_gold": 3,
+            "all_gold": 1,
+            "with_graph_context": 0,
+            "tokens": 7100
+          },
+          "lexical": {
+            "n": 6,
+            "correct": 2,
+            "mean_token_f1": 0.5417,
+            "annotated": 4,
+            "any_gold": 3,
+            "all_gold": 2,
+            "with_graph_context": 0,
+            "tokens": 6682
+          },
+          "contextual": {
+            "n": 6,
+            "correct": 2,
+            "mean_token_f1": 0.5417,
+            "annotated": 4,
+            "any_gold": 4,
+            "all_gold": 2,
+            "with_graph_context": 0,
+            "tokens": 6949
+          },
+          "contextual_graph": {
+            "n": 6,
+            "correct": 2,
+            "mean_token_f1": 0.4583,
+            "annotated": 4,
+            "any_gold": 3,
+            "all_gold": 2,
+            "with_graph_context": 5,
+            "tokens": 6962
+          },
+          "oracle": {
+            "n": 2,
+            "correct": 0,
+            "mean_token_f1": 0.4167,
+            "annotated": 2,
+            "any_gold": 2,
+            "all_gold": 2,
+            "with_graph_context": 0,
+            "tokens": 1144
+          }
+        }
+      },
+      "model": "deepseek-flash",
+      "graphs": {},
+      "cases": [
+        "15745da0_abs",
+        "0862e8bf_abs",
+        "gpt4_a56e767c",
+        "88432d0a",
+        "8550ddae",
+        "ec81a493"
+      ]
+    },
+    "longmemeval_s_preferences": {
+      "capture": "long-preference-results.json",
+      "sha256": "a0c4ad992ae1b301e1868ceb0fd69a4cef38806f6481596f8155f0d4f606f936",
+      "tokens": 9698,
+      "status": "complete",
+      "seed": 20261203,
+      "dataset_sha256": "77b97548eb6463f80ebf57ae8c0d4955079c9aff2474a2fc06d51873969f4ab2",
+      "kb_sha256": "76d177caa6742ed49d3cf34e4edc9ffc664e181e88c5a678c5c44489720c638c",
+      "summary": {
+        "longmemeval": {
+          "none": {
+            "n": 2,
+            "correct": 0,
+            "mean_token_f1": 0.0,
+            "annotated": 2,
+            "any_gold": 0,
+            "all_gold": 0,
+            "with_graph_context": 0,
+            "tokens": 329
+          },
+          "vector": {
+            "n": 2,
+            "correct": 0,
+            "mean_token_f1": 0.0,
+            "annotated": 2,
+            "any_gold": 1,
+            "all_gold": 0,
+            "with_graph_context": 0,
+            "tokens": 2332
+          },
+          "lexical": {
+            "n": 2,
+            "correct": 0,
+            "mean_token_f1": 0.0,
+            "annotated": 2,
+            "any_gold": 2,
+            "all_gold": 0,
+            "with_graph_context": 0,
+            "tokens": 2077
+          },
+          "contextual": {
+            "n": 2,
+            "correct": 0,
+            "mean_token_f1": 0.0,
+            "annotated": 2,
+            "any_gold": 2,
+            "all_gold": 0,
+            "with_graph_context": 0,
+            "tokens": 2225
+          },
+          "contextual_graph": {
+            "n": 2,
+            "correct": 0,
+            "mean_token_f1": 0.0,
+            "annotated": 2,
+            "any_gold": 1,
+            "all_gold": 1,
+            "with_graph_context": 2,
+            "tokens": 2467
+          },
+          "oracle": {
+            "n": 1,
+            "correct": 0,
+            "mean_token_f1": 0.0,
+            "annotated": 1,
+            "any_gold": 1,
+            "all_gold": 1,
+            "with_graph_context": 0,
+            "tokens": 268
+          }
+        }
+      },
+      "model": "deepseek-flash",
+      "graphs": {},
+      "cases": [
+        "1c0ddc50",
+        "35a27287"
+      ]
+    },
+    "longmemeval_s_temporal": {
+      "capture": "long-temporal-results.json",
+      "sha256": "e835c1994bfa7b1f8a37873327220da1b483e59a4a577fe5075e9fd2a78cee01",
+      "tokens": 9563,
+      "status": "complete",
+      "seed": 20261203,
+      "dataset_sha256": "014661191053dab310143c2d94cd6807f54640896615b06b0f106772c5a3c52f",
+      "kb_sha256": "76d177caa6742ed49d3cf34e4edc9ffc664e181e88c5a678c5c44489720c638c",
+      "summary": {
+        "longmemeval": {
+          "none": {
+            "n": 2,
+            "correct": 0,
+            "mean_token_f1": 0.0,
+            "annotated": 2,
+            "any_gold": 0,
+            "all_gold": 0,
+            "with_graph_context": 0,
+            "tokens": 391
+          },
+          "vector": {
+            "n": 2,
+            "correct": 0,
+            "mean_token_f1": 0.1538,
+            "annotated": 2,
+            "any_gold": 2,
+            "all_gold": 2,
+            "with_graph_context": 0,
+            "tokens": 2034
+          },
+          "lexical": {
+            "n": 2,
+            "correct": 0,
+            "mean_token_f1": 0.1538,
+            "annotated": 2,
+            "any_gold": 2,
+            "all_gold": 2,
+            "with_graph_context": 0,
+            "tokens": 2306
+          },
+          "contextual": {
+            "n": 2,
+            "correct": 0,
+            "mean_token_f1": 0.1538,
+            "annotated": 2,
+            "any_gold": 2,
+            "all_gold": 2,
+            "with_graph_context": 0,
+            "tokens": 2154
+          },
+          "contextual_graph": {
+            "n": 2,
+            "correct": 0,
+            "mean_token_f1": 0.1538,
+            "annotated": 2,
+            "any_gold": 2,
+            "all_gold": 2,
+            "with_graph_context": 2,
+            "tokens": 2374
+          },
+          "oracle": {
+            "n": 1,
+            "correct": 0,
+            "mean_token_f1": 0.5,
+            "annotated": 1,
+            "any_gold": 1,
+            "all_gold": 1,
+            "with_graph_context": 0,
+            "tokens": 304
+          }
+        }
+      },
+      "model": "deepseek-flash",
+      "graphs": {},
+      "cases": [
+        "71017276",
+        "gpt4_59149c77"
+      ]
+    },
+    "longmemeval_oracle": {
+      "capture": "long-oracle-update-results.json",
+      "sha256": "cf971960e7f810aeec0f63a3cdfe6afd52b84066c0d8e0f1a9d33082f10dc928",
+      "tokens": 36597,
+      "status": "complete",
+      "seed": 20261203,
+      "dataset_sha256": "4b5c875e87cd3fb5f21de9f3733ebbf724f19481e5b42ca8f652d969ee1e96d3",
+      "kb_sha256": "76d177caa6742ed49d3cf34e4edc9ffc664e181e88c5a678c5c44489720c638c",
+      "summary": {
+        "longmemeval": {
+          "none": {
+            "n": 4,
+            "correct": 0,
+            "mean_token_f1": 0.0,
+            "annotated": 4,
+            "any_gold": 0,
+            "all_gold": 0,
+            "with_graph_context": 0,
+            "tokens": 744
+          },
+          "vector": {
+            "n": 4,
+            "correct": 1,
+            "mean_token_f1": 0.2738,
+            "annotated": 4,
+            "any_gold": 4,
+            "all_gold": 4,
+            "with_graph_context": 0,
+            "tokens": 5000
+          },
+          "lexical": {
+            "n": 4,
+            "correct": 0,
+            "mean_token_f1": 0.0763,
+            "annotated": 4,
+            "any_gold": 3,
+            "all_gold": 3,
+            "with_graph_context": 0,
+            "tokens": 5170
+          },
+          "contextual": {
+            "n": 4,
+            "correct": 0,
+            "mean_token_f1": 0.0738,
+            "annotated": 4,
+            "any_gold": 3,
+            "all_gold": 3,
+            "with_graph_context": 0,
+            "tokens": 5201
+          },
+          "contextual_graph": {
+            "n": 4,
+            "correct": 0,
+            "mean_token_f1": 0.0738,
+            "annotated": 4,
+            "any_gold": 3,
+            "all_gold": 3,
+            "with_graph_context": 4,
+            "tokens": 5054
+          },
+          "full": {
+            "n": 2,
+            "correct": 0,
+            "mean_token_f1": 0.0645,
+            "annotated": 2,
+            "any_gold": 2,
+            "all_gold": 2,
+            "with_graph_context": 0,
+            "tokens": 14776
+          },
+          "oracle": {
+            "n": 2,
+            "correct": 1,
+            "mean_token_f1": 0.5,
+            "annotated": 2,
+            "any_gold": 2,
+            "all_gold": 2,
+            "with_graph_context": 0,
+            "tokens": 652
+          }
+        }
+      },
+      "model": "deepseek-flash",
+      "graphs": {},
+      "cases": [
+        "08e075c7",
+        "d7c942c3",
+        "gpt4_59149c78",
+        "c8090214"
+      ]
+    },
+    "memoryagentbench": {
+      "capture": "mab-paired-results.json",
+      "sha256": "e8fd6d24d24fb7c80207ee3b38e46a8cb0b566dc0cb3d74a3bfc977eb2238d26",
+      "tokens": 54947,
+      "status": "complete",
+      "seed": 20261203,
+      "dataset_sha256": "24d5c3f09ce0ce15625cb9f8a98f44f0d864ca6c94d7b4ad04eb697ca3a5ff45",
+      "kb_sha256": "829390457c051086967b33c8ca7bd8f3b5a43740d91f1790635752a97581884a",
+      "summary": {
+        "memoryagentbench": {
+          "none": {
+            "n": 16,
+            "correct": 0,
+            "mean_token_f1": 0.0,
+            "annotated": 0,
+            "any_gold": 0,
+            "all_gold": 0,
+            "with_graph_context": 0,
+            "tokens": 2630
+          },
+          "vector": {
+            "n": 16,
+            "correct": 2,
+            "mean_token_f1": 0.1562,
+            "annotated": 0,
+            "any_gold": 0,
+            "all_gold": 0,
+            "with_graph_context": 0,
+            "tokens": 7063
+          },
+          "lexical": {
+            "n": 16,
+            "correct": 3,
+            "mean_token_f1": 0.2197,
+            "annotated": 0,
+            "any_gold": 0,
+            "all_gold": 0,
+            "with_graph_context": 0,
+            "tokens": 6927
+          },
+          "contextual": {
+            "n": 16,
+            "correct": 3,
+            "mean_token_f1": 0.248,
+            "annotated": 0,
+            "any_gold": 0,
+            "all_gold": 0,
+            "with_graph_context": 0,
+            "tokens": 7008
+          },
+          "contextual_graph": {
+            "n": 16,
+            "correct": 3,
+            "mean_token_f1": 0.2301,
+            "annotated": 0,
+            "any_gold": 0,
+            "all_gold": 0,
+            "with_graph_context": 16,
+            "tokens": 7019
+          },
+          "full": {
+            "n": 2,
+            "correct": 1,
+            "mean_token_f1": 0.5,
+            "annotated": 0,
+            "any_gold": 0,
+            "all_gold": 0,
+            "with_graph_context": 0,
+            "tokens": 24300
+          }
+        }
+      },
+      "model": "deepseek-flash",
+      "graphs": {},
+      "cases": [
+        "factconsolidation_mh_6k_no16",
+        "factconsolidation_mh_6k_no5",
+        "factconsolidation_mh_6k_no22",
+        "factconsolidation_mh_6k_no39",
+        "factconsolidation_mh_32k_no34",
+        "factconsolidation_mh_32k_no39",
+        "factconsolidation_mh_32k_no10",
+        "factconsolidation_mh_32k_no69",
+        "factconsolidation_sh_6k_no46",
+        "factconsolidation_sh_6k_no16",
+        "factconsolidation_sh_6k_no11",
+        "factconsolidation_sh_6k_no81",
+        "factconsolidation_sh_32k_no68",
+        "factconsolidation_sh_32k_no54",
+        "factconsolidation_sh_32k_no56",
+        "factconsolidation_sh_32k_no88"
+      ]
+    },
+    "state_bench": {
+      "capture": "state-results.json",
+      "sha256": "7d99653457b572b444f5a9d077abc3df92f45bf093e1d0194287b6aa0e4b567d",
+      "tokens": 307720,
+      "status": "complete",
+      "archive_sha256": "503b1d04d21f8c8455ee09396da7441829daa95b466f9ad45e5148e0a09f1f3b",
+      "model": "deepseek-flash",
+      "training_messages": 576,
+      "task_ids": [
+        "38-silent_promo_auto_drop",
+        "73-loyalty_redemption_50pct_cap_silent_trim",
+        "76-variant_price_delta_silent_disclosure",
+        "89-stock_exactly_sufficient_regression_guard",
+        "127-hard_promo_invalidation_replace_after_remove",
+        "148-hard_shipping_threshold_refresh_after_update"
+      ],
+      "cases": [
+        "38-silent_promo_auto_drop",
+        "73-loyalty_redemption_50pct_cap_silent_trim",
+        "76-variant_price_delta_silent_disclosure",
+        "89-stock_exactly_sufficient_regression_guard",
+        "127-hard_promo_invalidation_replace_after_remove",
+        "148-hard_shipping_threshold_refresh_after_update"
+      ],
+      "state_results": {
+        "no_memory": {
+          "passed": 3,
+          "n": 6,
+          "tokens": 96015,
+          "tool_calls": 33,
+          "matched_tasks": [
+            "38-silent_promo_auto_drop",
+            "76-variant_price_delta_silent_disclosure",
+            "89-stock_exactly_sufficient_regression_guard"
+          ],
+          "graph_messages": 0
+        },
+        "contextual": {
+          "passed": 4,
+          "n": 6,
+          "tokens": 112833,
+          "tool_calls": 30,
+          "matched_tasks": [
+            "38-silent_promo_auto_drop",
+            "73-loyalty_redemption_50pct_cap_silent_trim",
+            "76-variant_price_delta_silent_disclosure",
+            "89-stock_exactly_sufficient_regression_guard"
+          ],
+          "graph_messages": 0
+        },
+        "contextual_graph": {
+          "passed": 3,
+          "n": 6,
+          "tokens": 98872,
+          "tool_calls": 28,
+          "matched_tasks": [
+            "38-silent_promo_auto_drop",
+            "73-loyalty_redemption_50pct_cap_silent_trim",
+            "89-stock_exactly_sufficient_regression_guard"
+          ],
+          "graph_messages": 12
+        }
+      }
+    },
+    "graph_structure": {
+      "capture": "graph-audit-complete.json",
+      "sha256": "22b18e74761274bb9790eaeaa7899cb61022dd21421dca6fcf356d6ebb7bc74a",
+      "tokens": 0,
+      "status": "complete",
+      "seed": 20261203,
+      "dataset_sha256": "79fa87e90f04081343b8c8debecb80a9a6842b76a7aa537dc9fdf651ea698ff4",
+      "kb_sha256": "76d177caa6742ed49d3cf34e4edc9ffc664e181e88c5a678c5c44489720c638c",
+      "summary": {},
+      "model": "deepseek-flash",
+      "graphs": {
+        "original-conv-26": [
+          {
+            "n": 419,
+            "rel": "DEFINED_IN"
+          }
+        ],
+        "original-conv-41": [
+          {
+            "n": 663,
+            "rel": "DEFINED_IN"
+          }
+        ],
+        "original-conv-48": [
+          {
+            "n": 681,
+            "rel": "DEFINED_IN"
+          }
+        ],
+        "original-conv-50": [
+          {
+            "n": 568,
+            "rel": "DEFINED_IN"
+          }
+        ],
+        "conv-30": [
+          {
+            "n": 369,
+            "rel": "DEFINED_IN"
+          },
+          {
+            "n": 350,
+            "rel": "NEXT_MESSAGE"
+          },
+          {
+            "n": 350,
+            "rel": "PREVIOUS_MESSAGE"
+          }
+        ],
+        "conv-42": [
+          {
+            "n": 629,
+            "rel": "DEFINED_IN"
+          },
+          {
+            "n": 600,
+            "rel": "NEXT_MESSAGE"
+          },
+          {
+            "n": 600,
+            "rel": "PREVIOUS_MESSAGE"
+          }
+        ],
+        "conv-43": [
+          {
+            "n": 680,
+            "rel": "DEFINED_IN"
+          },
+          {
+            "n": 651,
+            "rel": "NEXT_MESSAGE"
+          },
+          {
+            "n": 651,
+            "rel": "PREVIOUS_MESSAGE"
+          }
+        ],
+        "conv-44": [
+          {
+            "n": 675,
+            "rel": "DEFINED_IN"
+          },
+          {
+            "n": 647,
+            "rel": "NEXT_MESSAGE"
+          },
+          {
+            "n": 647,
+            "rel": "PREVIOUS_MESSAGE"
+          }
+        ],
+        "conv-47": [
+          {
+            "n": 689,
+            "rel": "DEFINED_IN"
+          },
+          {
+            "n": 658,
+            "rel": "NEXT_MESSAGE"
+          },
+          {
+            "n": 658,
+            "rel": "PREVIOUS_MESSAGE"
+          }
+        ],
+        "conv-49": [
+          {
+            "n": 509,
+            "rel": "DEFINED_IN"
+          },
+          {
+            "n": 484,
+            "rel": "NEXT_MESSAGE"
+          },
+          {
+            "n": 484,
+            "rel": "PREVIOUS_MESSAGE"
+          }
+        ]
+      },
+      "cases": []
+    },
+    "superseded_mab_import_attempt": {
+      "capture": "mab-results.json",
+      "sha256": "a08de0cf2027da9ed9e7f5c1dfe369570208753d6b4f10f921b1795521575b29",
+      "tokens": 19886,
+      "status": "failed",
+      "seed": 20261203,
+      "dataset_sha256": "24d5c3f09ce0ce15625cb9f8a98f44f0d864ca6c94d7b4ad04eb697ca3a5ff45",
+      "kb_sha256": "829390457c051086967b33c8ca7bd8f3b5a43740d91f1790635752a97581884a",
+      "summary": {
+        "memoryagentbench": {
+          "none": {
+            "n": 4,
+            "correct": 0,
+            "mean_token_f1": 0.0,
+            "annotated": 0,
+            "any_gold": 0,
+            "all_gold": 0,
+            "with_graph_context": 0,
+            "tokens": 678
+          },
+          "vector": {
+            "n": 4,
+            "correct": 0,
+            "mean_token_f1": 0.0833,
+            "annotated": 0,
+            "any_gold": 0,
+            "all_gold": 0,
+            "with_graph_context": 0,
+            "tokens": 1765
+          },
+          "lexical": {
+            "n": 4,
+            "correct": 0,
+            "mean_token_f1": 0.0833,
+            "annotated": 0,
+            "any_gold": 0,
+            "all_gold": 0,
+            "with_graph_context": 0,
+            "tokens": 1758
+          },
+          "contextual": {
+            "n": 4,
+            "correct": 0,
+            "mean_token_f1": 0.0833,
+            "annotated": 0,
+            "any_gold": 0,
+            "all_gold": 0,
+            "with_graph_context": 0,
+            "tokens": 1760
+          },
+          "contextual_graph": {
+            "n": 4,
+            "correct": 0,
+            "mean_token_f1": 0.0833,
+            "annotated": 0,
+            "any_gold": 0,
+            "all_gold": 0,
+            "with_graph_context": 4,
+            "tokens": 1770
+          },
+          "full": {
+            "n": 1,
+            "correct": 0,
+            "mean_token_f1": 0.0,
+            "annotated": 0,
+            "any_gold": 0,
+            "all_gold": 0,
+            "with_graph_context": 0,
+            "tokens": 12155
+          }
+        }
+      },
+      "model": "deepseek-flash",
+      "graphs": {},
+      "cases": [
+        "factconsolidation_mh_6k_no16",
+        "factconsolidation_mh_6k_no5",
+        "factconsolidation_mh_6k_no22",
+        "factconsolidation_mh_6k_no39"
+      ]
+    }
+  },
+  "developer_build_verification": {
+    "workspace_tests_passed": 44,
+    "workspace_tests_ignored": 3,
+    "clippy_warnings_denied_passed": true,
+    "mcp_graph_opt_in_limit_2_and_citation_readback": true,
+    "conversation_scope_e2e": true,
+    "kb_sha256": "b7ae1c72e697d535b54f5002be120242d2edf615170ce93818f7ae5974afa0c6"
+  }
+}

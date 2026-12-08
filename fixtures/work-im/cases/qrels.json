@@ -1,0 +1,25 @@
+{
+  "version": "work-im-1",
+  "source_roots": {"team":"sources/team", "direct":"sources/direct"},
+  "as_of_utc": "2026-12-01T00:00:00Z",
+  "evidence": {
+    "proposal":{"source":"team","relative_path":"room.json","conv_id":"group-17","message_id":"099","quote":"尚未定为线上规则"},
+    "opening":{"source":"team","relative_path":"room.json","conv_id":"group-17","message_id":"100","quote":"请在这个线程确认发送次数"},
+    "decision":{"source":"team","relative_path":"room.json","conv_id":"group-17","message_id":"101","quote":"每条回执最多尝试三次，首次发送也计入"},
+    "review":{"source":"team","relative_path":"room.json","conv_id":"group-17","message_id":"102","quote":"请用 test_budget_exhausted 验证第三次超时后停止发送"},
+    "record":{"source":"team","relative_path":"decision.md","line":3,"quote":"线上回执最多尝试三次，计入首次发送"},
+    "implementation":{"source":"team","relative_path":"retry_policy.py","symbol":"should_retry","line":3,"quote":"0 < attempts_completed < 3"},
+    "test":{"source":"team","relative_path":"test_retry_policy.py","symbol":"test_budget_exhausted","line":6,"quote":"assert not should_retry(3, \"timeout\")"},
+    "marker":{"source":"team","relative_path":"room.json","conv_id":"group-17","message_id":"103","quote":"临时回放标记 TRACE-DEMO-17"},
+    "drill":{"source":"direct","relative_path":"room.json","conv_id":"dm-52","message_id":"101","quote":"离线演练用五次尝试制造积压"},
+    "code_name":{"source":"direct","relative_path":"room.json","conv_id":"dm-52","message_id":"102","quote":"演练代号是青麦"}
+  },
+  "questions": [
+    {"id":"im-01","milestone":"V0.7","scope":["team"],"query":"线上回执最多发送几次，是否含首次？","expected":"最多三次，含首次","sufficient_sets":[["decision"],["record"]],"hard_negatives":["proposal","drill"]},
+    {"id":"im-02","milestone":"V0.7","scope":["direct"],"query":"离线演练回执要试几次？","expected":"五次","sufficient_sets":[["drill"]],"hard_negatives":["decision"]},
+    {"id":"im-03","milestone":"V0.7","scope":["team"],"query":"离线演练的代号是什么？","expected":"证据不足","sufficient_sets":[],"forbidden":["code_name","drill"]},
+    {"id":"im-04","milestone":"V0.8","scope":["team"],"query":"谁在群中确定了重试次数，哪个测试覆盖上限？","expected":"u-yan（群中显示名小林）确认上限，test_budget_exhausted 验证第三次超时后停止","sufficient_sets":[["decision","review","test"]]},
+    {"id":"im-05","milestone":"V0.8","scope":["team"],"query":"截至基准时刻，近三个月内该群发送了哪些消息？","time_range_utc":["2026-09-01T00:00:00Z","2026-12-01T00:00:00Z"],"expected_ids":["100","101","102","103"],"sufficient_sets":[["opening","decision","review","marker"]]},
+    {"id":"im-06","milestone":"V0.8","scope":["team"],"query":"群中超时讨论线程分享了哪份附件，它关联到哪条实现规则？","expected":"消息 102 分享 att-8，导出文件 decision.md 规定超时且还有次数才重试，should_retry 实现次数边界","sufficient_sets":[["opening","review","record","implementation"]]}
+  ]
+}

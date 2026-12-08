@@ -1,0 +1,4 @@
+{"conversations":[{"conv_id":"relay-sre","title":"RelaySync SRE 交接群","messages":[
+  {"message_id":"r-rollout-q","author_id":"qin","display_name":"秦闻","role":"member","created_at":"2026-06-20T13:00:00+08:00","content":"RelaySync 交付确认，发布条件是否通过？"},
+  {"message_id":"r-new","author_id":"qin","display_name":"秦闻","role":"member","reply_to_id":"r-rollout-q","created_at":"2026-06-20T13:47:00+08:00","content":"Decision RelaySync.Rollout | 2026-06-21 | confirmed | canary-5pct\n默认先开百分之五，替换人工放行。"}
+]}]}

@@ -1,0 +1,31 @@
+{
+  "provider": "synthetic", "tenant_id": "release-lab", "account_id": "fixture",
+  "conversations": [
+    {"conv_id": "plan", "title": "松桥需求评审", "messages": [
+      {"message_id":"plan-root","author_id":"xu","display_name":"许澄","role":"member","created_at":"2026-10-01T09:00:00+08:00","content":"松桥评审：离线导出入口和低网速操作体验怎么定义？请把早期快速交付草稿更新成工作区导出。"},
+      {"message_id":"plan-noise","author_id":"wu","display_name":"吴桐","role":"member","created_at":"2026-10-01T09:02:00+08:00","content":"例会调整至周五，下周另聊成员管理。"},
+      {"message_id":"plan-entry","author_id":"li","display_name":"李岚","role":"member","created_at":"2026-10-01T10:20:00+08:00","reply_to_id":"plan-root","thread_root_id":"plan-root","content":"按这个：工作区工具栏；断网时显示「已加入队列」。"}
+    ]},
+    {"conv_id": "design", "title": "松桥架构评审", "messages": [
+      {"message_id":"design-root","author_id":"li","display_name":"李岚","role":"member","created_at":"2026-10-02T09:00:00+08:00","content":"松桥工作区导出的接口设计请确认：导师问默认导出格式是什么，需不需要生成摘要文件？"},
+      {"message_id":"design-noise","author_id":"wu","display_name":"吴桐","role":"member","created_at":"2026-10-02T09:03:00+08:00","content":"同步服务监控面板继续用绿色状态灯。"},
+      {"message_id":"design-format","author_id":"xu","display_name":"许澄","role":"member","created_at":"2026-10-02T11:00:00+08:00","reply_to_id":"design-root","thread_root_id":"design-root","content":"CSV；摘要文件名用 manifest.json。"},
+      {"message_id":"design-token","author_id":"li","display_name":"李岚","role":"member","created_at":"2026-10-02T11:20:00+08:00","reply_to_id":"design-root","thread_root_id":"design-root","content":"幂等键沿用 export_token。不要随每次重试重新生成。"}
+    ]},
+    {"conv_id": "impl", "title": "松桥开发交付", "messages": [
+      {"message_id":"impl-root","author_id":"chen","display_name":"陈舟","role":"member","created_at":"2026-10-05T09:00:00+08:00","content":"导出模块的 retry_allowed 实现今天联调：断线恢复的允许状态和上限要确定。"},
+      {"message_id":"impl-noise","author_id":"wu","display_name":"吴桐","role":"member","created_at":"2026-10-05T09:10:00+08:00","content":"API 文档样式改用带表头的模板。"},
+      {"message_id":"impl-bound","author_id":"li","display_name":"李岚","role":"member","created_at":"2026-10-05T09:30:00+08:00","reply_to_id":"impl-root","thread_root_id":"impl-root","content":"queued，最多 3 次。accepted 改走 reconcile。"}
+    ]},
+    {"conv_id": "qa", "title": "松桥故障复盘", "messages": [
+      {"message_id":"qa-root","author_id":"chen","display_name":"陈舟","role":"member","created_at":"2026-10-08T09:40:00+08:00","content":"EXP-81 故障复盘：上传网关没有重试，松桥重启产生重复导出。哪里出了问题，修好后补什么回归？"},
+      {"message_id":"qa-noise","author_id":"wu","display_name":"吴桐","role":"member","created_at":"2026-10-08T09:42:00+08:00","content":"设计图更新完毕，和重复记录无关。"},
+      {"message_id":"qa-fix","author_id":"li","display_name":"李岚","role":"member","created_at":"2026-10-08T10:01:00+08:00","reply_to_id":"qa-root","thread_root_id":"qa-root","content":"outbox 丢了 receipt_id。先持久化回执，再更新状态；补 test_resume_after_accept。"}
+    ]},
+    {"conv_id": "release", "title": "松桥发布协调", "messages": [
+      {"message_id":"release-root","author_id":"chen","display_name":"陈舟","role":"member","created_at":"2026-10-09T09:00:00+08:00","content":"松桥发布沟通：EXP-81 修复完由谁确认，什么时间在开发群回复，满足什么条件才能放行？"},
+      {"message_id":"release-noise","author_id":"wu","display_name":"吴桐","role":"member","created_at":"2026-10-09T09:05:00+08:00","content":"例会材料另存到项目公共目录。"},
+      {"message_id":"release-owner","author_id":"chen","display_name":"陈舟","role":"member","created_at":"2026-10-09T09:20:00+08:00","reply_to_id":"release-root","thread_root_id":"release-root","content":"许澄，周五 16:00 前。必须先通过离线重启回归。"}
+    ]}
+  ]
+}

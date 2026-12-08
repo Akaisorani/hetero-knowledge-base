@@ -1,0 +1,10 @@
+{"conversations":[
+  {"conv_id":"b-infra","title":"BeaconCache 架构群","messages":[
+    {"message_id":"b-policy-q","author_id":"jiang","role":"member","created_at":"2026-05-04T12:00:00+08:00","content":"BeaconCache 灯塔缓存能不能用墙钟计算年龄？"},
+    {"message_id":"b-arch","author_id":"shen","role":"member","created_at":"2026-05-04T13:00:00+08:00","reply_to_id":"b-policy-q","content":"统一用 monotonic clock；墙钟会回拨。"}
+  ]},
+  {"conv_id":"b-oncall","title":"BeaconCache 值班群","messages":[
+    {"message_id":"b-old","author_id":"he","role":"member","created_at":"2026-05-10T08:00:00+08:00","content":"Decision BeaconCache.Fallback | 2026-05-10 | confirmed | origin-direct"},
+    {"message_id":"b-stop","author_id":"he","role":"member","created_at":"2026-05-12T08:00:00+08:00","content":"Decision BeaconCache.Fallback | 2026-05-12 | withdrawn | -\n旧策略撤回；新的备用路由未确认。"}
+  ]}
+]}

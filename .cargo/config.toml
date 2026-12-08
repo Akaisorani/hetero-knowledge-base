@@ -1,0 +1,17 @@
+[build]
+jobs = 2
+
+[resolver]
+incompatible-rust-versions = "fallback"
+
+[env]
+CMAKE_BUILD_PARALLEL_LEVEL = { value = "2", force = false }
+# lbug 0.21.2 otherwise downloads the latest native release outside Cargo.lock.
+# Compile the native source bundled in the checksummed crate instead.
+LBUG_BUILD_FROM_SOURCE = { value = "1", force = false }
+# Keep Ladybug's bundled zstd symbols inside its DLL instead of colliding
+# with LanceDB's zstd-sys in the application executable.
+LBUG_SHARED = { value = "1", force = false }
+CMAKE_TOOLCHAIN_FILE = { value = "cmake/windows-embedded.cmake", relative = true, force = false }
+# Ladybug's header generator reads UTF-8 sources using Python's default encoding.
+PYTHONUTF8 = { value = "1", force = false }

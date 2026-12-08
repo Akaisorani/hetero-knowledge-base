@@ -1,0 +1,2358 @@
+{
+  "version": "v07-1",
+  "config_sha256": "4b963c20a12d38381699ad13735f1f32cacfbcd608b330a8e9ef1909e80869ec",
+  "families_sha256": "5c9bd9d3b839ca21fec776ece5628d0523f3632c45a79b94f1b92c945c67be6e",
+  "os": "Windows-11-10.0.26300-SP0",
+  "processor": "AMD64 Family 25 Model 117 Stepping 2, AuthenticAMD",
+  "logical_cpus": 16,
+  "generation": 3,
+  "model_sha256": "ca456c06b3a9505ddfd9131408916dd79290368331e7d76bb621f1cba6bc8665",
+  "tokenizer_sha256": "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39",
+  "corpus_bytes": 17127,
+  "workspace_bytes": 2475821,
+  "disk": {
+    "graph.lbdb": 1421312,
+    "lexical.sqlite": 53248,
+    "vector-build.json": 60
+  },
+  "ingestion": {
+    "technical": {
+      "scan": {
+        "discovered": 24,
+        "indexed": 24,
+        "unchanged": 0,
+        "added": 24,
+        "updated": 0,
+        "metadata_updated": 0,
+        "moved": 0,
+        "deleted": 0,
+        "excluded": 0,
+        "unsupported": 0,
+        "filtered": 0,
+        "oversized": 0,
+        "invalid_text": 0,
+        "pdf_files": 12,
+        "pdf_pages": 24,
+        "pdf_empty_pages": 0,
+        "pdf_failed": 0,
+        "warnings": []
+      },
+      "ms": 4604.924699990079,
+      "peak_mib": 882.94140625
+    },
+    "team": {
+      "scan": {
+        "discovered": 4,
+        "indexed": 4,
+        "unchanged": 0,
+        "added": 4,
+        "updated": 0,
+        "metadata_updated": 0,
+        "moved": 0,
+        "deleted": 0,
+        "excluded": 0,
+        "unsupported": 0,
+        "filtered": 0,
+        "oversized": 0,
+        "invalid_text": 0,
+        "pdf_files": 0,
+        "pdf_pages": 0,
+        "pdf_empty_pages": 0,
+        "pdf_failed": 0,
+        "warnings": []
+      },
+      "ms": 2721.0138000082225,
+      "peak_mib": 907.05859375
+    },
+    "direct": {
+      "scan": {
+        "discovered": 1,
+        "indexed": 1,
+        "unchanged": 0,
+        "added": 1,
+        "updated": 0,
+        "metadata_updated": 0,
+        "moved": 0,
+        "deleted": 0,
+        "excluded": 0,
+        "unsupported": 0,
+        "filtered": 0,
+        "oversized": 0,
+        "invalid_text": 0,
+        "pdf_files": 0,
+        "pdf_pages": 0,
+        "pdf_empty_pages": 0,
+        "pdf_failed": 0,
+        "warnings": []
+      },
+      "ms": 2393.523499951698,
+      "peak_mib": 906.76171875
+    }
+  },
+  "warm_runs": {
+    "dev": {
+      "ms": 5335.055299918167,
+      "peak_mib": 898.23046875
+    },
+    "holdout": {
+      "ms": 6075.903799966909,
+      "peak_mib": 898.85546875
+    },
+    "scenario": {
+      "ms": 2584.6077000023797,
+      "peak_mib": 895.44140625
+    }
+  },
+  "cold": {
+    "vector": {
+      "samples": [
+        {
+          "ms": 2281.9475000724196,
+          "peak_mib": 895.703125
+        },
+        {
+          "ms": 2397.642600000836,
+          "peak_mib": 893.52734375
+        },
+        {
+          "ms": 2158.151099923998,
+          "peak_mib": 893.44921875
+        }
+      ],
+      "p50_ms": 2281.9475000724196,
+      "p95_ms": 2397.642600000836
+    },
+    "lexical": {
+      "samples": [
+        {
+          "ms": 76.4871999854222,
+          "peak_mib": 43.6640625
+        },
+        {
+          "ms": 65.101100015454,
+          "peak_mib": 43.640625
+        },
+        {
+          "ms": 64.94309997651726,
+          "peak_mib": 43.69921875
+        }
+      ],
+      "p50_ms": 65.101100015454,
+      "p95_ms": 76.4871999854222
+    },
+    "hybrid": {
+      "samples": [
+        {
+          "ms": 2272.748999996111,
+          "peak_mib": 892.87109375
+        },
+        {
+          "ms": 2201.36059995275,
+          "peak_mib": 894.546875
+        },
+        {
+          "ms": 2213.627300108783,
+          "peak_mib": 893.37109375
+        }
+      ],
+      "p50_ms": 2213.627300108783,
+      "p95_ms": 2272.748999996111
+    }
+  },
+  "default_gate": {
+    "chinese": false,
+    "english": true,
+    "identifier": true,
+    "quote_replay": true,
+    "scope_and_versions": true,
+    "warm_latency": true,
+    "cold_latency": true,
+    "working_set": true,
+    "family_count": false,
+    "human_review": false
+  },
+  "promote_default": false,
+  "diff_hit5": {},
+  "questions": [
+    {
+      "id": "join-paper",
+      "family": "join",
+      "split": "dev",
+      "task": "paper",
+      "language": "zh-en",
+      "query": "强化学习生成连接顺序时，每一步怎样从部分计划中确定下一条边？",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "join/paper.pdf#p2"
+        ]
+      ],
+      "background": [
+        "join/paper.pdf#p1"
+      ]
+    },
+    {
+      "id": "join-english",
+      "family": "join",
+      "split": "dev",
+      "task": "english",
+      "language": "en",
+      "query": "How does the optimizer decide which join to add to a partial plan?",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "join/paper.pdf#p2"
+        ]
+      ],
+      "background": [
+        "join/paper.pdf#p1"
+      ]
+    },
+    {
+      "id": "join-identifier",
+      "family": "join",
+      "split": "dev",
+      "task": "identifier",
+      "language": "mixed",
+      "query": "哪里定义了 choose_join_edge？请给出返回表达式。",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "join/core.py"
+        ]
+      ],
+      "background": []
+    },
+    {
+      "id": "join-no-answer",
+      "family": "join",
+      "split": "dev",
+      "task": "no-answer",
+      "language": "zh",
+      "query": "论文给出的联接策略在生产中节省了多少美元？",
+      "scope": "technical",
+      "sufficient": [],
+      "background": [
+        "join/paper.pdf#p1",
+        "join/paper.pdf#p2"
+      ]
+    },
+    {
+      "id": "logging-paper",
+      "family": "logging",
+      "split": "dev",
+      "task": "paper",
+      "language": "zh-en",
+      "query": "写前日志何时才允许数据库确认事务已经提交？",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "logging/paper.pdf#p2"
+        ]
+      ],
+      "background": [
+        "logging/paper.pdf#p1"
+      ]
+    },
+    {
+      "id": "logging-english",
+      "family": "logging",
+      "split": "dev",
+      "task": "english",
+      "language": "en",
+      "query": "When can a database acknowledge a durable transaction commit?",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "logging/paper.pdf#p2"
+        ]
+      ],
+      "background": [
+        "logging/paper.pdf#p1"
+      ]
+    },
+    {
+      "id": "logging-identifier",
+      "family": "logging",
+      "split": "dev",
+      "task": "identifier",
+      "language": "mixed",
+      "query": "哪里定义了 may_ack_commit？请给出返回表达式。",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "logging/core.py"
+        ]
+      ],
+      "background": []
+    },
+    {
+      "id": "logging-joint",
+      "family": "logging",
+      "split": "dev",
+      "task": "joint",
+      "language": "mixed",
+      "query": "日志对应的 may_ack_commit 如何落实论文规则？请同时列出实现和规则原文。",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "logging/core.py",
+          "logging/paper.pdf#p2"
+        ]
+      ],
+      "background": [
+        "logging/paper.pdf#p1"
+      ]
+    },
+    {
+      "id": "index-paper",
+      "family": "index",
+      "split": "dev",
+      "task": "paper",
+      "language": "zh-en",
+      "query": "多列树索引中，等值条件之后接范围条件时能利用哪些列？",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "index/paper.pdf#p2"
+        ]
+      ],
+      "background": [
+        "index/paper.pdf#p1"
+      ]
+    },
+    {
+      "id": "index-english",
+      "family": "index",
+      "split": "dev",
+      "task": "english",
+      "language": "en",
+      "query": "What part of a multi-column index can bound a mixed equality and range lookup?",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "index/paper.pdf#p2"
+        ]
+      ],
+      "background": [
+        "index/paper.pdf#p1"
+      ]
+    },
+    {
+      "id": "index-identifier",
+      "family": "index",
+      "split": "dev",
+      "task": "identifier",
+      "language": "mixed",
+      "query": "哪里定义了 prefix_usable？请给出返回表达式。",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "index/core.py"
+        ]
+      ],
+      "background": []
+    },
+    {
+      "id": "index-no-answer",
+      "family": "index",
+      "split": "dev",
+      "task": "no-answer",
+      "language": "zh",
+      "query": "该多列索引在项目的线上数据库一共用了多少 GB？",
+      "scope": "technical",
+      "sufficient": [],
+      "background": [
+        "index/paper.pdf#p1",
+        "index/paper.pdf#p2"
+      ]
+    },
+    {
+      "id": "spill-paper",
+      "family": "spill",
+      "split": "dev",
+      "task": "paper",
+      "language": "zh-en",
+      "query": "哈希连接的构建端超出内存后，探测端如何分区才能继续匹配？",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "spill/paper.pdf#p2"
+        ]
+      ],
+      "background": [
+        "spill/paper.pdf#p1"
+      ]
+    },
+    {
+      "id": "spill-english",
+      "family": "spill",
+      "split": "dev",
+      "task": "english",
+      "language": "en",
+      "query": "How are probe records assigned after a build partition spills?",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "spill/paper.pdf#p2"
+        ]
+      ],
+      "background": [
+        "spill/paper.pdf#p1"
+      ]
+    },
+    {
+      "id": "spill-identifier",
+      "family": "spill",
+      "split": "dev",
+      "task": "identifier",
+      "language": "mixed",
+      "query": "哪里定义了 spill_bucket？请给出返回表达式。",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "spill/core.py"
+        ]
+      ],
+      "background": []
+    },
+    {
+      "id": "spill-joint",
+      "family": "spill",
+      "split": "dev",
+      "task": "joint",
+      "language": "mixed",
+      "query": "溢写对应的 spill_bucket 如何落实论文规则？请同时列出实现和规则原文。",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "spill/core.py",
+          "spill/paper.pdf#p2"
+        ]
+      ],
+      "background": [
+        "spill/paper.pdf#p1"
+      ]
+    },
+    {
+      "id": "replica-paper",
+      "family": "replica",
+      "split": "dev",
+      "task": "paper",
+      "language": "zh-en",
+      "query": "怎样保证用户切换到落后的副本后仍看得到自己刚写的数据？",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "replica/paper.pdf#p2"
+        ]
+      ],
+      "background": [
+        "replica/paper.pdf#p1"
+      ]
+    },
+    {
+      "id": "replica-english",
+      "family": "replica",
+      "split": "dev",
+      "task": "english",
+      "language": "en",
+      "query": "Which condition permits a follower to serve a causal read?",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "replica/paper.pdf#p2"
+        ]
+      ],
+      "background": [
+        "replica/paper.pdf#p1"
+      ]
+    },
+    {
+      "id": "replica-identifier",
+      "family": "replica",
+      "split": "dev",
+      "task": "identifier",
+      "language": "mixed",
+      "query": "哪里定义了 can_serve_token？请给出返回表达式。",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "replica/core.py"
+        ]
+      ],
+      "background": []
+    },
+    {
+      "id": "replica-no-answer",
+      "family": "replica",
+      "split": "dev",
+      "task": "no-answer",
+      "language": "zh",
+      "query": "案例中的东京副本使用哪家云厂商？",
+      "scope": "technical",
+      "sufficient": [],
+      "background": [
+        "replica/paper.pdf#p1",
+        "replica/paper.pdf#p2"
+      ]
+    },
+    {
+      "id": "pruning-paper",
+      "family": "pruning",
+      "split": "dev",
+      "task": "paper",
+      "language": "zh-en",
+      "query": "利用块级最大最小值怎样断定一个块可以安全跳过？",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "pruning/paper.pdf#p2"
+        ]
+      ],
+      "background": [
+        "pruning/paper.pdf#p1"
+      ]
+    },
+    {
+      "id": "pruning-english",
+      "family": "pruning",
+      "split": "dev",
+      "task": "english",
+      "language": "en",
+      "query": "When may a storage engine exclude an entire block before scanning it?",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "pruning/paper.pdf#p2"
+        ]
+      ],
+      "background": [
+        "pruning/paper.pdf#p1"
+      ]
+    },
+    {
+      "id": "pruning-identifier",
+      "family": "pruning",
+      "split": "dev",
+      "task": "identifier",
+      "language": "mixed",
+      "query": "哪里定义了 ranges_overlap？请给出返回表达式。",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "pruning/core.py"
+        ]
+      ],
+      "background": []
+    },
+    {
+      "id": "pruning-joint",
+      "family": "pruning",
+      "split": "dev",
+      "task": "joint",
+      "language": "mixed",
+      "query": "剪枝对应的 ranges_overlap 如何落实论文规则？请同时列出实现和规则原文。",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "pruning/core.py",
+          "pruning/paper.pdf#p2"
+        ]
+      ],
+      "background": [
+        "pruning/paper.pdf#p1"
+      ]
+    },
+    {
+      "id": "snapshot-paper",
+      "family": "snapshot",
+      "split": "holdout",
+      "task": "paper",
+      "language": "zh-en",
+      "query": "给定读快照时刻，怎样根据版本的起止时间选出可见记录？",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "snapshot/paper.pdf#p2"
+        ]
+      ],
+      "background": [
+        "snapshot/paper.pdf#p1"
+      ]
+    },
+    {
+      "id": "snapshot-english",
+      "family": "snapshot",
+      "split": "holdout",
+      "task": "english",
+      "language": "en",
+      "query": "Which version interval contains a reader's snapshot?",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "snapshot/paper.pdf#p2"
+        ]
+      ],
+      "background": [
+        "snapshot/paper.pdf#p1"
+      ]
+    },
+    {
+      "id": "snapshot-identifier",
+      "family": "snapshot",
+      "split": "holdout",
+      "task": "identifier",
+      "language": "mixed",
+      "query": "哪里定义了 visible_at_snapshot？请给出返回表达式。",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "snapshot/core.py"
+        ]
+      ],
+      "background": []
+    },
+    {
+      "id": "snapshot-no-answer",
+      "family": "snapshot",
+      "split": "holdout",
+      "task": "no-answer",
+      "language": "zh",
+      "query": "该快照实现的产品许可证报价是多少？",
+      "scope": "technical",
+      "sufficient": [],
+      "background": [
+        "snapshot/paper.pdf#p1",
+        "snapshot/paper.pdf#p2"
+      ]
+    },
+    {
+      "id": "bloom-paper",
+      "family": "bloom",
+      "split": "holdout",
+      "task": "paper",
+      "language": "zh-en",
+      "query": "布隆过滤器哪种位模式能排除某个键，哪种情况还需验证？",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "bloom/paper.pdf#p2"
+        ]
+      ],
+      "background": [
+        "bloom/paper.pdf#p1"
+      ]
+    },
+    {
+      "id": "bloom-english",
+      "family": "bloom",
+      "split": "holdout",
+      "task": "english",
+      "language": "en",
+      "query": "Which membership outcome requires a follow-up exact lookup?",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "bloom/paper.pdf#p2"
+        ]
+      ],
+      "background": [
+        "bloom/paper.pdf#p1"
+      ]
+    },
+    {
+      "id": "bloom-identifier",
+      "family": "bloom",
+      "split": "holdout",
+      "task": "identifier",
+      "language": "mixed",
+      "query": "哪里定义了 possibly_present？请给出返回表达式。",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "bloom/core.py"
+        ]
+      ],
+      "background": []
+    },
+    {
+      "id": "bloom-joint",
+      "family": "bloom",
+      "split": "holdout",
+      "task": "joint",
+      "language": "mixed",
+      "query": "过滤对应的 possibly_present 如何落实论文规则？请同时列出实现和规则原文。",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "bloom/core.py",
+          "bloom/paper.pdf#p2"
+        ]
+      ],
+      "background": [
+        "bloom/paper.pdf#p1"
+      ]
+    },
+    {
+      "id": "merge-paper",
+      "family": "merge",
+      "split": "holdout",
+      "task": "paper",
+      "language": "zh-en",
+      "query": "把多个有序段合并时，同一键的哪个序列号对应的记录要保留？",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "merge/paper.pdf#p2"
+        ]
+      ],
+      "background": [
+        "merge/paper.pdf#p1"
+      ]
+    },
+    {
+      "id": "merge-english",
+      "family": "merge",
+      "split": "holdout",
+      "task": "english",
+      "language": "en",
+      "query": "How does compaction pick a survivor among versions of a key?",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "merge/paper.pdf#p2"
+        ]
+      ],
+      "background": [
+        "merge/paper.pdf#p1"
+      ]
+    },
+    {
+      "id": "merge-identifier",
+      "family": "merge",
+      "split": "holdout",
+      "task": "identifier",
+      "language": "mixed",
+      "query": "哪里定义了 latest_sequence？请给出返回表达式。",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "merge/core.py"
+        ]
+      ],
+      "background": []
+    },
+    {
+      "id": "merge-no-answer",
+      "family": "merge",
+      "split": "holdout",
+      "task": "no-answer",
+      "language": "zh",
+      "query": "这份压实方案在用户公司每周节约多少电费？",
+      "scope": "technical",
+      "sufficient": [],
+      "background": [
+        "merge/paper.pdf#p1",
+        "merge/paper.pdf#p2"
+      ]
+    },
+    {
+      "id": "watermark-paper",
+      "family": "watermark",
+      "split": "holdout",
+      "task": "paper",
+      "language": "zh-en",
+      "query": "允许延迟到达时，事件时间窗口要等水印超过哪个界限才关闭？",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "watermark/paper.pdf#p2"
+        ]
+      ],
+      "background": [
+        "watermark/paper.pdf#p1"
+      ]
+    },
+    {
+      "id": "watermark-english",
+      "family": "watermark",
+      "split": "holdout",
+      "task": "english",
+      "language": "en",
+      "query": "How does allowed lateness affect event-time window closure?",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "watermark/paper.pdf#p2"
+        ]
+      ],
+      "background": [
+        "watermark/paper.pdf#p1"
+      ]
+    },
+    {
+      "id": "watermark-identifier",
+      "family": "watermark",
+      "split": "holdout",
+      "task": "identifier",
+      "language": "mixed",
+      "query": "哪里定义了 close_window？请给出返回表达式。",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "watermark/core.py"
+        ]
+      ],
+      "background": []
+    },
+    {
+      "id": "watermark-joint",
+      "family": "watermark",
+      "split": "holdout",
+      "task": "joint",
+      "language": "mixed",
+      "query": "水印对应的 close_window 如何落实论文规则？请同时列出实现和规则原文。",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "watermark/core.py",
+          "watermark/paper.pdf#p2"
+        ]
+      ],
+      "background": [
+        "watermark/paper.pdf#p1"
+      ]
+    },
+    {
+      "id": "shuffle-paper",
+      "family": "shuffle",
+      "split": "holdout",
+      "task": "paper",
+      "language": "zh-en",
+      "query": "分布式最终聚合开始之前，相同分组键的行必须如何分发？",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "shuffle/paper.pdf#p2"
+        ]
+      ],
+      "background": [
+        "shuffle/paper.pdf#p1"
+      ]
+    },
+    {
+      "id": "shuffle-english",
+      "family": "shuffle",
+      "split": "holdout",
+      "task": "english",
+      "language": "en",
+      "query": "Where must rows with equal group keys meet before final aggregation?",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "shuffle/paper.pdf#p2"
+        ]
+      ],
+      "background": [
+        "shuffle/paper.pdf#p1"
+      ]
+    },
+    {
+      "id": "shuffle-identifier",
+      "family": "shuffle",
+      "split": "holdout",
+      "task": "identifier",
+      "language": "mixed",
+      "query": "哪里定义了 route_group_key？请给出返回表达式。",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "shuffle/core.py"
+        ]
+      ],
+      "background": []
+    },
+    {
+      "id": "shuffle-no-answer",
+      "family": "shuffle",
+      "split": "holdout",
+      "task": "no-answer",
+      "language": "zh",
+      "query": "该重分布实验实际使用的交换机型号是什么？",
+      "scope": "technical",
+      "sufficient": [],
+      "background": [
+        "shuffle/paper.pdf#p1",
+        "shuffle/paper.pdf#p2"
+      ]
+    },
+    {
+      "id": "lease-paper",
+      "family": "lease",
+      "split": "holdout",
+      "task": "paper",
+      "language": "zh-en",
+      "query": "旧租约持有者恢复写操作时，服务器如何用围栏令牌拒绝过期写入？",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "lease/paper.pdf#p2"
+        ]
+      ],
+      "background": [
+        "lease/paper.pdf#p1"
+      ]
+    },
+    {
+      "id": "lease-english",
+      "family": "lease",
+      "split": "holdout",
+      "task": "english",
+      "language": "en",
+      "query": "Which write must the storage service reject after a lease has changed hands?",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "lease/paper.pdf#p2"
+        ]
+      ],
+      "background": [
+        "lease/paper.pdf#p1"
+      ]
+    },
+    {
+      "id": "lease-identifier",
+      "family": "lease",
+      "split": "holdout",
+      "task": "identifier",
+      "language": "mixed",
+      "query": "哪里定义了 accept_fence？请给出返回表达式。",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "lease/core.py"
+        ]
+      ],
+      "background": []
+    },
+    {
+      "id": "lease-joint",
+      "family": "lease",
+      "split": "holdout",
+      "task": "joint",
+      "language": "mixed",
+      "query": "租约对应的 accept_fence 如何落实论文规则？请同时列出实现和规则原文。",
+      "scope": "technical",
+      "sufficient": [
+        [
+          "lease/core.py",
+          "lease/paper.pdf#p2"
+        ]
+      ],
+      "background": [
+        "lease/paper.pdf#p1"
+      ]
+    },
+    {
+      "id": "im-01",
+      "family": "work-im",
+      "split": "scenario",
+      "task": "im",
+      "language": "zh",
+      "query": "线上回执最多发送几次，是否含首次？",
+      "scope": "team",
+      "background": [],
+      "sufficient": [
+        [
+          "team/room.json#m101"
+        ],
+        [
+          "team/decision.md"
+        ]
+      ]
+    },
+    {
+      "id": "im-02",
+      "family": "work-im",
+      "split": "scenario",
+      "task": "im",
+      "language": "zh",
+      "query": "离线演练回执要试几次？",
+      "scope": "direct",
+      "background": [],
+      "sufficient": [
+        [
+          "direct/room.json#m101"
+        ]
+      ]
+    },
+    {
+      "id": "im-03",
+      "family": "work-im",
+      "split": "scenario",
+      "task": "im",
+      "language": "zh",
+      "query": "离线演练的代号是什么？",
+      "scope": "team",
+      "background": [],
+      "sufficient": []
+    }
+  ],
+  "labels": {
+    "join/paper.pdf#p2": {
+      "sha256": "c91b24bceb749908b7ea5ff63760d639f76dddc911ec26983727868e4dc90c62",
+      "quote": "The policy selects the next join edge from the partial plan using a learned value function.",
+      "line": null
+    },
+    "join/paper.pdf#p1": {
+      "sha256": "c91b24bceb749908b7ea5ff63760d639f76dddc911ec26983727868e4dc90c62",
+      "quote": "Cardinality estimates describe intermediate row counts before join enumeration begins.",
+      "line": null
+    },
+    "join/core.py": {
+      "sha256": "575b13d1a29484ebc643368a12ce7f9f01bf49643b04566a798aa621ac0996b9",
+      "quote": "return max(edges, key=value)",
+      "line": 2
+    },
+    "logging/paper.pdf#p2": {
+      "sha256": "11df5c0ea21a44952ea4f2d274d2439934603c5e5b2a3b3b0ee7343941b2c3df",
+      "quote": "A commit acknowledgement waits until the write-ahead log reaches stable storage.",
+      "line": null
+    },
+    "logging/paper.pdf#p1": {
+      "sha256": "11df5c0ea21a44952ea4f2d274d2439934603c5e5b2a3b3b0ee7343941b2c3df",
+      "quote": "The redo stream can contain records for transactions still in progress.",
+      "line": null
+    },
+    "logging/core.py": {
+      "sha256": "8179902048fe4610ec21c92ae86ba018f1dec16a765b060bea91d6f1afe5c217",
+      "quote": "return flushed_lsn >= commit_lsn",
+      "line": 2
+    },
+    "index/paper.pdf#p2": {
+      "sha256": "a92b48c7b0ec9b6db8af89477800db5d9c936064e1a17a142becc021670edf4b",
+      "quote": "A composite B-tree supports a contiguous prefix of equality predicates followed by one range.",
+      "line": null
+    },
+    "index/paper.pdf#p1": {
+      "sha256": "a92b48c7b0ec9b6db8af89477800db5d9c936064e1a17a142becc021670edf4b",
+      "quote": "Covering indexes can return projected columns without reading the base table.",
+      "line": null
+    },
+    "index/core.py": {
+      "sha256": "a8e423c11cb629e7941b10272d3348aa8427ac95627ce80680e12f38f4e580bf",
+      "quote": "return equal_prefix and next_is_range",
+      "line": 2
+    },
+    "spill/paper.pdf#p2": {
+      "sha256": "1f5483734a16b2aa313609cc9754758e7ed530d3bb02858d97997008a323dabb",
+      "quote": "When the build partition exceeds memory, both inputs are partitioned with the same hash before joining.",
+      "line": null
+    },
+    "spill/paper.pdf#p1": {
+      "sha256": "1f5483734a16b2aa313609cc9754758e7ed530d3bb02858d97997008a323dabb",
+      "quote": "A hash join keeps a table of build-side keys and probes it with the second input.",
+      "line": null
+    },
+    "spill/core.py": {
+      "sha256": "476246cead085130ba2beee910df63cbd3cb840ca3bf4e59ff300749df0bc9c5",
+      "quote": "return hash(key) % buckets",
+      "line": 2
+    },
+    "replica/paper.pdf#p2": {
+      "sha256": "29f9482462f9cd0b9ec7c4db67f60039f0f0c704e4236462ea858f7170cc6ebc",
+      "quote": "A replica serves a causal read only after its applied position reaches the client's token.",
+      "line": null
+    },
+    "replica/paper.pdf#p1": {
+      "sha256": "29f9482462f9cd0b9ec7c4db67f60039f0f0c704e4236462ea858f7170cc6ebc",
+      "quote": "Followers can lag behind leaders while new entries continue to arrive.",
+      "line": null
+    },
+    "replica/core.py": {
+      "sha256": "2f8ed1d05dc5ed833ddc9e77bd400c404c9f47a6f0b50538d2ddb931b7b41808",
+      "quote": "return applied >= token",
+      "line": 2
+    },
+    "pruning/paper.pdf#p2": {
+      "sha256": "9d6b9379f4073d45ff0f12c5306a540deeb906fe28854914c6435f323fd38d33",
+      "quote": "A block is skipped when its stored minimum and maximum cannot overlap the query interval.",
+      "line": null
+    },
+    "pruning/paper.pdf#p1": {
+      "sha256": "9d6b9379f4073d45ff0f12c5306a540deeb906fe28854914c6435f323fd38d33",
+      "quote": "Sorted loading can tighten per-block summaries and reduce wasted scans.",
+      "line": null
+    },
+    "pruning/core.py": {
+      "sha256": "33339916c24db8f29019b7fd3345eda9fd952d2f74a6f04d4849c52af713b3df",
+      "quote": "return lo <= qhi and qlo <= hi",
+      "line": 2
+    },
+    "snapshot/paper.pdf#p2": {
+      "sha256": "cebded523b99649adbf2467a1f6731d53643d17ab8a2a7590151efd6a8d597a7",
+      "quote": "A row version is visible when its begin timestamp precedes the snapshot and its end timestamp is later.",
+      "line": null
+    },
+    "snapshot/paper.pdf#p1": {
+      "sha256": "cebded523b99649adbf2467a1f6731d53643d17ab8a2a7590151efd6a8d597a7",
+      "quote": "Multiversion storage retains old versions while transactions still need them.",
+      "line": null
+    },
+    "snapshot/core.py": {
+      "sha256": "16106bbf2b2063e03ba4013477c8860d4aa2400d6e3f5c8d47f77d8c6119a785",
+      "quote": "return begin < point < end",
+      "line": 2
+    },
+    "bloom/paper.pdf#p2": {
+      "sha256": "27fc8b33c86640c44761a23794a9696586cd3674b94b853bbd7be2da81348564",
+      "quote": "A zero bit at any probed position proves absence; all set bits still require an exact lookup.",
+      "line": null
+    },
+    "bloom/paper.pdf#p1": {
+      "sha256": "27fc8b33c86640c44761a23794a9696586cd3674b94b853bbd7be2da81348564",
+      "quote": "Increasing filter size at fixed load can reduce the false positive rate.",
+      "line": null
+    },
+    "bloom/core.py": {
+      "sha256": "707c74a24e56db6d380c295d559789e69c27d6c85a7f4834b03678e2dfe60890",
+      "quote": "return all(bits[i] for i in positions)",
+      "line": 2
+    },
+    "merge/paper.pdf#p2": {
+      "sha256": "6493074f12a7659c7d54cf8a5f263ccc53cf2d94afaa1d3b29e9d8994bf84813",
+      "quote": "During compaction the newest sequence for a key wins before obsolete entries are removed.",
+      "line": null
+    },
+    "merge/paper.pdf#p1": {
+      "sha256": "6493074f12a7659c7d54cf8a5f263ccc53cf2d94afaa1d3b29e9d8994bf84813",
+      "quote": "An LSM tree periodically merges sorted runs to control read amplification.",
+      "line": null
+    },
+    "merge/core.py": {
+      "sha256": "6ba3924e89b28299d173d851d94ba40225d8ff1cf644f88838a22998e5159295",
+      "quote": "return max(entries, key=lambda row: row[0])",
+      "line": 2
+    },
+    "watermark/paper.pdf#p2": {
+      "sha256": "d6c42e54caaa9bbb65bd0ac52412bc0357aabb242126bd38de8e87d51d1ced74",
+      "quote": "A window closes after the event-time watermark exceeds the window end plus allowed lateness.",
+      "line": null
+    },
+    "watermark/paper.pdf#p1": {
+      "sha256": "d6c42e54caaa9bbb65bd0ac52412bc0357aabb242126bd38de8e87d51d1ced74",
+      "quote": "Out-of-order input may arrive after processing time has advanced.",
+      "line": null
+    },
+    "watermark/core.py": {
+      "sha256": "bef34aa3173b88e5cc69a0a702abbbe41b9891e9d1209bf4ddd711d3f87e2601",
+      "quote": "return watermark > end + lateness",
+      "line": 2
+    },
+    "shuffle/paper.pdf#p2": {
+      "sha256": "e3a0c1a6316a4c25d738b47a2eaf9a60b7acd35aa89c3df09cff64675f69088b",
+      "quote": "Rows sharing a grouping key must reach the same destination before the final aggregation.",
+      "line": null
+    },
+    "shuffle/paper.pdf#p1": {
+      "sha256": "e3a0c1a6316a4c25d738b47a2eaf9a60b7acd35aa89c3df09cff64675f69088b",
+      "quote": "Partial aggregation can shrink the volume of bytes sent between workers.",
+      "line": null
+    },
+    "shuffle/core.py": {
+      "sha256": "5c06412cbbd6f34d8790a56a95cc601344494d229b7b05669cb5bcd958792732",
+      "quote": "return hash(group_key) % workers",
+      "line": 2
+    },
+    "lease/paper.pdf#p2": {
+      "sha256": "f14f2782a766dcf0096e8ccc4537ffb519e2321b9d579cd1f7a9a5e07644b5f2",
+      "quote": "The storage server rejects a write whose fencing token is older than the greatest token already seen.",
+      "line": null
+    },
+    "lease/paper.pdf#p1": {
+      "sha256": "f14f2782a766dcf0096e8ccc4537ffb519e2321b9d579cd1f7a9a5e07644b5f2",
+      "quote": "If a paused client outlives its lease, another client may obtain the lock.",
+      "line": null
+    },
+    "lease/core.py": {
+      "sha256": "19a4f53cafca0c64037e80714e69bb64c6bb10a1e5e599b85818418a6bbfe215",
+      "quote": "return incoming >= largest_seen",
+      "line": 2
+    },
+    "team/room.json#m099": {
+      "sha256": "01d530fcbf421f9f545f7c18eb558c2856d97b2fae276930d1064fcf1f7f980e",
+      "quote": "尚未定为线上规则",
+      "line": null
+    },
+    "team/room.json#m100": {
+      "sha256": "01d530fcbf421f9f545f7c18eb558c2856d97b2fae276930d1064fcf1f7f980e",
+      "quote": "请在这个线程确认发送次数",
+      "line": null
+    },
+    "team/room.json#m101": {
+      "sha256": "01d530fcbf421f9f545f7c18eb558c2856d97b2fae276930d1064fcf1f7f980e",
+      "quote": "每条回执最多尝试三次，首次发送也计入",
+      "line": null
+    },
+    "team/room.json#m102": {
+      "sha256": "01d530fcbf421f9f545f7c18eb558c2856d97b2fae276930d1064fcf1f7f980e",
+      "quote": "请用 test_budget_exhausted 验证第三次超时后停止发送",
+      "line": null
+    },
+    "team/decision.md": {
+      "sha256": "e03ee61223ac50c4b361320624832b3c6e3cbdbfa46c90d5644e3d81372ff2d4",
+      "quote": "线上回执最多尝试三次，计入首次发送",
+      "line": 3
+    },
+    "team/retry_policy.py": {
+      "sha256": "731fba7682dd174f72c1b0625e2cb589f12ffba440dbcae7819d7e7d7c311409",
+      "quote": "0 < attempts_completed < 3",
+      "line": 3
+    },
+    "team/test_retry_policy.py": {
+      "sha256": "70da3e934b9a3e0feb62bbafccb8b09c7add4887471237edb678f4eea041ec09",
+      "quote": "assert not should_retry(3, \"timeout\")",
+      "line": 6
+    },
+    "team/room.json#m103": {
+      "sha256": "01d530fcbf421f9f545f7c18eb558c2856d97b2fae276930d1064fcf1f7f980e",
+      "quote": "临时回放标记 TRACE-DEMO-17",
+      "line": null
+    },
+    "direct/room.json#m101": {
+      "sha256": "0d6fbda5861c72d0ee47824704d7c913780568bc5a07e55623fb9e0f7b17d7ed",
+      "quote": "离线演练用五次尝试制造积压",
+      "line": null
+    },
+    "direct/room.json#m102": {
+      "sha256": "0d6fbda5861c72d0ee47824704d7c913780568bc5a07e55623fb9e0f7b17d7ed",
+      "quote": "演练代号是青麦",
+      "line": null
+    }
+  },
+  "summaries": {
+    "dev/vector": {
+      "queries": 24,
+      "answerable": 21,
+      "hit5": 19,
+      "recall5": 0.8571428571428571,
+      "ndcg5": 0.7970658985591762,
+      "hit20": 20,
+      "complete5": 17,
+      "direct_quotes": 20,
+      "replayed_quotes": 19,
+      "unjudged5": 90,
+      "p50_ms": 48.3514,
+      "p95_ms": 54.426500000000004
+    },
+    "dev/vector/language/en": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 6,
+      "recall5": 1.0,
+      "ndcg5": 0.9509159951444577,
+      "hit20": 6,
+      "complete5": 6,
+      "direct_quotes": 6,
+      "replayed_quotes": 5,
+      "unjudged5": 18,
+      "p50_ms": 47.46555,
+      "p95_ms": 54.426500000000004
+    },
+    "dev/vector/language/mixed": {
+      "queries": 9,
+      "answerable": 9,
+      "hit5": 9,
+      "recall5": 0.8888888888888888,
+      "ndcg5": 0.8760111971435163,
+      "hit20": 9,
+      "complete5": 7,
+      "direct_quotes": 10,
+      "replayed_quotes": 10,
+      "unjudged5": 35,
+      "p50_ms": 48.7611,
+      "p95_ms": 58.6258
+    },
+    "dev/vector/language/zh": {
+      "queries": 3,
+      "answerable": 0,
+      "hit5": 0,
+      "recall5": null,
+      "ndcg5": null,
+      "hit20": 0,
+      "complete5": 0,
+      "direct_quotes": 0,
+      "replayed_quotes": 0,
+      "unjudged5": 15,
+      "p50_ms": 47.847899999999996,
+      "p95_ms": 48.8117
+    },
+    "dev/vector/language/zh-en": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 4,
+      "recall5": 0.6666666666666666,
+      "ndcg5": 0.5247978540973847,
+      "hit20": 5,
+      "complete5": 4,
+      "direct_quotes": 4,
+      "replayed_quotes": 4,
+      "unjudged5": 22,
+      "p50_ms": 48.50075,
+      "p95_ms": 50.1526
+    },
+    "dev/vector/task/english": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 6,
+      "recall5": 1.0,
+      "ndcg5": 0.9509159951444577,
+      "hit20": 6,
+      "complete5": 6,
+      "direct_quotes": 6,
+      "replayed_quotes": 5,
+      "unjudged5": 18,
+      "p50_ms": 47.46555,
+      "p95_ms": 54.426500000000004
+    },
+    "dev/vector/task/identifier": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 6,
+      "recall5": 1.0,
+      "ndcg5": 1.0,
+      "hit20": 6,
+      "complete5": 6,
+      "direct_quotes": 6,
+      "replayed_quotes": 6,
+      "unjudged5": 24,
+      "p50_ms": 49.324650000000005,
+      "p95_ms": 58.6258
+    },
+    "dev/vector/task/joint": {
+      "queries": 3,
+      "answerable": 3,
+      "hit5": 3,
+      "recall5": 0.6666666666666666,
+      "ndcg5": 0.6280335914305488,
+      "hit20": 3,
+      "complete5": 1,
+      "direct_quotes": 4,
+      "replayed_quotes": 4,
+      "unjudged5": 11,
+      "p50_ms": 48.7611,
+      "p95_ms": 52.2693
+    },
+    "dev/vector/task/no-answer": {
+      "queries": 3,
+      "answerable": 0,
+      "hit5": 0,
+      "recall5": null,
+      "ndcg5": null,
+      "hit20": 0,
+      "complete5": 0,
+      "direct_quotes": 0,
+      "replayed_quotes": 0,
+      "unjudged5": 15,
+      "p50_ms": 47.847899999999996,
+      "p95_ms": 48.8117
+    },
+    "dev/vector/task/paper": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 4,
+      "recall5": 0.6666666666666666,
+      "ndcg5": 0.5247978540973847,
+      "hit20": 5,
+      "complete5": 4,
+      "direct_quotes": 4,
+      "replayed_quotes": 4,
+      "unjudged5": 22,
+      "p50_ms": 48.50075,
+      "p95_ms": 50.1526
+    },
+    "dev/lexical": {
+      "queries": 24,
+      "answerable": 21,
+      "hit5": 15,
+      "recall5": 0.6428571428571429,
+      "ndcg5": 0.6345060499205121,
+      "hit20": 15,
+      "complete5": 12,
+      "direct_quotes": 15,
+      "replayed_quotes": 14,
+      "unjudged5": 19,
+      "p50_ms": 25.2991,
+      "p95_ms": 29.4832
+    },
+    "dev/lexical/language/en": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 6,
+      "recall5": 1.0,
+      "ndcg5": 0.9426219781775724,
+      "hit20": 6,
+      "complete5": 6,
+      "direct_quotes": 6,
+      "replayed_quotes": 5,
+      "unjudged5": 19,
+      "p50_ms": 26.19375,
+      "p95_ms": 40.362500000000004
+    },
+    "dev/lexical/language/mixed": {
+      "queries": 9,
+      "answerable": 9,
+      "hit5": 9,
+      "recall5": 0.8333333333333334,
+      "ndcg5": 0.8520994643628133,
+      "hit20": 9,
+      "complete5": 6,
+      "direct_quotes": 9,
+      "replayed_quotes": 9,
+      "unjudged5": 0,
+      "p50_ms": 24.6741,
+      "p95_ms": 29.4832
+    },
+    "dev/lexical/language/zh": {
+      "queries": 3,
+      "answerable": 0,
+      "hit5": 0,
+      "recall5": null,
+      "ndcg5": null,
+      "hit20": 0,
+      "complete5": 0,
+      "direct_quotes": 0,
+      "replayed_quotes": 0,
+      "unjudged5": 0,
+      "p50_ms": 24.3693,
+      "p95_ms": 24.7315
+    },
+    "dev/lexical/language/zh-en": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 0,
+      "recall5": 0.0,
+      "ndcg5": 0.0,
+      "hit20": 0,
+      "complete5": 0,
+      "direct_quotes": 0,
+      "replayed_quotes": 0,
+      "unjudged5": 0,
+      "p50_ms": 24.654049999999998,
+      "p95_ms": 27.67
+    },
+    "dev/lexical/task/english": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 6,
+      "recall5": 1.0,
+      "ndcg5": 0.9426219781775724,
+      "hit20": 6,
+      "complete5": 6,
+      "direct_quotes": 6,
+      "replayed_quotes": 5,
+      "unjudged5": 19,
+      "p50_ms": 26.19375,
+      "p95_ms": 40.362500000000004
+    },
+    "dev/lexical/task/identifier": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 6,
+      "recall5": 1.0,
+      "ndcg5": 1.0,
+      "hit20": 6,
+      "complete5": 6,
+      "direct_quotes": 6,
+      "replayed_quotes": 6,
+      "unjudged5": 0,
+      "p50_ms": 23.5353,
+      "p95_ms": 29.4832
+    },
+    "dev/lexical/task/joint": {
+      "queries": 3,
+      "answerable": 3,
+      "hit5": 3,
+      "recall5": 0.5,
+      "ndcg5": 0.5562983930884396,
+      "hit20": 3,
+      "complete5": 0,
+      "direct_quotes": 3,
+      "replayed_quotes": 3,
+      "unjudged5": 0,
+      "p50_ms": 25.761300000000002,
+      "p95_ms": 26.607599999999998
+    },
+    "dev/lexical/task/no-answer": {
+      "queries": 3,
+      "answerable": 0,
+      "hit5": 0,
+      "recall5": null,
+      "ndcg5": null,
+      "hit20": 0,
+      "complete5": 0,
+      "direct_quotes": 0,
+      "replayed_quotes": 0,
+      "unjudged5": 0,
+      "p50_ms": 24.3693,
+      "p95_ms": 24.7315
+    },
+    "dev/lexical/task/paper": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 0,
+      "recall5": 0.0,
+      "ndcg5": 0.0,
+      "hit20": 0,
+      "complete5": 0,
+      "direct_quotes": 0,
+      "replayed_quotes": 0,
+      "unjudged5": 0,
+      "p50_ms": 24.654049999999998,
+      "p95_ms": 27.67
+    },
+    "dev/hybrid": {
+      "queries": 24,
+      "answerable": 21,
+      "hit5": 19,
+      "recall5": 0.8571428571428571,
+      "ndcg5": 0.8052625830831263,
+      "hit20": 20,
+      "complete5": 17,
+      "direct_quotes": 20,
+      "replayed_quotes": 19,
+      "unjudged5": 90,
+      "p50_ms": 49.701750000000004,
+      "p95_ms": 58.9404
+    },
+    "dev/hybrid/language/en": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 6,
+      "recall5": 1.0,
+      "ndcg5": 0.9796043909782828,
+      "hit20": 6,
+      "complete5": 6,
+      "direct_quotes": 6,
+      "replayed_quotes": 5,
+      "unjudged5": 18,
+      "p50_ms": 49.81375,
+      "p95_ms": 57.933
+    },
+    "dev/hybrid/language/mixed": {
+      "queries": 9,
+      "answerable": 9,
+      "hit5": 9,
+      "recall5": 0.8888888888888888,
+      "ndcg5": 0.8760111971435163,
+      "hit20": 9,
+      "complete5": 7,
+      "direct_quotes": 10,
+      "replayed_quotes": 10,
+      "unjudged5": 35,
+      "p50_ms": 48.772200000000005,
+      "p95_ms": 66.5535
+    },
+    "dev/hybrid/language/zh": {
+      "queries": 3,
+      "answerable": 0,
+      "hit5": 0,
+      "recall5": null,
+      "ndcg5": null,
+      "hit20": 0,
+      "complete5": 0,
+      "direct_quotes": 0,
+      "replayed_quotes": 0,
+      "unjudged5": 15,
+      "p50_ms": 54.647099999999995,
+      "p95_ms": 58.9404
+    },
+    "dev/hybrid/language/zh-en": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 4,
+      "recall5": 0.6666666666666666,
+      "ndcg5": 0.5247978540973847,
+      "hit20": 5,
+      "complete5": 4,
+      "direct_quotes": 4,
+      "replayed_quotes": 4,
+      "unjudged5": 22,
+      "p50_ms": 49.701750000000004,
+      "p95_ms": 51.8604
+    },
+    "dev/hybrid/task/english": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 6,
+      "recall5": 1.0,
+      "ndcg5": 0.9796043909782828,
+      "hit20": 6,
+      "complete5": 6,
+      "direct_quotes": 6,
+      "replayed_quotes": 5,
+      "unjudged5": 18,
+      "p50_ms": 49.81375,
+      "p95_ms": 57.933
+    },
+    "dev/hybrid/task/identifier": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 6,
+      "recall5": 1.0,
+      "ndcg5": 1.0,
+      "hit20": 6,
+      "complete5": 6,
+      "direct_quotes": 6,
+      "replayed_quotes": 6,
+      "unjudged5": 24,
+      "p50_ms": 49.977450000000005,
+      "p95_ms": 66.5535
+    },
+    "dev/hybrid/task/joint": {
+      "queries": 3,
+      "answerable": 3,
+      "hit5": 3,
+      "recall5": 0.6666666666666666,
+      "ndcg5": 0.6280335914305488,
+      "hit20": 3,
+      "complete5": 1,
+      "direct_quotes": 4,
+      "replayed_quotes": 4,
+      "unjudged5": 11,
+      "p50_ms": 48.772200000000005,
+      "p95_ms": 51.3913
+    },
+    "dev/hybrid/task/no-answer": {
+      "queries": 3,
+      "answerable": 0,
+      "hit5": 0,
+      "recall5": null,
+      "ndcg5": null,
+      "hit20": 0,
+      "complete5": 0,
+      "direct_quotes": 0,
+      "replayed_quotes": 0,
+      "unjudged5": 15,
+      "p50_ms": 54.647099999999995,
+      "p95_ms": 58.9404
+    },
+    "dev/hybrid/task/paper": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 4,
+      "recall5": 0.6666666666666666,
+      "ndcg5": 0.5247978540973847,
+      "hit20": 5,
+      "complete5": 4,
+      "direct_quotes": 4,
+      "replayed_quotes": 4,
+      "unjudged5": 22,
+      "p50_ms": 49.701750000000004,
+      "p95_ms": 51.8604
+    },
+    "holdout/vector": {
+      "queries": 24,
+      "answerable": 21,
+      "hit5": 20,
+      "recall5": 0.9047619047619048,
+      "ndcg5": 0.8179133733515717,
+      "hit20": 21,
+      "complete5": 18,
+      "direct_quotes": 21,
+      "replayed_quotes": 21,
+      "unjudged5": 93,
+      "p50_ms": 53.525499999999994,
+      "p95_ms": 65.8848
+    },
+    "holdout/vector/language/en": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 6,
+      "recall5": 1.0,
+      "ndcg5": 0.9268762840222265,
+      "hit20": 6,
+      "complete5": 6,
+      "direct_quotes": 6,
+      "replayed_quotes": 6,
+      "unjudged5": 20,
+      "p50_ms": 52.58905,
+      "p95_ms": 62.052499999999995
+    },
+    "holdout/vector/language/mixed": {
+      "queries": 9,
+      "answerable": 9,
+      "hit5": 9,
+      "recall5": 0.8888888888888888,
+      "ndcg5": 0.8910978208143118,
+      "hit20": 9,
+      "complete5": 7,
+      "direct_quotes": 10,
+      "replayed_quotes": 10,
+      "unjudged5": 35,
+      "p50_ms": 54.1573,
+      "p95_ms": 66.2358
+    },
+    "holdout/vector/language/zh": {
+      "queries": 3,
+      "answerable": 0,
+      "hit5": 0,
+      "recall5": null,
+      "ndcg5": null,
+      "hit20": 0,
+      "complete5": 0,
+      "direct_quotes": 0,
+      "replayed_quotes": 0,
+      "unjudged5": 15,
+      "p50_ms": 51.2827,
+      "p95_ms": 55.2876
+    },
+    "holdout/vector/language/zh-en": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 5,
+      "recall5": 0.8333333333333334,
+      "ndcg5": 0.5991737914868065,
+      "hit20": 6,
+      "complete5": 5,
+      "direct_quotes": 5,
+      "replayed_quotes": 5,
+      "unjudged5": 23,
+      "p50_ms": 55.37665,
+      "p95_ms": 65.8848
+    },
+    "holdout/vector/task/english": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 6,
+      "recall5": 1.0,
+      "ndcg5": 0.9268762840222265,
+      "hit20": 6,
+      "complete5": 6,
+      "direct_quotes": 6,
+      "replayed_quotes": 6,
+      "unjudged5": 20,
+      "p50_ms": 52.58905,
+      "p95_ms": 62.052499999999995
+    },
+    "holdout/vector/task/identifier": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 6,
+      "recall5": 1.0,
+      "ndcg5": 1.0,
+      "hit20": 6,
+      "complete5": 6,
+      "direct_quotes": 6,
+      "replayed_quotes": 6,
+      "unjudged5": 24,
+      "p50_ms": 55.5779,
+      "p95_ms": 61.171299999999995
+    },
+    "holdout/vector/task/joint": {
+      "queries": 3,
+      "answerable": 3,
+      "hit5": 3,
+      "recall5": 0.6666666666666666,
+      "ndcg5": 0.6732934624429353,
+      "hit20": 3,
+      "complete5": 1,
+      "direct_quotes": 4,
+      "replayed_quotes": 4,
+      "unjudged5": 11,
+      "p50_ms": 51.481100000000005,
+      "p95_ms": 66.2358
+    },
+    "holdout/vector/task/no-answer": {
+      "queries": 3,
+      "answerable": 0,
+      "hit5": 0,
+      "recall5": null,
+      "ndcg5": null,
+      "hit20": 0,
+      "complete5": 0,
+      "direct_quotes": 0,
+      "replayed_quotes": 0,
+      "unjudged5": 15,
+      "p50_ms": 51.2827,
+      "p95_ms": 55.2876
+    },
+    "holdout/vector/task/paper": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 5,
+      "recall5": 0.8333333333333334,
+      "ndcg5": 0.5991737914868065,
+      "hit20": 6,
+      "complete5": 5,
+      "direct_quotes": 5,
+      "replayed_quotes": 5,
+      "unjudged5": 23,
+      "p50_ms": 55.37665,
+      "p95_ms": 65.8848
+    },
+    "holdout/lexical": {
+      "queries": 24,
+      "answerable": 21,
+      "hit5": 15,
+      "recall5": 0.6428571428571429,
+      "ndcg5": 0.6179336163631226,
+      "hit20": 15,
+      "complete5": 12,
+      "direct_quotes": 15,
+      "replayed_quotes": 15,
+      "unjudged5": 17,
+      "p50_ms": 28.35735,
+      "p95_ms": 39.4033
+    },
+    "holdout/lexical/language/en": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 6,
+      "recall5": 1.0,
+      "ndcg5": 0.8846184607267094,
+      "hit20": 6,
+      "complete5": 6,
+      "direct_quotes": 6,
+      "replayed_quotes": 6,
+      "unjudged5": 17,
+      "p50_ms": 31.338050000000003,
+      "p95_ms": 39.4033
+    },
+    "holdout/lexical/language/mixed": {
+      "queries": 9,
+      "answerable": 9,
+      "hit5": 9,
+      "recall5": 0.8333333333333334,
+      "ndcg5": 0.8520994643628133,
+      "hit20": 9,
+      "complete5": 6,
+      "direct_quotes": 9,
+      "replayed_quotes": 9,
+      "unjudged5": 0,
+      "p50_ms": 28.117,
+      "p95_ms": 32.0909
+    },
+    "holdout/lexical/language/zh": {
+      "queries": 3,
+      "answerable": 0,
+      "hit5": 0,
+      "recall5": null,
+      "ndcg5": null,
+      "hit20": 0,
+      "complete5": 0,
+      "direct_quotes": 0,
+      "replayed_quotes": 0,
+      "unjudged5": 0,
+      "p50_ms": 31.614299999999997,
+      "p95_ms": 38.889100000000006
+    },
+    "holdout/lexical/language/zh-en": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 0,
+      "recall5": 0.0,
+      "ndcg5": 0.0,
+      "hit20": 0,
+      "complete5": 0,
+      "direct_quotes": 0,
+      "replayed_quotes": 0,
+      "unjudged5": 0,
+      "p50_ms": 27.39865,
+      "p95_ms": 39.7188
+    },
+    "holdout/lexical/task/english": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 6,
+      "recall5": 1.0,
+      "ndcg5": 0.8846184607267094,
+      "hit20": 6,
+      "complete5": 6,
+      "direct_quotes": 6,
+      "replayed_quotes": 6,
+      "unjudged5": 17,
+      "p50_ms": 31.338050000000003,
+      "p95_ms": 39.4033
+    },
+    "holdout/lexical/task/identifier": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 6,
+      "recall5": 1.0,
+      "ndcg5": 1.0,
+      "hit20": 6,
+      "complete5": 6,
+      "direct_quotes": 6,
+      "replayed_quotes": 6,
+      "unjudged5": 0,
+      "p50_ms": 27.5426,
+      "p95_ms": 32.0909
+    },
+    "holdout/lexical/task/joint": {
+      "queries": 3,
+      "answerable": 3,
+      "hit5": 3,
+      "recall5": 0.5,
+      "ndcg5": 0.5562983930884396,
+      "hit20": 3,
+      "complete5": 0,
+      "direct_quotes": 3,
+      "replayed_quotes": 3,
+      "unjudged5": 0,
+      "p50_ms": 28.1661,
+      "p95_ms": 31.224899999999998
+    },
+    "holdout/lexical/task/no-answer": {
+      "queries": 3,
+      "answerable": 0,
+      "hit5": 0,
+      "recall5": null,
+      "ndcg5": null,
+      "hit20": 0,
+      "complete5": 0,
+      "direct_quotes": 0,
+      "replayed_quotes": 0,
+      "unjudged5": 0,
+      "p50_ms": 31.614299999999997,
+      "p95_ms": 38.889100000000006
+    },
+    "holdout/lexical/task/paper": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 0,
+      "recall5": 0.0,
+      "ndcg5": 0.0,
+      "hit20": 0,
+      "complete5": 0,
+      "direct_quotes": 0,
+      "replayed_quotes": 0,
+      "unjudged5": 0,
+      "p50_ms": 27.39865,
+      "p95_ms": 39.7188
+    },
+    "holdout/hybrid": {
+      "queries": 24,
+      "answerable": 21,
+      "hit5": 20,
+      "recall5": 0.9047619047619048,
+      "ndcg5": 0.8253799568251506,
+      "hit20": 21,
+      "complete5": 18,
+      "direct_quotes": 21,
+      "replayed_quotes": 21,
+      "unjudged5": 92,
+      "p50_ms": 56.088750000000005,
+      "p95_ms": 67.3642
+    },
+    "holdout/hybrid/language/en": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 6,
+      "recall5": 1.0,
+      "ndcg5": 0.9530093261797533,
+      "hit20": 6,
+      "complete5": 6,
+      "direct_quotes": 6,
+      "replayed_quotes": 6,
+      "unjudged5": 19,
+      "p50_ms": 52.077600000000004,
+      "p95_ms": 61.5891
+    },
+    "holdout/hybrid/language/mixed": {
+      "queries": 9,
+      "answerable": 9,
+      "hit5": 9,
+      "recall5": 0.8888888888888888,
+      "ndcg5": 0.8910978208143118,
+      "hit20": 9,
+      "complete5": 7,
+      "direct_quotes": 10,
+      "replayed_quotes": 10,
+      "unjudged5": 35,
+      "p50_ms": 52.982099999999996,
+      "p95_ms": 65.611
+    },
+    "holdout/hybrid/language/zh": {
+      "queries": 3,
+      "answerable": 0,
+      "hit5": 0,
+      "recall5": null,
+      "ndcg5": null,
+      "hit20": 0,
+      "complete5": 0,
+      "direct_quotes": 0,
+      "replayed_quotes": 0,
+      "unjudged5": 15,
+      "p50_ms": 59.7622,
+      "p95_ms": 61.5138
+    },
+    "holdout/hybrid/language/zh-en": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 5,
+      "recall5": 0.8333333333333334,
+      "ndcg5": 0.5991737914868065,
+      "hit20": 6,
+      "complete5": 5,
+      "direct_quotes": 5,
+      "replayed_quotes": 5,
+      "unjudged5": 23,
+      "p50_ms": 59.62395,
+      "p95_ms": 74.9033
+    },
+    "holdout/hybrid/task/english": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 6,
+      "recall5": 1.0,
+      "ndcg5": 0.9530093261797533,
+      "hit20": 6,
+      "complete5": 6,
+      "direct_quotes": 6,
+      "replayed_quotes": 6,
+      "unjudged5": 19,
+      "p50_ms": 52.077600000000004,
+      "p95_ms": 61.5891
+    },
+    "holdout/hybrid/task/identifier": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 6,
+      "recall5": 1.0,
+      "ndcg5": 1.0,
+      "hit20": 6,
+      "complete5": 6,
+      "direct_quotes": 6,
+      "replayed_quotes": 6,
+      "unjudged5": 24,
+      "p50_ms": 54.099999999999994,
+      "p95_ms": 64.873
+    },
+    "holdout/hybrid/task/joint": {
+      "queries": 3,
+      "answerable": 3,
+      "hit5": 3,
+      "recall5": 0.6666666666666666,
+      "ndcg5": 0.6732934624429353,
+      "hit20": 3,
+      "complete5": 1,
+      "direct_quotes": 4,
+      "replayed_quotes": 4,
+      "unjudged5": 11,
+      "p50_ms": 50.6469,
+      "p95_ms": 65.611
+    },
+    "holdout/hybrid/task/no-answer": {
+      "queries": 3,
+      "answerable": 0,
+      "hit5": 0,
+      "recall5": null,
+      "ndcg5": null,
+      "hit20": 0,
+      "complete5": 0,
+      "direct_quotes": 0,
+      "replayed_quotes": 0,
+      "unjudged5": 15,
+      "p50_ms": 59.7622,
+      "p95_ms": 61.5138
+    },
+    "holdout/hybrid/task/paper": {
+      "queries": 6,
+      "answerable": 6,
+      "hit5": 5,
+      "recall5": 0.8333333333333334,
+      "ndcg5": 0.5991737914868065,
+      "hit20": 6,
+      "complete5": 5,
+      "direct_quotes": 5,
+      "replayed_quotes": 5,
+      "unjudged5": 23,
+      "p50_ms": 59.62395,
+      "p95_ms": 74.9033
+    },
+    "scenario/vector": {
+      "queries": 3,
+      "answerable": 2,
+      "hit5": 2,
+      "recall5": 1.0,
+      "ndcg5": 0.8467132018086354,
+      "hit20": 2,
+      "complete5": 2,
+      "direct_quotes": 3,
+      "replayed_quotes": 3,
+      "unjudged5": 9,
+      "p50_ms": 47.182,
+      "p95_ms": 47.37220000000001
+    },
+    "scenario/vector/language/zh": {
+      "queries": 3,
+      "answerable": 2,
+      "hit5": 2,
+      "recall5": 1.0,
+      "ndcg5": 0.8467132018086354,
+      "hit20": 2,
+      "complete5": 2,
+      "direct_quotes": 3,
+      "replayed_quotes": 3,
+      "unjudged5": 9,
+      "p50_ms": 47.182,
+      "p95_ms": 47.37220000000001
+    },
+    "scenario/vector/task/im": {
+      "queries": 3,
+      "answerable": 2,
+      "hit5": 2,
+      "recall5": 1.0,
+      "ndcg5": 0.8467132018086354,
+      "hit20": 2,
+      "complete5": 2,
+      "direct_quotes": 3,
+      "replayed_quotes": 3,
+      "unjudged5": 9,
+      "p50_ms": 47.182,
+      "p95_ms": 47.37220000000001
+    },
+    "scenario/lexical": {
+      "queries": 3,
+      "answerable": 2,
+      "hit5": 2,
+      "recall5": 1.0,
+      "ndcg5": 1.0,
+      "hit20": 2,
+      "complete5": 2,
+      "direct_quotes": 3,
+      "replayed_quotes": 3,
+      "unjudged5": 8,
+      "p50_ms": 25.3745,
+      "p95_ms": 26.6663
+    },
+    "scenario/lexical/language/zh": {
+      "queries": 3,
+      "answerable": 2,
+      "hit5": 2,
+      "recall5": 1.0,
+      "ndcg5": 1.0,
+      "hit20": 2,
+      "complete5": 2,
+      "direct_quotes": 3,
+      "replayed_quotes": 3,
+      "unjudged5": 8,
+      "p50_ms": 25.3745,
+      "p95_ms": 26.6663
+    },
+    "scenario/lexical/task/im": {
+      "queries": 3,
+      "answerable": 2,
+      "hit5": 2,
+      "recall5": 1.0,
+      "ndcg5": 1.0,
+      "hit20": 2,
+      "complete5": 2,
+      "direct_quotes": 3,
+      "replayed_quotes": 3,
+      "unjudged5": 8,
+      "p50_ms": 25.3745,
+      "p95_ms": 26.6663
+    },
+    "scenario/hybrid": {
+      "queries": 3,
+      "answerable": 2,
+      "hit5": 2,
+      "recall5": 1.0,
+      "ndcg5": 0.9598603945740938,
+      "hit20": 2,
+      "complete5": 2,
+      "direct_quotes": 3,
+      "replayed_quotes": 3,
+      "unjudged5": 9,
+      "p50_ms": 46.109700000000004,
+      "p95_ms": 48.8834
+    },
+    "scenario/hybrid/language/zh": {
+      "queries": 3,
+      "answerable": 2,
+      "hit5": 2,
+      "recall5": 1.0,
+      "ndcg5": 0.9598603945740938,
+      "hit20": 2,
+      "complete5": 2,
+      "direct_quotes": 3,
+      "replayed_quotes": 3,
+      "unjudged5": 9,
+      "p50_ms": 46.109700000000004,
+      "p95_ms": 48.8834
+    },
+    "scenario/hybrid/task/im": {
+      "queries": 3,
+      "answerable": 2,
+      "hit5": 2,
+      "recall5": 1.0,
+      "ndcg5": 0.9598603945740938,
+      "hit20": 2,
+      "complete5": 2,
+      "direct_quotes": 3,
+      "replayed_quotes": 3,
+      "unjudged5": 9,
+      "p50_ms": 46.109700000000004,
+      "p95_ms": 48.8834
+    }
+  },
+  "exe_sha256": "9744655f27b3835f4b425687306a31e9a273e0bd4c4822cf6f4b7fcba92299af",
+  "results": [
+    {"id":"join-paper","task":"paper","language":"zh-en","split":"dev","mode":"vector","ms":46.525499999999994,"stages":{"encode_ms":5.6281,"evidence_ms":21.7041,"lexical_ms":0.00039999999999999996,"model_load_ms":0.00039999999999999996,"vector_ms":13.7577},"top5":["bloom/core.py","join/paper.pdf#p2","pruning/core.py","join/core.py","join/paper.pdf#p1"],"top20":["bloom/core.py","join/paper.pdf#p2","pruning/core.py","join/core.py","join/paper.pdf#p1","snapshot/core.py","shuffle/paper.pdf#p2","merge/core.py","pruning/paper.pdf#p1","logging/core.py","shuffle/core.py","merge/paper.pdf#p1","lease/core.py","index/core.py","pruning/paper.pdf#p2","replica/paper.pdf#p1","merge/paper.pdf#p2","watermark/paper.pdf#p1","watermark/core.py","replica/core.py"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.6278397607958708,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"join-paper","task":"paper","language":"zh-en","split":"dev","mode":"lexical","ms":23.186,"stages":{"encode_ms":0.0,"evidence_ms":17.271600000000003,"lexical_ms":1.4442000000000002,"model_load_ms":0.0,"vector_ms":0.0},"top5":[],"top20":[],"answerable":true,"relevant":1,"hit5":false,"recall5":0.0,"ndcg5":0.0,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"join-paper","task":"paper","language":"zh-en","split":"dev","mode":"hybrid","ms":49.8671,"stages":{"encode_ms":6.1541,"evidence_ms":21.9013,"lexical_ms":1.2052,"model_load_ms":0.0006,"vector_ms":15.5786},"top5":["bloom/core.py","join/paper.pdf#p2","pruning/core.py","join/core.py","join/paper.pdf#p1"],"top20":["bloom/core.py","join/paper.pdf#p2","pruning/core.py","join/core.py","join/paper.pdf#p1","snapshot/core.py","shuffle/paper.pdf#p2","merge/core.py","pruning/paper.pdf#p1","logging/core.py","shuffle/core.py","merge/paper.pdf#p1","lease/core.py","index/core.py","pruning/paper.pdf#p2","replica/paper.pdf#p1","merge/paper.pdf#p2","watermark/paper.pdf#p1","watermark/core.py","replica/core.py"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.6278397607958708,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"join-english","task":"english","language":"en","split":"dev","mode":"lexical","ms":26.9958,"stages":{"encode_ms":0.0,"evidence_ms":20.3619,"lexical_ms":1.24,"model_load_ms":0.0,"vector_ms":0.0},"top5":["join/paper.pdf#p2","spill/paper.pdf#p1","shuffle/paper.pdf#p1","spill/paper.pdf#p2","join/paper.pdf#p1"],"top20":["join/paper.pdf#p2","spill/paper.pdf#p1","shuffle/paper.pdf#p1","spill/paper.pdf#p2","join/paper.pdf#p1","replica/paper.pdf#p1","merge/paper.pdf#p1","replica/paper.pdf#p2","shuffle/paper.pdf#p2","watermark/paper.pdf#p2","lease/paper.pdf#p2","logging/paper.pdf#p2","lease/paper.pdf#p1","merge/paper.pdf#p2","pruning/paper.pdf#p2","snapshot/paper.pdf#p2","index/paper.pdf#p2","bloom/paper.pdf#p2","logging/paper.pdf#p1","index/paper.pdf#p1"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.9327783893101107,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"join-english","task":"english","language":"en","split":"dev","mode":"hybrid","ms":57.933,"stages":{"encode_ms":7.4112,"evidence_ms":22.407300000000003,"lexical_ms":1.3809,"model_load_ms":0.00039999999999999996,"vector_ms":19.3732},"top5":["join/paper.pdf#p2","spill/paper.pdf#p2","spill/paper.pdf#p1","shuffle/paper.pdf#p1","join/paper.pdf#p1"],"top20":["join/paper.pdf#p2","spill/paper.pdf#p2","spill/paper.pdf#p1","shuffle/paper.pdf#p1","join/paper.pdf#p1","shuffle/paper.pdf#p2","merge/paper.pdf#p1","merge/paper.pdf#p2","replica/paper.pdf#p1","index/paper.pdf#p1","bloom/paper.pdf#p2","join/core.py","pruning/core.py","replica/paper.pdf#p2","lease/core.py","watermark/paper.pdf#p2","lease/paper.pdf#p2","bloom/paper.pdf#p1","logging/paper.pdf#p2","logging/core.py"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.9327783893101107,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"join-english","task":"english","language":"en","split":"dev","mode":"vector","ms":54.426500000000004,"stages":{"encode_ms":5.4457,"evidence_ms":22.367,"lexical_ms":0.0005,"model_load_ms":0.0003,"vector_ms":20.8501},"top5":["join/paper.pdf#p2","join/core.py","spill/paper.pdf#p2","join/paper.pdf#p1","shuffle/paper.pdf#p1"],"top20":["join/paper.pdf#p2","join/core.py","spill/paper.pdf#p2","join/paper.pdf#p1","shuffle/paper.pdf#p1","spill/paper.pdf#p1","shuffle/paper.pdf#p2","pruning/core.py","lease/core.py","merge/paper.pdf#p2","bloom/paper.pdf#p1","index/paper.pdf#p1","logging/core.py","bloom/core.py","bloom/paper.pdf#p2","watermark/paper.pdf#p1","merge/paper.pdf#p1","snapshot/core.py","merge/core.py","replica/paper.pdf#p1"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.944847956559586,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"join-identifier","task":"identifier","language":"mixed","split":"dev","mode":"hybrid","ms":66.5535,"stages":{"encode_ms":5.9373000000000005,"evidence_ms":28.9862,"lexical_ms":1.8407,"model_load_ms":0.0005,"vector_ms":21.371399999999998},"top5":["join/core.py","join/paper.pdf#p2","lease/core.py","index/core.py","pruning/core.py"],"top20":["join/core.py","join/paper.pdf#p2","lease/core.py","index/core.py","pruning/core.py","logging/core.py","bloom/core.py","spill/paper.pdf#p1","snapshot/core.py","replica/core.py","watermark/core.py","shuffle/core.py","index/paper.pdf#p1","spill/core.py","merge/core.py","spill/paper.pdf#p2","join/paper.pdf#p1","merge/paper.pdf#p2","index/paper.pdf#p2","shuffle/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"join-identifier","task":"identifier","language":"mixed","split":"dev","mode":"vector","ms":58.6258,"stages":{"encode_ms":9.2828,"evidence_ms":23.0908,"lexical_ms":0.0011,"model_load_ms":0.0007,"vector_ms":17.8051},"top5":["join/core.py","join/paper.pdf#p2","lease/core.py","index/core.py","pruning/core.py"],"top20":["join/core.py","join/paper.pdf#p2","lease/core.py","index/core.py","pruning/core.py","logging/core.py","bloom/core.py","spill/paper.pdf#p1","snapshot/core.py","replica/core.py","watermark/core.py","shuffle/core.py","index/paper.pdf#p1","spill/core.py","merge/core.py","spill/paper.pdf#p2","join/paper.pdf#p1","merge/paper.pdf#p2","index/paper.pdf#p2","shuffle/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"join-identifier","task":"identifier","language":"mixed","split":"dev","mode":"lexical","ms":29.4832,"stages":{"encode_ms":0.0,"evidence_ms":20.4714,"lexical_ms":1.4207,"model_load_ms":0.0,"vector_ms":0.0},"top5":["join/core.py"],"top20":["join/core.py"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"join-no-answer","task":"no-answer","language":"zh","split":"dev","mode":"vector","ms":48.8117,"stages":{"encode_ms":6.2457,"evidence_ms":21.4157,"lexical_ms":0.0007,"model_load_ms":0.0003,"vector_ms":16.0259},"top5":["shuffle/paper.pdf#p1","logging/core.py","pruning/core.py","bloom/paper.pdf#p1","spill/core.py"],"top20":["shuffle/paper.pdf#p1","logging/core.py","pruning/core.py","bloom/paper.pdf#p1","spill/core.py","shuffle/core.py","pruning/paper.pdf#p1","replica/core.py","bloom/core.py","replica/paper.pdf#p1","snapshot/paper.pdf#p1","index/core.py","merge/paper.pdf#p1","shuffle/paper.pdf#p2","spill/paper.pdf#p2","lease/core.py","merge/core.py","watermark/paper.pdf#p1","join/core.py","merge/paper.pdf#p2"],"answerable":false,"relevant":0,"hit5":false,"recall5":null,"ndcg5":null,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":5,"scope_errors":0,"stale":0},
+    {"id":"join-no-answer","task":"no-answer","language":"zh","split":"dev","mode":"lexical","ms":24.3693,"stages":{"encode_ms":0.0,"evidence_ms":18.6781,"lexical_ms":0.8991,"model_load_ms":0.0,"vector_ms":0.0},"top5":[],"top20":[],"answerable":false,"relevant":0,"hit5":false,"recall5":null,"ndcg5":null,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"join-no-answer","task":"no-answer","language":"zh","split":"dev","mode":"hybrid","ms":54.647099999999995,"stages":{"encode_ms":5.2218,"evidence_ms":24.7713,"lexical_ms":1.2657,"model_load_ms":0.00019999999999999998,"vector_ms":17.8345},"top5":["shuffle/paper.pdf#p1","logging/core.py","pruning/core.py","bloom/paper.pdf#p1","spill/core.py"],"top20":["shuffle/paper.pdf#p1","logging/core.py","pruning/core.py","bloom/paper.pdf#p1","spill/core.py","shuffle/core.py","pruning/paper.pdf#p1","replica/core.py","bloom/core.py","replica/paper.pdf#p1","snapshot/paper.pdf#p1","index/core.py","merge/paper.pdf#p1","shuffle/paper.pdf#p2","spill/paper.pdf#p2","lease/core.py","merge/core.py","watermark/paper.pdf#p1","join/core.py","merge/paper.pdf#p2"],"answerable":false,"relevant":0,"hit5":false,"recall5":null,"ndcg5":null,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":5,"scope_errors":0,"stale":0},
+    {"id":"logging-paper","task":"paper","language":"zh-en","split":"dev","mode":"lexical","ms":26.0795,"stages":{"encode_ms":0.0,"evidence_ms":18.694,"lexical_ms":1.5430000000000001,"model_load_ms":0.0,"vector_ms":0.0},"top5":[],"top20":[],"answerable":true,"relevant":1,"hit5":false,"recall5":0.0,"ndcg5":0.0,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"logging-paper","task":"paper","language":"zh-en","split":"dev","mode":"hybrid","ms":51.8604,"stages":{"encode_ms":4.9364,"evidence_ms":24.2898,"lexical_ms":1.1118000000000001,"model_load_ms":0.0003,"vector_ms":16.2241},"top5":["logging/paper.pdf#p2","snapshot/paper.pdf#p1","logging/core.py","logging/paper.pdf#p1","index/paper.pdf#p1"],"top20":["logging/paper.pdf#p2","snapshot/paper.pdf#p1","logging/core.py","logging/paper.pdf#p1","index/paper.pdf#p1","replica/core.py","watermark/paper.pdf#p1","pruning/paper.pdf#p2","snapshot/paper.pdf#p2","merge/paper.pdf#p2","lease/core.py","bloom/core.py","shuffle/paper.pdf#p2","lease/paper.pdf#p2","bloom/paper.pdf#p2","merge/core.py","replica/paper.pdf#p1","replica/paper.pdf#p2","snapshot/core.py","index/core.py"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.944847956559586,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"logging-paper","task":"paper","language":"zh-en","split":"dev","mode":"vector","ms":48.061899999999994,"stages":{"encode_ms":5.8656999999999995,"evidence_ms":21.8353,"lexical_ms":0.0007999999999999999,"model_load_ms":0.00039999999999999996,"vector_ms":14.5264},"top5":["logging/paper.pdf#p2","snapshot/paper.pdf#p1","logging/core.py","logging/paper.pdf#p1","index/paper.pdf#p1"],"top20":["logging/paper.pdf#p2","snapshot/paper.pdf#p1","logging/core.py","logging/paper.pdf#p1","index/paper.pdf#p1","replica/core.py","watermark/paper.pdf#p1","pruning/paper.pdf#p2","snapshot/paper.pdf#p2","merge/paper.pdf#p2","lease/core.py","bloom/core.py","shuffle/paper.pdf#p2","lease/paper.pdf#p2","bloom/paper.pdf#p2","merge/core.py","replica/paper.pdf#p1","replica/paper.pdf#p2","snapshot/core.py","index/core.py"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.944847956559586,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"logging-english","task":"english","language":"en","split":"dev","mode":"hybrid","ms":48.2911,"stages":{"encode_ms":4.7364,"evidence_ms":21.3902,"lexical_ms":1.0518999999999998,"model_load_ms":0.00019999999999999998,"vector_ms":15.9883},"top5":["logging/paper.pdf#p2","logging/paper.pdf#p1","index/paper.pdf#p1","pruning/paper.pdf#p2","replica/paper.pdf#p1"],"top20":["logging/paper.pdf#p2","logging/paper.pdf#p1","index/paper.pdf#p1","pruning/paper.pdf#p2","replica/paper.pdf#p1","snapshot/paper.pdf#p2","pruning/paper.pdf#p1","lease/paper.pdf#p1","replica/paper.pdf#p2","bloom/paper.pdf#p2","lease/paper.pdf#p2","shuffle/paper.pdf#p2","merge/paper.pdf#p2","snapshot/paper.pdf#p1","logging/core.py","spill/paper.pdf#p2","replica/core.py","shuffle/paper.pdf#p1","watermark/paper.pdf#p1","bloom/paper.pdf#p1"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"logging-english","task":"english","language":"en","split":"dev","mode":"vector","ms":46.9764,"stages":{"encode_ms":5.4305,"evidence_ms":21.286099999999998,"lexical_ms":0.0009,"model_load_ms":0.00039999999999999996,"vector_ms":15.1315},"top5":["logging/paper.pdf#p2","logging/paper.pdf#p1","snapshot/paper.pdf#p1","logging/core.py","index/paper.pdf#p1"],"top20":["logging/paper.pdf#p2","logging/paper.pdf#p1","snapshot/paper.pdf#p1","logging/core.py","index/paper.pdf#p1","replica/core.py","watermark/paper.pdf#p1","pruning/paper.pdf#p1","lease/paper.pdf#p1","replica/paper.pdf#p1","bloom/paper.pdf#p2","lease/paper.pdf#p2","lease/core.py","replica/paper.pdf#p2","snapshot/paper.pdf#p2","pruning/paper.pdf#p2","merge/core.py","merge/paper.pdf#p2","shuffle/paper.pdf#p2","merge/paper.pdf#p1"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"logging-english","task":"english","language":"en","split":"dev","mode":"lexical","ms":26.178,"stages":{"encode_ms":0.0,"evidence_ms":19.9235,"lexical_ms":1.3045,"model_load_ms":0.0,"vector_ms":0.0},"top5":["logging/paper.pdf#p2","pruning/paper.pdf#p2","snapshot/paper.pdf#p2","spill/paper.pdf#p2","logging/paper.pdf#p1"],"top20":["logging/paper.pdf#p2","pruning/paper.pdf#p2","snapshot/paper.pdf#p2","spill/paper.pdf#p2","logging/paper.pdf#p1","shuffle/paper.pdf#p1","replica/paper.pdf#p1","index/paper.pdf#p1","bloom/paper.pdf#p1","pruning/paper.pdf#p1","spill/paper.pdf#p1","index/paper.pdf#p2","replica/paper.pdf#p2","lease/paper.pdf#p1","shuffle/paper.pdf#p2","merge/paper.pdf#p2","watermark/paper.pdf#p2","join/paper.pdf#p2","bloom/paper.pdf#p2","lease/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.9327783893101107,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"logging-identifier","task":"identifier","language":"mixed","split":"dev","mode":"vector","ms":47.0394,"stages":{"encode_ms":5.9727,"evidence_ms":21.2783,"lexical_ms":0.00039999999999999996,"model_load_ms":0.0003,"vector_ms":14.512799999999999},"top5":["logging/core.py","bloom/core.py","replica/core.py","lease/core.py","spill/core.py"],"top20":["logging/core.py","bloom/core.py","replica/core.py","lease/core.py","spill/core.py","index/core.py","pruning/core.py","snapshot/core.py","shuffle/core.py","merge/core.py","join/core.py","watermark/paper.pdf#p1","index/paper.pdf#p1","logging/paper.pdf#p2","bloom/paper.pdf#p2","index/paper.pdf#p2","merge/paper.pdf#p1","watermark/core.py","shuffle/paper.pdf#p2","pruning/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"logging-identifier","task":"identifier","language":"mixed","split":"dev","mode":"lexical","ms":22.4349,"stages":{"encode_ms":0.0,"evidence_ms":16.5523,"lexical_ms":0.9853999999999999,"model_load_ms":0.0,"vector_ms":0.0},"top5":["logging/core.py"],"top20":["logging/core.py"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"logging-identifier","task":"identifier","language":"mixed","split":"dev","mode":"hybrid","ms":45.8882,"stages":{"encode_ms":5.0787,"evidence_ms":20.6945,"lexical_ms":1.4662,"model_load_ms":0.0003,"vector_ms":13.9863},"top5":["logging/core.py","bloom/core.py","replica/core.py","lease/core.py","spill/core.py"],"top20":["logging/core.py","bloom/core.py","replica/core.py","lease/core.py","spill/core.py","index/core.py","pruning/core.py","snapshot/core.py","shuffle/core.py","merge/core.py","join/core.py","watermark/paper.pdf#p1","index/paper.pdf#p1","logging/paper.pdf#p2","bloom/paper.pdf#p2","index/paper.pdf#p2","merge/paper.pdf#p1","watermark/core.py","shuffle/paper.pdf#p2","pruning/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"logging-joint","task":"joint","language":"mixed","split":"dev","mode":"lexical","ms":24.6741,"stages":{"encode_ms":0.0,"evidence_ms":17.9319,"lexical_ms":1.1979,"model_load_ms":0.0,"vector_ms":0.0},"top5":["logging/core.py"],"top20":["logging/core.py"],"answerable":true,"relevant":2,"hit5":true,"recall5":0.5,"ndcg5":0.5562983930884396,"hit20":true,"complete5":false,"direct_quotes":1,"replayed_quotes":1,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"logging-joint","task":"joint","language":"mixed","split":"dev","mode":"hybrid","ms":48.772200000000005,"stages":{"encode_ms":6.3991,"evidence_ms":21.075400000000002,"lexical_ms":1.2593999999999999,"model_load_ms":0.00019999999999999998,"vector_ms":14.4797},"top5":["logging/core.py","shuffle/paper.pdf#p2","replica/core.py","bloom/core.py","pruning/core.py"],"top20":["logging/core.py","shuffle/paper.pdf#p2","replica/core.py","bloom/core.py","pruning/core.py","logging/paper.pdf#p2","lease/core.py","snapshot/core.py","merge/paper.pdf#p1","pruning/paper.pdf#p1","index/core.py","join/paper.pdf#p2","watermark/paper.pdf#p1","pruning/paper.pdf#p2","index/paper.pdf#p1","shuffle/core.py","replica/paper.pdf#p1","join/paper.pdf#p1","join/core.py","spill/core.py"],"answerable":true,"relevant":2,"hit5":true,"recall5":0.5,"ndcg5":0.5562983930884396,"hit20":true,"complete5":false,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"logging-joint","task":"joint","language":"mixed","split":"dev","mode":"vector","ms":46.9709,"stages":{"encode_ms":5.989999999999999,"evidence_ms":21.424,"lexical_ms":0.0003,"model_load_ms":0.0003,"vector_ms":14.260399999999999},"top5":["logging/core.py","shuffle/paper.pdf#p2","replica/core.py","bloom/core.py","pruning/core.py"],"top20":["logging/core.py","shuffle/paper.pdf#p2","replica/core.py","bloom/core.py","pruning/core.py","logging/paper.pdf#p2","lease/core.py","snapshot/core.py","merge/paper.pdf#p1","pruning/paper.pdf#p1","index/core.py","join/paper.pdf#p2","watermark/paper.pdf#p1","pruning/paper.pdf#p2","index/paper.pdf#p1","shuffle/core.py","replica/paper.pdf#p1","join/paper.pdf#p1","join/core.py","spill/core.py"],"answerable":true,"relevant":2,"hit5":true,"recall5":0.5,"ndcg5":0.5562983930884396,"hit20":true,"complete5":false,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"index-paper","task":"paper","language":"zh-en","split":"dev","mode":"hybrid","ms":49.5364,"stages":{"encode_ms":6.9326,"evidence_ms":20.763299999999997,"lexical_ms":1.2297,"model_load_ms":0.00019999999999999998,"vector_ms":15.141399999999999},"top5":["join/core.py","pruning/core.py","bloom/core.py","index/paper.pdf#p1","index/core.py"],"top20":["join/core.py","pruning/core.py","bloom/core.py","index/paper.pdf#p1","index/core.py","shuffle/core.py","merge/core.py","replica/core.py","merge/paper.pdf#p1","join/paper.pdf#p2","shuffle/paper.pdf#p2","lease/core.py","logging/core.py","index/paper.pdf#p2","join/paper.pdf#p1","pruning/paper.pdf#p1","snapshot/core.py","logging/paper.pdf#p1","pruning/paper.pdf#p2","spill/core.py"],"answerable":true,"relevant":1,"hit5":false,"recall5":0.0,"ndcg5":0.11861329943102608,"hit20":true,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"index-paper","task":"paper","language":"zh-en","split":"dev","mode":"vector","ms":49.373599999999996,"stages":{"encode_ms":5.487299999999999,"evidence_ms":24.220599999999997,"lexical_ms":0.0003,"model_load_ms":0.0003,"vector_ms":14.6612},"top5":["join/core.py","pruning/core.py","bloom/core.py","index/paper.pdf#p1","index/core.py"],"top20":["join/core.py","pruning/core.py","bloom/core.py","index/paper.pdf#p1","index/core.py","shuffle/core.py","merge/core.py","replica/core.py","merge/paper.pdf#p1","join/paper.pdf#p2","shuffle/paper.pdf#p2","lease/core.py","logging/core.py","index/paper.pdf#p2","join/paper.pdf#p1","pruning/paper.pdf#p1","snapshot/core.py","logging/paper.pdf#p1","pruning/paper.pdf#p2","spill/core.py"],"answerable":true,"relevant":1,"hit5":false,"recall5":0.0,"ndcg5":0.11861329943102608,"hit20":true,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"index-paper","task":"paper","language":"zh-en","split":"dev","mode":"lexical","ms":25.0942,"stages":{"encode_ms":0.0,"evidence_ms":18.5337,"lexical_ms":0.9934,"model_load_ms":0.0,"vector_ms":0.0},"top5":[],"top20":[],"answerable":true,"relevant":1,"hit5":false,"recall5":0.0,"ndcg5":0.0,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"index-english","task":"english","language":"en","split":"dev","mode":"vector","ms":46.417100000000005,"stages":{"encode_ms":6.4332,"evidence_ms":20.685,"lexical_ms":0.0003,"model_load_ms":0.00039999999999999996,"vector_ms":14.320400000000001},"top5":["index/paper.pdf#p1","index/paper.pdf#p2","pruning/core.py","index/core.py","join/core.py"],"top20":["index/paper.pdf#p1","index/paper.pdf#p2","pruning/core.py","index/core.py","join/core.py","shuffle/paper.pdf#p2","join/paper.pdf#p1","bloom/paper.pdf#p1","pruning/paper.pdf#p2","pruning/paper.pdf#p1","bloom/paper.pdf#p2","bloom/core.py","join/paper.pdf#p2","merge/core.py","merge/paper.pdf#p1","shuffle/paper.pdf#p1","logging/core.py","lease/core.py","replica/paper.pdf#p1","snapshot/core.py"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.7967075809905066,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"index-english","task":"english","language":"en","split":"dev","mode":"lexical","ms":25.503999999999998,"stages":{"encode_ms":0.0,"evidence_ms":19.8312,"lexical_ms":0.9629000000000001,"model_load_ms":0.0,"vector_ms":0.0},"top5":["index/paper.pdf#p2","index/paper.pdf#p1","spill/paper.pdf#p1","shuffle/paper.pdf#p1","pruning/paper.pdf#p1"],"top20":["index/paper.pdf#p2","index/paper.pdf#p1","spill/paper.pdf#p1","shuffle/paper.pdf#p1","pruning/paper.pdf#p1","bloom/paper.pdf#p2","watermark/paper.pdf#p1","pruning/paper.pdf#p2","snapshot/paper.pdf#p2","index/core.py","logging/paper.pdf#p1","replica/paper.pdf#p1","bloom/paper.pdf#p1","pruning/core.py","replica/paper.pdf#p2","logging/paper.pdf#p2","lease/paper.pdf#p1","shuffle/paper.pdf#p2","merge/paper.pdf#p2","watermark/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"index-english","task":"english","language":"en","split":"dev","mode":"hybrid","ms":46.0379,"stages":{"encode_ms":6.0704,"evidence_ms":19.432100000000002,"lexical_ms":1.0719,"model_load_ms":0.00039999999999999996,"vector_ms":14.1963},"top5":["index/paper.pdf#p2","index/paper.pdf#p1","index/core.py","pruning/paper.pdf#p1","pruning/core.py"],"top20":["index/paper.pdf#p2","index/paper.pdf#p1","index/core.py","pruning/paper.pdf#p1","pruning/core.py","bloom/paper.pdf#p2","pruning/paper.pdf#p2","shuffle/paper.pdf#p1","bloom/paper.pdf#p1","shuffle/paper.pdf#p2","replica/paper.pdf#p1","spill/paper.pdf#p1","join/core.py","watermark/paper.pdf#p1","join/paper.pdf#p1","snapshot/paper.pdf#p2","logging/paper.pdf#p1","bloom/core.py","join/paper.pdf#p2","merge/core.py"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"index-identifier","task":"identifier","language":"mixed","split":"dev","mode":"lexical","ms":22.8354,"stages":{"encode_ms":0.0,"evidence_ms":16.395500000000002,"lexical_ms":1.0348,"model_load_ms":0.0,"vector_ms":0.0},"top5":["index/core.py"],"top20":["index/core.py"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"index-identifier","task":"identifier","language":"mixed","split":"dev","mode":"hybrid","ms":44.3193,"stages":{"encode_ms":4.965599999999999,"evidence_ms":19.892799999999998,"lexical_ms":1.0517,"model_load_ms":0.0003,"vector_ms":13.674900000000001},"top5":["index/core.py","replica/core.py","bloom/core.py","pruning/core.py","index/paper.pdf#p2"],"top20":["index/core.py","replica/core.py","bloom/core.py","pruning/core.py","index/paper.pdf#p2","index/paper.pdf#p1","logging/core.py","lease/core.py","spill/core.py","join/core.py","shuffle/core.py","snapshot/core.py","merge/core.py","watermark/paper.pdf#p1","watermark/core.py","bloom/paper.pdf#p2","merge/paper.pdf#p2","merge/paper.pdf#p1","pruning/paper.pdf#p2","join/paper.pdf#p1"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"index-identifier","task":"identifier","language":"mixed","split":"dev","mode":"vector","ms":43.640100000000004,"stages":{"encode_ms":4.671200000000001,"evidence_ms":20.227700000000002,"lexical_ms":0.00039999999999999996,"model_load_ms":0.00019999999999999998,"vector_ms":13.423},"top5":["index/core.py","replica/core.py","bloom/core.py","pruning/core.py","index/paper.pdf#p2"],"top20":["index/core.py","replica/core.py","bloom/core.py","pruning/core.py","index/paper.pdf#p2","index/paper.pdf#p1","logging/core.py","lease/core.py","spill/core.py","join/core.py","shuffle/core.py","snapshot/core.py","merge/core.py","watermark/paper.pdf#p1","watermark/core.py","bloom/paper.pdf#p2","merge/paper.pdf#p2","merge/paper.pdf#p1","pruning/paper.pdf#p2","join/paper.pdf#p1"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"index-no-answer","task":"no-answer","language":"zh","split":"dev","mode":"hybrid","ms":44.9427,"stages":{"encode_ms":4.9781,"evidence_ms":20.2331,"lexical_ms":1.22,"model_load_ms":0.0003,"vector_ms":13.2269},"top5":["merge/core.py","bloom/core.py","logging/core.py","pruning/core.py","join/core.py"],"top20":["merge/core.py","bloom/core.py","logging/core.py","pruning/core.py","join/core.py","index/paper.pdf#p1","shuffle/core.py","snapshot/paper.pdf#p1","logging/paper.pdf#p1","spill/core.py","pruning/paper.pdf#p1","shuffle/paper.pdf#p1","merge/paper.pdf#p1","lease/core.py","pruning/paper.pdf#p2","replica/core.py","snapshot/core.py","shuffle/paper.pdf#p2","index/core.py","bloom/paper.pdf#p2"],"answerable":false,"relevant":0,"hit5":false,"recall5":null,"ndcg5":null,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":5,"scope_errors":0,"stale":0},
+    {"id":"index-no-answer","task":"no-answer","language":"zh","split":"dev","mode":"vector","ms":46.6372,"stages":{"encode_ms":6.3876,"evidence_ms":20.3775,"lexical_ms":0.0005,"model_load_ms":0.00019999999999999998,"vector_ms":14.3634},"top5":["merge/core.py","bloom/core.py","logging/core.py","pruning/core.py","join/core.py"],"top20":["merge/core.py","bloom/core.py","logging/core.py","pruning/core.py","join/core.py","index/paper.pdf#p1","shuffle/core.py","snapshot/paper.pdf#p1","logging/paper.pdf#p1","spill/core.py","pruning/paper.pdf#p1","shuffle/paper.pdf#p1","merge/paper.pdf#p1","lease/core.py","pruning/paper.pdf#p2","replica/core.py","snapshot/core.py","shuffle/paper.pdf#p2","index/core.py","bloom/paper.pdf#p2"],"answerable":false,"relevant":0,"hit5":false,"recall5":null,"ndcg5":null,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":5,"scope_errors":0,"stale":0},
+    {"id":"index-no-answer","task":"no-answer","language":"zh","split":"dev","mode":"lexical","ms":23.3263,"stages":{"encode_ms":0.0,"evidence_ms":17.1219,"lexical_ms":0.9176,"model_load_ms":0.0,"vector_ms":0.0},"top5":[],"top20":[],"answerable":false,"relevant":0,"hit5":false,"recall5":null,"ndcg5":null,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"spill-paper","task":"paper","language":"zh-en","split":"dev","mode":"vector","ms":47.722899999999996,"stages":{"encode_ms":7.905499999999999,"evidence_ms":21.022699999999997,"lexical_ms":0.0003,"model_load_ms":0.00019999999999999998,"vector_ms":13.6764},"top5":["spill/paper.pdf#p2","lease/core.py","logging/core.py","pruning/core.py","snapshot/core.py"],"top20":["spill/paper.pdf#p2","lease/core.py","logging/core.py","pruning/core.py","snapshot/core.py","merge/core.py","pruning/paper.pdf#p2","spill/core.py","pruning/paper.pdf#p1","bloom/core.py","merge/paper.pdf#p1","shuffle/core.py","spill/paper.pdf#p1","join/core.py","shuffle/paper.pdf#p2","merge/paper.pdf#p2","index/core.py","replica/paper.pdf#p1","replica/core.py","bloom/paper.pdf#p1"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.8262346571285599,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"spill-paper","task":"paper","language":"zh-en","split":"dev","mode":"lexical","ms":27.67,"stages":{"encode_ms":0.0,"evidence_ms":21.709200000000003,"lexical_ms":0.9459,"model_load_ms":0.0,"vector_ms":0.0},"top5":[],"top20":[],"answerable":true,"relevant":1,"hit5":false,"recall5":0.0,"ndcg5":0.0,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"spill-paper","task":"paper","language":"zh-en","split":"dev","mode":"hybrid","ms":49.501200000000004,"stages":{"encode_ms":6.8823,"evidence_ms":20.8003,"lexical_ms":1.3368,"model_load_ms":0.0003,"vector_ms":13.5457},"top5":["spill/paper.pdf#p2","lease/core.py","logging/core.py","pruning/core.py","snapshot/core.py"],"top20":["spill/paper.pdf#p2","lease/core.py","logging/core.py","pruning/core.py","snapshot/core.py","merge/core.py","pruning/paper.pdf#p2","spill/core.py","pruning/paper.pdf#p1","bloom/core.py","merge/paper.pdf#p1","shuffle/core.py","spill/paper.pdf#p1","join/core.py","shuffle/paper.pdf#p2","merge/paper.pdf#p2","index/core.py","replica/paper.pdf#p1","replica/core.py","bloom/paper.pdf#p1"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.8262346571285599,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"spill-english","task":"english","language":"en","split":"dev","mode":"lexical","ms":40.362500000000004,"stages":{"encode_ms":0.0,"evidence_ms":33.762100000000004,"lexical_ms":0.972,"model_load_ms":0.0,"vector_ms":0.0},"top5":["spill/paper.pdf#p2","spill/paper.pdf#p1","logging/paper.pdf#p1","merge/paper.pdf#p2","replica/paper.pdf#p2"],"top20":["spill/paper.pdf#p2","spill/paper.pdf#p1","logging/paper.pdf#p1","merge/paper.pdf#p2","replica/paper.pdf#p2","watermark/paper.pdf#p2","watermark/paper.pdf#p1","index/paper.pdf#p2","logging/paper.pdf#p2","lease/paper.pdf#p1","shuffle/paper.pdf#p2","pruning/paper.pdf#p2","join/paper.pdf#p2","bloom/paper.pdf#p2","snapshot/paper.pdf#p2","lease/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"spill-english","task":"english","language":"en","split":"dev","mode":"hybrid","ms":50.3395,"stages":{"encode_ms":5.4586,"evidence_ms":20.6199,"lexical_ms":1.0348,"model_load_ms":0.0005,"vector_ms":17.5228},"top5":["spill/paper.pdf#p2","spill/paper.pdf#p1","logging/paper.pdf#p1","merge/paper.pdf#p2","bloom/paper.pdf#p2"],"top20":["spill/paper.pdf#p2","spill/paper.pdf#p1","logging/paper.pdf#p1","merge/paper.pdf#p2","bloom/paper.pdf#p2","watermark/paper.pdf#p1","pruning/paper.pdf#p2","shuffle/paper.pdf#p2","replica/paper.pdf#p2","logging/paper.pdf#p2","snapshot/paper.pdf#p2","spill/core.py","pruning/paper.pdf#p1","bloom/core.py","watermark/paper.pdf#p2","bloom/paper.pdf#p1","index/paper.pdf#p2","lease/paper.pdf#p1","shuffle/paper.pdf#p1","join/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"spill-english","task":"english","language":"en","split":"dev","mode":"vector","ms":46.7886,"stages":{"encode_ms":5.4024,"evidence_ms":20.5176,"lexical_ms":0.0006,"model_load_ms":0.00019999999999999998,"vector_ms":16.1507},"top5":["spill/paper.pdf#p2","spill/core.py","spill/paper.pdf#p1","pruning/paper.pdf#p1","bloom/paper.pdf#p2"],"top20":["spill/paper.pdf#p2","spill/core.py","spill/paper.pdf#p1","pruning/paper.pdf#p1","bloom/paper.pdf#p2","bloom/core.py","bloom/paper.pdf#p1","pruning/paper.pdf#p2","logging/paper.pdf#p1","shuffle/paper.pdf#p1","shuffle/paper.pdf#p2","watermark/paper.pdf#p1","merge/paper.pdf#p2","index/paper.pdf#p1","logging/core.py","logging/paper.pdf#p2","snapshot/paper.pdf#p1","snapshot/core.py","replica/paper.pdf#p2","snapshot/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.9639404333166532,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"spill-identifier","task":"identifier","language":"mixed","split":"dev","mode":"hybrid","ms":51.672200000000004,"stages":{"encode_ms":4.9829,"evidence_ms":25.2898,"lexical_ms":1.6155,"model_load_ms":0.00019999999999999998,"vector_ms":14.5475},"top5":["spill/core.py","bloom/core.py","logging/core.py","pruning/core.py","snapshot/core.py"],"top20":["spill/core.py","bloom/core.py","logging/core.py","pruning/core.py","snapshot/core.py","replica/core.py","index/core.py","spill/paper.pdf#p1","spill/paper.pdf#p2","join/core.py","merge/core.py","lease/core.py","merge/paper.pdf#p2","pruning/paper.pdf#p2","watermark/core.py","shuffle/core.py","index/paper.pdf#p1","bloom/paper.pdf#p1","watermark/paper.pdf#p1","replica/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"spill-identifier","task":"identifier","language":"mixed","split":"dev","mode":"vector","ms":48.6409,"stages":{"encode_ms":5.2752,"evidence_ms":21.7483,"lexical_ms":0.0005,"model_load_ms":0.00039999999999999996,"vector_ms":16.631300000000003},"top5":["spill/core.py","bloom/core.py","logging/core.py","pruning/core.py","snapshot/core.py"],"top20":["spill/core.py","bloom/core.py","logging/core.py","pruning/core.py","snapshot/core.py","replica/core.py","index/core.py","spill/paper.pdf#p1","spill/paper.pdf#p2","join/core.py","merge/core.py","lease/core.py","merge/paper.pdf#p2","pruning/paper.pdf#p2","watermark/core.py","shuffle/core.py","index/paper.pdf#p1","bloom/paper.pdf#p1","watermark/paper.pdf#p1","replica/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"spill-identifier","task":"identifier","language":"mixed","split":"dev","mode":"lexical","ms":22.036199999999997,"stages":{"encode_ms":0.0,"evidence_ms":16.2097,"lexical_ms":0.9611,"model_load_ms":0.0,"vector_ms":0.0},"top5":["spill/core.py"],"top20":["spill/core.py"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"spill-joint","task":"joint","language":"mixed","split":"dev","mode":"vector","ms":48.7611,"stages":{"encode_ms":6.2913,"evidence_ms":21.0933,"lexical_ms":0.0007,"model_load_ms":0.0003,"vector_ms":16.2746},"top5":["spill/core.py","shuffle/paper.pdf#p2","logging/core.py","pruning/core.py","spill/paper.pdf#p2"],"top20":["spill/core.py","shuffle/paper.pdf#p2","logging/core.py","pruning/core.py","spill/paper.pdf#p2","replica/core.py","snapshot/core.py","bloom/core.py","index/core.py","pruning/paper.pdf#p2","pruning/paper.pdf#p1","spill/paper.pdf#p1","merge/paper.pdf#p2","bloom/paper.pdf#p1","lease/core.py","watermark/paper.pdf#p1","index/paper.pdf#p1","replica/paper.pdf#p1","merge/paper.pdf#p1","join/paper.pdf#p2"],"answerable":true,"relevant":2,"hit5":true,"recall5":1.0,"ndcg5":0.7715039881147672,"hit20":true,"complete5":true,"direct_quotes":2,"replayed_quotes":2,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"spill-joint","task":"joint","language":"mixed","split":"dev","mode":"lexical","ms":25.761300000000002,"stages":{"encode_ms":0.0,"evidence_ms":19.011400000000002,"lexical_ms":1.3852,"model_load_ms":0.0,"vector_ms":0.0},"top5":["spill/core.py"],"top20":["spill/core.py"],"answerable":true,"relevant":2,"hit5":true,"recall5":0.5,"ndcg5":0.5562983930884396,"hit20":true,"complete5":false,"direct_quotes":1,"replayed_quotes":1,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"spill-joint","task":"joint","language":"mixed","split":"dev","mode":"hybrid","ms":48.160599999999995,"stages":{"encode_ms":6.0046,"evidence_ms":21.2433,"lexical_ms":1.6123,"model_load_ms":0.0003,"vector_ms":14.208},"top5":["spill/core.py","shuffle/paper.pdf#p2","logging/core.py","pruning/core.py","spill/paper.pdf#p2"],"top20":["spill/core.py","shuffle/paper.pdf#p2","logging/core.py","pruning/core.py","spill/paper.pdf#p2","replica/core.py","snapshot/core.py","bloom/core.py","index/core.py","pruning/paper.pdf#p2","pruning/paper.pdf#p1","spill/paper.pdf#p1","merge/paper.pdf#p2","bloom/paper.pdf#p1","lease/core.py","watermark/paper.pdf#p1","index/paper.pdf#p1","replica/paper.pdf#p1","merge/paper.pdf#p1","join/paper.pdf#p2"],"answerable":true,"relevant":2,"hit5":true,"recall5":1.0,"ndcg5":0.7715039881147672,"hit20":true,"complete5":true,"direct_quotes":2,"replayed_quotes":2,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"replica-paper","task":"paper","language":"zh-en","split":"dev","mode":"lexical","ms":23.2892,"stages":{"encode_ms":0.0,"evidence_ms":17.2798,"lexical_ms":0.9783999999999999,"model_load_ms":0.0,"vector_ms":0.0},"top5":[],"top20":[],"answerable":true,"relevant":1,"hit5":false,"recall5":0.0,"ndcg5":0.0,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"replica-paper","task":"paper","language":"zh-en","split":"dev","mode":"hybrid","ms":49.0811,"stages":{"encode_ms":5.9542,"evidence_ms":21.2957,"lexical_ms":1.026,"model_load_ms":0.00019999999999999998,"vector_ms":15.5695},"top5":["replica/paper.pdf#p1","lease/core.py","snapshot/paper.pdf#p1","logging/core.py","bloom/core.py"],"top20":["replica/paper.pdf#p1","lease/core.py","snapshot/paper.pdf#p1","logging/core.py","bloom/core.py","logging/paper.pdf#p1","snapshot/core.py","watermark/paper.pdf#p1","replica/core.py","pruning/core.py","lease/paper.pdf#p2","logging/paper.pdf#p2","index/core.py","pruning/paper.pdf#p1","index/paper.pdf#p1","merge/paper.pdf#p2","join/core.py","shuffle/paper.pdf#p2","merge/core.py","lease/paper.pdf#p1"],"answerable":true,"relevant":1,"hit5":false,"recall5":0.0,"ndcg5":0.27541155237618664,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"replica-paper","task":"paper","language":"zh-en","split":"dev","mode":"vector","ms":48.9396,"stages":{"encode_ms":5.7971,"evidence_ms":22.5044,"lexical_ms":0.0006,"model_load_ms":0.0005,"vector_ms":14.855500000000001},"top5":["replica/paper.pdf#p1","lease/core.py","snapshot/paper.pdf#p1","logging/core.py","bloom/core.py"],"top20":["replica/paper.pdf#p1","lease/core.py","snapshot/paper.pdf#p1","logging/core.py","bloom/core.py","logging/paper.pdf#p1","snapshot/core.py","watermark/paper.pdf#p1","replica/core.py","pruning/core.py","lease/paper.pdf#p2","logging/paper.pdf#p2","index/core.py","pruning/paper.pdf#p1","index/paper.pdf#p1","merge/paper.pdf#p2","join/core.py","shuffle/paper.pdf#p2","merge/core.py","lease/paper.pdf#p1"],"answerable":true,"relevant":1,"hit5":false,"recall5":0.0,"ndcg5":0.27541155237618664,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"replica-english","task":"english","language":"en","split":"dev","mode":"hybrid","ms":49.288,"stages":{"encode_ms":5.3647,"evidence_ms":21.270899999999997,"lexical_ms":1.4327,"model_load_ms":0.00039999999999999996,"vector_ms":15.1428},"top5":["replica/paper.pdf#p2","replica/paper.pdf#p1","lease/paper.pdf#p1","merge/paper.pdf#p1","logging/paper.pdf#p2"],"top20":["replica/paper.pdf#p2","replica/paper.pdf#p1","lease/paper.pdf#p1","merge/paper.pdf#p1","logging/paper.pdf#p2","shuffle/paper.pdf#p2","join/paper.pdf#p2","index/paper.pdf#p2","lease/paper.pdf#p2","snapshot/paper.pdf#p2","index/paper.pdf#p1","spill/paper.pdf#p1","replica/core.py","logging/paper.pdf#p1","lease/core.py","merge/paper.pdf#p2","watermark/paper.pdf#p2","snapshot/paper.pdf#p1","pruning/paper.pdf#p2","snapshot/core.py"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":0,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"replica-english","task":"english","language":"en","split":"dev","mode":"vector","ms":47.9547,"stages":{"encode_ms":5.1071,"evidence_ms":21.0194,"lexical_ms":0.0009,"model_load_ms":0.0007,"vector_ms":15.2999},"top5":["replica/paper.pdf#p2","replica/paper.pdf#p1","lease/paper.pdf#p1","index/paper.pdf#p1","replica/core.py"],"top20":["replica/paper.pdf#p2","replica/paper.pdf#p1","lease/paper.pdf#p1","index/paper.pdf#p1","replica/core.py","logging/paper.pdf#p1","join/paper.pdf#p2","lease/paper.pdf#p2","lease/core.py","shuffle/paper.pdf#p2","snapshot/paper.pdf#p1","logging/paper.pdf#p2","snapshot/core.py","merge/paper.pdf#p1","index/paper.pdf#p2","watermark/paper.pdf#p1","merge/core.py","snapshot/paper.pdf#p2","bloom/paper.pdf#p1","bloom/core.py"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":0,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"replica-english","task":"english","language":"en","split":"dev","mode":"lexical","ms":26.2095,"stages":{"encode_ms":0.0,"evidence_ms":19.975900000000003,"lexical_ms":1.2861,"model_load_ms":0.0,"vector_ms":0.0},"top5":["replica/paper.pdf#p2","merge/paper.pdf#p1","replica/paper.pdf#p1","spill/paper.pdf#p1","index/paper.pdf#p2"],"top20":["replica/paper.pdf#p2","merge/paper.pdf#p1","replica/paper.pdf#p1","spill/paper.pdf#p1","index/paper.pdf#p2","logging/paper.pdf#p2","lease/paper.pdf#p1","shuffle/paper.pdf#p2","merge/paper.pdf#p2","watermark/paper.pdf#p2","pruning/paper.pdf#p2","join/paper.pdf#p2","bloom/paper.pdf#p2","snapshot/paper.pdf#p2","lease/paper.pdf#p2","spill/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.9639404333166532,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":0,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"replica-identifier","task":"identifier","language":"mixed","split":"dev","mode":"vector","ms":50.0084,"stages":{"encode_ms":5.7311000000000005,"evidence_ms":22.6968,"lexical_ms":0.0007999999999999999,"model_load_ms":0.0003,"vector_ms":16.205199999999998},"top5":["replica/core.py","lease/core.py","bloom/core.py","index/core.py","logging/core.py"],"top20":["replica/core.py","lease/core.py","bloom/core.py","index/core.py","logging/core.py","spill/core.py","snapshot/core.py","pruning/core.py","shuffle/core.py","index/paper.pdf#p1","lease/paper.pdf#p2","replica/paper.pdf#p2","watermark/paper.pdf#p1","merge/core.py","watermark/core.py","logging/paper.pdf#p1","join/core.py","snapshot/paper.pdf#p1","replica/paper.pdf#p1","index/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"replica-identifier","task":"identifier","language":"mixed","split":"dev","mode":"lexical","ms":24.2352,"stages":{"encode_ms":0.0,"evidence_ms":17.2216,"lexical_ms":1.6451,"model_load_ms":0.0,"vector_ms":0.0},"top5":["replica/core.py"],"top20":["replica/core.py"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"replica-identifier","task":"identifier","language":"mixed","split":"dev","mode":"hybrid","ms":48.2827,"stages":{"encode_ms":5.3945,"evidence_ms":22.533,"lexical_ms":1.3802,"model_load_ms":0.00039999999999999996,"vector_ms":13.394},"top5":["replica/core.py","lease/core.py","bloom/core.py","index/core.py","logging/core.py"],"top20":["replica/core.py","lease/core.py","bloom/core.py","index/core.py","logging/core.py","spill/core.py","snapshot/core.py","pruning/core.py","shuffle/core.py","index/paper.pdf#p1","lease/paper.pdf#p2","replica/paper.pdf#p2","watermark/paper.pdf#p1","merge/core.py","watermark/core.py","logging/paper.pdf#p1","join/core.py","snapshot/paper.pdf#p1","replica/paper.pdf#p1","index/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"replica-no-answer","task":"no-answer","language":"zh","split":"dev","mode":"lexical","ms":24.7315,"stages":{"encode_ms":0.0,"evidence_ms":18.0029,"lexical_ms":1.4207,"model_load_ms":0.0,"vector_ms":0.0},"top5":[],"top20":[],"answerable":false,"relevant":0,"hit5":false,"recall5":null,"ndcg5":null,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"replica-no-answer","task":"no-answer","language":"zh","split":"dev","mode":"hybrid","ms":58.9404,"stages":{"encode_ms":6.035900000000001,"evidence_ms":32.3122,"lexical_ms":1.5206,"model_load_ms":0.00039999999999999996,"vector_ms":14.1932},"top5":["logging/core.py","bloom/core.py","replica/core.py","index/core.py","lease/core.py"],"top20":["logging/core.py","bloom/core.py","replica/core.py","index/core.py","lease/core.py","join/core.py","shuffle/core.py","pruning/core.py","merge/core.py","replica/paper.pdf#p1","snapshot/paper.pdf#p1","index/paper.pdf#p1","pruning/paper.pdf#p1","snapshot/core.py","shuffle/paper.pdf#p1","spill/core.py","watermark/paper.pdf#p1","watermark/core.py","logging/paper.pdf#p1","bloom/paper.pdf#p2"],"answerable":false,"relevant":0,"hit5":false,"recall5":null,"ndcg5":null,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":5,"scope_errors":0,"stale":0},
+    {"id":"replica-no-answer","task":"no-answer","language":"zh","split":"dev","mode":"vector","ms":47.847899999999996,"stages":{"encode_ms":6.2194,"evidence_ms":21.2525,"lexical_ms":0.0003,"model_load_ms":0.0005,"vector_ms":15.4559},"top5":["logging/core.py","bloom/core.py","replica/core.py","index/core.py","lease/core.py"],"top20":["logging/core.py","bloom/core.py","replica/core.py","index/core.py","lease/core.py","join/core.py","shuffle/core.py","pruning/core.py","merge/core.py","replica/paper.pdf#p1","snapshot/paper.pdf#p1","index/paper.pdf#p1","pruning/paper.pdf#p1","snapshot/core.py","shuffle/paper.pdf#p1","spill/core.py","watermark/paper.pdf#p1","watermark/core.py","logging/paper.pdf#p1","bloom/paper.pdf#p2"],"answerable":false,"relevant":0,"hit5":false,"recall5":null,"ndcg5":null,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":5,"scope_errors":0,"stale":0},
+    {"id":"pruning-paper","task":"paper","language":"zh-en","split":"dev","mode":"hybrid","ms":50.9238,"stages":{"encode_ms":6.5493,"evidence_ms":22.338,"lexical_ms":1.388,"model_load_ms":0.00039999999999999996,"vector_ms":15.5727},"top5":["join/core.py","lease/core.py","merge/core.py","pruning/paper.pdf#p2","logging/core.py"],"top20":["join/core.py","lease/core.py","merge/core.py","pruning/paper.pdf#p2","logging/core.py","replica/core.py","bloom/core.py","watermark/core.py","pruning/core.py","spill/core.py","pruning/paper.pdf#p1","snapshot/core.py","merge/paper.pdf#p2","shuffle/core.py","bloom/paper.pdf#p1","index/core.py","snapshot/paper.pdf#p1","watermark/paper.pdf#p2","bloom/paper.pdf#p2","spill/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.35583989829307827,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"pruning-paper","task":"paper","language":"zh-en","split":"dev","mode":"vector","ms":50.1526,"stages":{"encode_ms":6.7486999999999995,"evidence_ms":22.5429,"lexical_ms":0.0007999999999999999,"model_load_ms":0.0005,"vector_ms":15.896799999999999},"top5":["join/core.py","lease/core.py","merge/core.py","pruning/paper.pdf#p2","logging/core.py"],"top20":["join/core.py","lease/core.py","merge/core.py","pruning/paper.pdf#p2","logging/core.py","replica/core.py","bloom/core.py","watermark/core.py","pruning/core.py","spill/core.py","pruning/paper.pdf#p1","snapshot/core.py","merge/paper.pdf#p2","shuffle/core.py","bloom/paper.pdf#p1","index/core.py","snapshot/paper.pdf#p1","watermark/paper.pdf#p2","bloom/paper.pdf#p2","spill/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.35583989829307827,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"pruning-paper","task":"paper","language":"zh-en","split":"dev","mode":"lexical","ms":24.2139,"stages":{"encode_ms":0.0,"evidence_ms":18.4299,"lexical_ms":0.9811,"model_load_ms":0.0,"vector_ms":0.0},"top5":[],"top20":[],"answerable":true,"relevant":1,"hit5":false,"recall5":0.0,"ndcg5":0.0,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"pruning-english","task":"english","language":"en","split":"dev","mode":"vector","ms":49.2707,"stages":{"encode_ms":5.2248,"evidence_ms":21.4787,"lexical_ms":0.0007,"model_load_ms":0.0003,"vector_ms":17.5338},"top5":["pruning/paper.pdf#p2","pruning/paper.pdf#p1","merge/paper.pdf#p2","snapshot/paper.pdf#p1","logging/paper.pdf#p2"],"top20":["pruning/paper.pdf#p2","pruning/paper.pdf#p1","merge/paper.pdf#p2","snapshot/paper.pdf#p1","logging/paper.pdf#p2","lease/paper.pdf#p2","index/paper.pdf#p1","spill/paper.pdf#p2","snapshot/paper.pdf#p2","shuffle/paper.pdf#p1","bloom/paper.pdf#p2","watermark/paper.pdf#p2","lease/paper.pdf#p1","snapshot/core.py","merge/core.py","watermark/paper.pdf#p1","merge/paper.pdf#p1","logging/paper.pdf#p1","watermark/core.py","spill/core.py"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"pruning-english","task":"english","language":"en","split":"dev","mode":"lexical","ms":25.508699999999997,"stages":{"encode_ms":0.0,"evidence_ms":19.4574,"lexical_ms":1.0212,"model_load_ms":0.0,"vector_ms":0.0},"top5":["pruning/paper.pdf#p2","spill/paper.pdf#p2","spill/paper.pdf#p1","lease/paper.pdf#p1","bloom/paper.pdf#p2"],"top20":["pruning/paper.pdf#p2","spill/paper.pdf#p2","spill/paper.pdf#p1","lease/paper.pdf#p1","bloom/paper.pdf#p2","logging/paper.pdf#p2","snapshot/paper.pdf#p2","lease/paper.pdf#p2","watermark/paper.pdf#p1","merge/paper.pdf#p1","pruning/paper.pdf#p1","shuffle/paper.pdf#p2","merge/paper.pdf#p2","snapshot/paper.pdf#p1","join/paper.pdf#p1","index/paper.pdf#p2","replica/paper.pdf#p2","watermark/paper.pdf#p2","join/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.8262346571285599,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"pruning-english","task":"english","language":"en","split":"dev","mode":"hybrid","ms":52.977999999999994,"stages":{"encode_ms":4.9986,"evidence_ms":21.8444,"lexical_ms":1.1712,"model_load_ms":0.0003,"vector_ms":20.143600000000003},"top5":["pruning/paper.pdf#p2","spill/paper.pdf#p2","logging/paper.pdf#p2","pruning/paper.pdf#p1","lease/paper.pdf#p2"],"top20":["pruning/paper.pdf#p2","spill/paper.pdf#p2","logging/paper.pdf#p2","pruning/paper.pdf#p1","lease/paper.pdf#p2","merge/paper.pdf#p2","bloom/paper.pdf#p2","snapshot/paper.pdf#p2","lease/paper.pdf#p1","snapshot/paper.pdf#p1","watermark/paper.pdf#p1","merge/paper.pdf#p1","watermark/paper.pdf#p2","spill/paper.pdf#p1","index/paper.pdf#p1","shuffle/paper.pdf#p1","shuffle/paper.pdf#p2","snapshot/core.py","merge/core.py","join/paper.pdf#p1"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.944847956559586,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"pruning-identifier","task":"identifier","language":"mixed","split":"dev","mode":"lexical","ms":26.4904,"stages":{"encode_ms":0.0,"evidence_ms":19.752,"lexical_ms":1.0357,"model_load_ms":0.0,"vector_ms":0.0},"top5":["pruning/core.py"],"top20":["pruning/core.py"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"pruning-identifier","task":"identifier","language":"mixed","split":"dev","mode":"hybrid","ms":55.040600000000005,"stages":{"encode_ms":5.5304,"evidence_ms":23.502399999999998,"lexical_ms":1.7439,"model_load_ms":0.0003,"vector_ms":19.0838},"top5":["pruning/core.py","index/core.py","bloom/core.py","replica/core.py","lease/core.py"],"top20":["pruning/core.py","index/core.py","bloom/core.py","replica/core.py","lease/core.py","merge/core.py","snapshot/core.py","spill/core.py","watermark/paper.pdf#p1","join/core.py","logging/core.py","index/paper.pdf#p2","pruning/paper.pdf#p2","watermark/core.py","shuffle/core.py","index/paper.pdf#p1","replica/paper.pdf#p1","join/paper.pdf#p1","merge/paper.pdf#p1","bloom/paper.pdf#p1"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"pruning-identifier","task":"identifier","language":"mixed","split":"dev","mode":"vector","ms":51.907000000000004,"stages":{"encode_ms":6.3084,"evidence_ms":24.555899999999998,"lexical_ms":0.00039999999999999996,"model_load_ms":0.0005,"vector_ms":14.668099999999999},"top5":["pruning/core.py","index/core.py","bloom/core.py","replica/core.py","lease/core.py"],"top20":["pruning/core.py","index/core.py","bloom/core.py","replica/core.py","lease/core.py","merge/core.py","snapshot/core.py","spill/core.py","watermark/paper.pdf#p1","join/core.py","logging/core.py","index/paper.pdf#p2","pruning/paper.pdf#p2","watermark/core.py","shuffle/core.py","index/paper.pdf#p1","replica/paper.pdf#p1","join/paper.pdf#p1","merge/paper.pdf#p1","bloom/paper.pdf#p1"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"pruning-joint","task":"joint","language":"mixed","split":"dev","mode":"hybrid","ms":51.3913,"stages":{"encode_ms":6.738499999999999,"evidence_ms":21.2334,"lexical_ms":1.661,"model_load_ms":0.0003,"vector_ms":16.453300000000002},"top5":["pruning/core.py","shuffle/paper.pdf#p2","index/core.py","lease/core.py","replica/core.py"],"top20":["pruning/core.py","shuffle/paper.pdf#p2","index/core.py","lease/core.py","replica/core.py","bloom/core.py","join/paper.pdf#p2","merge/paper.pdf#p1","join/paper.pdf#p1","pruning/paper.pdf#p2","snapshot/core.py","replica/paper.pdf#p1","join/core.py","logging/core.py","watermark/paper.pdf#p1","pruning/paper.pdf#p1","merge/core.py","index/paper.pdf#p2","bloom/paper.pdf#p1","index/paper.pdf#p1"],"answerable":true,"relevant":2,"hit5":true,"recall5":0.5,"ndcg5":0.5562983930884396,"hit20":true,"complete5":false,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"pruning-joint","task":"joint","language":"mixed","split":"dev","mode":"vector","ms":52.2693,"stages":{"encode_ms":6.0176,"evidence_ms":25.6653,"lexical_ms":0.0007,"model_load_ms":0.00019999999999999998,"vector_ms":15.732099999999999},"top5":["pruning/core.py","shuffle/paper.pdf#p2","index/core.py","lease/core.py","replica/core.py"],"top20":["pruning/core.py","shuffle/paper.pdf#p2","index/core.py","lease/core.py","replica/core.py","bloom/core.py","join/paper.pdf#p2","merge/paper.pdf#p1","join/paper.pdf#p1","pruning/paper.pdf#p2","snapshot/core.py","replica/paper.pdf#p1","join/core.py","logging/core.py","watermark/paper.pdf#p1","pruning/paper.pdf#p1","merge/core.py","index/paper.pdf#p2","bloom/paper.pdf#p1","index/paper.pdf#p1"],"answerable":true,"relevant":2,"hit5":true,"recall5":0.5,"ndcg5":0.5562983930884396,"hit20":true,"complete5":false,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"pruning-joint","task":"joint","language":"mixed","split":"dev","mode":"lexical","ms":26.607599999999998,"stages":{"encode_ms":0.0,"evidence_ms":20.063000000000002,"lexical_ms":1.6333,"model_load_ms":0.0,"vector_ms":0.0},"top5":["pruning/core.py"],"top20":["pruning/core.py"],"answerable":true,"relevant":2,"hit5":true,"recall5":0.5,"ndcg5":0.5562983930884396,"hit20":true,"complete5":false,"direct_quotes":1,"replayed_quotes":1,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"snapshot-paper","task":"paper","language":"zh-en","split":"holdout","mode":"vector","ms":52.8447,"stages":{"encode_ms":6.1812000000000005,"evidence_ms":22.2206,"lexical_ms":0.0005,"model_load_ms":0.00039999999999999996,"vector_ms":17.813599999999997},"top5":["snapshot/paper.pdf#p2","snapshot/core.py","lease/core.py","watermark/paper.pdf#p1","index/paper.pdf#p1"],"top20":["snapshot/paper.pdf#p2","snapshot/core.py","lease/core.py","watermark/paper.pdf#p1","index/paper.pdf#p1","merge/core.py","logging/paper.pdf#p1","bloom/core.py","snapshot/paper.pdf#p1","join/core.py","watermark/core.py","watermark/paper.pdf#p2","merge/paper.pdf#p2","logging/core.py","pruning/paper.pdf#p1","join/paper.pdf#p1","logging/paper.pdf#p2","pruning/core.py","replica/core.py","join/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.8262346571285599,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"snapshot-paper","task":"paper","language":"zh-en","split":"holdout","mode":"lexical","ms":26.0949,"stages":{"encode_ms":0.0,"evidence_ms":19.545900000000003,"lexical_ms":1.1655,"model_load_ms":0.0,"vector_ms":0.0},"top5":[],"top20":[],"answerable":true,"relevant":1,"hit5":false,"recall5":0.0,"ndcg5":0.0,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"snapshot-paper","task":"paper","language":"zh-en","split":"holdout","mode":"hybrid","ms":60.2055,"stages":{"encode_ms":8.2594,"evidence_ms":24.632399999999997,"lexical_ms":1.4707,"model_load_ms":0.0003,"vector_ms":19.1862},"top5":["snapshot/paper.pdf#p2","snapshot/core.py","lease/core.py","watermark/paper.pdf#p1","index/paper.pdf#p1"],"top20":["snapshot/paper.pdf#p2","snapshot/core.py","lease/core.py","watermark/paper.pdf#p1","index/paper.pdf#p1","merge/core.py","logging/paper.pdf#p1","bloom/core.py","snapshot/paper.pdf#p1","join/core.py","watermark/core.py","watermark/paper.pdf#p2","merge/paper.pdf#p2","logging/core.py","pruning/paper.pdf#p1","join/paper.pdf#p1","logging/paper.pdf#p2","pruning/core.py","replica/core.py","join/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.8262346571285599,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"snapshot-english","task":"english","language":"en","split":"holdout","mode":"lexical","ms":28.5857,"stages":{"encode_ms":0.0,"evidence_ms":21.9757,"lexical_ms":1.1607,"model_load_ms":0.0,"vector_ms":0.0},"top5":["snapshot/paper.pdf#p2","replica/paper.pdf#p2","pruning/paper.pdf#p2","snapshot/paper.pdf#p1","spill/paper.pdf#p1"],"top20":["snapshot/paper.pdf#p2","replica/paper.pdf#p2","pruning/paper.pdf#p2","snapshot/paper.pdf#p1","spill/paper.pdf#p1","index/paper.pdf#p2","logging/paper.pdf#p2","lease/paper.pdf#p1","shuffle/paper.pdf#p2","merge/paper.pdf#p2","watermark/paper.pdf#p2","join/paper.pdf#p2","bloom/paper.pdf#p2","lease/paper.pdf#p2","spill/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.944847956559586,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"snapshot-english","task":"english","language":"en","split":"holdout","mode":"hybrid","ms":50.424,"stages":{"encode_ms":6.028099999999999,"evidence_ms":22.721899999999998,"lexical_ms":1.343,"model_load_ms":0.0003,"vector_ms":14.7256},"top5":["snapshot/paper.pdf#p2","snapshot/paper.pdf#p1","pruning/paper.pdf#p2","replica/paper.pdf#p2","logging/paper.pdf#p2"],"top20":["snapshot/paper.pdf#p2","snapshot/paper.pdf#p1","pruning/paper.pdf#p2","replica/paper.pdf#p2","logging/paper.pdf#p2","lease/paper.pdf#p1","lease/paper.pdf#p2","merge/paper.pdf#p2","watermark/paper.pdf#p2","snapshot/core.py","spill/paper.pdf#p1","index/paper.pdf#p2","replica/paper.pdf#p1","logging/paper.pdf#p1","merge/paper.pdf#p1","shuffle/paper.pdf#p2","watermark/paper.pdf#p1","join/paper.pdf#p2","index/paper.pdf#p1","bloom/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"snapshot-english","task":"english","language":"en","split":"holdout","mode":"vector","ms":49.0917,"stages":{"encode_ms":5.2368,"evidence_ms":21.4483,"lexical_ms":0.00039999999999999996,"model_load_ms":0.00039999999999999996,"vector_ms":15.943800000000001},"top5":["snapshot/paper.pdf#p2","snapshot/paper.pdf#p1","snapshot/core.py","pruning/paper.pdf#p2","lease/paper.pdf#p2"],"top20":["snapshot/paper.pdf#p2","snapshot/paper.pdf#p1","snapshot/core.py","pruning/paper.pdf#p2","lease/paper.pdf#p2","replica/paper.pdf#p1","logging/paper.pdf#p1","merge/paper.pdf#p1","logging/paper.pdf#p2","lease/paper.pdf#p1","replica/paper.pdf#p2","watermark/paper.pdf#p1","index/paper.pdf#p1","pruning/paper.pdf#p1","merge/core.py","join/paper.pdf#p1","lease/core.py","bloom/core.py","merge/paper.pdf#p2","watermark/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"snapshot-identifier","task":"identifier","language":"mixed","split":"holdout","mode":"hybrid","ms":52.982099999999996,"stages":{"encode_ms":5.762,"evidence_ms":23.427300000000002,"lexical_ms":1.7024,"model_load_ms":0.0003,"vector_ms":17.0875},"top5":["snapshot/core.py","snapshot/paper.pdf#p2","bloom/core.py","lease/core.py","snapshot/paper.pdf#p1"],"top20":["snapshot/core.py","snapshot/paper.pdf#p2","bloom/core.py","lease/core.py","snapshot/paper.pdf#p1","watermark/core.py","logging/core.py","pruning/core.py","spill/core.py","replica/core.py","index/core.py","index/paper.pdf#p1","merge/core.py","watermark/paper.pdf#p1","shuffle/core.py","watermark/paper.pdf#p2","pruning/paper.pdf#p2","join/core.py","bloom/paper.pdf#p2","merge/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"snapshot-identifier","task":"identifier","language":"mixed","split":"holdout","mode":"vector","ms":54.1573,"stages":{"encode_ms":5.662999999999999,"evidence_ms":25.3142,"lexical_ms":0.0003,"model_load_ms":0.0005,"vector_ms":17.7129},"top5":["snapshot/core.py","snapshot/paper.pdf#p2","bloom/core.py","lease/core.py","snapshot/paper.pdf#p1"],"top20":["snapshot/core.py","snapshot/paper.pdf#p2","bloom/core.py","lease/core.py","snapshot/paper.pdf#p1","watermark/core.py","logging/core.py","pruning/core.py","spill/core.py","replica/core.py","index/core.py","index/paper.pdf#p1","merge/core.py","watermark/paper.pdf#p1","shuffle/core.py","watermark/paper.pdf#p2","pruning/paper.pdf#p2","join/core.py","bloom/paper.pdf#p2","merge/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"snapshot-identifier","task":"identifier","language":"mixed","split":"holdout","mode":"lexical","ms":28.262,"stages":{"encode_ms":0.0,"evidence_ms":21.2987,"lexical_ms":1.2553,"model_load_ms":0.0,"vector_ms":0.0},"top5":["snapshot/core.py"],"top20":["snapshot/core.py"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"snapshot-no-answer","task":"no-answer","language":"zh","split":"holdout","mode":"vector","ms":55.2876,"stages":{"encode_ms":6.638599999999999,"evidence_ms":24.3786,"lexical_ms":0.00039999999999999996,"model_load_ms":0.0003,"vector_ms":18.1069},"top5":["lease/core.py","bloom/paper.pdf#p1","replica/core.py","bloom/core.py","watermark/core.py"],"top20":["lease/core.py","bloom/paper.pdf#p1","replica/core.py","bloom/core.py","watermark/core.py","watermark/paper.pdf#p1","logging/core.py","pruning/core.py","snapshot/core.py","lease/paper.pdf#p1","index/core.py","watermark/paper.pdf#p2","merge/core.py","replica/paper.pdf#p1","join/core.py","join/paper.pdf#p1","bloom/paper.pdf#p2","logging/paper.pdf#p1","shuffle/core.py","snapshot/paper.pdf#p1"],"answerable":false,"relevant":0,"hit5":false,"recall5":null,"ndcg5":null,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":5,"scope_errors":0,"stale":0},
+    {"id":"snapshot-no-answer","task":"no-answer","language":"zh","split":"holdout","mode":"lexical","ms":31.614299999999997,"stages":{"encode_ms":0.0,"evidence_ms":23.2167,"lexical_ms":1.3754,"model_load_ms":0.0,"vector_ms":0.0},"top5":[],"top20":[],"answerable":false,"relevant":0,"hit5":false,"recall5":null,"ndcg5":null,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"snapshot-no-answer","task":"no-answer","language":"zh","split":"holdout","mode":"hybrid","ms":61.5138,"stages":{"encode_ms":5.2845,"evidence_ms":27.9193,"lexical_ms":1.3959000000000001,"model_load_ms":0.00019999999999999998,"vector_ms":19.702},"top5":["lease/core.py","bloom/paper.pdf#p1","replica/core.py","bloom/core.py","watermark/core.py"],"top20":["lease/core.py","bloom/paper.pdf#p1","replica/core.py","bloom/core.py","watermark/core.py","watermark/paper.pdf#p1","logging/core.py","pruning/core.py","snapshot/core.py","lease/paper.pdf#p1","index/core.py","watermark/paper.pdf#p2","merge/core.py","replica/paper.pdf#p1","join/core.py","join/paper.pdf#p1","bloom/paper.pdf#p2","logging/paper.pdf#p1","shuffle/core.py","snapshot/paper.pdf#p1"],"answerable":false,"relevant":0,"hit5":false,"recall5":null,"ndcg5":null,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":5,"scope_errors":0,"stale":0},
+    {"id":"bloom-paper","task":"paper","language":"zh-en","split":"holdout","mode":"lexical","ms":39.7188,"stages":{"encode_ms":0.0,"evidence_ms":31.0597,"lexical_ms":1.4173,"model_load_ms":0.0,"vector_ms":0.0},"top5":[],"top20":[],"answerable":true,"relevant":1,"hit5":false,"recall5":0.0,"ndcg5":0.0,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"bloom-paper","task":"paper","language":"zh-en","split":"holdout","mode":"hybrid","ms":67.3642,"stages":{"encode_ms":8.4645,"evidence_ms":29.5149,"lexical_ms":1.5598,"model_load_ms":0.00019999999999999998,"vector_ms":21.3923},"top5":["bloom/core.py","replica/core.py","logging/core.py","index/core.py","pruning/core.py"],"top20":["bloom/core.py","replica/core.py","logging/core.py","index/core.py","pruning/core.py","spill/core.py","snapshot/core.py","merge/core.py","bloom/paper.pdf#p1","bloom/paper.pdf#p2","shuffle/core.py","lease/core.py","join/core.py","shuffle/paper.pdf#p2","pruning/paper.pdf#p2","watermark/paper.pdf#p1","index/paper.pdf#p1","watermark/core.py","replica/paper.pdf#p1","snapshot/paper.pdf#p1"],"answerable":true,"relevant":1,"hit5":false,"recall5":0.0,"ndcg5":0.0,"hit20":true,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":5,"scope_errors":0,"stale":0},
+    {"id":"bloom-paper","task":"paper","language":"zh-en","split":"holdout","mode":"vector","ms":62.692,"stages":{"encode_ms":6.702,"evidence_ms":31.1505,"lexical_ms":0.0006,"model_load_ms":0.0003,"vector_ms":17.6866},"top5":["bloom/core.py","replica/core.py","logging/core.py","index/core.py","pruning/core.py"],"top20":["bloom/core.py","replica/core.py","logging/core.py","index/core.py","pruning/core.py","spill/core.py","snapshot/core.py","merge/core.py","bloom/paper.pdf#p1","bloom/paper.pdf#p2","shuffle/core.py","lease/core.py","join/core.py","shuffle/paper.pdf#p2","pruning/paper.pdf#p2","watermark/paper.pdf#p1","index/paper.pdf#p1","watermark/core.py","replica/paper.pdf#p1","snapshot/paper.pdf#p1"],"answerable":true,"relevant":1,"hit5":false,"recall5":0.0,"ndcg5":0.0,"hit20":true,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":5,"scope_errors":0,"stale":0},
+    {"id":"bloom-english","task":"english","language":"en","split":"holdout","mode":"hybrid","ms":61.5891,"stages":{"encode_ms":6.6658,"evidence_ms":27.4533,"lexical_ms":1.1027,"model_load_ms":0.00019999999999999998,"vector_ms":20.5223},"top5":["bloom/paper.pdf#p2","bloom/paper.pdf#p1","index/paper.pdf#p2","shuffle/paper.pdf#p2","index/paper.pdf#p1"],"top20":["bloom/paper.pdf#p2","bloom/paper.pdf#p1","index/paper.pdf#p2","shuffle/paper.pdf#p2","index/paper.pdf#p1","join/paper.pdf#p2","logging/paper.pdf#p2","lease/core.py","replica/paper.pdf#p1","spill/paper.pdf#p1","join/paper.pdf#p1","replica/paper.pdf#p2","watermark/paper.pdf#p1","lease/paper.pdf#p1","logging/core.py","merge/paper.pdf#p2","index/core.py","watermark/paper.pdf#p2","shuffle/core.py","pruning/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"bloom-english","task":"english","language":"en","split":"holdout","mode":"vector","ms":61.6354,"stages":{"encode_ms":4.8989,"evidence_ms":31.8835,"lexical_ms":0.00039999999999999996,"model_load_ms":0.00039999999999999996,"vector_ms":18.869},"top5":["bloom/paper.pdf#p2","lease/core.py","bloom/paper.pdf#p1","shuffle/paper.pdf#p2","replica/paper.pdf#p1"],"top20":["bloom/paper.pdf#p2","lease/core.py","bloom/paper.pdf#p1","shuffle/paper.pdf#p2","replica/paper.pdf#p1","join/paper.pdf#p1","watermark/paper.pdf#p1","join/paper.pdf#p2","index/paper.pdf#p2","logging/core.py","index/core.py","shuffle/core.py","bloom/core.py","replica/core.py","logging/paper.pdf#p2","merge/core.py","join/core.py","index/paper.pdf#p1","snapshot/core.py","logging/paper.pdf#p1"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.9639404333166532,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"bloom-english","task":"english","language":"en","split":"holdout","mode":"lexical","ms":39.4033,"stages":{"encode_ms":0.0,"evidence_ms":30.6379,"lexical_ms":1.4745,"model_load_ms":0.0,"vector_ms":0.0},"top5":["bloom/paper.pdf#p2","index/paper.pdf#p2","bloom/paper.pdf#p1","index/paper.pdf#p1","spill/paper.pdf#p1"],"top20":["bloom/paper.pdf#p2","index/paper.pdf#p2","bloom/paper.pdf#p1","index/paper.pdf#p1","spill/paper.pdf#p1","replica/paper.pdf#p2","logging/paper.pdf#p2","lease/paper.pdf#p1","shuffle/paper.pdf#p2","merge/paper.pdf#p2","watermark/paper.pdf#p2","pruning/paper.pdf#p2","join/paper.pdf#p2","snapshot/paper.pdf#p2","lease/paper.pdf#p2","spill/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.9639404333166532,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"bloom-identifier","task":"identifier","language":"mixed","split":"holdout","mode":"vector","ms":60.6552,"stages":{"encode_ms":6.4611,"evidence_ms":28.075300000000002,"lexical_ms":0.0005,"model_load_ms":0.00039999999999999996,"vector_ms":18.8223},"top5":["bloom/core.py","lease/core.py","snapshot/core.py","index/core.py","watermark/paper.pdf#p1"],"top20":["bloom/core.py","lease/core.py","snapshot/core.py","index/core.py","watermark/paper.pdf#p1","replica/core.py","pruning/core.py","merge/core.py","logging/core.py","index/paper.pdf#p1","bloom/paper.pdf#p2","spill/core.py","join/core.py","shuffle/core.py","join/paper.pdf#p1","watermark/core.py","snapshot/paper.pdf#p2","replica/paper.pdf#p1","index/paper.pdf#p2","shuffle/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"bloom-identifier","task":"identifier","language":"mixed","split":"holdout","mode":"lexical","ms":28.117,"stages":{"encode_ms":0.0,"evidence_ms":20.6596,"lexical_ms":1.1345,"model_load_ms":0.0,"vector_ms":0.0},"top5":["bloom/core.py"],"top20":["bloom/core.py"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"bloom-identifier","task":"identifier","language":"mixed","split":"holdout","mode":"hybrid","ms":62.341899999999995,"stages":{"encode_ms":5.2443,"evidence_ms":27.6662,"lexical_ms":1.4934,"model_load_ms":0.0003,"vector_ms":18.8064},"top5":["bloom/core.py","lease/core.py","snapshot/core.py","index/core.py","watermark/paper.pdf#p1"],"top20":["bloom/core.py","lease/core.py","snapshot/core.py","index/core.py","watermark/paper.pdf#p1","replica/core.py","pruning/core.py","merge/core.py","logging/core.py","index/paper.pdf#p1","bloom/paper.pdf#p2","spill/core.py","join/core.py","shuffle/core.py","join/paper.pdf#p1","watermark/core.py","snapshot/paper.pdf#p2","replica/paper.pdf#p1","index/paper.pdf#p2","shuffle/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"bloom-joint","task":"joint","language":"mixed","split":"holdout","mode":"lexical","ms":31.224899999999998,"stages":{"encode_ms":0.0,"evidence_ms":23.998700000000003,"lexical_ms":1.6387,"model_load_ms":0.0,"vector_ms":0.0},"top5":["bloom/core.py"],"top20":["bloom/core.py"],"answerable":true,"relevant":2,"hit5":true,"recall5":0.5,"ndcg5":0.5562983930884396,"hit20":true,"complete5":false,"direct_quotes":1,"replayed_quotes":1,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"bloom-joint","task":"joint","language":"mixed","split":"holdout","mode":"hybrid","ms":65.611,"stages":{"encode_ms":9.1519,"evidence_ms":28.7848,"lexical_ms":1.4524,"model_load_ms":0.0003,"vector_ms":20.384900000000002},"top5":["bloom/core.py","snapshot/core.py","replica/core.py","lease/core.py","index/core.py"],"top20":["bloom/core.py","snapshot/core.py","replica/core.py","lease/core.py","index/core.py","watermark/paper.pdf#p1","logging/core.py","pruning/core.py","shuffle/paper.pdf#p2","index/paper.pdf#p1","join/paper.pdf#p1","bloom/paper.pdf#p1","merge/core.py","join/paper.pdf#p2","replica/paper.pdf#p1","spill/core.py","bloom/paper.pdf#p2","spill/paper.pdf#p2","join/core.py","snapshot/paper.pdf#p2"],"answerable":true,"relevant":2,"hit5":true,"recall5":0.5,"ndcg5":0.5562983930884396,"hit20":true,"complete5":false,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"bloom-joint","task":"joint","language":"mixed","split":"holdout","mode":"vector","ms":66.2358,"stages":{"encode_ms":7.9002,"evidence_ms":32.9515,"lexical_ms":0.0006,"model_load_ms":0.0005,"vector_ms":17.581300000000002},"top5":["bloom/core.py","snapshot/core.py","replica/core.py","lease/core.py","index/core.py"],"top20":["bloom/core.py","snapshot/core.py","replica/core.py","lease/core.py","index/core.py","watermark/paper.pdf#p1","logging/core.py","pruning/core.py","shuffle/paper.pdf#p2","index/paper.pdf#p1","join/paper.pdf#p1","bloom/paper.pdf#p1","merge/core.py","join/paper.pdf#p2","replica/paper.pdf#p1","spill/core.py","bloom/paper.pdf#p2","spill/paper.pdf#p2","join/core.py","snapshot/paper.pdf#p2"],"answerable":true,"relevant":2,"hit5":true,"recall5":0.5,"ndcg5":0.5562983930884396,"hit20":true,"complete5":false,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"merge-paper","task":"paper","language":"zh-en","split":"holdout","mode":"hybrid","ms":74.9033,"stages":{"encode_ms":7.5278,"evidence_ms":35.606199999999994,"lexical_ms":1.7294999999999998,"model_load_ms":0.0005,"vector_ms":19.7314},"top5":["index/core.py","shuffle/paper.pdf#p2","bloom/core.py","merge/core.py","merge/paper.pdf#p2"],"top20":["index/core.py","shuffle/paper.pdf#p2","bloom/core.py","merge/core.py","merge/paper.pdf#p2","shuffle/core.py","join/core.py","replica/core.py","logging/core.py","logging/paper.pdf#p1","snapshot/paper.pdf#p1","pruning/core.py","spill/paper.pdf#p2","spill/core.py","index/paper.pdf#p1","lease/core.py","pruning/paper.pdf#p1","merge/paper.pdf#p1","lease/paper.pdf#p2","watermark/paper.pdf#p1"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.3196311965446524,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"merge-paper","task":"paper","language":"zh-en","split":"holdout","mode":"vector","ms":65.8848,"stages":{"encode_ms":7.004899999999999,"evidence_ms":30.8877,"lexical_ms":0.00039999999999999996,"model_load_ms":0.0005,"vector_ms":20.560499999999998},"top5":["index/core.py","shuffle/paper.pdf#p2","bloom/core.py","merge/core.py","merge/paper.pdf#p2"],"top20":["index/core.py","shuffle/paper.pdf#p2","bloom/core.py","merge/core.py","merge/paper.pdf#p2","shuffle/core.py","join/core.py","replica/core.py","logging/core.py","logging/paper.pdf#p1","snapshot/paper.pdf#p1","pruning/core.py","spill/paper.pdf#p2","spill/core.py","index/paper.pdf#p1","lease/core.py","pruning/paper.pdf#p1","merge/paper.pdf#p1","lease/paper.pdf#p2","watermark/paper.pdf#p1"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.3196311965446524,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"merge-paper","task":"paper","language":"zh-en","split":"holdout","mode":"lexical","ms":31.6731,"stages":{"encode_ms":0.0,"evidence_ms":21.9595,"lexical_ms":1.5491000000000001,"model_load_ms":0.0,"vector_ms":0.0},"top5":[],"top20":[],"answerable":true,"relevant":1,"hit5":false,"recall5":0.0,"ndcg5":0.0,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"merge-english","task":"english","language":"en","split":"holdout","mode":"vector","ms":53.8227,"stages":{"encode_ms":5.8335,"evidence_ms":25.5309,"lexical_ms":0.00039999999999999996,"model_load_ms":0.0003,"vector_ms":16.794300000000003},"top5":["merge/paper.pdf#p2","spill/core.py","spill/paper.pdf#p1","join/core.py","merge/core.py"],"top20":["merge/paper.pdf#p2","spill/core.py","spill/paper.pdf#p1","join/core.py","merge/core.py","shuffle/core.py","spill/paper.pdf#p2","logging/core.py","index/paper.pdf#p1","lease/core.py","snapshot/core.py","shuffle/paper.pdf#p2","merge/paper.pdf#p1","pruning/paper.pdf#p2","bloom/core.py","snapshot/paper.pdf#p2","replica/paper.pdf#p2","replica/core.py","index/paper.pdf#p2","snapshot/paper.pdf#p1"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.8262346571285599,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"merge-english","task":"english","language":"en","split":"holdout","mode":"lexical","ms":34.0904,"stages":{"encode_ms":0.0,"evidence_ms":27.3438,"lexical_ms":1.1273,"model_load_ms":0.0,"vector_ms":0.0},"top5":["merge/paper.pdf#p2","snapshot/paper.pdf#p1","index/paper.pdf#p2","spill/paper.pdf#p1","spill/core.py"],"top20":["merge/paper.pdf#p2","snapshot/paper.pdf#p1","index/paper.pdf#p2","spill/paper.pdf#p1","spill/core.py","merge/paper.pdf#p1","shuffle/paper.pdf#p2","join/core.py","shuffle/paper.pdf#p1","watermark/paper.pdf#p1","merge/core.py","replica/paper.pdf#p2","logging/paper.pdf#p2","lease/paper.pdf#p1","watermark/paper.pdf#p2","pruning/paper.pdf#p2","join/paper.pdf#p2","bloom/paper.pdf#p2","snapshot/paper.pdf#p2","lease/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.8262346571285599,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"merge-english","task":"english","language":"en","split":"holdout","mode":"hybrid","ms":52.801300000000005,"stages":{"encode_ms":5.3669,"evidence_ms":24.5561,"lexical_ms":1.2196,"model_load_ms":0.0003,"vector_ms":15.789000000000001},"top5":["merge/paper.pdf#p2","spill/core.py","spill/paper.pdf#p1","join/core.py","merge/core.py"],"top20":["merge/paper.pdf#p2","spill/core.py","spill/paper.pdf#p1","join/core.py","merge/core.py","merge/paper.pdf#p1","shuffle/paper.pdf#p2","snapshot/paper.pdf#p1","index/paper.pdf#p2","replica/paper.pdf#p2","pruning/paper.pdf#p2","snapshot/paper.pdf#p2","shuffle/core.py","spill/paper.pdf#p2","logging/core.py","shuffle/paper.pdf#p1","index/paper.pdf#p1","lease/core.py","watermark/paper.pdf#p1","snapshot/core.py"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.8262346571285599,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"merge-identifier","task":"identifier","language":"mixed","split":"holdout","mode":"lexical","ms":26.9682,"stages":{"encode_ms":0.0,"evidence_ms":20.3724,"lexical_ms":1.0827,"model_load_ms":0.0,"vector_ms":0.0},"top5":["merge/core.py"],"top20":["merge/core.py"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"merge-identifier","task":"identifier","language":"mixed","split":"holdout","mode":"hybrid","ms":55.2179,"stages":{"encode_ms":6.7167,"evidence_ms":24.4926,"lexical_ms":2.6365,"model_load_ms":0.00019999999999999998,"vector_ms":16.098100000000002},"top5":["merge/core.py","lease/core.py","bloom/core.py","merge/paper.pdf#p2","watermark/paper.pdf#p1"],"top20":["merge/core.py","lease/core.py","bloom/core.py","merge/paper.pdf#p2","watermark/paper.pdf#p1","logging/core.py","pruning/core.py","snapshot/core.py","index/core.py","watermark/core.py","replica/core.py","join/core.py","replica/paper.pdf#p1","spill/core.py","watermark/paper.pdf#p2","index/paper.pdf#p1","shuffle/paper.pdf#p2","shuffle/core.py","join/paper.pdf#p1","snapshot/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"merge-identifier","task":"identifier","language":"mixed","split":"holdout","mode":"vector","ms":53.2283,"stages":{"encode_ms":5.6166,"evidence_ms":25.3024,"lexical_ms":0.0005,"model_load_ms":0.00039999999999999996,"vector_ms":16.1633},"top5":["merge/core.py","lease/core.py","bloom/core.py","merge/paper.pdf#p2","watermark/paper.pdf#p1"],"top20":["merge/core.py","lease/core.py","bloom/core.py","merge/paper.pdf#p2","watermark/paper.pdf#p1","logging/core.py","pruning/core.py","snapshot/core.py","index/core.py","watermark/core.py","replica/core.py","join/core.py","replica/paper.pdf#p1","spill/core.py","watermark/paper.pdf#p2","index/paper.pdf#p1","shuffle/paper.pdf#p2","shuffle/core.py","join/paper.pdf#p1","snapshot/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"merge-no-answer","task":"no-answer","language":"zh","split":"holdout","mode":"hybrid","ms":56.9596,"stages":{"encode_ms":5.9373000000000005,"evidence_ms":26.857599999999998,"lexical_ms":1.3242,"model_load_ms":0.00019999999999999998,"vector_ms":16.835099999999997},"top5":["bloom/paper.pdf#p1","shuffle/paper.pdf#p1","pruning/core.py","logging/core.py","lease/core.py"],"top20":["bloom/paper.pdf#p1","shuffle/paper.pdf#p1","pruning/core.py","logging/core.py","lease/core.py","index/core.py","join/core.py","bloom/core.py","shuffle/core.py","merge/core.py","shuffle/paper.pdf#p2","pruning/paper.pdf#p1","index/paper.pdf#p1","lease/paper.pdf#p1","replica/core.py","pruning/paper.pdf#p2","bloom/paper.pdf#p2","spill/core.py","merge/paper.pdf#p1","replica/paper.pdf#p1"],"answerable":false,"relevant":0,"hit5":false,"recall5":null,"ndcg5":null,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":5,"scope_errors":0,"stale":0},
+    {"id":"merge-no-answer","task":"no-answer","language":"zh","split":"holdout","mode":"vector","ms":51.2827,"stages":{"encode_ms":5.8998,"evidence_ms":24.621299999999998,"lexical_ms":0.0006,"model_load_ms":0.00019999999999999998,"vector_ms":14.9989},"top5":["bloom/paper.pdf#p1","shuffle/paper.pdf#p1","pruning/core.py","logging/core.py","lease/core.py"],"top20":["bloom/paper.pdf#p1","shuffle/paper.pdf#p1","pruning/core.py","logging/core.py","lease/core.py","index/core.py","join/core.py","bloom/core.py","shuffle/core.py","merge/core.py","shuffle/paper.pdf#p2","pruning/paper.pdf#p1","index/paper.pdf#p1","lease/paper.pdf#p1","replica/core.py","pruning/paper.pdf#p2","bloom/paper.pdf#p2","spill/core.py","merge/paper.pdf#p1","replica/paper.pdf#p1"],"answerable":false,"relevant":0,"hit5":false,"recall5":null,"ndcg5":null,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":5,"scope_errors":0,"stale":0},
+    {"id":"merge-no-answer","task":"no-answer","language":"zh","split":"holdout","mode":"lexical","ms":24.4758,"stages":{"encode_ms":0.0,"evidence_ms":18.1386,"lexical_ms":1.0199,"model_load_ms":0.0,"vector_ms":0.0},"top5":[],"top20":[],"answerable":false,"relevant":0,"hit5":false,"recall5":null,"ndcg5":null,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"watermark-paper","task":"paper","language":"zh-en","split":"holdout","mode":"vector","ms":47.9283,"stages":{"encode_ms":6.5263,"evidence_ms":21.799,"lexical_ms":0.0006,"model_load_ms":0.0003,"vector_ms":13.7879},"top5":["watermark/paper.pdf#p2","watermark/core.py","watermark/paper.pdf#p1","lease/core.py","pruning/paper.pdf#p2"],"top20":["watermark/paper.pdf#p2","watermark/core.py","watermark/paper.pdf#p1","lease/core.py","pruning/paper.pdf#p2","bloom/core.py","merge/core.py","snapshot/core.py","join/core.py","logging/core.py","replica/paper.pdf#p1","pruning/core.py","index/core.py","replica/core.py","merge/paper.pdf#p2","snapshot/paper.pdf#p1","logging/paper.pdf#p2","logging/paper.pdf#p1","lease/paper.pdf#p1","spill/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.9639404333166532,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"watermark-paper","task":"paper","language":"zh-en","split":"holdout","mode":"lexical","ms":22.9553,"stages":{"encode_ms":0.0,"evidence_ms":16.6185,"lexical_ms":0.9424,"model_load_ms":0.0,"vector_ms":0.0},"top5":[],"top20":[],"answerable":true,"relevant":1,"hit5":false,"recall5":0.0,"ndcg5":0.0,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"watermark-paper","task":"paper","language":"zh-en","split":"holdout","mode":"hybrid","ms":47.0926,"stages":{"encode_ms":5.8722,"evidence_ms":21.5093,"lexical_ms":1.2163,"model_load_ms":0.0003,"vector_ms":13.631},"top5":["watermark/paper.pdf#p2","watermark/core.py","watermark/paper.pdf#p1","lease/core.py","pruning/paper.pdf#p2"],"top20":["watermark/paper.pdf#p2","watermark/core.py","watermark/paper.pdf#p1","lease/core.py","pruning/paper.pdf#p2","bloom/core.py","merge/core.py","snapshot/core.py","join/core.py","logging/core.py","replica/paper.pdf#p1","pruning/core.py","index/core.py","replica/core.py","merge/paper.pdf#p2","snapshot/paper.pdf#p1","logging/paper.pdf#p2","logging/paper.pdf#p1","lease/paper.pdf#p1","spill/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.9639404333166532,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"watermark-english","task":"english","language":"en","split":"holdout","mode":"lexical","ms":23.7932,"stages":{"encode_ms":0.0,"evidence_ms":17.7796,"lexical_ms":0.8819,"model_load_ms":0.0,"vector_ms":0.0},"top5":["watermark/paper.pdf#p2","watermark/paper.pdf#p1","watermark/core.py"],"top20":["watermark/paper.pdf#p2","watermark/paper.pdf#p1","watermark/core.py"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":1,"scope_errors":0,"stale":0},
+    {"id":"watermark-english","task":"english","language":"en","split":"holdout","mode":"hybrid","ms":49.9644,"stages":{"encode_ms":6.1459,"evidence_ms":20.245800000000003,"lexical_ms":0.9625,"model_load_ms":0.00019999999999999998,"vector_ms":17.2105},"top5":["watermark/paper.pdf#p2","watermark/core.py","watermark/paper.pdf#p1","replica/paper.pdf#p1","lease/paper.pdf#p1"],"top20":["watermark/paper.pdf#p2","watermark/core.py","watermark/paper.pdf#p1","replica/paper.pdf#p1","lease/paper.pdf#p1","merge/paper.pdf#p2","bloom/paper.pdf#p1","lease/core.py","pruning/paper.pdf#p1","pruning/paper.pdf#p2","snapshot/paper.pdf#p1","snapshot/paper.pdf#p2","index/paper.pdf#p1","lease/paper.pdf#p2","logging/paper.pdf#p2","join/paper.pdf#p1","logging/paper.pdf#p1","join/paper.pdf#p2","bloom/paper.pdf#p2","merge/paper.pdf#p1"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.9639404333166532,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"watermark-english","task":"english","language":"en","split":"holdout","mode":"vector","ms":47.8815,"stages":{"encode_ms":5.1847,"evidence_ms":21.1312,"lexical_ms":0.0005,"model_load_ms":0.0003,"vector_ms":16.2611},"top5":["watermark/paper.pdf#p2","watermark/core.py","replica/paper.pdf#p1","watermark/paper.pdf#p1","lease/paper.pdf#p1"],"top20":["watermark/paper.pdf#p2","watermark/core.py","replica/paper.pdf#p1","watermark/paper.pdf#p1","lease/paper.pdf#p1","merge/paper.pdf#p2","bloom/paper.pdf#p1","lease/core.py","pruning/paper.pdf#p1","pruning/paper.pdf#p2","snapshot/paper.pdf#p1","snapshot/paper.pdf#p2","index/paper.pdf#p1","lease/paper.pdf#p2","logging/paper.pdf#p2","join/paper.pdf#p1","logging/paper.pdf#p1","join/paper.pdf#p2","bloom/paper.pdf#p2","merge/paper.pdf#p1"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.944847956559586,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"watermark-identifier","task":"identifier","language":"mixed","split":"holdout","mode":"hybrid","ms":51.4198,"stages":{"encode_ms":5.5107,"evidence_ms":22.8524,"lexical_ms":1.9570999999999998,"model_load_ms":0.00019999999999999998,"vector_ms":15.3627},"top5":["watermark/core.py","watermark/paper.pdf#p2","snapshot/core.py","index/core.py","lease/core.py"],"top20":["watermark/core.py","watermark/paper.pdf#p2","snapshot/core.py","index/core.py","lease/core.py","pruning/core.py","bloom/core.py","logging/core.py","replica/core.py","join/core.py","spill/core.py","index/paper.pdf#p1","shuffle/core.py","watermark/paper.pdf#p1","merge/core.py","merge/paper.pdf#p2","pruning/paper.pdf#p2","replica/paper.pdf#p1","snapshot/paper.pdf#p2","snapshot/paper.pdf#p1"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"watermark-identifier","task":"identifier","language":"mixed","split":"holdout","mode":"vector","ms":56.9985,"stages":{"encode_ms":5.8391,"evidence_ms":25.1025,"lexical_ms":0.0005,"model_load_ms":0.0003,"vector_ms":18.954800000000002},"top5":["watermark/core.py","watermark/paper.pdf#p2","snapshot/core.py","index/core.py","lease/core.py"],"top20":["watermark/core.py","watermark/paper.pdf#p2","snapshot/core.py","index/core.py","lease/core.py","pruning/core.py","bloom/core.py","logging/core.py","replica/core.py","join/core.py","spill/core.py","index/paper.pdf#p1","shuffle/core.py","watermark/paper.pdf#p1","merge/core.py","merge/paper.pdf#p2","pruning/paper.pdf#p2","replica/paper.pdf#p1","snapshot/paper.pdf#p2","snapshot/paper.pdf#p1"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"watermark-identifier","task":"identifier","language":"mixed","split":"holdout","mode":"lexical","ms":26.8555,"stages":{"encode_ms":0.0,"evidence_ms":19.8493,"lexical_ms":1.1482,"model_load_ms":0.0,"vector_ms":0.0},"top5":["watermark/core.py"],"top20":["watermark/core.py"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"watermark-joint","task":"joint","language":"mixed","split":"holdout","mode":"vector","ms":51.481100000000005,"stages":{"encode_ms":7.0517,"evidence_ms":21.771800000000002,"lexical_ms":0.0006,"model_load_ms":0.0003,"vector_ms":17.1392},"top5":["watermark/core.py","watermark/paper.pdf#p2","snapshot/core.py","replica/core.py","lease/core.py"],"top20":["watermark/core.py","watermark/paper.pdf#p2","snapshot/core.py","replica/core.py","lease/core.py","pruning/core.py","logging/core.py","join/paper.pdf#p2","shuffle/paper.pdf#p2","index/core.py","pruning/paper.pdf#p1","bloom/core.py","watermark/paper.pdf#p1","join/core.py","replica/paper.pdf#p1","index/paper.pdf#p1","merge/paper.pdf#p2","join/paper.pdf#p1","pruning/paper.pdf#p2","snapshot/paper.pdf#p1"],"answerable":true,"relevant":2,"hit5":true,"recall5":1.0,"ndcg5":0.9072836011519267,"hit20":true,"complete5":true,"direct_quotes":2,"replayed_quotes":2,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"watermark-joint","task":"joint","language":"mixed","split":"holdout","mode":"lexical","ms":28.1661,"stages":{"encode_ms":0.0,"evidence_ms":21.377299999999998,"lexical_ms":1.2336,"model_load_ms":0.0,"vector_ms":0.0},"top5":["watermark/core.py"],"top20":["watermark/core.py"],"answerable":true,"relevant":2,"hit5":true,"recall5":0.5,"ndcg5":0.5562983930884396,"hit20":true,"complete5":false,"direct_quotes":1,"replayed_quotes":1,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"watermark-joint","task":"joint","language":"mixed","split":"holdout","mode":"hybrid","ms":50.6469,"stages":{"encode_ms":6.272,"evidence_ms":22.556900000000002,"lexical_ms":1.4036000000000002,"model_load_ms":0.0003,"vector_ms":15.2955},"top5":["watermark/core.py","watermark/paper.pdf#p2","snapshot/core.py","replica/core.py","lease/core.py"],"top20":["watermark/core.py","watermark/paper.pdf#p2","snapshot/core.py","replica/core.py","lease/core.py","pruning/core.py","logging/core.py","join/paper.pdf#p2","shuffle/paper.pdf#p2","index/core.py","pruning/paper.pdf#p1","bloom/core.py","watermark/paper.pdf#p1","join/core.py","replica/paper.pdf#p1","index/paper.pdf#p1","merge/paper.pdf#p2","join/paper.pdf#p1","pruning/paper.pdf#p2","snapshot/paper.pdf#p1"],"answerable":true,"relevant":2,"hit5":true,"recall5":1.0,"ndcg5":0.9072836011519267,"hit20":true,"complete5":true,"direct_quotes":2,"replayed_quotes":2,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"shuffle-paper","task":"paper","language":"zh-en","split":"holdout","mode":"lexical","ms":24.816100000000002,"stages":{"encode_ms":0.0,"evidence_ms":18.514200000000002,"lexical_ms":1.0772,"model_load_ms":0.0,"vector_ms":0.0},"top5":[],"top20":[],"answerable":true,"relevant":1,"hit5":false,"recall5":0.0,"ndcg5":0.0,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"shuffle-paper","task":"paper","language":"zh-en","split":"holdout","mode":"hybrid","ms":49.7996,"stages":{"encode_ms":6.0926,"evidence_ms":22.3457,"lexical_ms":1.1425,"model_load_ms":0.0003,"vector_ms":15.082},"top5":["shuffle/paper.pdf#p2","shuffle/core.py","join/core.py","merge/core.py","logging/core.py"],"top20":["shuffle/paper.pdf#p2","shuffle/core.py","join/core.py","merge/core.py","logging/core.py","pruning/core.py","index/core.py","bloom/core.py","spill/core.py","replica/paper.pdf#p1","merge/paper.pdf#p2","lease/core.py","spill/paper.pdf#p2","replica/core.py","shuffle/paper.pdf#p1","index/paper.pdf#p1","snapshot/core.py","watermark/paper.pdf#p1","join/paper.pdf#p1","pruning/paper.pdf#p1"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.8262346571285599,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"shuffle-paper","task":"paper","language":"zh-en","split":"holdout","mode":"vector","ms":57.5274,"stages":{"encode_ms":7.3197,"evidence_ms":29.7553,"lexical_ms":0.00039999999999999996,"model_load_ms":0.0003,"vector_ms":14.8952},"top5":["shuffle/paper.pdf#p2","shuffle/core.py","join/core.py","merge/core.py","logging/core.py"],"top20":["shuffle/paper.pdf#p2","shuffle/core.py","join/core.py","merge/core.py","logging/core.py","pruning/core.py","index/core.py","bloom/core.py","spill/core.py","replica/paper.pdf#p1","merge/paper.pdf#p2","lease/core.py","spill/paper.pdf#p2","replica/core.py","shuffle/paper.pdf#p1","index/paper.pdf#p1","snapshot/core.py","watermark/paper.pdf#p1","join/paper.pdf#p1","pruning/paper.pdf#p1"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.8262346571285599,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"shuffle-english","task":"english","language":"en","split":"holdout","mode":"hybrid","ms":61.1475,"stages":{"encode_ms":6.8877,"evidence_ms":31.6692,"lexical_ms":1.526,"model_load_ms":0.0003,"vector_ms":14.745},"top5":["shuffle/paper.pdf#p2","join/paper.pdf#p1","shuffle/paper.pdf#p1","merge/paper.pdf#p2","spill/paper.pdf#p1"],"top20":["shuffle/paper.pdf#p2","join/paper.pdf#p1","shuffle/paper.pdf#p1","merge/paper.pdf#p2","spill/paper.pdf#p1","spill/paper.pdf#p2","shuffle/core.py","merge/core.py","join/core.py","pruning/core.py","index/core.py","lease/core.py","index/paper.pdf#p1","pruning/paper.pdf#p2","logging/core.py","bloom/core.py","replica/paper.pdf#p1","spill/core.py","snapshot/paper.pdf#p2","merge/paper.pdf#p1"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.9639404333166532,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"shuffle-english","task":"english","language":"en","split":"holdout","mode":"vector","ms":62.052499999999995,"stages":{"encode_ms":7.3564,"evidence_ms":29.5693,"lexical_ms":0.00039999999999999996,"model_load_ms":0.00039999999999999996,"vector_ms":18.113},"top5":["shuffle/paper.pdf#p2","shuffle/core.py","merge/core.py","join/paper.pdf#p1","join/core.py"],"top20":["shuffle/paper.pdf#p2","shuffle/core.py","merge/core.py","join/paper.pdf#p1","join/core.py","shuffle/paper.pdf#p1","pruning/core.py","merge/paper.pdf#p2","index/core.py","lease/core.py","index/paper.pdf#p1","pruning/paper.pdf#p2","logging/core.py","spill/paper.pdf#p1","bloom/core.py","replica/paper.pdf#p1","spill/core.py","spill/paper.pdf#p2","snapshot/paper.pdf#p2","merge/paper.pdf#p1"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.8262346571285599,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"shuffle-english","task":"english","language":"en","split":"holdout","mode":"lexical","ms":35.38440000000001,"stages":{"encode_ms":0.0,"evidence_ms":26.7007,"lexical_ms":1.3961,"model_load_ms":0.0,"vector_ms":0.0},"top5":["shuffle/paper.pdf#p2","spill/paper.pdf#p1","spill/paper.pdf#p2","shuffle/paper.pdf#p1","join/paper.pdf#p1"],"top20":["shuffle/paper.pdf#p2","spill/paper.pdf#p1","spill/paper.pdf#p2","shuffle/paper.pdf#p1","join/paper.pdf#p1","merge/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.944847956559586,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"shuffle-identifier","task":"identifier","language":"mixed","split":"holdout","mode":"vector","ms":61.171299999999995,"stages":{"encode_ms":6.1141,"evidence_ms":25.3994,"lexical_ms":0.00039999999999999996,"model_load_ms":0.00039999999999999996,"vector_ms":19.737000000000002},"top5":["shuffle/core.py","shuffle/paper.pdf#p2","pruning/core.py","join/core.py","spill/core.py"],"top20":["shuffle/core.py","shuffle/paper.pdf#p2","pruning/core.py","join/core.py","spill/core.py","index/core.py","bloom/core.py","merge/core.py","replica/core.py","logging/core.py","lease/core.py","snapshot/core.py","index/paper.pdf#p1","join/paper.pdf#p1","watermark/core.py","watermark/paper.pdf#p1","replica/paper.pdf#p1","merge/paper.pdf#p2","join/paper.pdf#p2","pruning/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"shuffle-identifier","task":"identifier","language":"mixed","split":"holdout","mode":"lexical","ms":32.0909,"stages":{"encode_ms":0.0,"evidence_ms":22.0198,"lexical_ms":1.3013000000000001,"model_load_ms":0.0,"vector_ms":0.0},"top5":["shuffle/core.py"],"top20":["shuffle/core.py"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"shuffle-identifier","task":"identifier","language":"mixed","split":"holdout","mode":"hybrid","ms":64.873,"stages":{"encode_ms":6.0717,"evidence_ms":30.8781,"lexical_ms":1.696,"model_load_ms":0.0003,"vector_ms":19.678500000000003},"top5":["shuffle/core.py","shuffle/paper.pdf#p2","pruning/core.py","join/core.py","spill/core.py"],"top20":["shuffle/core.py","shuffle/paper.pdf#p2","pruning/core.py","join/core.py","spill/core.py","index/core.py","bloom/core.py","merge/core.py","replica/core.py","logging/core.py","lease/core.py","snapshot/core.py","index/paper.pdf#p1","join/paper.pdf#p1","watermark/core.py","watermark/paper.pdf#p1","replica/paper.pdf#p1","merge/paper.pdf#p2","join/paper.pdf#p2","pruning/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"shuffle-no-answer","task":"no-answer","language":"zh","split":"holdout","mode":"lexical","ms":38.889100000000006,"stages":{"encode_ms":0.0,"evidence_ms":30.0224,"lexical_ms":1.5077999999999998,"model_load_ms":0.0,"vector_ms":0.0},"top5":[],"top20":[],"answerable":false,"relevant":0,"hit5":false,"recall5":null,"ndcg5":null,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"shuffle-no-answer","task":"no-answer","language":"zh","split":"holdout","mode":"hybrid","ms":59.7622,"stages":{"encode_ms":6.393700000000001,"evidence_ms":27.154500000000002,"lexical_ms":1.4841,"model_load_ms":0.00019999999999999998,"vector_ms":18.0885},"top5":["merge/core.py","bloom/core.py","shuffle/core.py","logging/core.py","pruning/core.py"],"top20":["merge/core.py","bloom/core.py","shuffle/core.py","logging/core.py","pruning/core.py","join/core.py","shuffle/paper.pdf#p2","index/core.py","merge/paper.pdf#p1","shuffle/paper.pdf#p1","spill/core.py","lease/core.py","replica/core.py","bloom/paper.pdf#p1","bloom/paper.pdf#p2","index/paper.pdf#p1","merge/paper.pdf#p2","snapshot/paper.pdf#p1","snapshot/core.py","index/paper.pdf#p2"],"answerable":false,"relevant":0,"hit5":false,"recall5":null,"ndcg5":null,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":5,"scope_errors":0,"stale":0},
+    {"id":"shuffle-no-answer","task":"no-answer","language":"zh","split":"holdout","mode":"vector","ms":50.5604,"stages":{"encode_ms":6.059100000000001,"evidence_ms":22.469800000000003,"lexical_ms":0.00039999999999999996,"model_load_ms":0.00039999999999999996,"vector_ms":15.878400000000001},"top5":["merge/core.py","bloom/core.py","shuffle/core.py","logging/core.py","pruning/core.py"],"top20":["merge/core.py","bloom/core.py","shuffle/core.py","logging/core.py","pruning/core.py","join/core.py","shuffle/paper.pdf#p2","index/core.py","merge/paper.pdf#p1","shuffle/paper.pdf#p1","spill/core.py","lease/core.py","replica/core.py","bloom/paper.pdf#p1","bloom/paper.pdf#p2","index/paper.pdf#p1","merge/paper.pdf#p2","snapshot/paper.pdf#p1","snapshot/core.py","index/paper.pdf#p2"],"answerable":false,"relevant":0,"hit5":false,"recall5":null,"ndcg5":null,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":5,"scope_errors":0,"stale":0},
+    {"id":"lease-paper","task":"paper","language":"zh-en","split":"holdout","mode":"hybrid","ms":59.0424,"stages":{"encode_ms":7.6311,"evidence_ms":25.5012,"lexical_ms":1.3702,"model_load_ms":0.0003,"vector_ms":18.1513},"top5":["logging/core.py","lease/paper.pdf#p2","lease/paper.pdf#p1","snapshot/paper.pdf#p1","replica/core.py"],"top20":["logging/core.py","lease/paper.pdf#p2","lease/paper.pdf#p1","snapshot/paper.pdf#p1","replica/core.py","logging/paper.pdf#p1","lease/core.py","replica/paper.pdf#p1","watermark/core.py","logging/paper.pdf#p2","index/paper.pdf#p1","pruning/core.py","watermark/paper.pdf#p2","shuffle/paper.pdf#p2","watermark/paper.pdf#p1","snapshot/core.py","bloom/core.py","merge/core.py","spill/paper.pdf#p2","pruning/paper.pdf#p1"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.6590018048024133,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"lease-paper","task":"paper","language":"zh-en","split":"holdout","mode":"vector","ms":53.2259,"stages":{"encode_ms":6.6948,"evidence_ms":23.3094,"lexical_ms":0.00039999999999999996,"model_load_ms":0.0003,"vector_ms":16.6098},"top5":["logging/core.py","lease/paper.pdf#p2","lease/paper.pdf#p1","snapshot/paper.pdf#p1","replica/core.py"],"top20":["logging/core.py","lease/paper.pdf#p2","lease/paper.pdf#p1","snapshot/paper.pdf#p1","replica/core.py","logging/paper.pdf#p1","lease/core.py","replica/paper.pdf#p1","watermark/core.py","logging/paper.pdf#p2","index/paper.pdf#p1","pruning/core.py","watermark/paper.pdf#p2","shuffle/paper.pdf#p2","watermark/paper.pdf#p1","snapshot/core.py","bloom/core.py","merge/core.py","spill/paper.pdf#p2","pruning/paper.pdf#p1"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.6590018048024133,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"lease-paper","task":"paper","language":"zh-en","split":"holdout","mode":"lexical","ms":28.7024,"stages":{"encode_ms":0.0,"evidence_ms":21.2346,"lexical_ms":1.568,"model_load_ms":0.0,"vector_ms":0.0},"top5":[],"top20":[],"answerable":true,"relevant":1,"hit5":false,"recall5":0.0,"ndcg5":0.0,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"lease-english","task":"english","language":"en","split":"holdout","mode":"vector","ms":51.3554,"stages":{"encode_ms":6.057200000000001,"evidence_ms":22.512500000000003,"lexical_ms":0.0005,"model_load_ms":0.0003,"vector_ms":15.6999},"top5":["lease/paper.pdf#p2","lease/paper.pdf#p1","snapshot/paper.pdf#p1","logging/paper.pdf#p2","logging/paper.pdf#p1"],"top20":["lease/paper.pdf#p2","lease/paper.pdf#p1","snapshot/paper.pdf#p1","logging/paper.pdf#p2","logging/paper.pdf#p1","merge/paper.pdf#p1","replica/paper.pdf#p2","shuffle/paper.pdf#p1","pruning/paper.pdf#p1","replica/core.py","logging/core.py","shuffle/paper.pdf#p2","replica/paper.pdf#p1","merge/paper.pdf#p2","watermark/core.py","shuffle/core.py","pruning/paper.pdf#p2","bloom/paper.pdf#p1","lease/core.py","index/paper.pdf#p1"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"lease-english","task":"english","language":"en","split":"holdout","mode":"lexical","ms":28.4527,"stages":{"encode_ms":0.0,"evidence_ms":21.764200000000002,"lexical_ms":1.0089000000000001,"model_load_ms":0.0,"vector_ms":0.0},"top5":["logging/paper.pdf#p2","lease/paper.pdf#p2","watermark/paper.pdf#p1","shuffle/paper.pdf#p2","lease/paper.pdf#p1"],"top20":["logging/paper.pdf#p2","lease/paper.pdf#p2","watermark/paper.pdf#p1","shuffle/paper.pdf#p2","lease/paper.pdf#p1","replica/paper.pdf#p2","watermark/paper.pdf#p2","snapshot/paper.pdf#p1","spill/paper.pdf#p1","join/paper.pdf#p2","spill/paper.pdf#p2","merge/paper.pdf#p2","pruning/paper.pdf#p2","snapshot/paper.pdf#p2","index/paper.pdf#p2","bloom/paper.pdf#p2","logging/paper.pdf#p1","shuffle/paper.pdf#p1","index/paper.pdf#p1","bloom/paper.pdf#p1"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.6278397607958708,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"lease-english","task":"english","language":"en","split":"holdout","mode":"hybrid","ms":51.3539,"stages":{"encode_ms":5.312200000000001,"evidence_ms":23.7194,"lexical_ms":1.3113000000000001,"model_load_ms":0.0003,"vector_ms":14.9655},"top5":["lease/paper.pdf#p2","logging/paper.pdf#p2","lease/paper.pdf#p1","snapshot/paper.pdf#p1","replica/paper.pdf#p2"],"top20":["lease/paper.pdf#p2","logging/paper.pdf#p2","lease/paper.pdf#p1","snapshot/paper.pdf#p1","replica/paper.pdf#p2","shuffle/paper.pdf#p2","logging/paper.pdf#p1","shuffle/paper.pdf#p1","merge/paper.pdf#p2","pruning/paper.pdf#p2","bloom/paper.pdf#p1","index/paper.pdf#p1","watermark/paper.pdf#p1","merge/paper.pdf#p1","watermark/paper.pdf#p2","spill/paper.pdf#p1","pruning/paper.pdf#p1","replica/core.py","join/paper.pdf#p2","logging/core.py"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":0.9639404333166532,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"lease-identifier","task":"identifier","language":"mixed","split":"holdout","mode":"lexical","ms":24.3472,"stages":{"encode_ms":0.0,"evidence_ms":18.413800000000002,"lexical_ms":0.9947,"model_load_ms":0.0,"vector_ms":0.0},"top5":["lease/core.py"],"top20":["lease/core.py"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"lease-identifier","task":"identifier","language":"mixed","split":"holdout","mode":"hybrid","ms":47.1723,"stages":{"encode_ms":5.2633,"evidence_ms":20.7823,"lexical_ms":1.0727,"model_load_ms":0.00019999999999999998,"vector_ms":15.260599999999998},"top5":["lease/core.py","replica/core.py","logging/core.py","bloom/core.py","pruning/core.py"],"top20":["lease/core.py","replica/core.py","logging/core.py","bloom/core.py","pruning/core.py","snapshot/core.py","index/core.py","join/core.py","watermark/core.py","replica/paper.pdf#p2","lease/paper.pdf#p2","watermark/paper.pdf#p1","shuffle/core.py","replica/paper.pdf#p1","merge/core.py","spill/core.py","index/paper.pdf#p1","index/paper.pdf#p2","bloom/paper.pdf#p1","bloom/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"lease-identifier","task":"identifier","language":"mixed","split":"holdout","mode":"vector","ms":47.7639,"stages":{"encode_ms":4.8511,"evidence_ms":22.4986,"lexical_ms":0.0007,"model_load_ms":0.0003,"vector_ms":15.5237},"top5":["lease/core.py","replica/core.py","logging/core.py","bloom/core.py","pruning/core.py"],"top20":["lease/core.py","replica/core.py","logging/core.py","bloom/core.py","pruning/core.py","snapshot/core.py","index/core.py","join/core.py","watermark/core.py","replica/paper.pdf#p2","lease/paper.pdf#p2","watermark/paper.pdf#p1","shuffle/core.py","replica/paper.pdf#p1","merge/core.py","spill/core.py","index/paper.pdf#p1","index/paper.pdf#p2","bloom/paper.pdf#p1","bloom/paper.pdf#p2"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"lease-joint","task":"joint","language":"mixed","split":"holdout","mode":"hybrid","ms":47.738,"stages":{"encode_ms":6.0276000000000005,"evidence_ms":22.433999999999997,"lexical_ms":1.1595,"model_load_ms":0.00039999999999999996,"vector_ms":12.3822},"top5":["lease/core.py","replica/core.py","pruning/core.py","logging/core.py","shuffle/paper.pdf#p2"],"top20":["lease/core.py","replica/core.py","pruning/core.py","logging/core.py","shuffle/paper.pdf#p2","join/paper.pdf#p2","replica/paper.pdf#p1","snapshot/core.py","bloom/core.py","replica/paper.pdf#p2","watermark/paper.pdf#p1","join/core.py","lease/paper.pdf#p1","pruning/paper.pdf#p1","merge/paper.pdf#p1","lease/paper.pdf#p2","join/paper.pdf#p1","index/core.py","shuffle/core.py","index/paper.pdf#p1"],"answerable":true,"relevant":2,"hit5":true,"recall5":0.5,"ndcg5":0.5562983930884396,"hit20":true,"complete5":false,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"lease-joint","task":"joint","language":"mixed","split":"holdout","mode":"vector","ms":47.9426,"stages":{"encode_ms":6.8247,"evidence_ms":21.1166,"lexical_ms":0.0007999999999999999,"model_load_ms":0.0005,"vector_ms":14.6763},"top5":["lease/core.py","replica/core.py","pruning/core.py","logging/core.py","shuffle/paper.pdf#p2"],"top20":["lease/core.py","replica/core.py","pruning/core.py","logging/core.py","shuffle/paper.pdf#p2","join/paper.pdf#p2","replica/paper.pdf#p1","snapshot/core.py","bloom/core.py","replica/paper.pdf#p2","watermark/paper.pdf#p1","join/core.py","lease/paper.pdf#p1","pruning/paper.pdf#p1","merge/paper.pdf#p1","lease/paper.pdf#p2","join/paper.pdf#p1","index/core.py","shuffle/core.py","index/paper.pdf#p1"],"answerable":true,"relevant":2,"hit5":true,"recall5":0.5,"ndcg5":0.5562983930884396,"hit20":true,"complete5":false,"direct_quotes":1,"replayed_quotes":1,"unjudged5":4,"scope_errors":0,"stale":0},
+    {"id":"lease-joint","task":"joint","language":"mixed","split":"holdout","mode":"lexical","ms":23.792299999999997,"stages":{"encode_ms":0.0,"evidence_ms":17.7112,"lexical_ms":1.2561,"model_load_ms":0.0,"vector_ms":0.0},"top5":["lease/core.py"],"top20":["lease/core.py"],"answerable":true,"relevant":2,"hit5":true,"recall5":0.5,"ndcg5":0.5562983930884396,"hit20":true,"complete5":false,"direct_quotes":1,"replayed_quotes":1,"unjudged5":0,"scope_errors":0,"stale":0},
+    {"id":"im-01","task":"im","language":"zh","split":"scenario","mode":"vector","ms":47.37220000000001,"stages":{"encode_ms":5.8804,"evidence_ms":20.413,"lexical_ms":0.0007,"model_load_ms":0.0005,"vector_ms":16.3464},"top5":["team/room.json#m100","team/room.json#m101","team/decision.md","team/room.json#m099","team/room.json#m102"],"top20":["team/room.json#m100","team/room.json#m101","team/decision.md","team/room.json#m099","team/room.json#m102","team/room.json#m103","team/room.json#m104","team/retry_policy.py","team/test_retry_policy.py"],"answerable":true,"relevant":2,"hit5":true,"recall5":1.0,"ndcg5":0.6934264036172708,"hit20":true,"complete5":true,"direct_quotes":2,"replayed_quotes":2,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"im-01","task":"im","language":"zh","split":"scenario","mode":"lexical","ms":24.8881,"stages":{"encode_ms":0.0,"evidence_ms":18.3229,"lexical_ms":1.2538,"model_load_ms":0.0,"vector_ms":0.0},"top5":["team/room.json#m101","team/decision.md","team/room.json#m100","team/room.json#m102","team/room.json#m099"],"top20":["team/room.json#m101","team/decision.md","team/room.json#m100","team/room.json#m102","team/room.json#m099","team/room.json#m103"],"answerable":true,"relevant":2,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":2,"replayed_quotes":2,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"im-01","task":"im","language":"zh","split":"scenario","mode":"hybrid","ms":46.109700000000004,"stages":{"encode_ms":5.1517,"evidence_ms":20.127699999999997,"lexical_ms":1.3822,"model_load_ms":0.0005,"vector_ms":14.6352},"top5":["team/room.json#m101","team/room.json#m100","team/decision.md","team/room.json#m102","team/room.json#m099"],"top20":["team/room.json#m101","team/room.json#m100","team/decision.md","team/room.json#m102","team/room.json#m099","team/room.json#m103","team/room.json#m104","team/retry_policy.py","team/test_retry_policy.py"],"answerable":true,"relevant":2,"hit5":true,"recall5":1.0,"ndcg5":0.9197207891481876,"hit20":true,"complete5":true,"direct_quotes":2,"replayed_quotes":2,"unjudged5":3,"scope_errors":0,"stale":0},
+    {"id":"im-02","task":"im","language":"zh","split":"scenario","mode":"lexical","ms":25.3745,"stages":{"encode_ms":0.0,"evidence_ms":19.329,"lexical_ms":0.9346,"model_load_ms":0.0,"vector_ms":0.0},"top5":["direct/room.json#m101","direct/room.json#m102"],"top20":["direct/room.json#m101","direct/room.json#m102"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":1,"scope_errors":0,"stale":0},
+    {"id":"im-02","task":"im","language":"zh","split":"scenario","mode":"hybrid","ms":45.7673,"stages":{"encode_ms":4.7905999999999995,"evidence_ms":19.2441,"lexical_ms":1.1631,"model_load_ms":0.00019999999999999998,"vector_ms":15.3371},"top5":["direct/room.json#m101","direct/room.json#m102"],"top20":["direct/room.json#m101","direct/room.json#m102"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":1,"scope_errors":0,"stale":0},
+    {"id":"im-02","task":"im","language":"zh","split":"scenario","mode":"vector","ms":43.7628,"stages":{"encode_ms":4.7637,"evidence_ms":18.7932,"lexical_ms":0.00039999999999999996,"model_load_ms":0.0003,"vector_ms":15.4621},"top5":["direct/room.json#m101","direct/room.json#m102"],"top20":["direct/room.json#m101","direct/room.json#m102"],"answerable":true,"relevant":1,"hit5":true,"recall5":1.0,"ndcg5":1.0,"hit20":true,"complete5":true,"direct_quotes":1,"replayed_quotes":1,"unjudged5":1,"scope_errors":0,"stale":0},
+    {"id":"im-03","task":"im","language":"zh","split":"scenario","mode":"hybrid","ms":48.8834,"stages":{"encode_ms":5.5082,"evidence_ms":20.605800000000002,"lexical_ms":1.6494,"model_load_ms":0.00019999999999999998,"vector_ms":16.4526},"top5":["team/room.json#m101","team/room.json#m099","team/decision.md","team/room.json#m100","team/room.json#m102"],"top20":["team/room.json#m101","team/room.json#m099","team/decision.md","team/room.json#m100","team/room.json#m102","team/room.json#m103","team/room.json#m104","team/test_retry_policy.py","team/retry_policy.py"],"answerable":false,"relevant":0,"hit5":false,"recall5":null,"ndcg5":null,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":5,"scope_errors":0,"stale":0},
+    {"id":"im-03","task":"im","language":"zh","split":"scenario","mode":"vector","ms":47.182,"stages":{"encode_ms":5.3958,"evidence_ms":21.4774,"lexical_ms":0.0019,"model_load_ms":0.00019999999999999998,"vector_ms":14.849400000000001},"top5":["team/room.json#m101","team/decision.md","team/room.json#m099","team/room.json#m102","team/room.json#m100"],"top20":["team/room.json#m101","team/decision.md","team/room.json#m099","team/room.json#m102","team/room.json#m100","team/room.json#m103","team/room.json#m104","team/test_retry_policy.py","team/retry_policy.py"],"answerable":false,"relevant":0,"hit5":false,"recall5":null,"ndcg5":null,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":5,"scope_errors":0,"stale":0},
+    {"id":"im-03","task":"im","language":"zh","split":"scenario","mode":"lexical","ms":26.6663,"stages":{"encode_ms":0.0,"evidence_ms":20.3968,"lexical_ms":1.0048,"model_load_ms":0.0,"vector_ms":0.0},"top5":["team/room.json#m099","team/room.json#m101","team/decision.md","team/room.json#m100"],"top20":["team/room.json#m099","team/room.json#m101","team/decision.md","team/room.json#m100"],"answerable":false,"relevant":0,"hit5":false,"recall5":null,"ndcg5":null,"hit20":false,"complete5":false,"direct_quotes":0,"replayed_quotes":0,"unjudged5":4,"scope_errors":0,"stale":0}
+  ]
+}

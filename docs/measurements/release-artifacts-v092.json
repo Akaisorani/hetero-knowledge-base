@@ -1,0 +1,37 @@
+{
+  "release": "0.9.2",
+  "artifacts": [
+    {
+      "filename": "heterokb-windows-x64-0.9.2-setup.exe",
+      "bytes": 662811029,
+      "sha256": "488b9f11ac5a275991089c182f495530f2a7f3c5667a272ead97603685dc490d"
+    },
+    {
+      "filename": "heterokb-client-linux-x86_64-0.9.2.tar.gz",
+      "bytes": 6421890,
+      "sha256": "aebe352015bdf52281d426f50ac86b93669699df666f35567c8b0211abdbfbd9"
+    },
+    {
+      "filename": "heterokb-linux-x86_64-0.9.2.tar.gz",
+      "bytes": 408823676,
+      "sha256": "2a2754d7c567e22498dcfd9598a62e05a6c3e0f1480fef09bfe311da364a4a1b"
+    },
+    {
+      "filename": "heterokb-agent-bridge-src.tar.gz",
+      "bytes": 55089,
+      "sha256": "dd86ea7751ead9bb5b4395413a4f295adfe0f67e4c2c59f3a82ca06c8e601697"
+    }
+  ],
+  "windows_installer": {
+    "authenticode_signed": false,
+    "verified_on": "Microsoft Windows NT 10.0.26300.0",
+    "installed_cli_sha256": "49a82d3f73f4679cc6930815ca1e819e0fbe2a7ac8e0d4d5568e28f794403210",
+    "upgrade_from": "0.3.1",
+    "previous_citation_verified": true,
+    "previous_settings_preserved": true,
+    "uninstall_preserved_workspace": true,
+    "fresh_install_to_first_pdf_citation_ms": 3207,
+    "pdf_page": 2,
+    "clean_windows_acceptance": "deferred; no clean Windows environment available"
+  }
+}

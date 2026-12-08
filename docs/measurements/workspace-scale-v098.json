@@ -1,0 +1,39 @@
+{
+  "status": "PASS",
+  "model": "multilingual-e5-small",
+  "synthetic": true,
+  "samples": {
+    "plain_pdf": {
+      "source_bytes": 5504,
+      "objects": 24,
+      "workspace_to_source": 136.09648,
+      "total_bytes": 749075,
+      "catalog_bytes": 212992,
+      "vector_bytes": 15797,
+      "graph_bytes": 495616,
+      "lexical_bytes": 24576,
+      "active_generation": 1
+    },
+    "padded_pdf": {
+      "source_bytes": 25171408,
+      "objects": 24,
+      "workspace_to_source": 0.02781,
+      "total_bytes": 699924,
+      "catalog_bytes": 212992,
+      "vector_bytes": 15798,
+      "graph_bytes": 446464,
+      "lexical_bytes": 24576,
+      "active_generation": 1
+    }
+  },
+  "migration": {
+    "source_drive": "C:",
+    "destination_drive": "D:",
+    "verified_files": 9,
+    "generation": 1,
+    "citation_preserved": true,
+    "originals_unchanged": true,
+    "source_workspace_retained": true,
+    "agent_memory_and_supporting_reference_preserved": true
+  }
+}

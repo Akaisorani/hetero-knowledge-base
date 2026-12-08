@@ -1,0 +1,18 @@
+{
+  "provider": "fixture-im",
+  "tenant_id": "demo-team",
+  "account_id": "reader-a",
+  "conversations": [{
+    "conv_id": "group-17",
+    "title": "回执联调",
+    "kind": "group",
+    "messages": [
+      {"message_id":"099","author_id":"u-yan","display_name":"小林","role":"member","created_at":"2026-08-31T23:59:59Z","content":"旧提案：先观察五次尝试的负载，尚未定为线上规则。"},
+      {"message_id":"100","author_id":"u-shen","display_name":"小沈","role":"member","created_at":"2026-09-01T00:00:00Z","content":"线上回执超时会重复通知，请在这个线程确认发送次数和验证方法。"},
+      {"message_id":"101","author_id":"u-yan","display_name":"小林","role":"member","created_at":"2026-09-01T08:05:00+08:00","thread_root_id":"100","reply_to_id":"100","content":"线上决议：每条回执最多尝试三次，首次发送也计入。实现入口是 should_retry。"},
+      {"message_id":"102","author_id":"u-shen","display_name":"小沈","role":"member","created_at":"2026-11-20T01:00:00Z","thread_root_id":"100","reply_to_id":"101","attachments":[{"attachment_id":"att-8","export_relative_path":"decision.md","display_name":"决策记录.md"}],"content":"已附决策记录 decision.md。请用 test_budget_exhausted 验证第三次超时后停止发送。"},
+      {"message_id":"103","author_id":"u-shen","display_name":"小沈","role":"member","created_at":"2026-11-21T01:00:00Z","content":"临时回放标记 TRACE-DEMO-17，稍后撤回。"},
+      {"message_id":"104","author_id":"u-yan","display_name":"小林","role":"member","created_at":"2026-12-01T00:00:00Z","content":"另开下一周期议题：讨论改变通知文案。"}
+    ]
+  }]
+}

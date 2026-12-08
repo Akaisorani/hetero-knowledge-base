@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "connections": [
+    {
+      "name": "remote",
+      "driver": "postgresql",
+      "dsn_env": "KB_TEST_POSTGRES_DSN",
+      "enabled": true,
+      "tables": [
+        {"name": "accounts", "schema": "public", "table": "accounts", "columns": ["id", "category"]},
+        {"name": "events", "schema": "public", "table": "events", "columns": ["owner_id", "amount"]}
+      ]
+    }
+  ]
+}

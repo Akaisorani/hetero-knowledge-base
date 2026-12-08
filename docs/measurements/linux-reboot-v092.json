@@ -1,0 +1,12 @@
+{
+  "os": "Ubuntu 24.04.5 x86_64",
+  "distinct_boot_ids": true,
+  "boot_before": "2badb89d-70e7-41f9-8c97-165a7b20c943",
+  "boot_after": "ec60a0a8-5d75-42d0-b7fc-59ae08b66e31",
+  "systemd_automatic_start": true,
+  "persisted_job_revision": 1,
+  "verified_native_row_count": 1,
+  "revocation_rechecked": true,
+  "pairing_repeated": false,
+  "restart": "Guest performed a clean OS shutdown for reboot; QEMU was relaunched with the same disk after the Windows hypervisor backend stopped at reset."
+}

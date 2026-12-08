@@ -1,0 +1,400 @@
+{
+  "bank": {
+    "sql_sha256": "eeb314304cb75fa5668ab97a315c6518f6c4f4173eb533c68975416411643032",
+    "repeats_after_first": 5,
+    "fresh_cli": {
+      "batched": {
+        "first_process_ms": 2367.1788000501692,
+        "p50_ms": 2487.987000029534,
+        "p95_ms": 2978.003100026399
+      },
+      "scalar": {
+        "first_process_ms": 4263.417899957858,
+        "p50_ms": 4886.405299999751,
+        "p95_ms": 5193.74710007105
+      },
+      "materialized": {
+        "first_process_ms": 2139.581400086172,
+        "p50_ms": 2583.5442999377847,
+        "p95_ms": 2792.773599969223
+      }
+    },
+    "before_accelerated_model_hash_fresh_cli": {
+      "batched": {
+        "first_process_ms": 12972.374400007538,
+        "p50_ms": 13633.336899918504,
+        "p95_ms": 13665.450699976645
+      },
+      "scalar": {
+        "first_process_ms": 15986.52839998249,
+        "p50_ms": 15868.474000017159,
+        "p95_ms": 15968.98050000891
+      },
+      "materialized": {
+        "first_process_ms": 13233.279899926856,
+        "p50_ms": 12994.655100046657,
+        "p95_ms": 13242.363099940121
+      }
+    },
+    "same_process": {
+      "batched": {
+        "plan_ms": 6.3634,
+        "first_ms": 2047.962,
+        "rows": 165,
+        "p50_ms": 300.0351,
+        "p95_ms": 304.2373,
+        "multiset_sha256": "d366dab5f8d9249bccd0691440e2f007104c2f6c9c8cbe4e3427547bc34d51bb",
+        "first_execution_counters": {
+          "apply_strategy": "batched",
+          "graph": {
+            "batches": 1,
+            "embedding_encode_us": 0,
+            "embedding_prepare_us": 0,
+            "input_rows": 9,
+            "native_calls": 1,
+            "native_keys": 5,
+            "output_arrow_bytes": 20338,
+            "parameter_sets": 5,
+            "peak_input_rows": 9,
+            "peak_output_rows": 165
+          },
+          "lookup": {
+            "batches": 8,
+            "embedding_encode_us": 0,
+            "embedding_prepare_us": 0,
+            "input_rows": 177,
+            "native_calls": 6,
+            "native_keys": 63,
+            "output_arrow_bytes": 47704,
+            "parameter_sets": 165,
+            "peak_input_rows": 32,
+            "peak_output_rows": 32
+          },
+          "relational": {
+            "arrow_memory_bytes": 0,
+            "boundary_elapsed_ms": 0.0,
+            "native_requests": 0,
+            "output_rows": 0
+          },
+          "vector": {
+            "batches": 1,
+            "embedding_encode_us": 10961,
+            "embedding_prepare_us": 1720163,
+            "input_rows": 3,
+            "native_calls": 1,
+            "native_keys": 2,
+            "output_arrow_bytes": 2514,
+            "parameter_sets": 2,
+            "peak_input_rows": 3,
+            "peak_output_rows": 9
+          }
+        }
+      },
+      "scalar": {
+        "plan_ms": 6.3688,
+        "first_ms": 4494.3117,
+        "rows": 165,
+        "p50_ms": 2716.0194,
+        "p95_ms": 2989.733,
+        "multiset_sha256": "d366dab5f8d9249bccd0691440e2f007104c2f6c9c8cbe4e3427547bc34d51bb",
+        "first_execution_counters": {
+          "apply_strategy": "scalar",
+          "graph": {
+            "batches": 9,
+            "embedding_encode_us": 0,
+            "embedding_prepare_us": 0,
+            "input_rows": 9,
+            "native_calls": 9,
+            "native_keys": 9,
+            "output_arrow_bytes": 25170,
+            "parameter_sets": 9,
+            "peak_input_rows": 1,
+            "peak_output_rows": 53
+          },
+          "lookup": {
+            "batches": 177,
+            "embedding_encode_us": 0,
+            "embedding_prepare_us": 0,
+            "input_rows": 177,
+            "native_calls": 63,
+            "native_keys": 63,
+            "output_arrow_bytes": 303588,
+            "parameter_sets": 171,
+            "peak_input_rows": 1,
+            "peak_output_rows": 1
+          },
+          "relational": {
+            "arrow_memory_bytes": 0,
+            "boundary_elapsed_ms": 0.0,
+            "native_requests": 0,
+            "output_rows": 0
+          },
+          "vector": {
+            "batches": 3,
+            "embedding_encode_us": 18836,
+            "embedding_prepare_us": 1837294,
+            "input_rows": 3,
+            "native_calls": 3,
+            "native_keys": 3,
+            "output_arrow_bytes": 5562,
+            "parameter_sets": 3,
+            "peak_input_rows": 1,
+            "peak_output_rows": 3
+          }
+        }
+      },
+      "materialized": {
+        "plan_ms": 6.276000000000001,
+        "first_ms": 2139.2902,
+        "rows": 165,
+        "p50_ms": 307.94120000000004,
+        "p95_ms": 311.2018,
+        "multiset_sha256": "d366dab5f8d9249bccd0691440e2f007104c2f6c9c8cbe4e3427547bc34d51bb",
+        "first_execution_counters": {
+          "apply_strategy": "materialized",
+          "graph": {
+            "batches": 1,
+            "embedding_encode_us": 0,
+            "embedding_prepare_us": 0,
+            "input_rows": 9,
+            "native_calls": 1,
+            "native_keys": 5,
+            "output_arrow_bytes": 20338,
+            "parameter_sets": 5,
+            "peak_input_rows": 9,
+            "peak_output_rows": 165
+          },
+          "lookup": {
+            "batches": 3,
+            "embedding_encode_us": 0,
+            "embedding_prepare_us": 0,
+            "input_rows": 177,
+            "native_calls": 3,
+            "native_keys": 63,
+            "output_arrow_bytes": 44556,
+            "parameter_sets": 63,
+            "peak_input_rows": 165,
+            "peak_output_rows": 165
+          },
+          "relational": {
+            "arrow_memory_bytes": 0,
+            "boundary_elapsed_ms": 0.0,
+            "native_requests": 0,
+            "output_rows": 0
+          },
+          "vector": {
+            "batches": 1,
+            "embedding_encode_us": 12326,
+            "embedding_prepare_us": 1794863,
+            "input_rows": 3,
+            "native_calls": 1,
+            "native_keys": 2,
+            "output_arrow_bytes": 2514,
+            "parameter_sets": 2,
+            "peak_input_rows": 3,
+            "peak_output_rows": 9
+          }
+        }
+      }
+    }
+  },
+  "work-im": {
+    "sql_sha256": "951ecf1cd48a3e90c8b4ff9b233a9ec36f64b62b026c7e669b141ef4ceb897d7",
+    "repeats_after_first": 5,
+    "fresh_cli": {
+      "batched": {
+        "first_process_ms": 2161.039000027813,
+        "p50_ms": 2182.0219999644905,
+        "p95_ms": 2191.8654000619426
+      },
+      "scalar": {
+        "first_process_ms": 2284.6686999546364,
+        "p50_ms": 2318.232399993576,
+        "p95_ms": 2465.444099972956
+      },
+      "materialized": {
+        "first_process_ms": 2310.7985999668017,
+        "p50_ms": 2207.1782000130042,
+        "p95_ms": 2230.273999972269
+      }
+    },
+    "before_accelerated_model_hash_fresh_cli": {
+      "batched": {
+        "first_process_ms": 12746.4270000346,
+        "p50_ms": 12859.863599995151,
+        "p95_ms": 13207.753000082448
+      },
+      "scalar": {
+        "first_process_ms": 13081.187100033276,
+        "p50_ms": 12784.481400041841,
+        "p95_ms": 13024.791299947537
+      },
+      "materialized": {
+        "first_process_ms": 13131.552999955602,
+        "p50_ms": 13038.722999976017,
+        "p95_ms": 13326.90129999537
+      }
+    },
+    "same_process": {
+      "batched": {
+        "plan_ms": 4.7028,
+        "first_ms": 1912.7350000000001,
+        "rows": 4,
+        "p50_ms": 38.1443,
+        "p95_ms": 40.5463,
+        "multiset_sha256": "fa0958157e20aec387751609ccbc18424f56502570563ee13bbfe952d3775c41",
+        "first_execution_counters": {
+          "apply_strategy": "batched",
+          "graph": {
+            "batches": 2,
+            "embedding_encode_us": 0,
+            "embedding_prepare_us": 0,
+            "input_rows": 10,
+            "native_calls": 2,
+            "native_keys": 8,
+            "output_arrow_bytes": 11018,
+            "parameter_sets": 8,
+            "peak_input_rows": 6,
+            "peak_output_rows": 18
+          },
+          "lookup": {
+            "batches": 1,
+            "embedding_encode_us": 0,
+            "embedding_prepare_us": 0,
+            "input_rows": 18,
+            "native_calls": 1,
+            "native_keys": 7,
+            "output_arrow_bytes": 21532,
+            "parameter_sets": 7,
+            "peak_input_rows": 18,
+            "peak_output_rows": 18
+          },
+          "relational": {
+            "arrow_memory_bytes": 0,
+            "boundary_elapsed_ms": 0.0,
+            "native_requests": 0,
+            "output_rows": 0
+          },
+          "vector": {
+            "batches": 1,
+            "embedding_encode_us": 8019,
+            "embedding_prepare_us": 1824911,
+            "input_rows": 1,
+            "native_calls": 1,
+            "native_keys": 1,
+            "output_arrow_bytes": 1464,
+            "parameter_sets": 1,
+            "peak_input_rows": 1,
+            "peak_output_rows": 6
+          }
+        }
+      },
+      "scalar": {
+        "plan_ms": 5.814299999999999,
+        "first_ms": 1919.0510000000002,
+        "rows": 4,
+        "p50_ms": 98.8969,
+        "p95_ms": 101.8024,
+        "multiset_sha256": "fa0958157e20aec387751609ccbc18424f56502570563ee13bbfe952d3775c41",
+        "first_execution_counters": {
+          "apply_strategy": "scalar",
+          "graph": {
+            "batches": 10,
+            "embedding_encode_us": 0,
+            "embedding_prepare_us": 0,
+            "input_rows": 10,
+            "native_calls": 10,
+            "native_keys": 10,
+            "output_arrow_bytes": 35478,
+            "parameter_sets": 10,
+            "peak_input_rows": 1,
+            "peak_output_rows": 5
+          },
+          "lookup": {
+            "batches": 18,
+            "embedding_encode_us": 0,
+            "embedding_prepare_us": 0,
+            "input_rows": 18,
+            "native_calls": 7,
+            "native_keys": 7,
+            "output_arrow_bytes": 192524,
+            "parameter_sets": 18,
+            "peak_input_rows": 1,
+            "peak_output_rows": 1
+          },
+          "relational": {
+            "arrow_memory_bytes": 0,
+            "boundary_elapsed_ms": 0.0,
+            "native_requests": 0,
+            "output_rows": 0
+          },
+          "vector": {
+            "batches": 1,
+            "embedding_encode_us": 5290,
+            "embedding_prepare_us": 1767033,
+            "input_rows": 1,
+            "native_calls": 1,
+            "native_keys": 1,
+            "output_arrow_bytes": 1464,
+            "parameter_sets": 1,
+            "peak_input_rows": 1,
+            "peak_output_rows": 6
+          }
+        }
+      },
+      "materialized": {
+        "plan_ms": 6.0781,
+        "first_ms": 1888.7138000000002,
+        "rows": 4,
+        "p50_ms": 38.7131,
+        "p95_ms": 40.1591,
+        "multiset_sha256": "fa0958157e20aec387751609ccbc18424f56502570563ee13bbfe952d3775c41",
+        "first_execution_counters": {
+          "apply_strategy": "materialized",
+          "graph": {
+            "batches": 2,
+            "embedding_encode_us": 0,
+            "embedding_prepare_us": 0,
+            "input_rows": 10,
+            "native_calls": 2,
+            "native_keys": 8,
+            "output_arrow_bytes": 11018,
+            "parameter_sets": 8,
+            "peak_input_rows": 6,
+            "peak_output_rows": 18
+          },
+          "lookup": {
+            "batches": 1,
+            "embedding_encode_us": 0,
+            "embedding_prepare_us": 0,
+            "input_rows": 18,
+            "native_calls": 1,
+            "native_keys": 7,
+            "output_arrow_bytes": 21532,
+            "parameter_sets": 7,
+            "peak_input_rows": 18,
+            "peak_output_rows": 18
+          },
+          "relational": {
+            "arrow_memory_bytes": 0,
+            "boundary_elapsed_ms": 0.0,
+            "native_requests": 0,
+            "output_rows": 0
+          },
+          "vector": {
+            "batches": 1,
+            "embedding_encode_us": 5532,
+            "embedding_prepare_us": 1806532,
+            "input_rows": 1,
+            "native_calls": 1,
+            "native_keys": 1,
+            "output_arrow_bytes": 1464,
+            "parameter_sets": 1,
+            "peak_input_rows": 1,
+            "peak_output_rows": 6
+          }
+        }
+      }
+    }
+  }
+}

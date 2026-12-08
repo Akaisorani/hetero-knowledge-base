@@ -1,0 +1,33 @@
+{
+  "status": "PASS",
+  "tested_on": "2026-12-03",
+  "guest": {
+    "windows_release": "26H2",
+    "build": "26300.9974",
+    "standard_user": true,
+    "network_disconnected": true,
+    "connection": "PowerShell Direct"
+  },
+  "heterokb_windows_release": "0.9.8",
+  "upgraded_from": "0.9.6",
+  "verification": {
+    "windows_powershell_5_1_runner": true,
+    "offline_fresh_install_and_e5": true,
+    "uninstall_retained_workspace": true,
+    "offline_upgrade_no_model_download": true,
+    "upgrade_generation_preserved": 1,
+    "previous_citation_verified": true,
+    "original_source_hash_preserved": true,
+    "chinese_semantic_retrieval": true,
+    "pdf_page": 2,
+    "im_message_id": "kbv-m-101",
+    "pdf_citation_after_guest_reboot": true,
+    "interactive_desktop": {
+      "status": "PASS",
+      "verification": "verified using a standard account",
+      "source_indexed": true,
+      "evidence_search": true,
+      "sql_query": true
+    }
+  }
+}

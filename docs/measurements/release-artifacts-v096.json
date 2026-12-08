@@ -1,0 +1,34 @@
+{
+  "release": "0.9.6",
+  "windows_authenticode_signed": false,
+  "artifacts": [
+    {
+      "filename": "heterokb-windows-x64-0.9.6-setup.exe",
+      "bytes": 663045005,
+      "sha256": "07669f70b3b11a34a9b2a0a76930865dbf9199ad08263f461b2b76342662fcaf"
+    },
+    {
+      "filename": "kb-agent-bridge-windows-x64-0.9.6.exe",
+      "bytes": 13632512,
+      "sha256": "2c09d51f0bc40e5e913a3bfec43de83ca499f1bce7e2cd8c6bc1becf0852eae0"
+    },
+    {
+      "filename": "heterokb-agent-bridge-src-0.9.6.tar.gz",
+      "bytes": 72987,
+      "sha256": "ca86dd4a38f1d9af0a924f31b36d4de9aa3784e999f9bb97db72b106a8493762"
+    }
+  ],
+  "windows_verification": {
+    "status": "PASS",
+    "os": "Microsoft Windows NT 10.0.26300.0",
+    "environment": "Windows development machine, temporary installation and WebView profile",
+    "upgraded_from": "0.9.5",
+    "display_version": "V0.9.6",
+    "installed_cli_sha256": "d0272f3531f8705c333791bd5a3251825b83051a18679d9c5894ffecdb7bbd4f",
+    "fresh_install": true,
+    "uninstall_preserved_workspace": true,
+    "previous_citation_verified": true,
+    "first_pdf_citation_ms": 3177,
+    "clean_windows_acceptance": "pending"
+  }
+}

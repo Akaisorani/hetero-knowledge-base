@@ -1,0 +1,10 @@
+{"conversations":[
+  {"conv_id":"harbor-ops","title":"HarborRelay production coordination","messages":[
+    {"message_id":"harbor-draft","role":"member","author_id":"mika","created_at":"2026-07-01T10:00:00Z","content":"Could stale receipts return accept to reduce retry load? That was just an experiment."},
+    {"message_id":"harbor-review","role":"member","author_id":"gene","created_at":"2026-07-08T13:00:00Z","content":"For release review the replay contract is decided. See the failover runbook, implementation and regression test."},
+    {"message_id":"harbor-mode","role":"member","author_id":"sofia","reply_to_id":"harbor-review","created_at":"2026-07-10T09:00:00Z","content":"Decision HarborRelay.Failover | 2026-07-10 | confirmed | replay-on-stale"}
+  ]},
+  {"conv_id":"harbor-observability","title":"HarborRelay metrics","messages":[
+    {"message_id":"harbor-metrics-proposal","role":"member","author_id":"gene","created_at":"2026-07-11T15:00:00Z","content":"We might add the stale_receipt_replay_total counter. No implementation or approval yet."}
+  ]}
+]}

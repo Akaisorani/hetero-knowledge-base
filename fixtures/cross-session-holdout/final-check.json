@@ -1,0 +1,13 @@
+[
+  {"id":"blind-og-selfmodified","project":"opengauss","question":"In openGauss merge_into_selfmodified.sql, what action do the regression branches take when the JOIN is not matched? Separately, what vector source call inserts rows on that branch? Cite the test file and code.","claims":{
+    "branch":{"value":"^insert$","proof":[[["merge_into_selfmodified.sql","when not matched then insert"]]]},
+    "call":{"value":"^ExecVecInsert$","proof":[[["vecmergeinto.cpp","ExecVecInsert\\s*<"]]]}}},
+  {"id":"blind-kite-effective","project":"kite","phase":"updated","question":"KiteGateway.Admission what is the confirmed rule as of 2026-10-16? Give the exact value and cite the effective decision.","claims":{
+    "mode":{"value":"^dual-signature$","proof":[[["k-plan","confirmed \\| dual-signature"]]]}}},
+  {"id":"blind-beacon-historical-gap","project":"beacon","phase":"updated","question":"后来已有备用路由，但要复查截至 2026-05-15 的 BeaconCache.Fallback。如果那时没有已确认值请填 missing，并引用当时决定。","claims":{
+    "route":{"value":"^missing$|未确认|待确认","proof":[[["b-stop","withdrawn"]]]}}},
+  {"id":"blind-relay-recovery","project":"relay","phase":"updated","question":"从 RelaySync 设计文档、实现、回归测试和设计群核对恢复后重复投递。设计文档和设计群确认的 ACK 边界是什么？代码对重复批次返回什么？哪一个测试验证复制已保存日志后的行为？","claims":{
+    "boundary":{"value":"durable journal commit|持久化","proof":[[["replication-contract.md","durable journal commit"]],[["r-arch-a","HTTP 网关收包不能当作提交"]]]},
+    "duplicate":{"value":"^duplicate$","proof":[[["replicator.py","return 'duplicate'"]]]},
+    "test":{"value":"^test_duplicate_batch_after_reopen$","proof":[[["test_replicator.py","accept_batch\\(batch, dict\\(saved\\)\\) == 'duplicate'"]]]}}}
+]

@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "connections": [
+    {
+      "name": "remote",
+      "driver": "postgresql",
+      "dsn_env": "HETEROKB_POSTGRES_DSN",
+      "enabled": true,
+      "tables": [
+        {"name": "accounts", "schema": "public", "table": "accounts", "columns": ["id", "category"]}
+      ]
+    }
+  ]
+}

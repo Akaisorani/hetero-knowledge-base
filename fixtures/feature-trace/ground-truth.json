@@ -1,0 +1,35 @@
+{
+  "description": "Synthetic manual truth; IDs are fixture labels, not a production ID algorithm.",
+  "objects": [
+    {"id": "doc-parameter", "path": "parameter-flow.md"},
+    {"id": "doc-batch", "path": "batch-semantics.md"},
+    {"id": "symbol-group", "path": "planner.rs", "symbol": "group_by_root"},
+    {"id": "symbol-bind", "path": "planner.rs", "symbol": "bind_parameters"},
+    {"id": "symbol-evidence", "path": "retrieval.py", "symbol": "assemble_evidence"},
+    {"id": "message-1", "path": "chat.json", "message_id": "fixture-message-1"},
+    {"id": "message-3", "path": "chat.json", "message_id": "fixture-message-3"}
+  ],
+  "edges": [
+    ["doc-parameter", "symbol-group", "DESCRIBES"],
+    ["doc-parameter", "symbol-bind", "DESCRIBES"],
+    ["doc-parameter", "symbol-group", "DESCRIBES"],
+    ["doc-batch", "symbol-group", "DESCRIBES"],
+    ["doc-batch", "symbol-evidence", "DESCRIBES"],
+    ["message-1", "doc-parameter", "DISCUSSES"],
+    ["message-3", "symbol-group", "MENTIONS"],
+    ["doc-batch", "missing-deleted-object", "RELATED_TO"]
+  ],
+  "expansion_case": {
+    "roots": ["doc-parameter", "doc-batch"],
+    "direction": "outgoing",
+    "max_hops": 1,
+    "dedup_key": ["root_id", "related_id", "relation"],
+    "expected_valid_pairs": [
+      ["doc-parameter", "symbol-group"],
+      ["doc-parameter", "symbol-bind"],
+      ["doc-batch", "symbol-group"],
+      ["doc-batch", "symbol-evidence"]
+    ],
+    "expected_missing_objects": ["missing-deleted-object"]
+  }
+}

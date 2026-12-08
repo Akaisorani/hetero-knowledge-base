@@ -1,0 +1,447 @@
+use anyhow::{Context, Result, ensure};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::{
+    ffi::OsString,
+    io::Read,
+    path::{Path, PathBuf},
+};
+
+mod backend;
+mod capture;
+mod claims;
+mod memory;
+mod native_index;
+mod protocol;
+mod records;
+mod snapshots;
+mod transport;
+mod view;
+pub use capture::run as capture_agent_event;
+use transport as remote;
+pub use transport::{HELP as REMOTE_HELP, run as remote};
+
+#[derive(Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Profile {
+    #[serde(skip)]
+    path: PathBuf,
+    #[serde(skip)]
+    peer: Option<transport::Peer>,
+    version: u32,
+    workspace_id: String,
+    scope_id: String,
+    principal_id: String,
+    data_dir: PathBuf,
+    kb_path: Option<PathBuf>,
+    #[serde(default)]
+    whole_workspace: bool,
+    #[serde(default)]
+    native_grants: Vec<view::NativeGrant>,
+    #[serde(default)]
+    allow_excerpts: bool,
+    #[serde(default)]
+    allow_sql: bool,
+    #[serde(default)]
+    allow_model: bool,
+    #[serde(default)]
+    allow_write: bool,
+    #[serde(default)]
+    allow_memory: bool,
+    #[serde(default)]
+    allow_host_facts: bool,
+    auto_capture_root: Option<PathBuf>,
+    #[serde(default)]
+    snapshot_sources: Vec<String>,
+    snapshot_index_root: Option<PathBuf>,
+}
+
+impl Profile {
+    fn native_read(&self) -> bool {
+        self.whole_workspace || !self.native_grants.is_empty()
+    }
+    pub fn load(path: &Path) -> Result<Self> {
+        let mut bytes = Vec::new();
+        std::fs::File::open(path)?
+            .take(16_385)
+            .read_to_end(&mut bytes)?;
+        ensure!(bytes.len() <= 16_384, "profile too large");
+        let mut p: Profile =
+            serde_json::from_slice(&bytes).context("invalid connection profile")?;
+        p.path = path.canonicalize()?;
+        ensure!(p.version == 1, "unsupported profile version");
+        for id in [&p.workspace_id, &p.scope_id, &p.principal_id] {
+            ensure!(is_id(id), "invalid profile identifier");
+        }
+        ensure!(
+            p.data_dir.is_absolute(),
+            "workspace requires an absolute path"
+        );
+        ensure!(
+            p.snapshot_sources.len() <= 32 && p.snapshot_sources.iter().all(|id| is_id(id)),
+            "invalid snapshot_sources"
+        );
+        p.data_dir = p.data_dir.canonicalize()?;
+        if let Some(root) = &mut p.auto_capture_root {
+            ensure!(
+                root.is_absolute() && root.is_dir(),
+                "invalid automatic memory project root"
+            );
+            *root = root.canonicalize()?;
+        }
+        view::validate(&p)?;
+        if let Some(root) = &p.snapshot_index_root {
+            ensure!(root.is_absolute(), "snapshot_index_root must be absolute");
+        }
+        let marker = p.data_dir.join(".knowledge-workspace");
+        let metadata = std::fs::symlink_metadata(&marker)?;
+        ensure!(
+            metadata.is_file() && metadata.len() <= 64,
+            "invalid workspace marker"
+        );
+        ensure!(
+            std::fs::read(marker)? == b"hetero-knowledge-base/workspace-v1\n",
+            "ingest the workspace first"
+        );
+        ensure!(
+            p.kb_path
+                .as_ref()
+                .is_none_or(|v| v.is_absolute() && v.is_file()),
+            "invalid kb_path"
+        );
+        ensure!(
+            !(p.allow_sql || p.allow_model) || (p.native_read() && p.allow_excerpts),
+            "SQL and the model require a native read scope and excerpt grants"
+        );
+        ensure!(
+            !p.allow_host_facts || p.whole_workspace && p.allow_write && p.allow_excerpts,
+            "host fact publication requires explicit full-scope write and excerpt grants"
+        );
+        Ok(p)
+    }
+
+    fn check_grant(&self) -> Result<()> {
+        let mut current = Profile::load(&self.path).map_err(|_| Fault("permission_denied"))?;
+        if let Some(peer) = &self.peer {
+            peer.check(&self.path)?;
+            current.peer = self.peer.clone();
+        }
+        if current == *self {
+            Ok(())
+        } else {
+            Err(Fault("permission_denied").into())
+        }
+    }
+}
+
+pub(crate) fn is_id(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 128
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+}
+
+#[derive(Debug)]
+pub(crate) struct Fault(pub &'static str);
+impl std::fmt::Display for Fault {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.0)
+    }
+}
+impl std::error::Error for Fault {}
+
+fn shape(props: &[(&str, &str)], required: &[&str]) -> Value {
+    let mut fields = serde_json::Map::new();
+    fields.insert("workspace_id".into(), json!({"type":"string"}));
+    for (key, ty) in props {
+        fields.insert((*key).into(), json!({"type":ty}));
+    }
+    json!({"type":"object","properties":fields,"required":required,"additionalProperties":false})
+}
+
+pub fn list_tools(p: &Profile) -> Vec<Value> {
+    let mut tools = Vec::new();
+    let mut add = |name: &str,
+                   description: &str,
+                   properties: &[(&str, &str)],
+                   required: &[&str]| {
+        tools.push(
+            json!({"name":name,"description":description,"inputSchema":shape(properties,required),
+            "annotations":{"readOnlyHint":!matches!(name,"apply_knowledge_change"|"push_source_delta"|"push_binary_chunk"|"resume_source_index"|"publish_host_facts")}}),
+        );
+    };
+    add(
+        "get_catalog",
+        "Read the granted workspace capabilities and tables.",
+        &[("dialect", "boolean")],
+        &[],
+    );
+    add(
+        "search_knowledge",
+        "Search authorized evidence. Use retrieval_mode: prepared for questions that need multiple conversations or short contextual replies. With compile_context: true, Prepared returns a bounded quotable context. Use graph: true to fill an evidence gap, optionally with a known focus_object. Verify citations with get_evidence.",
+        &[
+            ("query", "string"),
+            ("limit", "integer"),
+            ("retrieval_mode", "string"),
+            ("graph", "boolean"),
+            ("focus_object", "string"),
+            ("compile_context", "boolean"),
+        ],
+        &["query"],
+    );
+    add(
+        "get_evidence",
+        "Read a cited object at its expected version.",
+        &[("object_id", "string"), ("file_version", "integer")],
+        &["object_id", "file_version"],
+    );
+    if p.allow_excerpts {
+        add(
+            "check_claim_citations",
+            "Check versioned verbatim quotes for atomic claims with id, statement and evidence [{object_id,file_version,quote}]. For unresolved support, use follow_up=true and gap_query. Optional gap_direction is prepared, lexical, contextual, hybrid, or linked (requires gap_focus, a current native object ID). Each call searches at most three unique gaps. Independently judge whether each quote supports its claim. Candidates are not proof. Report remaining claims as uncertain.",
+            &[
+                ("claims", "array"),
+                ("follow_up", "boolean"),
+                ("generation", "integer"),
+            ],
+            &["claims"],
+        );
+    }
+    if p.native_read() {
+        add(
+            "search_related",
+            "Find related entities using relevance-weighted graph influence. Start without a cursor. Reuse the same query and settings with next_cursor to get more; verify evidence when needed.",
+            &[
+                ("query", "string"),
+                ("threshold", "number"),
+                ("top_k", "integer"),
+                ("page_size", "integer"),
+                ("retrieval_mode", "string"),
+                ("cursor", "string"),
+            ],
+            &["query"],
+        );
+    }
+    if p.native_read() && p.allow_excerpts {
+        add(
+            "search_derived_knowledge",
+            "Find evidence-backed derived memories, dated project claims, conflicts and handoff candidates. Restricted results describe the granted materials. Read original evidence by object_id and file_version. A possible restatement is uncertain.",
+            &[
+                ("query", "string"),
+                ("as_of", "string"),
+                ("since", "string"),
+                ("graph", "boolean"),
+                ("limit", "integer"),
+            ],
+            &["query"],
+        );
+    }
+    if p.allow_sql {
+        add(
+            "query_sql",
+            "Plan or run read-only SQL in the authorized workspace view. Use outer LIMIT <= 100.",
+            &[("sql", "string"), ("params", "array"), ("mode", "string")],
+            &["sql"],
+        );
+    }
+    if p.allow_excerpts {
+        add(
+            "prepare_agent_task",
+            "Prepare a Knowledge Base task for generation by your currently configured host model. Use query for SQL, or summarize, intake, build, or procedure with selected evidence. This returns a bounded task and never writes. Execute SQL with query_sql.",
+            &[
+                ("task", "string"),
+                ("question", "string"),
+                ("evidence", "array"),
+            ],
+            &["task", "question"],
+        );
+    }
+    if p.allow_memory {
+        add(
+            "recall_memories",
+            "Recall current versioned project memories. Provide a query, or omit it to list recent memories. The project must match the authorized connection scope. Verify original citations before reuse.",
+            &[
+                ("query", "string"),
+                ("project_id", "string"),
+                ("mode", "string"),
+                ("memory_kind", "string"),
+                ("limit", "integer"),
+            ],
+            &[],
+        );
+        add(
+            "memory_history",
+            "List metadata of your own memory's revisions and dispositions, including a withdrawn memory.",
+            &[("record_id", "string")],
+            &["record_id"],
+        );
+    }
+    if p.allow_host_facts {
+        add(
+            "publish_host_facts",
+            "Publish user-approved host-generated facts. Supply the current evidence and one object draft per reference. The Knowledge Base validates source bytes and exact quotes.",
+            &[("evidence", "array"), ("drafts", "array")],
+            &["evidence", "drafts"],
+        );
+    }
+    if p.allow_model {
+        add(
+            "query_knowledge",
+            "Ask the explicitly enabled Knowledge Base model. This uses the workspace's own LLM, independently of your host model.",
+            &[("question", "string")],
+            &["question"],
+        );
+    }
+    if p.allow_write && !p.snapshot_sources.is_empty() {
+        if p.snapshot_index_root.is_some() {
+            add(
+                "resume_source_index",
+                "Retry a recorded native publication of this device and authorized source.",
+                &[("job_id", "string")],
+                &["job_id"],
+            );
+        }
+        add(
+            "push_binary_chunk",
+            "Stage a resumable binary chunk. Finalize by publishing a source delta.",
+            &[
+                ("source_id", "string"),
+                ("upload", "string"),
+                ("offset", "integer"),
+                ("total", "integer"),
+                ("sha256", "string"),
+                ("data", "string"),
+            ],
+            &["source_id", "upload", "offset", "total", "sha256", "data"],
+        );
+        add(
+            "push_source_delta",
+            "Publish a bounded text or staged binary delta for a registered source. Each entry is a relative path plus put (text and sha256) or delete. Version 0 creates.",
+            &[
+                ("source_id", "string"),
+                ("expected_revision", "integer"),
+                ("idempotency_key", "string"),
+                ("entries", "array"),
+            ],
+            &[
+                "source_id",
+                "expected_revision",
+                "idempotency_key",
+                "entries",
+            ],
+        );
+    }
+    if p.allow_write {
+        add(
+            "apply_knowledge_change",
+            "Save or retract an explicitly requested record. Use record.put or record.retract. Authorized memory connections also accept memory.put and memory.retract. A put requires text and optional evidence. Memory defaults private; set visibility=project to share within the profile. Set supersedes and supersedes_revision to replace an owned earlier memory on create.",
+            &[
+                ("kind", "string"),
+                ("record_id", "string"),
+                ("expected_revision", "integer"),
+                ("idempotency_key", "string"),
+                ("text", "string"),
+                ("evidence", "array"),
+                ("title", "string"),
+                ("memory_kind", "string"),
+                ("procedure", "object"),
+                ("visibility", "string"),
+                ("expires_at", "integer"),
+                ("supersedes", "string"),
+                ("supersedes_revision", "integer"),
+            ],
+            &["kind", "record_id", "expected_revision", "idempotency_key"],
+        );
+        add(
+            "get_job",
+            "Read the publication receipt for your submitted change.",
+            &[("job_id", "string")],
+            &["job_id"],
+        );
+    }
+    tools
+}
+
+pub async fn call(p: &Profile, kb: Option<&Path>, name: &str, args: &Value) -> Result<Value> {
+    p.check_grant()?;
+    let tool = list_tools(p)
+        .into_iter()
+        .find(|v| v["name"] == name)
+        .ok_or(Fault("permission_denied"))?;
+    let obj = args.as_object().ok_or(Fault("invalid_arguments"))?;
+    let schema = &tool["inputSchema"];
+    for (k, v) in obj {
+        let ty = schema["properties"]
+            .get(k)
+            .and_then(|v| v["type"].as_str())
+            .ok_or(Fault("invalid_arguments"))?;
+        let valid = match ty {
+            "string" => v.is_string(),
+            "array" => v.is_array(),
+            "object" => v.is_object(),
+            "boolean" => v.is_boolean(),
+            "integer" => v.is_i64(),
+            "number" => v.as_f64().is_some_and(f64::is_finite),
+            _ => false,
+        };
+        if !valid {
+            return Err(Fault("invalid_arguments").into());
+        }
+    }
+    for k in schema["required"].as_array().unwrap() {
+        if !obj.contains_key(k.as_str().unwrap()) {
+            return Err(Fault("invalid_arguments").into());
+        }
+    }
+    if args
+        .get("workspace_id")
+        .is_some_and(|id| id != &p.workspace_id)
+    {
+        return Err(Fault("permission_denied").into());
+    }
+    let mut content = backend::dispatch(p, p.kb_path.as_deref().or(kb), name, args).await?;
+    let result = content.as_object_mut().context("invalid worker result")?;
+    result.entry("status").or_insert(json!("ok"));
+    result.insert("workspace_id".into(), json!(p.workspace_id));
+    result.insert("api_version".into(), json!(1));
+    result
+        .entry("query_id")
+        .or_insert_with(|| json!(uuid::Uuid::new_v4().to_string()));
+    if serde_json::to_vec(&content)?.len() > 128 * 1024 {
+        return Err(Fault("result_too_large").into());
+    }
+    p.check_grant()?;
+    Ok(content)
+}
+
+pub async fn stdio(args: &[OsString], kb: Option<PathBuf>) -> Result<()> {
+    if args.len() == 2 && args[0] == "--remote" {
+        return protocol::client(transport::Client::load(Path::new(&args[1]))?).await;
+    }
+    if args.len() == 2 && args[0] == "--desktop-profile" {
+        let path = PathBuf::from(&args[1]);
+        ensure!(
+            path.is_absolute(),
+            "desktop profile requires an absolute path"
+        );
+        return protocol::desktop(path, kb).await;
+    }
+    ensure!(
+        args.len() == 2 && args[0] == "--profile",
+        "usage: kb mcp --profile PATH"
+    );
+    let path = PathBuf::from(&args[1])
+        .canonicalize()
+        .context("open MCP profile")?;
+    let p = Profile::load(&path)?;
+    protocol::serve(path, p, kb).await
+}
+
+/// Make a scoped call through a saved remote device credential.
+pub async fn call_remote(
+    credential: &std::path::Path,
+    tool: &str,
+    args: &serde_json::Value,
+) -> anyhow::Result<serde_json::Value> {
+    transport::Client::load(credential)?.call(tool, args).await
+}

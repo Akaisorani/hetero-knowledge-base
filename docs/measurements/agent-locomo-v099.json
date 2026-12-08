@@ -1,0 +1,285 @@
+{
+  "dataset_url": "https://raw.githubusercontent.com/snap-research/locomo/cbfbc1dba6bc53d00625212a0f22d55ffee7c1fc/data/locomo10.json",
+  "dataset_sha256": "79fa87e90f04081343b8c8debecb80a9a6842b76a7aa537dc9fdf651ea698ff4",
+  "kb": "kb 0.9.9",
+  "kb_sha256": "b6d6fcc4ed51261a9f198e58e68b9c5b5baaa2ad1d6b285203bebaf4f3f7ad9a",
+  "e5_onnx_sha256": "ca456c06b3a9505ddfd9131408916dd79290368331e7d76bb621f1cba6bc8665",
+  "seed": 20261203,
+  "requested_model": "deepseek-flash",
+  "thinking": false,
+  "temperature": 0,
+  "selected_case_ids": [
+    "conv-41/18",
+    "conv-41/24",
+    "conv-41/75",
+    "conv-41/186",
+    "conv-26/60",
+    "conv-26/16",
+    "conv-26/93",
+    "conv-26/192",
+    "conv-50/59",
+    "conv-50/67",
+    "conv-50/90",
+    "conv-50/185",
+    "conv-48/41",
+    "conv-48/26",
+    "conv-48/144",
+    "conv-48/208"
+  ],
+  "top_k": 10,
+  "max_context_utf8_bytes": 3200,
+  "max_output_tokens_per_call": 120,
+  "token_budget": 65000,
+  "used_tokens": 38808,
+  "ingestion": {
+    "conv-41": {
+      "ms": 8609,
+      "messages": 663
+    },
+    "conv-26": {
+      "ms": 6809,
+      "messages": 419
+    },
+    "conv-50": {
+      "ms": 7946,
+      "messages": 568
+    },
+    "conv-48": {
+      "ms": 8137,
+      "messages": 681
+    }
+  },
+  "date": "2026-12-03",
+  "case_count": 16,
+  "llm_calls": 64,
+  "published_corpus_qa_count": 1986,
+  "indexed_messages": 2331,
+  "model_system_fingerprints": [
+    "bc19ba97cbe016479903222bb1578db6"
+  ],
+  "scoring": "Single-reviewer semantic correctness against the reference with arm labels hidden. Preserve as incorrect partial answers, unsupported answers, and missing specificity. Unanswerable accepted only on explicit abstention. Token F1 is a supplementary local metric.",
+  "summary": {
+    "no_history": {
+      "cases": 16,
+      "answerable": 12,
+      "answerable_exact": 0,
+      "answerable_mean_token_f1": 0.0,
+      "answerable_with_any_gold": 0,
+      "answerable_with_all_gold": 0,
+      "unanswerable": 4,
+      "correct_abstentions": 4,
+      "llm_tokens": {
+        "prompt_tokens": 2340,
+        "completion_tokens": 256,
+        "total_tokens": 2596,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 2340
+      },
+      "answerable_semantic_correct": 0,
+      "total_semantic_correct": 4,
+      "median_context_utf8_bytes": 0.0
+    },
+    "recent_history": {
+      "cases": 16,
+      "answerable": 12,
+      "answerable_exact": 0,
+      "answerable_mean_token_f1": 0.0,
+      "answerable_with_any_gold": 0,
+      "answerable_with_all_gold": 0,
+      "unanswerable": 4,
+      "correct_abstentions": 4,
+      "llm_tokens": {
+        "prompt_tokens": 16180,
+        "completion_tokens": 256,
+        "total_tokens": 16436,
+        "prompt_cache_hit_tokens": 1664,
+        "prompt_cache_miss_tokens": 14516
+      },
+      "answerable_semantic_correct": 0,
+      "total_semantic_correct": 4,
+      "median_context_utf8_bytes": 3196.5
+    },
+    "bm25": {
+      "cases": 16,
+      "answerable": 12,
+      "answerable_exact": 0,
+      "answerable_mean_token_f1": 0.2177,
+      "answerable_with_any_gold": 8,
+      "answerable_with_all_gold": 6,
+      "unanswerable": 4,
+      "correct_abstentions": 3,
+      "llm_tokens": {
+        "prompt_tokens": 9865,
+        "completion_tokens": 429,
+        "total_tokens": 10294,
+        "prompt_cache_hit_tokens": 1280,
+        "prompt_cache_miss_tokens": 8585
+      },
+      "answerable_semantic_correct": 5,
+      "total_semantic_correct": 8,
+      "median_context_utf8_bytes": 1772.0
+    },
+    "heterokb": {
+      "cases": 16,
+      "answerable": 12,
+      "answerable_exact": 0,
+      "answerable_mean_token_f1": 0.125,
+      "answerable_with_any_gold": 2,
+      "answerable_with_all_gold": 1,
+      "unanswerable": 4,
+      "correct_abstentions": 4,
+      "llm_tokens": {
+        "prompt_tokens": 9203,
+        "completion_tokens": 279,
+        "total_tokens": 9482,
+        "prompt_cache_hit_tokens": 768,
+        "prompt_cache_miss_tokens": 8435
+      },
+      "answerable_semantic_correct": 2,
+      "total_semantic_correct": 6,
+      "median_context_utf8_bytes": 1479.5,
+      "median_mcp_search_ms": 2366.5,
+      "citations_read_back": 3,
+      "citations_read_back_valid": 3,
+      "correct_answers_with_gold_citation": 2
+    }
+  },
+  "retrieval_only_top_10": {
+    "vector": {
+      "answerable_cases": 12,
+      "with_any_gold_shown": 2,
+      "with_all_gold_shown": 1,
+      "same_ranked_message_ids_as_default_mcp": 12
+    },
+    "lexical": {
+      "answerable_cases": 12,
+      "with_any_gold_shown": 8,
+      "with_all_gold_shown": 6,
+      "same_ranked_message_ids_as_default_mcp": 0
+    },
+    "hybrid": {
+      "answerable_cases": 12,
+      "with_any_gold_shown": 7,
+      "with_all_gold_shown": 6,
+      "same_ranked_message_ids_as_default_mcp": 0
+    }
+  },
+  "case_outcomes": [
+    {
+      "id": "conv-41/18",
+      "category": "multi_hop",
+      "correct_arms": [
+        "heterokb"
+      ]
+    },
+    {
+      "id": "conv-41/24",
+      "category": "temporal",
+      "correct_arms": [
+        "bm25"
+      ]
+    },
+    {
+      "id": "conv-41/75",
+      "category": "single_hop",
+      "correct_arms": []
+    },
+    {
+      "id": "conv-41/186",
+      "category": "unanswerable",
+      "correct_arms": [
+        "heterokb",
+        "no_history",
+        "recent_history"
+      ]
+    },
+    {
+      "id": "conv-26/60",
+      "category": "multi_hop",
+      "correct_arms": []
+    },
+    {
+      "id": "conv-26/16",
+      "category": "temporal",
+      "correct_arms": [
+        "bm25",
+        "heterokb"
+      ]
+    },
+    {
+      "id": "conv-26/93",
+      "category": "single_hop",
+      "correct_arms": [
+        "bm25"
+      ]
+    },
+    {
+      "id": "conv-26/192",
+      "category": "unanswerable",
+      "correct_arms": [
+        "heterokb",
+        "no_history",
+        "recent_history",
+        "bm25"
+      ]
+    },
+    {
+      "id": "conv-50/59",
+      "category": "multi_hop",
+      "correct_arms": []
+    },
+    {
+      "id": "conv-50/67",
+      "category": "temporal",
+      "correct_arms": []
+    },
+    {
+      "id": "conv-50/90",
+      "category": "single_hop",
+      "correct_arms": [
+        "bm25"
+      ]
+    },
+    {
+      "id": "conv-50/185",
+      "category": "unanswerable",
+      "correct_arms": [
+        "heterokb",
+        "no_history",
+        "recent_history",
+        "bm25"
+      ]
+    },
+    {
+      "id": "conv-48/41",
+      "category": "multi_hop",
+      "correct_arms": [
+        "bm25"
+      ]
+    },
+    {
+      "id": "conv-48/26",
+      "category": "temporal",
+      "correct_arms": []
+    },
+    {
+      "id": "conv-48/144",
+      "category": "single_hop",
+      "correct_arms": []
+    },
+    {
+      "id": "conv-48/208",
+      "category": "unanswerable",
+      "correct_arms": [
+        "heterokb",
+        "no_history",
+        "recent_history",
+        "bm25"
+      ]
+    }
+  ],
+  "raw_capture_sha256": {
+    "v099-paired.json": "30bc34795af4cec0c21fbe6ca82e4e7df33456af974c877b13126009e54d2be9",
+    "v099-retrieval-only.json": "8fd29da4cfbb3d3e321f0f92da56ad9db9b4bad0b23414fec2542b4d947f0383"
+  }
+}
