@@ -1,14 +1,7 @@
-use std::{fs, io, path::Path, process::Stdio};
-
 use kb_engine_sdk::{
     Column, MAX_ROWS, PROTOCOL_VERSION, QueryRequest, QueryResponse, REQUEST_BYTES, RESPONSE_BYTES,
 };
 use serde::Deserialize;
-use sha2::{Digest, Sha256};
-use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
-    process::Command,
-};
 
 use super::*;
 
@@ -76,19 +69,6 @@ impl Plugin {
     }
 
     async fn run(&self, query: NativeQuery, schema: &SchemaRef) -> Result<Rows> {
-        let executable = self.executable.clone();
-        let digest = self.sha256.clone();
-        tokio::task::spawn_blocking(move || -> Result<()> {
-            let mut file = fs::File::open(executable).context("open engine plugin executable")?;
-            let mut hash = Sha256::new();
-            io::copy(&mut file, &mut hash)?;
-            ensure!(
-                format!("{:x}", hash.finalize()).eq_ignore_ascii_case(&digest),
-                "engine plugin executable checksum mismatch"
-            );
-            Ok(())
-        })
-        .await??;
         let request = QueryRequest {
             version: PROTOCOL_VERSION,
             sql: query.sql,
@@ -104,97 +84,19 @@ impl Plugin {
             max_rows: MAX_ROWS,
         };
         let request = serde_json::to_vec(&request)?;
-        ensure!(
-            request.len() <= REQUEST_BYTES,
-            "engine plugin request exceeds byte limit"
-        );
-        let mut command = Command::new(&self.executable);
-        command
-            .args(&self.args)
-            .current_dir(&self.directory)
-            .env_clear()
-            .kill_on_drop(true)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null());
-        #[cfg(windows)]
-        {
-            command.creation_flags(windows_sys::Win32::System::Threading::CREATE_NO_WINDOW);
-            if let Some(root) = std::env::var_os("SystemRoot") {
-                command.env("SystemRoot", root);
-            }
-        }
-        let mut child = command.spawn().context("start engine plugin executable")?;
-        #[cfg(windows)]
-        let _job = attach_job(&child).context("track engine plugin process lifetime")?;
-        let mut input = child.stdin.take().context("open engine plugin input")?;
-        let output = child.stdout.take().context("open engine plugin output")?;
-        let send = async move {
-            input.write_all(&request).await?;
-            input.shutdown().await?;
-            drop(input);
-            Ok::<_, io::Error>(())
-        };
-        let receive = async move {
-            let mut response = Vec::new();
-            output
-                .take((RESPONSE_BYTES + 1) as u64)
-                .read_to_end(&mut response)
-                .await?;
-            Ok::<_, io::Error>(response)
-        };
-        let (_, response) =
-            tokio::try_join!(send, receive).context("exchange data with engine plugin")?;
-        ensure!(
-            response.len() <= RESPONSE_BYTES,
-            "engine plugin response exceeds byte limit"
-        );
-        ensure!(
-            child.wait().await?.success(),
-            "engine plugin exited unsuccessfully"
-        );
+        let response = crate::plugin_process::exchange(
+            &self.executable,
+            &self.directory,
+            &self.args,
+            &self.sha256,
+            &request,
+            REQUEST_BYTES,
+            RESPONSE_BYTES,
+        )
+        .await?;
         let definition = schema.clone();
         tokio::task::spawn_blocking(move || decode(response, &definition)).await?
     }
-}
-
-#[cfg(windows)]
-fn attach_job(child: &tokio::process::Child) -> io::Result<std::os::windows::io::OwnedHandle> {
-    use std::{
-        os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle},
-        ptr,
-    };
-    use windows_sys::Win32::System::JobObjects::{
-        AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
-        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
-        SetInformationJobObject,
-    };
-
-    // The job is unnamed and its handle is non-inheritable. Closing it kills the
-    // plugin even if Windows terminates the CLI before Rust can drop the child.
-    let raw = unsafe { CreateJobObjectW(ptr::null(), ptr::null()) };
-    if raw.is_null() {
-        return Err(io::Error::last_os_error());
-    }
-    let job = unsafe { OwnedHandle::from_raw_handle(raw) };
-    let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
-    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-    let process = child
-        .raw_handle()
-        .ok_or_else(|| io::Error::other("engine plugin exited during startup"))?;
-    if unsafe {
-        SetInformationJobObject(
-            job.as_raw_handle(),
-            JobObjectExtendedLimitInformation,
-            ptr::from_ref(&limits).cast(),
-            size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
-        )
-    } == 0
-        || unsafe { AssignProcessToJobObject(job.as_raw_handle(), process) } == 0
-    {
-        return Err(io::Error::last_os_error());
-    }
-    Ok(job)
 }
 
 type Rows = Vec<Vec<Option<i64>>>;

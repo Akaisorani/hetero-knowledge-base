@@ -22,6 +22,7 @@
         <button type="button" class="nav-item active" data-page="library"><span aria-hidden="true">▤</span> 知识库管理</button>
         <button type="button" class="nav-item" data-page="sources"><span aria-hidden="true">▱</span> 来源目录</button>
         <button type="button" class="nav-item" data-page="plugins"><span aria-hidden="true">⎋</span> Agent 接入</button>
+        <button type="button" class="nav-item" data-page="market"><span aria-hidden="true">□</span> 插件市场</button>
         <button type="button" class="nav-item" data-page="remote"><span aria-hidden="true">⇄</span> 跨设备连接</button>
         <button type="button" class="nav-item" data-page="llm"><span aria-hidden="true">⚙</span> Agent 配置</button>
       </nav>
@@ -305,6 +306,23 @@
           </section>
         </div>
       </section>
+      <section id="market-page" hidden>
+        <div class="page-head"><div><h1>插件市场</h1><p>搜索信任的目录，下载指定版本的 GitHub Release 插件。</p></div></div>
+        <form id="market-form" class="card settings">
+          <label for="market-catalog">插件目录</label>
+          <div class="field-row"><input id="market-catalog" required placeholder="目录 JSON 的 HTTPS 地址或本机路径"><button id="market-choose" type="button" class="secondary">选择文件</button></div>
+          <label for="market-query">关键词</label>
+          <div class="field-row"><input id="market-query" placeholder="插件名称或仓库"><button type="submit" class="primary">搜索</button></div>
+        </form>
+        <section class="card settings"><h2>搜索结果</h2><div id="market-results"></div></section>
+        <section class="card settings">
+          <h2>已安装</h2>
+          <p id="market-workspace" class="subtle"></p>
+          <label class="check"><input type="checkbox" id="market-trust"> 我信任该发布者，允许选中的插件以当前 Windows 用户权限运行</label>
+          <div id="market-installed"></div>
+        </section>
+        <p id="market-status" role="status"></p>
+      </section>
       <section id="llm-page" hidden>
         <div class="page-head"><div><h1>Agent 配置</h1><p>为自然语言查询和主动维护配置同一个模型服务。</p></div><span class="summary" id="llm-state">正在读取配置…</span></div>
         <section class="card settings lifecycle-card">
@@ -326,6 +344,17 @@
           <div class="llm-key-status"><span class="subtle" id="llm-key-note">密钥保存在当前 Windows 用户的凭据管理器。</span><button type="button" class="text-button" id="llm-cancel-import" hidden>取消导入</button></div>
           <div class="actions settings-actions"><button type="button" id="llm-test" class="secondary">测试连接</button><button type="submit" id="llm-save" class="primary">保存配置</button></div>
           <p id="llm-feedback" class="subtle llm-field-note" role="status" hidden></p>
+          <p id="llm-enterprise-note" class="subtle llm-field-note" hidden>正在使用企业模型配置。请通过命令行 kb llm-auth 登录、续期或撤权。</p>
+        </form>
+        <form id="domain-form" class="card settings llm-card">
+          <label for="domain-text">领域知识</label>
+          <div>
+            <p class="subtle" id="domain-workspace"></p>
+            <textarea id="domain-text" rows="6" maxlength="8192" disabled aria-describedby="domain-note" placeholder="例如，CRE 指客户回放环境。评审纪要里的「同意发布」表示已批准。"></textarea>
+            <p class="subtle" id="domain-note">可填写术语、别名和分类规则。当前工作区的内置 Agent 会把这段文字发给配置的模型服务。请勿填写密钥。清空并保存即可停用。</p>
+          </div>
+          <div class="actions settings-actions"><button id="domain-save" type="submit" class="secondary" disabled>保存领域知识</button></div>
+          <p id="domain-status" class="subtle llm-field-note" role="status"></p>
         </form>
       </section>
     </main>

@@ -3118,7 +3118,7 @@ dependencies = [
 
 [[package]]
 name = "kb-agent-bridge"
-version = "0.9.9"
+version = "0.9.10"
 dependencies = [
  "anyhow",
  "axum",
@@ -3136,7 +3136,7 @@ dependencies = [
 
 [[package]]
 name = "kb-catalog"
-version = "0.9.9"
+version = "0.9.10"
 dependencies = [
  "anyhow",
  "rusqlite",
@@ -3145,24 +3145,28 @@ dependencies = [
 
 [[package]]
 name = "kb-cli"
-version = "0.9.9"
+version = "0.9.10"
 dependencies = [
  "anyhow",
  "kb-agent-bridge",
  "kb-core",
+ "kb-engine-sdk",
  "kb-engine-smoke",
  "reqwest",
+ "semver",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tempfile",
  "tokio",
  "uuid",
  "windows-sys 0.61.2",
+ "zip",
 ]
 
 [[package]]
 name = "kb-core"
-version = "0.9.9"
+version = "0.9.10"
 dependencies = [
  "anyhow",
  "arrow-array",
@@ -3217,7 +3221,7 @@ dependencies = [
 
 [[package]]
 name = "kb-engine-smoke"
-version = "0.9.9"
+version = "0.9.10"
 dependencies = [
  "anyhow",
  "arrow-array",
@@ -3239,6 +3243,7 @@ dependencies = [
  "anyhow",
  "kb-engine-sdk",
  "rusqlite",
+ "serde",
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
@@ -5789,6 +5794,10 @@ name = "semver"
 version = "1.0.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd"
+dependencies = [
+ "serde",
+ "serde_core",
+]
 
 [[package]]
 name = "seq-macro"

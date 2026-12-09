@@ -11,7 +11,17 @@ mod extraction;
 
 pub(super) async fn maintain_facts(workspace: &Path, root: &Path) -> Result<Value> {
     let client = Client::new(Default::default(), 45_000)?;
-    let (_, mut result) = extraction::extract(&client, workspace, root, true, true, true).await?;
+    let domain = kb_core::agent_context::read(workspace)?;
+    let (_, mut result) = extraction::extract(
+        &client,
+        workspace,
+        root,
+        true,
+        true,
+        true,
+        domain.as_deref(),
+    )
+    .await?;
     let data = workspace.to_owned();
     let count = tokio::task::spawn_blocking(move || kb_core::proactive::refresh(&data)).await??;
     result["derived_memories"] = json!(count);
@@ -70,10 +80,18 @@ pub(super) async fn ask_scoped(
         describe(data, fraud.is_some()).await?
     };
     let mut input = json!({"question":question,"catalog":catalog});
+    let domain = if remote {
+        None
+    } else {
+        kb_core::agent_context::read(data)?
+    };
     let system = format!("{SQL_INSTRUCTIONS}\n{GUIDE}");
     let query_id = uuid::Uuid::new_v4();
     for attempt in 1..=3 {
-        let draft = match client.request::<Draft>(&system, &input).await {
+        let draft = match client
+            .request::<Draft>(&system, &input, domain.as_deref())
+            .await
+        {
             Ok(draft) => draft,
             Err(error) if attempt < 3 && error.is::<ModelOutputError>() => {
                 input["validation_error"] =
@@ -246,9 +264,12 @@ pub(super) async fn index(client: &Client, request: IndexRequest<'_>) -> Result<
             "dimensions": status.dimensions,
         })
     });
+    let domain = kb_core::agent_context::read(data)?;
     let decision: IndexDecision = client.request(
         "You are a local knowledge index job planner. Return JSON only: {\"action\":\"one allowed action\",\"reason\":\"short reason\"}. Choose the allowed action matching the user's intent. ingest imports a selected source, rescan updates it, extract_facts extracts candidate entities and relationships from indexed excerpts, reembed rebuilds vector embeddings, repair recovers unfinished index generations. For routine maintenance with a pending_generation, prefer repair. Otherwise use rescan if requested. An empty workspace is valid for ingest. Choose no_action when the desired action is absent or the intent is unclear. Never include filenames, shell instructions, or SQL.",
-        &json!({"role":role,"instruction":instruction,"allowed_actions":tools,"source_configured":can_ingest,"model_configured":can_reembed,"workspace_state":status})).await?;
+        &json!({"role":role,"instruction":instruction,"allowed_actions":tools,"source_configured":can_ingest,"model_configured":can_reembed,"workspace_state":status}),
+        domain.as_deref(),
+    ).await?;
     let action = serde_json::to_value(&decision.action)?;
     ensure!(
         action
@@ -265,8 +286,16 @@ pub(super) async fn index(client: &Client, request: IndexRequest<'_>) -> Result<
     let mut reply = json!({"job_id":uuid::Uuid::new_v4().to_string(),"role":role,"action":action,"reason":decision.reason,"model":client.model,"mode":if run {"run"} else {"plan"}});
     if matches!(decision.action, IndexAction::ExtractFacts) {
         let source = root.context("extract_facts requires --root")?;
-        let (field, report) =
-            extraction::extract(client, data, source, run, share_excerpts, false).await?;
+        let (field, report) = extraction::extract(
+            client,
+            data,
+            source,
+            run,
+            share_excerpts,
+            false,
+            domain.as_deref(),
+        )
+        .await?;
         reply[field] = report;
         return Ok(reply);
     }

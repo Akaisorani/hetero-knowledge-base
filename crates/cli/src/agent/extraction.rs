@@ -26,6 +26,7 @@ async fn extract_batch(
     data: &Path,
     batch: ExtractionBatch,
     proactive: bool,
+    domain_context: Option<&str>,
 ) -> Result<PublishReport> {
     let input = json!({"objects": batch.inputs});
     let instructions = if proactive {
@@ -36,7 +37,7 @@ async fn extract_batch(
         INSTRUCTIONS.into()
     };
     let drafts: Drafts = client
-        .request(&instructions, &input)
+        .request(&instructions, &input, domain_context)
         .await
         .context("fact extraction model request failed")?;
     client.remaining()?;
@@ -53,6 +54,7 @@ pub(super) async fn extract(
     run: bool,
     share_excerpts: bool,
     proactive: bool,
+    domain_context: Option<&str>,
 ) -> Result<(&'static str, Value)> {
     ensure!(
         !run || share_excerpts,
@@ -98,7 +100,7 @@ pub(super) async fn extract(
         .into_iter()
         .enumerate()
     {
-        let publication = extract_batch(client, data, batch, proactive).await.with_context(|| {
+        let publication = extract_batch(client, data, batch, proactive, domain_context).await.with_context(|| {
             format!("fact extraction stopped in generation {generation}. {index} batches and {processed} objects committed. Rerun to resume.")
         })?;
         processed += publication.objects;

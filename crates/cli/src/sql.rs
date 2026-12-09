@@ -6,6 +6,8 @@ use std::{
 
 use anyhow::{Context, Result, bail, ensure};
 
+pub const CONTEXT_HELP: &str =
+    "kb agent-context --data-dir PATH --mode show|save (save reads UTF-8 text from stdin)";
 pub const HELP: &str = "\nkb sql (--query SQL | --file PATH) [--params JSON_ARRAY] [--mode run|plan|analyzed|benchmark] [--repeats N] [--data-dir PATH] [--fraud-dir PATH] [--timeout-ms N]\nkb catalog [--data-dir PATH] [--fraud-dir PATH]\nkb llm-config --mode show|save|test|remove [--protocol chat_completions|responses|anthropic_messages] [--api-url URL] [--model MODEL] [--key-file PATH | --key-stdin yes]\nkb ask --question TEXT [--key-file PATH] [--model MODEL] [--api-url URL] [--protocol PROTOCOL] [--mode run|plan] [--data-dir PATH] [--fraud-dir PATH] [--timeout-ms N]\nkb index-agent --role ingest|build|maintain --instruction TEXT [--mode plan|run] [--root DIR] [--extensions all|md,txt] [--model-dir DIR | --embedding test] [--share-excerpts yes] [--expect-action ACTION] [--key-file PATH] [--data-dir PATH]\nkb facts [--data-dir PATH]\nkb fraud-init --fraud-dir PATH [--users N]\nkb fraud-bench --fraud-dir PATH [--repeats N] [--batch-size N]";
 
 pub async fn run(command: &str, args: &[OsString]) -> Result<()> {
@@ -29,6 +31,7 @@ pub async fn run(command: &str, args: &[OsString]) -> Result<()> {
         "backup" | "restore" => &["--data-dir", "--backup-dir"],
         "workspace-migrate" => &["--data-dir", "--destination"],
         "workspace-size" => &["--data-dir"],
+        "agent-context" => &["--data-dir", "--mode"],
         "facts" => &["--data-dir"],
         "ask" => &[
             "--question",
@@ -109,6 +112,33 @@ pub async fn run(command: &str, args: &[OsString]) -> Result<()> {
             .transpose()
     };
     match command {
+        "agent-context" => {
+            use std::io::Read;
+
+            use kb_core::agent_context;
+
+            ensure!(
+                options.contains_key("--data-dir"),
+                "agent-context requires --data-dir"
+            );
+            match string("--mode")?.unwrap_or("show") {
+                "show" => {}
+                "save" => {
+                    let mut text = String::new();
+                    std::io::stdin()
+                        .lock()
+                        .take(agent_context::MAX_BYTES as u64 + 1)
+                        .read_to_string(&mut text)
+                        .context("expected UTF-8 domain context")?;
+                    agent_context::save(&data, &text)?;
+                }
+                _ => bail!("{CONTEXT_HELP}"),
+            }
+            println!(
+                "{}",
+                serde_json::json!({"text":agent_context::read(&data)?.unwrap_or_default()})
+            );
+        }
         "preview" => {
             let root = PathBuf::from(options.get("--root").context("preview requires --root")?);
             let scan = kb_core::ingestion::ScanOptions {

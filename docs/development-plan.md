@@ -1,12 +1,14 @@
 # 开发进度与里程碑
 
-更新于 2026-12-05。已发布的安装包版本为 **V0.9.9**。其后的开发版加入独立来源页、索引后后台提取、检索关系图、时效事实和按项目授权的派生检索。V0.9.8 候选已通过干净 Windows 的离线新装、升级、重启和用户桌面核对。[Windows 快速入门](get-started-windows.md) · [干净 Windows 验收](windows-clean-vm.md)
+当前源码版本为 **V0.9.10**，包括企业模型认证、工作区领域知识、虚拟来源和 GitHub 插件市场。V0.9.8 候选已通过干净 Windows 的离线新装、升级、重启和用户桌面核对。[Windows 快速入门](get-started-windows.md) · [干净 Windows 验收](windows-clean-vm.md)
 
 **V0.6.0 交付知识生命周期 Agent。** 摄取支持来源预览，构建可按来源提取带引文的候选实体和关系，维护可在桌面打开期间定时检查索引。查询 Agent、主 Agent 和手写 SQL 共用两张新登记的证据表。[V0.6 操作与验收](validation-v0.6.md)
 
 **可选聊天来源。** 开发版支持 QQChatExporter 与 ChatLab 导入，用户已验证真实 QQ 群导出。统一的 HTTP 推送协议供独立的授权采集端使用。DSH 会话历史由宿主管理，选定的知识和记忆可通过现有 MCP 写入。后续事项包括长会话分片、持久发送队列和 WeLink 企业授权验收。[历史来源](im-connectors.md) · [实时协议与宿主接入](im-push-api.md)
 
 **宿主自动沉淀。** 开发版在授权项目自动保存用户偏好、测试摘要和已关联编辑与测试回执的任务成果。Windows 可选择授权项目并升级 Codex 钩子。明确更改偏好时按版本更新、保留原话并拦住延迟旧消息。四个独立合成项目按相同召回预算完成证据验证。后续扩大到跨轮次交付、多工具验证和真实开发任务的跨会话引用质量。[启用和验证](automatic-agent-memory.md)
+
+**领域知识与可插拔接入。** 工作区可保存术语和分类口径。开发版提供企业模型设备授权和会话交换、共享进程传输、虚拟来源 SDK，以及基于 GitHub Release 的插件市场。后续交付发布者证明、系统级运行隔离、虚拟来源自动同步，以及解析和消息扩展点。[领域知识](embedded-agents.md#为工作区设置领域知识) · [企业模型与插件市场](plugin-platform-quickstart.md)
 
 详见 [统一多模 SQL 设计与语法](multimodal-sql.md)、[异构查询优化](heterogeneous-query-optimization.md)、[内置 Agent 设计](embedded-agents.md)、[V0.3 桌面工作台](validation-v0.3.md)和 [V0.2 验证记录](validation-v0.2.md)。
 

@@ -1,4 +1,5 @@
 //! Local knowledge ingestion and explicit cross-engine retrieval (V0.1).
+pub mod agent_context;
 pub mod backup;
 mod chunking;
 mod compiled_context;
@@ -16,6 +17,7 @@ mod lexical;
 pub mod model;
 mod office;
 mod personal;
+pub mod plugin_process;
 mod preparation;
 pub mod proactive;
 mod python_imports;

@@ -42,6 +42,22 @@ flowchart LR
 - LLM API 与本地 Embedding 独立。配置的模型只用于已启用的 Agent 工作流，CLI 多模 SQL 和本地 E5 索引无需 LLM。配置外部模型时，由工作区设置控制允许发送的字段。查询角色按任务发送问题、必要的 Schema 和经配置允许的证据，索引任务只提交所需片段。禁用或缺少 API 配置时，现有本地功能可继续使用。
 - 每次任务记录角色、请求/任务 ID、工作区、方言与模型版本、耗时、状态及可用的用量统计。Agent 超时、远端 API 错误和索引任务错误分别可诊断，记录不包含凭据，原文记录按工作区设置执行。
 
+### 为工作区设置领域知识
+
+在桌面「Agent 配置 → 领域知识」填写当前工作区的专业术语、内部别名、分类口径或优先查找的文档类型。例如「CRE 指客户回放环境。评审纪要里的『同意发布』表示已批准。」可以在首次扫描前设置。输入上限为 8 KiB UTF-8。清空并保存即可停用。
+
+字段随本机内置 Agent 的查询规划、摄取规划和授权后的事实提取请求发送给所选 LLM 服务。Agent 用它理解工作区术语，事实及引用由原文和 Catalog 支撑。连接配置决定地址和凭据，工具和摘录由工作区授权校验。此设置仅适用于本机内置 Agent。文本随工作区备份和迁移，更新后的背景用于下一次请求和新提取。
+
+```powershell
+$context = 'CRE 指客户回放环境。'
+$context | kb agent-context --mode save --data-dir .local/demo
+kb agent-context --mode show --data-dir .local/demo
+```
+
+Windows PowerShell 5.1 可以在写入前令 `$OutputEncoding = [System.Text.UTF8Encoding]::new($false)`，以便通过管道传递中文。
+
+内网 SSO 或专用模型请求格式可沿 [企业认证与插件](plugin-platform.md) 分阶段接入。
+
 ## 4. 交付顺序
 
 1. **查询 Agent。** 先以固定模型响应或测试替身验证版本选择、上下文隔离、错误修订、超时和证据返回，再接入用户配置的 LLM API。验收时主 Agent 只传自然语言，内置 Agent 仍可完成三引擎联查和最短路。语法版本不匹配时返回明确诊断。

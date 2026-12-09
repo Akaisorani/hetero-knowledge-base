@@ -13,13 +13,17 @@ path = "src/main.rs"
 anyhow.workspace = true
 kb-engine-smoke.workspace = true
 kb-core.workspace = true
+kb-engine-sdk.workspace = true
 kb-agent-bridge = { path = "../agent-bridge" }
 reqwest = { version = "=0.12.28", default-features = false, features = ["json", "rustls-tls-native-roots"] }
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
+semver = { version = "1", features = ["serde"] }
 tempfile.workspace = true
 tokio.workspace = true
 uuid.workspace = true
+zip = { version = "4.6", default-features = false, features = ["deflate"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Security_Credentials"] }

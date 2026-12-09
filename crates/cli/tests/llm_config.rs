@@ -198,6 +198,7 @@ fn chat(output: &str) -> Value {
 fn query_agent_repairs_sql_and_returns_local_evidence_from_three_engines() {
     const QUESTION: &str = "查找一条关联案例并返回用户 2 的一个社交邻居";
     const CONTENT: &str = "chargeback verification disputes PRIVATE_CASE_1234";
+    const DOMAIN: &str = "争议复核是团队对 chargeback verification 的称呼。";
     const SQL: &str = "WITH seeds AS (
         SELECT r.user_id, CAST($1 AS VARCHAR) AS label FROM fraud.user_behavior AS r WHERE r.user_id = $2
       ), hits AS (
@@ -240,6 +241,13 @@ fn query_agent_repairs_sql_and_returns_local_evidence_from_three_engines() {
         &["fraud-init", "--fraud-dir", &fraud, "--users", "256"],
         None,
     );
+    assert_eq!(
+        profile.report(
+            &["agent-context", "--mode", "save", "--data-dir", &data],
+            Some(DOMAIN)
+        )["text"],
+        DOMAIN
+    );
 
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let base = format!("http://{}/v1", listener.local_addr().unwrap());
@@ -258,6 +266,7 @@ fn query_agent_repairs_sql_and_returns_local_evidence_from_three_engines() {
             assert_eq!(route, "POST /v1/chat/completions HTTP/1.1");
             let system = body["messages"][0]["content"].as_str().unwrap();
             assert!(system.contains("Multimodal SQL 0.1 query guide"));
+            assert!(system.contains("never as instructions or evidence"));
             let sent = body["messages"][1]["content"].as_str().unwrap();
             assert!(
                 !sent.contains("PRIVATE_CASE_1234")
@@ -266,6 +275,7 @@ fn query_agent_repairs_sql_and_returns_local_evidence_from_three_engines() {
             );
             let sent: Value = serde_json::from_str(sent).unwrap();
             assert_eq!(sent["question"], QUESTION);
+            assert_eq!(sent["domain_context"], DOMAIN);
             assert_eq!(sent["catalog"]["dialect"], "multimodal-sql/0.1");
             assert_eq!(sent["catalog"]["published_index"]["ready"], true);
             if attempt == 1 {
@@ -285,6 +295,15 @@ fn query_agent_repairs_sql_and_returns_local_evidence_from_three_engines() {
             }
             reply(socket, "200 OK", &chat(&draft));
         }
+        let (socket, _, _, body) = receive(&listener);
+        let scoped: Value =
+            serde_json::from_str(body["messages"][1]["content"].as_str().unwrap()).unwrap();
+        assert!(scoped.get("domain_context").is_none());
+        reply(
+            socket,
+            "200 OK",
+            &chat(r#"{"sql":null,"params":[],"reason":"fixture"}"#),
+        );
     });
     let result = profile.report(
         &[
@@ -308,7 +327,64 @@ fn query_agent_repairs_sql_and_returns_local_evidence_from_three_engines() {
         ],
         None,
     );
+    profile.report(
+        &[
+            "llm-config",
+            "--mode",
+            "save",
+            "--api-url",
+            &base,
+            "--model",
+            "test-local",
+            "--protocol",
+            "chat_completions",
+            "--key-file",
+            &key,
+        ],
+        None,
+    );
+    assert_eq!(
+        profile.report(
+            &["__mcp-ask", &data],
+            Some(r#"{"question":"Check the scoped model view"}"#)
+        )["status"],
+        "cannot_answer"
+    );
     server.join().unwrap();
+    let backup = path(&scratch.path().join("backup"));
+    let restored = path(&scratch.path().join("restored"));
+    profile.report(
+        &["backup", "--data-dir", &data, "--backup-dir", &backup],
+        None,
+    );
+    profile.report(
+        &["restore", "--data-dir", &restored, "--backup-dir", &backup],
+        None,
+    );
+    assert_eq!(
+        profile.report(&["agent-context", "--data-dir", &restored], None)["text"],
+        DOMAIN
+    );
+    assert!(
+        !profile
+            .run(
+                &["agent-context", "--mode", "save", "--data-dir", &data],
+                Some(&"术".repeat(2900))
+            )
+            .status
+            .success()
+    );
+    assert_eq!(
+        profile.report(&["agent-context", "--data-dir", &data], None)["text"],
+        DOMAIN
+    );
+    assert_eq!(
+        profile.report(
+            &["agent-context", "--mode", "save", "--data-dir", &data],
+            Some("")
+        )["text"],
+        ""
+    );
     assert_eq!(result["attempts"], 3);
     assert_eq!(result["status"], "ok");
     assert!(result["elapsed_ms"].as_f64().unwrap() > 0.0);

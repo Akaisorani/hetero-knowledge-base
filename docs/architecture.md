@@ -381,6 +381,8 @@ let evidence = general.join_rank(hits, links, metadata).await?;
 
 ## 8. 插件与引擎扩展架构
 
+企业模型认证、虚拟来源、消息与摄取适配器，以及 GitHub 插件市场的设计见[插件平台](plugin-platform.md)。
+
 ### 8.1 三类部署方式
 
 | 模式 | 含义 | 例子 |

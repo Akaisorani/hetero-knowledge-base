@@ -161,8 +161,14 @@ h2 { margin: 0; font-size: 15px; }
 .assistant-status p { margin: 0; }
 .llm-card { max-width: 680px; }
 .llm-card select { width: 100%; }
+#domain-form { margin-top: 14px; }
+#domain-workspace { margin-top: 0; overflow-wrap: anywhere; }
+#domain-text { border: 1px solid var(--line); border-radius: 6px; background: var(--white); color: var(--ink); font-family: inherit; }
 .llm-field-note { margin: 6px 0 0; overflow-wrap: anywhere; }
 .llm-key-status { margin-top: 6px; }
+.market-row { padding: 10px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.market-row p { margin: 5px 0; }
+#market-workspace { overflow-wrap: anywhere; }
 .lifecycle-card { margin-top: 14px; }
 .lifecycle-card form { display: grid; gap: 7px; }
 .lifecycle-card p, #watch-status { margin: 2px 0; overflow-wrap: anywhere; }

@@ -256,6 +256,13 @@ enum Request {
         api_key: Option<String>,
         key_file: Option<PathBuf>,
     },
+    AgentContext {
+        workspace: PathBuf,
+        text: Option<String>,
+    },
+    Market {
+        operation: MarketOperation,
+    },
     Remote {
         credential: PathBuf,
         tool: Option<RemoteTool>,
@@ -416,6 +423,80 @@ enum ConfigMode {
     Show,
     Save,
     Test,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+enum MarketOperation {
+    Search {
+        catalog: String,
+        query: String,
+    },
+    List,
+    Install {
+        catalog: String,
+        id: String,
+        version: String,
+        digest: String,
+    },
+    Authorize {
+        id: String,
+        workspace: PathBuf,
+        trusted: bool,
+    },
+    Revoke {
+        id: String,
+        workspace: PathBuf,
+    },
+    Rollback {
+        id: String,
+    },
+}
+
+fn market_args(app: &AppHandle, operation: MarketOperation) -> Result<Vec<OsString>, String> {
+    let home = app_data(app)?.join("plugins");
+    let args = match operation {
+        MarketOperation::Search { catalog, query } => {
+            vec!["search".into(), catalog.into(), query.into()]
+        }
+        MarketOperation::List => vec!["list".into(), home.into()],
+        MarketOperation::Install {
+            catalog,
+            id,
+            version,
+            digest,
+        } => {
+            vec![
+                "install".into(),
+                home.into(),
+                catalog.into(),
+                id.into(),
+                version.into(),
+                digest.into(),
+            ]
+        }
+        MarketOperation::Authorize {
+            id,
+            workspace,
+            trusted: true,
+        } => {
+            vec![
+                "authorize".into(),
+                home.into(),
+                id.into(),
+                workspace.into(),
+                "--trust-current-user".into(),
+            ]
+        }
+        MarketOperation::Authorize { .. } => {
+            return Err("需明确授权插件以当前用户权限运行。".into());
+        }
+        MarketOperation::Revoke { id, workspace } => {
+            vec!["revoke".into(), home.into(), id.into(), workspace.into()]
+        }
+        MarketOperation::Rollback { id } => vec!["rollback".into(), home.into(), id.into()],
+    };
+    Ok(std::iter::once("plugin".into()).chain(args).collect())
 }
 
 impl ConfigMode {
@@ -787,7 +868,11 @@ impl Request {
                 "--users".into(),
                 "8192".into(),
             ],
-            Self::InitKnowledgeExample { .. } | Self::LlmConfig { .. } | Self::Remote { .. } => {
+            Self::InitKnowledgeExample { .. }
+            | Self::LlmConfig { .. }
+            | Self::Remote { .. }
+            | Self::AgentContext { .. }
+            | Self::Market { .. } => {
                 unreachable!("request has its own dispatcher")
             }
         };
@@ -917,6 +1002,21 @@ async fn perform(
             }
             run_worker(&executable, args, api_key, None, receiver).await
         }
+        Request::AgentContext { workspace, text } => {
+            let mode = if text.is_some() { "save" } else { "show" };
+            let args = vec![
+                "agent-context".into(),
+                "--data-dir".into(),
+                workspace.into(),
+                "--mode".into(),
+                mode.into(),
+            ];
+            run_worker(&executable, args, text, None, receiver).await
+        }
+        Request::Market { operation } => match market_args(&app, operation) {
+            Ok(args) => run_worker(&executable, args, None, None, receiver).await,
+            Err(error) => Err(error),
+        },
         other => match other.args() {
             Ok((args, _)) => {
                 run_worker(&executable, args, None, manifest.as_deref(), receiver).await

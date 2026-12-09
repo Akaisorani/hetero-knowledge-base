@@ -3,6 +3,8 @@ use std::io::{self, Read, Write};
 
 use serde::{Deserialize, Serialize};
 
+pub mod source;
+
 pub const PROTOCOL_VERSION: u32 = 1;
 pub const REQUEST_BYTES: usize = 256 * 1024;
 pub const RESPONSE_BYTES: usize = 32 * 1024 * 1024;

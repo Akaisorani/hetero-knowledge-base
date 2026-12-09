@@ -6,7 +6,7 @@
 | Agent 接入 | [宿主插件](agent-integrations.md)、[远程 MCP](streamable-http-mcp.md)、[Agent 记忆](agent-memory.md)、[自动沉淀项目记忆](automatic-agent-memory.md) |
 | 资料和聊天 | [知识集合](knowledge-collections.md)、[聊天记录导入](im-connectors.md)、[IM 推送协议](im-push-api.md) |
 | 检索与维护 | [相关实体检索](related-search.md)、[主动维护知识](proactive-knowledge.md)、[检索评测计划](retrieval-quality-plan.md) |
-| 查询与扩展 | [多模 SQL 用法](multimodal-sql-agent.md)、[异构查询优化](heterogeneous-query-optimization.md)、[引擎插件 SDK](engine-plugin-sdk.md) |
+| 查询与扩展 | [多模 SQL 用法](multimodal-sql-agent.md)、[异构查询优化](heterogeneous-query-optimization.md)、[引擎插件 SDK](engine-plugin-sdk.md)、[企业模型与插件市场](plugin-platform-quickstart.md)、[插件平台设计](plugin-platform.md) |
 | 构建和部署 | [Windows 开发](windows-development.md)、[Linux 部署](linux-deployment.md)、[Microsoft Store 打包](microsoft-store-release.md) |
 | 项目设计 | [架构](architecture.md)、[开发计划](development-plan.md) |
 

@@ -2,13 +2,15 @@
 
 ## 安装并查到第一条引用
 
-1. 在 Microsoft Store 搜索 **Hetero Knowledge Base**，确认发布者为 **Han Yue** 后安装。已有独立离线安装包的用户可直接运行安装程序，并核对对应版本的校验值。 [Microsoft Store](https://apps.microsoft.com/detail/9NRRD306XKD9) · [0.9.9 制品校验值](measurements/release-artifacts-v099.json)
+1. 在 Microsoft Store 搜索 **Hetero Knowledge Base**，确认发布者为 **Han Yue** 后安装。也可在 GitHub Release 下载 Windows x64 在线包或完整离线包，并用同页的 `SHA256SUMS.txt` 核对文件。 [Microsoft Store](https://apps.microsoft.com/detail/9NRRD306XKD9) · [GitHub Release](https://github.com/Akaisorani/hetero-knowledge-base/releases/latest)
 2. 打开 Hetero Knowledge Base，在「来源目录」点击「＋ 添加来源」，选择已有的 Markdown、文本或 PDF 目录。保留默认的工作区，点击「预览文件」确认范围，再点「扫描并索引」。需要添加更多目录时回到同一个来源列表。
 3. Store 版和独立在线版在首次建立语义索引时会准备约 465 MiB 的本地 E5 模型。以后使用同版本模型时复用本机文件。完整离线版已带模型。完成后在「知识检索」输入一个资料里的词，点结果中的「核对原文」。下方关系图可拖动、缩放和展开。
 
 工作区默认保存在当前用户的 AppData 中。点击窗口底部的数据位置可以在资源管理器打开。普通索引、知识检索和直接 SQL 使用本地引擎。下面两种外部接入使用各自宿主的模型。用 Hetero KB 桌面自身的自然语言查询和后台维护时，可在「Agent 配置」为两者设置同一个模型服务。后台维护会把已索引来源的少量节选发送到所配置的模型，可以随时关闭。
 
 以下接入步骤使用开发版界面名称。如果已安装的版本没有「Agent 接入」页，可在「索引管理」查找插件设置。
+
+开发版可在「Agent 配置 → 领域知识」为当前工作区填写术语、别名和分类规则。内置 Agent 处理本机查询和知识摄取时会把这段文字发给所选模型服务。[领域知识的作用范围](embedded-agents.md#为工作区设置领域知识)
 
 ## 接入 DeepSeek Harness 桌面端
 

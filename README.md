@@ -1,6 +1,6 @@
 # Hetero Knowledge Base
 
-[English](README.en.md) · [从 Microsoft Store 安装](https://apps.microsoft.com/detail/9NRRD306XKD9) · [Windows 快速入门](docs/get-started-windows.md)
+[English](README.en.md) · [从 Microsoft Store 安装](https://apps.microsoft.com/detail/9NRRD306XKD9) · [GitHub 安装包](https://github.com/Akaisorani/hetero-knowledge-base/releases/latest) · [Windows 快速入门](docs/get-started-windows.md)
 
 Hetero Knowledge Base 是一个本地优先的多引擎知识库。把工作文档、代码和聊天记录放进同一个可检索的工作区。你和 Agent 可以搜索资料、关联跨会话证据，并在原文里核对结论。
 
@@ -11,11 +11,11 @@ Hetero Knowledge Base 是一个本地优先的多引擎知识库。把工作文�
 - **Agent 接入与记忆**。在 DeepSeek Harness 和 ChatGPT 桌面端使用本机插件，也可让 Codex 和 Claude Code 经 MCP 检索和回读。按工作区管理读写权限，保存带证据的项目记忆。
 - **维护工作区**。添加多个来源目录，按文件变化增量扫描，查看磁盘占用，并迁移或备份工作区。
 
-代码的当前开发版本为 **0.9.9**。商店版以商店显示的版本为准，部分功能和菜单名称会随版本变化。
+源码版本为 **0.9.10**。本版加入企业模型登录、工作区领域知识、虚拟来源 SDK 和桌面插件市场。商店版以商店显示的版本为准。[配置指南](docs/plugin-platform-quickstart.md)
 
 ## Windows 安装与使用
 
-1. 在 [Microsoft Store](https://apps.microsoft.com/detail/9NRRD306XKD9) 安装 **Hetero Knowledge Base**。
+1. 在 Microsoft Store 安装 **Hetero Knowledge Base**，或在 GitHub Release 选择 Windows x64 在线包或完整离线包。
 2. 打开应用，在「来源目录」选择已有的文档或代码目录。先预览文件，再点「扫描并索引」。在线版首次建立语义索引时会下载本地 E5 模型，之后复用已校验的模型。
 3. 打开「知识检索」，输入资料主题，点结果中的「核对原文」。可在查询页面运行 SQL 并检查执行计划。
 4. 需要让 Agent 使用知识库时，在「Agent 接入」选择宿主，按页面说明安装插件或复制远程 MCP 配置。局域网远端的 Codex 或 Claude Code 只需服务 URL 和设备凭据。

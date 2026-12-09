@@ -10,6 +10,7 @@ use std::{
 use super::*;
 
 const QUOTE: &str = "Orchid Unit works with Comet Lab.";
+const DOMAIN: &str = "设施部门称联调组织为共测单位。";
 
 struct Fixture {
     scratch: tempfile::TempDir,
@@ -17,6 +18,7 @@ struct Fixture {
     workspace: PathBuf,
     key: PathBuf,
     profile: Profile,
+    domain_configured: bool,
 }
 
 impl Fixture {
@@ -33,6 +35,7 @@ impl Fixture {
             workspace,
             key,
             profile: Profile(format!("test-{}", uuid::Uuid::new_v4().simple())),
+            domain_configured: false,
         }
     }
 
@@ -49,6 +52,7 @@ impl Fixture {
         let addr = listener.local_addr().unwrap();
         let done = Arc::new(AtomicBool::new(false));
         let stopped = done.clone();
+        let domain = self.domain_configured.then_some(DOMAIN);
         let server = std::thread::spawn(move || {
             let mut batches = 0;
             loop {
@@ -62,6 +66,7 @@ impl Fixture {
                 assert!(!contents.contains("private-workspace"));
                 assert!(!contents.contains("UNSELECTED_SOURCE"));
                 let input: Value = serde_json::from_str(contents).unwrap();
+                assert_eq!(input["domain_context"].as_str(), domain);
                 let draft = if let Some(objects) = input["objects"].as_array() {
                     batches += 1;
                     assert!(!objects.is_empty() && objects.len() <= 2);
@@ -149,7 +154,7 @@ fn failure(output: Output, expected: &str) {
 
 #[test]
 fn preview_ingest_extract_resume_and_maintain_a_scoped_source() {
-    let fixture = Fixture::new();
+    let mut fixture = Fixture::new();
     for i in 0..3 {
         fs::write(
             fixture.source.join(format!("private-note-{i}.md")),
@@ -165,6 +170,17 @@ fn preview_ingest_extract_resume_and_maintain_a_scoped_source() {
     assert_eq!(plan["preview"]["selected_files"], 3);
     assert!(!plan.to_string().contains(QUOTE));
     assert!(!fixture.workspace.exists());
+    fixture.profile.report(
+        &[
+            "agent-context",
+            "--mode",
+            "save",
+            "--data-dir",
+            fixture.workspace.to_str().unwrap(),
+        ],
+        Some(DOMAIN),
+    );
+    fixture.domain_configured = true;
     let ingest = success(
         fixture
             .agent(

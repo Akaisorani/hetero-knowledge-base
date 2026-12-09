@@ -57,6 +57,8 @@ async function main() {
     [path.join(beta, "decision.txt"), "BETA_DOCUMENT defines eight retries."],
   ]);
   const preferenceText = "I enjoy listening to history podcasts during my commute.";
+  const proactiveDomain = "项目文档用 ALPHA 指代试运行。";
+  const receivedProactiveContexts = [];
   if (proactive) inputs.set(path.join(alpha, "room.json"), JSON.stringify({ conversations: [
     { conv_id: "team", title: "Synthetic preferences", messages: [{ message_id: "m-101", role: "user", author_id: "fixture-author",
       created_at: "2026-11-20T18:00:00Z", content: preferenceText }] },
@@ -78,7 +80,8 @@ async function main() {
   if (bundled) {
     for (const name of ["KB_DESKTOP_PROJECT", "KB_DESKTOP_RUNTIME", "OPENSSL_DIR", "OPENSSL_ROOT_DIR",
       "CARGO_HOME", "RUSTUP_HOME", "PYTHONPATH", "VSINSTALLDIR", "VCToolsInstallDir", "ORT_DYLIB_PATH"]) delete env[name];
-    env.PATH = [env.SystemRoot, path.join(env.SystemRoot, "System32")].join(";");
+    const systemRoot = env.SystemRoot || env.SYSTEMROOT;
+    env.PATH = [systemRoot, path.join(systemRoot, "System32")].join(";");
   } else env.KB_DESKTOP_PROJECT = repo;
   for (const key of ["KB_ENGINE_MANIFEST", "KB_LLM_API_KEY", "DEEPSEEK_API_KEY", "KB_LLM_API_URL", "KB_LLM_PROTOCOL", "KB_LLM_MODEL"]) delete env[key];
   let child, browser, page, remoteHost, imInbox;
@@ -111,6 +114,7 @@ async function main() {
       for await (const part of request) body += part;
       const payload = JSON.parse(body);
       const input = JSON.parse(payload.messages.at(-1).content);
+      receivedProactiveContexts.push(input.domain_context);
       modelRequests++;
       admitRequest();
       await release;
@@ -219,6 +223,38 @@ async function main() {
     if (process.env.KB_GUI_EXPECT_VERSION) {
       assert.equal(await page.locator(".version").innerText(), process.env.KB_GUI_EXPECT_VERSION);
     }
+    if (process.argv.includes("--market")) {
+      await fs.mkdir(workspace);
+      await clickNav("library");
+      await page.locator("#workspace-field").fill(workspace);
+      await page.locator("#save-settings").click();
+      await waitIdle();
+      await clickNav("market");
+      await page.locator("#market-installed").getByText("尚未安装插件。").waitFor();
+      await page.locator("#market-catalog").fill(process.env.KB_GUI_MARKET_CATALOG);
+      await page.locator("#market-query").fill("handbook");
+      await page.locator("#market-form").getByRole("button", { name: "搜索" }).click();
+      await page.locator("#market-results").getByRole("button", { name: "安装 1.0.1" }).click();
+      const installed = page.locator("#market-installed");
+      await installed.getByText("demo.handbook · 1.0.1").waitFor();
+      await waitIdle();
+      const authorize = installed.getByRole("button", { name: "授权当前工作区" });
+      await authorize.click();
+      await page.locator("#market-status").filter({ hasText: "请先确认信任" }).waitFor();
+      await page.locator("#market-trust").check();
+      await authorize.click();
+      await installed.getByText(/当前工作区已授权/).waitFor();
+      await waitIdle();
+      await page.locator("#market-results").getByRole("button", { name: "安装 1.0.2" }).click();
+      await installed.getByText("demo.handbook · 1.0.2").waitFor();
+      await waitIdle();
+      await installed.getByRole("button", { name: "回滚至 1.0.1" }).click();
+      await installed.getByText("demo.handbook · 1.0.1").waitFor();
+      await installed.getByText(/当前工作区已授权/).waitFor();
+      assert.deepEqual(errors, []);
+      console.log(JSON.stringify({ status: "PASS", market: true, install: true, authorization: true, update: true, rollback: true }));
+      return;
+    }
     const pickNarrowSearch = async () => {
       if (await page.locator("#search-range").count()) await page.locator("#search-range").selectOption("small");
       else {
@@ -226,6 +262,32 @@ async function main() {
         await page.locator("#hops").selectOption("0");
       }
     };
+    if (process.argv.includes("--domain-context")) {
+      const changeWorkspace = async directory => {
+        await clickNav("library");
+        await page.locator("#workspace-field").fill(directory);
+        await page.locator("#save-settings").click();
+        await waitIdle();
+        await clickNav("llm");
+        await page.locator("#domain-save:enabled").waitFor();
+      };
+      const context = "灰度窗口指周二的合成验收时段。";
+      await changeWorkspace(workspace);
+      await page.locator("#domain-text").fill(context);
+      await page.locator("#domain-save").click();
+      await page.locator("#domain-status").filter({ hasText: "已保存" }).waitFor();
+      await waitIdle();
+      await changeWorkspace(path.join(scratch, "other-workspace"));
+      assert.equal(await page.locator("#domain-text").inputValue(), "");
+      await changeWorkspace(workspace);
+      assert.equal(await page.locator("#domain-text").inputValue(), context);
+      await page.locator("#domain-text").fill("");
+      await page.locator("#domain-save").click();
+      await page.locator("#domain-status").filter({ hasText: "已清空" }).waitFor();
+      assert.deepEqual(errors, []);
+      console.log(JSON.stringify({status:"PASS", domain_context: true, workspace_isolation: true}));
+      return;
+    }
     if (process.argv.includes("--capture-settings")) {
       await clickNav("library");
       await page.locator("#workspace-field").fill(workspace);
@@ -468,6 +530,11 @@ async function main() {
       await clickNav("llm");
       assert.equal(await page.locator("#agent-query").isChecked(), true);
       assert.equal(await page.locator("#agent-maintain").isChecked(), true);
+      await page.locator("#domain-save:enabled").waitFor();
+      await page.locator("#domain-text").fill(proactiveDomain);
+      await page.locator("#domain-save").click();
+      await page.locator("#domain-status").filter({ hasText: "已保存" }).waitFor();
+      await waitIdle();
       await clickNav("library");
       await page.locator("#model-field").fill("");
       await page.locator("#test-model").check();
@@ -501,13 +568,16 @@ async function main() {
       assert.match(await page.locator("#evidence-text").innerText(), /history podcasts/);
       await page.locator("#evidence-dialog").getByRole("button", { name: "关闭" }).click();
       const requestCount = modelRequests;
+      assert.ok(receivedProactiveContexts.length > 0);
+      assert.ok(receivedProactiveContexts.every(value => value === proactiveDomain));
       const repeat = run(["__maintain-facts", workspace, alpha]);
       assert.equal(repeat.objects, 0);
       assert.equal(modelRequests, requestCount);
       assert.equal(await fs.readFile(path.join(alpha, "decision.txt"), "utf8"), originalText);
       assert.deepEqual(errors, []);
       console.log(JSON.stringify({status:"PASS", original_searchable_before_and_during_model: true,
-        grounded_fact_published: true, derived_memory_graph_citation: true, repeat_model_requests: 0, source_unchanged: true}));
+        grounded_fact_published: true, derived_memory_graph_citation: true, repeat_model_requests: 0,
+        source_unchanged: true, workspace_domain_context: true}));
       return;
     }
     if (onlineFirst) {

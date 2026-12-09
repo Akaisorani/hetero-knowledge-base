@@ -11,6 +11,7 @@ mod collection;
 mod llm;
 mod mcp_worker;
 mod model_setup;
+mod plugins;
 mod proactive;
 mod related;
 mod sql;
@@ -76,6 +77,8 @@ fn main() -> Result<()> {
 
 async fn run(command: &str, args: &[std::ffi::OsString]) -> Result<()> {
     match command {
+        "llm-auth" => llm::enterprise::run(&args[1..]).await?,
+        "plugin" => plugins::run(&args[1..]).await?,
         "scan-shards" => collection::scan(&args[1..]).await?,
         "federate" => collection::query(&args[1..]).await?,
         "im-preview" => {
@@ -170,6 +173,9 @@ async fn run(command: &str, args: &[std::ffi::OsString]) -> Result<()> {
                 "kb workspace-size --data-dir PATH\nkb workspace-migrate --data-dir PATH --destination NEW_DIR"
             );
             println!("{}", kb_agent_bridge::REMOTE_HELP);
+            println!("{}", sql::CONTEXT_HELP);
+            println!("{}", plugins::HELP);
+            println!("kb llm-auth login|status|refresh|revoke|forget");
         }
         "mcp" => kb_agent_bridge::stdio(&args[1..], Some(std::env::current_exe()?)).await?,
         "model-prepare" => model_setup::run(&args[1..]).await?,
@@ -189,7 +195,7 @@ async fn run(command: &str, args: &[std::ffi::OsString]) -> Result<()> {
         "__mcp-catalog" if args.len() == 1 => println!("{}", kb_core::unified::catalog(false)),
         "sql" | "catalog" | "ask" | "index-agent" | "facts" | "llm-config" | "fraud-init"
         | "fraud-bench" | "evidence" | "preview" | "sources" | "source-set" | "source-remove"
-        | "backup" | "restore" | "workspace-migrate" | "workspace-size" => {
+        | "backup" | "restore" | "workspace-migrate" | "workspace-size" | "agent-context" => {
             Box::pin(sql::run(command, &args[1..])).await?
         }
         "smoke" => {

@@ -134,9 +134,10 @@ fn copy_published(data: &Path, to: &Path, migrate: bool) -> Result<Manifest> {
         ".knowledge-workspace",
         "catalog.db",
         "agent-records.sqlite3",
+        crate::agent_context::FILE,
     ] {
         let file = ws.root.join(name);
-        if name != "agent-records.sqlite3" || file.exists() {
+        if matches!(name, ".knowledge-workspace" | "catalog.db") || file.exists() {
             copy_object(&ws.root, &file, tmp.path(), &mut manifest, migrate)?;
         }
     }
@@ -213,7 +214,10 @@ pub fn restore(from: &Path, to: &Path) -> Result<Manifest> {
                 && (path.starts_with(&generation)
                     || matches!(
                         name.as_str(),
-                        ".knowledge-workspace" | "catalog.db" | "agent-records.sqlite3"
+                        ".knowledge-workspace"
+                            | "catalog.db"
+                            | "agent-records.sqlite3"
+                            | crate::agent_context::FILE
                     )),
             "invalid backup entry"
         );

@@ -15,9 +15,7 @@ mod windows {
         },
     };
 
-    use super::Profile;
-
-    fn target() -> Result<Vec<u16>> {
+    fn target(purpose: &str) -> Result<Vec<u16>> {
         let name = std::env::var("KB_LLM_PROFILE").unwrap_or_else(|_| "default".into());
         ensure!(
             (1..=80).contains(&name.len())
@@ -26,7 +24,7 @@ mod windows {
                     .all(|byte| byte.is_ascii_alphanumeric() || b"_-".contains(&byte)),
             "KB_LLM_PROFILE 应为最多 80 位的字母、数字或短横线"
         );
-        Ok(format!("com.heterokb.desktop/llm/{name}")
+        Ok(format!("com.heterokb.desktop/{purpose}/{name}")
             .encode_utf16()
             .chain([0])
             .collect())
@@ -41,8 +39,8 @@ mod windows {
         }
     }
 
-    pub(super) fn load() -> Result<Option<Profile>> {
-        let target = target()?;
+    pub(super) fn load<T: serde::de::DeserializeOwned>(purpose: &str) -> Result<Option<T>> {
+        let target = target(purpose)?;
         let mut raw = std::ptr::null_mut();
         // The target is NUL-terminated and the out pointer lives across the call.
         if unsafe { CredReadW(target.as_ptr(), CRED_TYPE_GENERIC, 0, &mut raw) } == 0 {
@@ -68,8 +66,8 @@ mod windows {
         Ok(Some(profile))
     }
 
-    pub(super) fn save(profile: &Profile) -> Result<()> {
-        let mut target = target()?;
+    pub(super) fn save<T: serde::Serialize>(purpose: &str, profile: &T) -> Result<()> {
+        let mut target = target(purpose)?;
         let mut data = serde_json::to_vec(profile)?;
         ensure!(
             data.len() <= CRED_MAX_CREDENTIAL_BLOB_SIZE as usize,
@@ -90,8 +88,8 @@ mod windows {
         Ok(())
     }
 
-    pub(super) fn remove() -> Result<()> {
-        let target = target()?;
+    pub(super) fn remove(purpose: &str) -> Result<()> {
+        let target = target(purpose)?;
         // The target is NUL-terminated and remains live across the call.
         if unsafe { CredDeleteW(target.as_ptr(), CRED_TYPE_GENERIC, 0) } == 0 {
             let error = Error::last_os_error();
@@ -105,7 +103,7 @@ mod windows {
 
 #[cfg(windows)]
 pub(super) fn load() -> Result<Option<Profile>> {
-    windows::load()
+    windows::load("llm")
 }
 
 #[cfg(not(windows))]
@@ -115,7 +113,7 @@ pub(super) fn load() -> Result<Option<Profile>> {
 
 #[cfg(windows)]
 pub(super) fn save(profile: &Profile) -> Result<()> {
-    windows::save(profile)
+    windows::save("llm", profile)
 }
 
 #[cfg(not(windows))]
@@ -125,10 +123,36 @@ pub(super) fn save(_: &Profile) -> Result<()> {
 
 #[cfg(windows)]
 pub(super) fn remove() -> Result<()> {
-    windows::remove()
+    windows::remove("llm")
 }
 
 #[cfg(not(windows))]
 pub(super) fn remove() -> Result<()> {
+    Ok(())
+}
+
+#[cfg(windows)]
+pub(super) fn load_enterprise<T: serde::de::DeserializeOwned>() -> Result<Option<T>> {
+    windows::load("enterprise-model")
+}
+#[cfg(windows)]
+pub(super) fn save_enterprise<T: serde::Serialize>(session: &T) -> Result<()> {
+    windows::save("enterprise-model", session)
+}
+#[cfg(windows)]
+pub(super) fn remove_enterprise() -> Result<()> {
+    windows::remove("enterprise-model")
+}
+
+#[cfg(not(windows))]
+pub(super) fn load_enterprise<T: serde::de::DeserializeOwned>() -> Result<Option<T>> {
+    Ok(None)
+}
+#[cfg(not(windows))]
+pub(super) fn save_enterprise<T: serde::Serialize>(_: &T) -> Result<()> {
+    anyhow::bail!("enterprise login currently uses Windows Credential Manager")
+}
+#[cfg(not(windows))]
+pub(super) fn remove_enterprise() -> Result<()> {
     Ok(())
 }

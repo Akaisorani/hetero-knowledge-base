@@ -1,6 +1,6 @@
 # Hetero Knowledge Base
 
-[简体中文](README.md) · [Install from Microsoft Store](https://apps.microsoft.com/detail/9NRRD306XKD9) · [Windows quick start (Chinese)](docs/get-started-windows.md)
+[简体中文](README.md) · [Install from Microsoft Store](https://apps.microsoft.com/detail/9NRRD306XKD9) · [GitHub installers](https://github.com/Akaisorani/hetero-knowledge-base/releases/latest) · [Windows quick start (Chinese)](docs/get-started-windows.md)
 
 Hetero Knowledge Base is a local-first, multi-engine knowledge base for documents, code, and chat history. You and your agents can retrieve related records across sources and verify findings against the originals.
 
@@ -11,11 +11,11 @@ Hetero Knowledge Base is a local-first, multi-engine knowledge base for document
 - **Agent access and memory.** Connect DeepSeek Harness or ChatGPT desktop through local plugins, or connect Codex and Claude Code through MCP. Grant workspace-level permissions and save project memories with evidence.
 - **Workspace management.** Add multiple source folders, index changes incrementally, inspect disk usage, and migrate or back up a workspace.
 
-The source tree is currently at **0.9.9**. Check Microsoft Store for the installed release. Features and menu names vary by version.
+The source tree is at **0.9.10**. This release adds enterprise model sign-in, workspace domain context, a virtual-source SDK, and a desktop plugin market. Check Microsoft Store for the Store version. [Configuration guide (Chinese)](docs/plugin-platform-quickstart.md)
 
 ## Install and use on Windows
 
-1. Install **Hetero Knowledge Base** from the [Microsoft Store](https://apps.microsoft.com/detail/9NRRD306XKD9).
+1. Install **Hetero Knowledge Base** from Microsoft Store, or choose the Windows x64 online or full offline installer from GitHub Releases.
 2. Add a folder you already use for documents or code. Preview the files, then scan and index them. The online edition downloads the local E5 model when it first builds a semantic index and reuses the verified model on later runs.
 3. Search for a topic and open a result's source. Use the query page to run SQL and inspect its execution plan.
 4. To connect an agent, open Agent Integration and follow the steps for the host plugin or copy its remote MCP configuration. A remote Codex or Claude Code instance needs the server URL and a device credential.

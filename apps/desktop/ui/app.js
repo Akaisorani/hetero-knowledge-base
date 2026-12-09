@@ -1,6 +1,7 @@
 import { bindKnowledgeGraph } from "./knowledge-graph.js";
 import { bindRemote } from "./remote.js";
 import { bindMcpServer } from "./mcp-server.js";
+import { bindMarket } from "./market.js";
 const api = window.__TAURI__?.core;
 const $ = (id) => document.getElementById(id);
 const storage = "hetero-kb.settings.v03";
@@ -15,6 +16,8 @@ const app = {
   result: null, resultPage: 0, evidence: [], checked: new Set(), searchGeneration: null, searchContext: null,
   relatedSearch: null, graphView: null, searchQuery: "",
   llm: null, llmKeyFile: null,
+  domainWorkspace: null,
+  domainLoad: null,
   factsGeneration: null, maintenanceTimer: null, lastMaintenance: "",
   hostTab: "dsh", enrichQueue: [], enrichTimer: null, enrichRunning: false,
   maintenanceEpoch: 0, pendingSources: new Set(), hostConnection: null, sourceWorkspace: "",
@@ -40,10 +43,12 @@ function notify(message, error = false) {
 }
 function choosePage(page) {
   app.page = page;
+  if (page === "llm" && app.domainWorkspace !== app.settings.workspace) void loadDomainContext();
   if (page === "plugins" && app.settings.workspace) void refreshHostConnection(true);
   if (page === "plugins") void app.refreshMcpServer?.();
+  if (page === "market") void app.refreshMarket?.();
   localStorage.setItem(storage + ".page", page);
-  for (const key of ["sql", "search", "library", "sources", "plugins", "remote", "llm"]) $(key + "-page").hidden = key !== page;
+  for (const key of ["sql", "search", "library", "sources", "plugins", "market", "remote", "llm"]) $(key + "-page").hidden = key !== page;
   document.querySelectorAll(".nav-item").forEach((item) => {
     item.classList.toggle("active", item.dataset.page === page);
     if (item.dataset.page === page) item.setAttribute("aria-current", "page");
@@ -78,6 +83,8 @@ function setBusy(value, cancellable = false) {
   $("im-reset").disabled = value;
   $("im-list").querySelectorAll("input").forEach(input => { input.disabled = value; });
   for (const field of $("llm-form").elements) field.disabled = value;
+  for (const field of $("market-form").elements) field.disabled = value;
+  updateDomainControls();
   for (const field of $("workspace-copy-form").elements) field.disabled = value;
   for (const id of ["remote-connect-form", "remote-pair-form", "remote-search-form", "remote-write-form", "remote-push-form"]) {
     for (const field of $(id).elements) field.disabled = value;
@@ -470,7 +477,10 @@ function updateLlmForm() {
   const draft = llmDraft();
   const dirty = draft.api_key || draft.key_file || (app.llm &&
     ["protocol", "api_url", "model"].some((field) => draft[field] !== app.llm[field]));
-  const state = app.llm?.has_key ? "已配置" : "未配置 API Key";
+  const enterprise = app.llm?.key_source === "enterprise";
+  const state = enterprise ? (app.llm.signed_in ? "企业模型已登录" : "企业模型待登录") :
+    app.llm?.has_key ? "已配置" : "未配置 API Key";
+  $("llm-enterprise-note").hidden = !enterprise;
   $("llm-state").textContent = dirty ? `${state} · 有未保存的修改` : state;
   $("llm-endpoint").textContent = !dirty && app.llm?.endpoint ? `请求端点 ${app.llm.endpoint}` : "可填写服务的 Base URL 或完整端点。";
   $("llm-key").placeholder = app.llm?.key_source === "stored" ? "已保存 · 留空保留当前密钥" : "粘贴 API Key";
@@ -510,6 +520,38 @@ function configureLlm(mode) {
     }
     notify("");
   });
+}
+
+function updateDomainControls() {
+  const disabled = app.busy || app.domainWorkspace !== app.settings.workspace;
+  for (const field of $("domain-form").elements) field.disabled = disabled;
+}
+
+async function loadDomainContext() {
+  const workspace = app.settings.workspace;
+  if (app.domainLoad?.workspace === workspace) return;
+  const load = { workspace };
+  app.domainLoad = load;
+  app.domainWorkspace = null;
+  $("domain-workspace").textContent = visiblePath(workspace);
+  $("domain-text").value = "";
+  $("domain-text").setCustomValidity("");
+  $("domain-status").textContent = "正在读取领域知识…";
+  updateDomainControls();
+  try {
+    const profile = await afterPreviousTask(() => perform({ action: "agent_context", workspace }));
+    if (app.domainLoad !== load || workspace !== app.settings.workspace) return;
+    app.domainWorkspace = workspace;
+    $("domain-text").value = profile.text;
+    $("domain-status").textContent = "";
+  } catch (error) {
+    if (app.domainLoad === load && workspace === app.settings.workspace) $("domain-status").textContent = String(error);
+  } finally {
+    if (app.domainLoad === load) {
+      app.domainLoad = null;
+      updateDomainControls();
+    }
+  }
 }
 function showSettings() {
   for (const [key, id] of Object.entries(fields)) {
@@ -1395,6 +1437,8 @@ function bind() {
   $("more-related").addEventListener("click", loadRelated);
   $("search-form").addEventListener("input", () => setRelatedSearch());
   document.querySelectorAll("[data-page]").forEach((item) => item.addEventListener("click", () => choosePage(item.dataset.page)));
+  app.refreshMarket = bindMarket({ perform, task, afterPreviousTask,
+    workspace: () => app.settings.workspace, locateCatalog: () => api.invoke("choose_file"), notify, pathKey });
   document.querySelectorAll("[data-output]").forEach((item) => item.addEventListener("click", () => chooseOutput(item.dataset.output)));
   document.querySelectorAll("[data-folder]").forEach((item) => item.addEventListener("click", async () => {
     if (item.dataset.folder === "source-field") return chooseScanSource();
@@ -1436,6 +1480,22 @@ function bind() {
     notify("");
   }));
   $("llm-form").addEventListener("submit", (event) => { event.preventDefault(); configureLlm("save"); });
+  $("domain-text").addEventListener("input", () => {
+    const input = $("domain-text");
+    input.setCustomValidity(new TextEncoder().encode(input.value).length > 8192 ? "领域知识最多 8192 个 UTF-8 字节。" : "");
+  });
+  $("domain-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const workspace = app.settings.workspace;
+    if (app.domainWorkspace !== workspace) return;
+    const text = $("domain-text").value;
+    task("正在保存领域知识…", async () => {
+      const updated = await perform({ action: "agent_context", workspace, text });
+      $("domain-text").value = updated.text;
+      $("domain-status").textContent = updated.text ? "已保存。下一次本机 Agent 请求会使用这段文字。" : "领域知识已清空。";
+      notify("");
+    });
+  });
   $("llm-form").addEventListener("input", (event) => {
     if (event.target.id === "llm-key" && $("llm-key").value.trim()) app.llmKeyFile = null;
     llmFeedback("");
@@ -1747,7 +1807,7 @@ async function start() {
     });
     await refreshHostConnection(true);
     choosePage(last === "remote" && $("remote-credential").value ? "remote" :
-      ready ? (["sql", "search", "library", "sources", "plugins", "llm"].includes(last) ? last : "search") : "sources");
+      ready ? (["sql", "search", "library", "sources", "plugins", "market", "llm"].includes(last) ? last : "search") : "sources");
     scheduleMaintenance();
     scheduleEnrichment();
   } finally {
