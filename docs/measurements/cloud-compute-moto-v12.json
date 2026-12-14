@@ -1,0 +1,217 @@
+{
+  "model": "E5",
+  "backend": "Moto",
+  "files": 6,
+  "partitions": 3,
+  "metrics": {
+    "full_initial": {
+      "ms": 512.1,
+      "requests": 32,
+      "upload": 749334,
+      "download": 0,
+      "uploaded": 16
+    },
+    "compact_initial": {
+      "ms": 603.8,
+      "requests": 32,
+      "upload": 57377,
+      "download": 0,
+      "uploaded": 16,
+      "unchanged_shards": 0,
+      "changed_shards": 3,
+      "removed_shards": 0
+    },
+    "identical": {
+      "ms": 194.8,
+      "requests": 1,
+      "upload": 0,
+      "download": 4801,
+      "uploaded": 0,
+      "unchanged_shards": 3,
+      "changed_shards": 0,
+      "removed_shards": 0
+    },
+    "compact_update": {
+      "ms": 320.6,
+      "requests": 11,
+      "upload": 23193,
+      "download": 4801,
+      "uploaded": 5,
+      "unchanged_shards": 2,
+      "changed_shards": 1,
+      "removed_shards": 0
+    },
+    "full_update": {
+      "ms": 339.2,
+      "requests": 25,
+      "upload": 749016,
+      "download": 0,
+      "uploaded": 9
+    },
+    "full_cold": {
+      "ms": 198.0,
+      "requests": 11,
+      "upload": 0,
+      "download": 749064,
+      "peak_staged_bytes": 2238383,
+      "cache_bytes": 745748,
+      "shards": 1,
+      "cache_hits": 0,
+      "originals": 1
+    },
+    "full_warm": {
+      "ms": 133.7,
+      "requests": 2,
+      "upload": 0,
+      "download": 3316,
+      "peak_staged_bytes": 2238383,
+      "cache_bytes": 745748,
+      "shards": 1,
+      "cache_hits": 9,
+      "originals": 1
+    },
+    "full_hybrid": {
+      "ms": 1963.4,
+      "requests": 2,
+      "upload": 0,
+      "download": 3316,
+      "peak_staged_bytes": 2238383,
+      "cache_bytes": 745748,
+      "shards": 1,
+      "cache_hits": 9,
+      "originals": 1
+    },
+    "full_hybrid_warm": {
+      "ms": 1900.8,
+      "requests": 2,
+      "upload": 0,
+      "download": 3316,
+      "peak_staged_bytes": 2238383,
+      "cache_bytes": 745748,
+      "shards": 1,
+      "cache_hits": 9,
+      "originals": 1
+    },
+    "full_read": {
+      "ms": 125.8,
+      "requests": 2,
+      "upload": 0,
+      "download": 3316,
+      "peak_staged_bytes": 2238383,
+      "cache_bytes": 745748,
+      "shards": 1,
+      "cache_hits": 9,
+      "originals": 1
+    },
+    "compact_cold": {
+      "ms": 99.5,
+      "requests": 4,
+      "upload": 0,
+      "download": 19010,
+      "peak_staged_bytes": 309045,
+      "cache_bytes": 14098,
+      "shards": 1,
+      "cache_hits": 0,
+      "originals": 1
+    },
+    "compact_warm": {
+      "ms": 81.6,
+      "requests": 2,
+      "upload": 0,
+      "download": 4912,
+      "peak_staged_bytes": 309045,
+      "cache_bytes": 14098,
+      "shards": 1,
+      "cache_hits": 2,
+      "originals": 1
+    },
+    "compact_hybrid": {
+      "ms": 1949.9,
+      "requests": 9,
+      "upload": 0,
+      "download": 43009,
+      "peak_staged_bytes": 954285,
+      "cache_bytes": 52195,
+      "shards": 3,
+      "cache_hits": 2,
+      "originals": 1
+    },
+    "compact_hybrid_warm": {
+      "ms": 1999.8,
+      "requests": 2,
+      "upload": 0,
+      "download": 4912,
+      "peak_staged_bytes": 954285,
+      "cache_bytes": 52195,
+      "shards": 3,
+      "cache_hits": 9,
+      "originals": 1
+    },
+    "compact_read": {
+      "ms": 57.1,
+      "requests": 2,
+      "upload": 0,
+      "download": 4912,
+      "peak_staged_bytes": 207878,
+      "cache_bytes": 52195,
+      "shards": 1,
+      "cache_hits": 1,
+      "originals": 1
+    },
+    "miss": {
+      "ms": 23.8,
+      "requests": 1,
+      "upload": 0,
+      "download": 4828,
+      "peak_staged_bytes": 0,
+      "cache_bytes": 52195,
+      "shards": 0,
+      "cache_hits": 0,
+      "originals": 0
+    },
+    "chinese": {
+      "ms": 104.7,
+      "requests": 4,
+      "upload": 0,
+      "download": 19276,
+      "peak_staged_bytes": 361479,
+      "cache_bytes": 66532,
+      "shards": 1,
+      "cache_hits": 0,
+      "originals": 1
+    },
+    "stale": {
+      "ms": 21.8,
+      "requests": 1,
+      "upload": 0,
+      "download": 4828,
+      "peak_staged_bytes": 0,
+      "cache_bytes": 66532,
+      "shards": 0,
+      "cache_hits": 0,
+      "originals": 0
+    },
+    "mcp": {
+      "ms": 237.1,
+      "requests": 4,
+      "upload": 0,
+      "download": 9878,
+      "verified": true
+    }
+  },
+  "transfer": {
+    "removed": 46,
+    "prefix_empty": true,
+    "requests": 242,
+    "by_api": {
+      "head_object": 99,
+      "put_object": 46,
+      "get_object": 50,
+      "delete_object": 46,
+      "list_objects_v2": 1
+    },
+    "uploaded": 1578920,
+    "downloaded": 887495
+  },
+  "status": "PASS"
+}

@@ -3,6 +3,9 @@
     [string]$GuestUser,
     [pscredential]$Credential,
     [switch]$Guest,
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Candidate = '0.9.8',
+    [string]$PackageDirectory,
+    [string[]]$UpgradeFrom = @('0.9.6'),
     [string]$PayloadDirectory = $PSScriptRoot
 )
 
@@ -18,8 +21,19 @@ if (!$Guest) {
     }
     $repo = Split-Path -Parent $PSScriptRoot
     $releases = Join-Path $repo '.local/releases'
-    $packages = @('heterokb-windows-x64-0.9.6-setup.exe', 'heterokb-windows-x64-0.9.8-offline-setup.exe', 'heterokb-windows-x64-0.9.8-online-setup.exe')
-    $payload = @($PSCommandPath) + @($packages | ForEach-Object { (Resolve-Path -LiteralPath (Join-Path $releases $_)).Path })
+    if (!$PackageDirectory) { $PackageDirectory = $releases }
+    $payload = @($PSCommandPath)
+    foreach ($variant in 'online','offline') {
+        $payload += (Resolve-Path -LiteralPath (Join-Path $PackageDirectory "heterokb-windows-x64-$Candidate-$variant-setup.exe")).Path
+    }
+    foreach ($previous in $UpgradeFrom) {
+        if ($previous -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid upgrade source version' }
+        $suffix = if ($previous -eq '0.9.6') { '' } else { '-offline' }
+        $name = "heterokb-windows-x64-$previous$suffix-setup.exe"
+        $file = Join-Path $PackageDirectory $name
+        if (!(Test-Path -LiteralPath $file)) { $file = Join-Path $releases $name }
+        $payload += (Resolve-Path -LiteralPath $file).Path
+    }
     $expected = @{}
     foreach ($item in $payload) { $expected[(Split-Path -Leaf $item)] = (Get-FileHash -LiteralPath $item).Hash }
     if (!$Credential) { $Credential = Get-Credential -UserName $GuestUser -Message "输入虚拟机 $VMName 的测试账户凭据" }
@@ -30,15 +44,15 @@ if (!$Guest) {
             (New-Item -ItemType Directory -Path $root).FullName
         }
         Copy-Item -ToSession $session -LiteralPath $payload -Destination $testFolder
-        Invoke-Command -Session $session -ArgumentList $testFolder,$expected -ScriptBlock {
-            param($folder,$checksums)
+        Invoke-Command -Session $session -ArgumentList $testFolder,$expected,$Candidate,($UpgradeFrom -join ",") -ScriptBlock {
+            param($folder,$checksums,$candidateVersion,$prior)
             foreach ($name in $checksums.Keys) {
                 if ((Get-FileHash -LiteralPath (Join-Path $folder $name)).Hash -ne $checksums[$name]) {
                     throw "Copy checksum mismatch: $name"
                 }
             }
             $run = [scriptblock]::Create((Get-Content -LiteralPath (Join-Path $folder 'verify-clean-windows.ps1') -Raw))
-            & $run -Guest -PayloadDirectory $folder
+            & $run -Guest -PayloadDirectory $folder -Candidate $candidateVersion -UpgradeFrom ($prior -split ",")
         }
         $reports = Join-Path $repo '.local/reports'
         New-Item -ItemType Directory -Path $reports -Force | Out-Null
@@ -94,26 +108,30 @@ function Verify-Reference($Workspace, $Search) {
 }
 
 $fresh = Join-Path $PayloadDirectory 'fresh-workspace'
-Install-Release 'heterokb-windows-x64-0.9.8-offline-setup.exe' '0.9.8'
+Install-Release "heterokb-windows-x64-$Candidate-offline-setup.exe" $Candidate
 Index-Fixture $fresh
 Verify-Reference $fresh (Search-Fixture $fresh)
 Uninstall-Release
 if (!(Test-Path -LiteralPath (Join-Path $fresh 'catalog.db'))) { throw '卸载后工作区丢失。' }
 
-$upgrade = Join-Path $PayloadDirectory 'upgrade-workspace'
-Install-Release 'heterokb-windows-x64-0.9.6-setup.exe' '0.9.6'
-Index-Fixture $upgrade
-$before = Search-Fixture $upgrade
-Install-Release 'heterokb-windows-x64-0.9.8-online-setup.exe' '0.9.8'
-$after = Search-Fixture $upgrade
-if ($after.generation -ne $before.generation -or $after.evidence[0].object_id -ne $before.evidence[0].object_id) { throw '升级后索引代际或引用 ID 发生变化。' }
-Verify-Reference $upgrade $before
-if ((Get-FileHash -LiteralPath $original).Hash -ne $firstHash) { throw '原件发生变化。' }
+foreach ($previous in $UpgradeFrom) {
+    $upgrade = Join-Path $PayloadDirectory "upgrade-$previous"
+    $suffix = if ($previous -eq '0.9.6') { '' } else { '-offline' }
+    Install-Release "heterokb-windows-x64-$previous$suffix-setup.exe" $previous
+    Index-Fixture $upgrade
+    $before = Search-Fixture $upgrade
+    Install-Release "heterokb-windows-x64-$Candidate-online-setup.exe" $Candidate
+    $after = Search-Fixture $upgrade
+    if ($after.generation -ne $before.generation -or $after.evidence[0].object_id -ne $before.evidence[0].object_id) { throw '升级后索引代际或引用 ID 发生变化。' }
+    Verify-Reference $upgrade $before
+    if ((Get-FileHash -LiteralPath $original).Hash -ne $firstHash) { throw '原件发生变化。' }
+    if ($previous -ne $UpgradeFrom[-1]) { Uninstall-Release }
+}
 $version = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
 $outcome = [ordered]@{
     status = 'PASS'; build = $version.CurrentBuild; ubr = $version.UBR; standard_user = $true
     offline_fresh_install_and_e5 = $true; original_source_preserved = $true; uninstall_retained_workspace = $true
-    offline_upgrade_from_096 = $true; generation = $after.generation; old_citation_verified = $true
+    candidate = $Candidate; upgraded_from = $UpgradeFrom; offline_upgrade_from_096 = ($UpgradeFrom -contains "0.9.6"); generation = $after.generation; old_citation_verified = $true
 }
 $outcome | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $PayloadDirectory 'clean-windows-result.json') -Encoding UTF8
 $outcome

@@ -13,7 +13,9 @@ mod claims;
 mod memory;
 mod native_index;
 mod protocol;
+pub use protocol::grounded_answer;
 mod records;
+mod team;
 mod snapshots;
 mod transport;
 mod view;
@@ -32,6 +34,8 @@ pub struct Profile {
     workspace_id: String,
     scope_id: String,
     principal_id: String,
+    #[serde(default)]
+    team_id: Option<String>,
     data_dir: PathBuf,
     kb_path: Option<PathBuf>,
     #[serde(default)]
@@ -90,6 +94,7 @@ impl Profile {
             *root = root.canonicalize()?;
         }
         view::validate(&p)?;
+        team::check_scope(&p)?;
         if let Some(root) = &p.snapshot_index_root {
             ensure!(root.is_absolute(), "snapshot_index_root must be absolute");
         }
@@ -331,10 +336,15 @@ pub fn list_tools(p: &Profile) -> Vec<Value> {
             ],
         );
     }
+    if p.team_id.is_some() {
+        add("project_changes",
+            "Read this team's change feed in ascending order. Start after=0 then use next_after. Alternatively start before=0 for newest first and page backwards with next_before. Only current shared records include text, with references that must be checked via get_evidence. Use record.put with the observed revision for collaborative edits. Never overwrite a conflict without reviewing the latest entry.",
+            &[("after","integer"),("before","integer"),("limit","integer"),("record_id","string")],&[]);
+    }
     if p.allow_write {
         add(
             "apply_knowledge_change",
-            "Save or retract an explicitly requested record. Use record.put or record.retract. Authorized memory connections also accept memory.put and memory.retract. A put requires text and optional evidence. Memory defaults private; set visibility=project to share within the profile. Set supersedes and supersedes_revision to replace an owned earlier memory on create.",
+            if p.team_id.is_some() { "Project record.put and record.retract are collaborative. Supply record_id, expected_revision (0 for new), unique idempotency_key, text for put and optional evidence. Re-read project_changes on conflict. Only memory.put defaults private. Use visibility=project for an evidence-backed shared memory owned by you." } else { "Save or retract an explicitly requested record. Use record.put or record.retract. Authorized memory connections also accept memory.put and memory.retract. A put requires text and optional evidence. Memory defaults private; set visibility=project to share within the profile. Set supersedes and supersedes_revision to replace an owned earlier memory on create." },
             &[
                 ("kind", "string"),
                 ("record_id", "string"),

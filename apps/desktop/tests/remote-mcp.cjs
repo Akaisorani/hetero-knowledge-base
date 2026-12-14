@@ -51,6 +51,8 @@ module.exports = async function verifyMcp(page, scratch, cli, env, restartApp) {
     await page.locator("#mcp-device-name").fill(name);
     assert.equal(await page.locator("#mcp-workspace").inputValue(), workspace[library]);
     assert.equal(await page.locator("#mcp-permission").inputValue(), "read");
+    assert.equal(await page.locator("#mcp-project").inputValue(), "");
+    await page.locator("#mcp-project").selectOption("all");
     if (write) await page.locator("#mcp-permission").selectOption("write");
     await page.getByRole("button", { name: "生成凭据" }).click();
     const row = page.locator(".mcp-device").filter({ hasText: name });
@@ -166,6 +168,16 @@ module.exports = async function verifyMcp(page, scratch, cli, env, restartApp) {
   await page.locator("#mcp-revoke-dialog").getByRole("button", { name: "撤销凭据" }).click();
   await writer.getByText("已撤销", { exact:true }).waitFor();
   await rpc(url, writeAuth, "tools/list", {}, 401);
+  const preview = writer.getByText("预览清理");
+  await preview.click();
+  await page.locator("#mcp-cleanup-dialog[open]").waitFor();
+  assert.match(await page.locator("#mcp-cleanup-count").innerText(),/1 条请求回执/);
+  await page.keyboard.press("Escape");
+  await preview.click();
+  await page.getByRole("button", {name:"确认清理"}).click();
+  await page.locator("#mcp-result").filter({hasText:"已清理"}).waitFor();
+  await preview.click();
+  await page.locator("#mcp-result").filter({hasText:"没有可清理"}).waitFor();
   assert.equal(await canWrite(readAuth), false);
   assert.match((await search(readAuth, "ALPHA")).structuredContent.citations[0].excerpt, /SECRET_ALPHA/);
   await stop();
@@ -184,5 +196,5 @@ module.exports = async function verifyMcp(page, scratch, cli, env, restartApp) {
   return { status: "PASS", start_stop_restart: true, two_workspace_grants: true, readback: true,
     write_upgrade_downgrade: true, revoked_denied: true, copied_codex_and_claude: true,
     dpapi_no_plaintext: true, lan_private_endpoint: lan, desktop_exit_stops_service: true,
-    credentials_survive_desktop_restart: true, clientChecks };
+    cleanup_verified: true, credentials_survive_desktop_restart: true, clientChecks };
 };

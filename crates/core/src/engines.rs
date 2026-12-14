@@ -20,7 +20,7 @@ pub struct Hit {
     pub score: f32,
 }
 
-async fn previous_vectors(
+pub(crate) async fn previous_vectors(
     path: &Path,
     model: &str,
     dimensions: usize,

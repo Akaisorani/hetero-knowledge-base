@@ -13,6 +13,11 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
+pub(crate) const VISUAL_INDEXES: [&str; 2] = [
+    "siglip2-vision-v1.sqlite3",
+    "siglip2-naflex-int8-p576.sqlite3",
+];
+
 #[derive(Serialize, Deserialize)]
 pub struct Manifest {
     pub format: u32,
@@ -115,11 +120,13 @@ fn copy_published(data: &Path, to: &Path, migrate: bool) -> Result<Manifest> {
         "finish pending index repair before copying the workspace"
     );
     let sources = workspace::source_list(&ws)?;
+    let _scans = crate::large_source::snapshot_locks(&ws)?;
+    let partitions = crate::large_source::snapshot_files(&ws)?;
+    let generation = ws.active()?.unwrap_or(0);
     ensure!(
-        !sources.iter().any(|source| source.sharded),
-        "workspace backup and migration for partitioned sources require a partition-aware copy"
+        generation > 0 || !partitions.is_empty(),
+        "no published generation"
     );
-    let generation = ws.active()?.context("no published generation")?;
     let dest = new_destination(to, &ws.root)?;
     for source in sources {
         ensure!(
@@ -131,7 +138,7 @@ fn copy_published(data: &Path, to: &Path, migrate: bool) -> Result<Manifest> {
         .prefix(".kb-copy-")
         .tempdir_in(dest.parent().context("destination needs a parent")?)?;
     let mut manifest = Manifest {
-        format: 1,
+        format: if !partitions.is_empty() { 2 } else { 1 },
         generation,
         files: Default::default(),
     };
@@ -140,19 +147,28 @@ fn copy_published(data: &Path, to: &Path, migrate: bool) -> Result<Manifest> {
         "catalog.db",
         "agent-records.sqlite3",
         crate::agent_context::FILE,
-    ] {
+        "cross-graph.sqlite3",
+    ]
+    .into_iter()
+    .chain(VISUAL_INDEXES)
+    {
         let file = ws.root.join(name);
         if matches!(name, ".knowledge-workspace" | "catalog.db") || file.exists() {
             copy_object(&ws.root, &file, tmp.path(), &mut manifest, migrate)?;
         }
     }
-    copy_object(
-        &ws.root,
-        &ws.generation_dir(generation),
-        tmp.path(),
-        &mut manifest,
-        migrate,
-    )?;
+    if generation > 0 {
+        copy_object(
+            &ws.root,
+            &ws.generation_dir(generation),
+            tmp.path(),
+            &mut manifest,
+            migrate,
+        )?;
+    }
+    for path in partitions {
+        copy_object(&ws.root, &path, tmp.path(), &mut manifest, migrate)?;
+    }
     if migrate {
         validate_workspace(tmp.path(), &dest, generation)?;
         for name in ["catalog.db", "agent-records.sqlite3"] {
@@ -164,10 +180,12 @@ fn copy_published(data: &Path, to: &Path, migrate: bool) -> Result<Manifest> {
             }
         }
     } else {
-        fs::write(
-            tmp.path().join("backup-manifest.json"),
-            serde_json::to_vec_pretty(&manifest)?,
-        )?;
+        let bytes = serde_json::to_vec_pretty(&manifest)?;
+        ensure!(
+            bytes.len() <= 128 * 1024 * 1024,
+            "backup manifest exceeds limit"
+        );
+        fs::write(tmp.path().join("backup-manifest.json"), bytes)?;
     }
     fs::rename(tmp.path(), dest)?;
     Ok(manifest)
@@ -177,14 +195,19 @@ pub fn restore(from: &Path, to: &Path) -> Result<Manifest> {
     let root = canonical(from)?;
     let manifest_path = root.join("backup-manifest.json");
     ensure!(
-        fs::metadata(&manifest_path)?.len() <= 16 * 1024 * 1024
+        fs::metadata(&manifest_path)?.len() <= 128 * 1024 * 1024
             && !is_link(&fs::symlink_metadata(&manifest_path)?),
         "invalid backup manifest"
     );
     let manifest: Manifest = serde_json::from_slice(&fs::read(manifest_path)?)?;
     ensure!(
-        manifest.format == 1
-            && manifest.generation > 0
+        ((manifest.format == 1 && manifest.generation > 0)
+            || (manifest.format == 2
+                && manifest.generation >= 0
+                && manifest
+                    .files
+                    .keys()
+                    .any(|name| name.ends_with("/inventory.db"))))
             && manifest.files.contains_key("catalog.db")
             && manifest.files.contains_key(".knowledge-workspace"),
         "unsupported or incomplete backup"
@@ -200,7 +223,7 @@ pub fn restore(from: &Path, to: &Path) -> Result<Manifest> {
     {
         let catalog = Connection::open_with_flags(&catalog_file, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         let mut query = catalog.prepare(
-            "SELECT root_uri FROM sources WHERE kind IN ('filesystem','filesystem_file')",
+            "SELECT root_uri FROM sources WHERE kind IN ('filesystem','filesystem_file','sharded')",
         )?;
         for source in query.query_map([], |r| r.get::<_, String>(0))? {
             ensure!(
@@ -218,7 +241,10 @@ pub fn restore(from: &Path, to: &Path) -> Result<Manifest> {
         ensure!(
             !name.contains(['\\', ':'])
                 && path.components().all(|c| matches!(c, Component::Normal(_)))
-                && (path.starts_with(&generation)
+                && ((manifest.generation > 0 && path.starts_with(&generation))
+                    || (manifest.format == 2 && partition_entry(name))
+                    || VISUAL_INDEXES.contains(&name.as_str())
+                    || name == "cross-graph.sqlite3"
                     || matches!(
                         name.as_str(),
                         ".knowledge-workspace"
@@ -248,13 +274,52 @@ pub fn restore(from: &Path, to: &Path) -> Result<Manifest> {
     Ok(manifest)
 }
 
+fn partition_entry(name: &str) -> bool {
+    let parts: Vec<_> = name.split('/').collect();
+    let ["partitioned-sources", source, tail @ ..] = parts.as_slice() else {
+        return false;
+    };
+    if !source
+        .strip_prefix("source-")
+        .is_some_and(|s| uuid::Uuid::parse_str(s).is_ok())
+    {
+        return false;
+    }
+    if tail == ["inventory.db"] {
+        return true;
+    }
+    let [part, rest @ ..] = tail else {
+        return false;
+    };
+    if !part
+        .strip_prefix("part-")
+        .is_some_and(|n| n.len() >= 6 && n.bytes().all(|b| b.is_ascii_digit()))
+    {
+        return false;
+    }
+    match rest {
+        ["catalog.db" | ".knowledge-workspace"] => true,
+        [file] => VISUAL_INDEXES.contains(file),
+        ["generations", g, _, ..] => g
+            .strip_prefix('g')
+            .is_some_and(|n| n.parse::<u64>().is_ok()),
+        _ => false,
+    }
+}
+
 fn validate_workspace(path: &Path, dest: &Path, generation: i64) -> Result<()> {
     let ws = Workspace::open(path, None, false)?;
     ensure!(
-        ws.active()? == Some(generation)
-            && ws.generation_dir(generation).join("graph.lbdb").exists()
-            && ws.generation_dir(generation).join("vectors").is_dir(),
+        ws.active()?.unwrap_or(0) == generation
+            && (generation == 0
+                || (ws.generation_dir(generation).join("graph.lbdb").exists()
+                    && ws.generation_dir(generation).join("vectors").is_dir())),
         "workspace generation mismatch"
+    );
+    let partitions = crate::large_source::snapshot_files(&ws)?;
+    ensure!(
+        generation > 0 || !partitions.is_empty(),
+        "missing partitions"
     );
     for source in workspace::source_list(&ws)? {
         ensure!(

@@ -574,6 +574,7 @@ pub(crate) async fn dispatch(
     let data = view.directory(p);
     let restricted = p.peer.is_some() || !p.native_grants.is_empty();
     let mut result: Value = match name {
+        "project_changes" => crate::team::changes(p,a),
         "check_claim_citations" => crate::claims::check(p, kb, &view, a).await,
         "get_catalog" => {
             let mut v = json!({"scope_id":p.scope_id,"model_routes":{"host":true,"workspace":p.allow_model},"records":{"access":"search_knowledge and get_evidence","key":"record:<id>"}});

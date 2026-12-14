@@ -1,0 +1,195 @@
+{
+  "model": "E5",
+  "backend": "OSS",
+  "files": 6,
+  "partitions": 3,
+  "metrics": {
+    "full_initial": {
+      "ms": 2135.6,
+      "requests": 32,
+      "upload": 749334,
+      "download": 0,
+      "uploaded": 16
+    },
+    "compact_initial": {
+      "ms": 1890.3,
+      "requests": 32,
+      "upload": 57566,
+      "download": 0,
+      "uploaded": 16,
+      "unchanged_shards": 0,
+      "changed_shards": 3,
+      "removed_shards": 0
+    },
+    "identical": {
+      "ms": 234.6,
+      "requests": 1,
+      "upload": 0,
+      "download": 4811,
+      "uploaded": 0,
+      "unchanged_shards": 3,
+      "changed_shards": 0,
+      "removed_shards": 0
+    },
+    "compact_update": {
+      "ms": 769.7,
+      "requests": 11,
+      "upload": 22979,
+      "download": 4811,
+      "uploaded": 5,
+      "unchanged_shards": 2,
+      "changed_shards": 1,
+      "removed_shards": 0
+    },
+    "full_update": {
+      "ms": 1362.8,
+      "requests": 25,
+      "upload": 761303,
+      "download": 0,
+      "uploaded": 9
+    },
+    "full_cold": {
+      "ms": 700.7,
+      "requests": 11,
+      "upload": 0,
+      "download": 749064,
+      "peak_staged_bytes": 2238383,
+      "cache_bytes": 745748,
+      "shards": 1,
+      "cache_hits": 0,
+      "originals": 1
+    },
+    "full_warm": {
+      "ms": 204.9,
+      "requests": 2,
+      "upload": 0,
+      "download": 3316,
+      "peak_staged_bytes": 2238383,
+      "cache_bytes": 745748,
+      "shards": 1,
+      "cache_hits": 9,
+      "originals": 1
+    },
+    "full_hybrid": {
+      "ms": 1994.2,
+      "requests": 2,
+      "upload": 0,
+      "download": 3316,
+      "peak_staged_bytes": 2238383,
+      "cache_bytes": 745748,
+      "shards": 1,
+      "cache_hits": 9,
+      "originals": 1
+    },
+    "full_hybrid_warm": {
+      "ms": 1999.3,
+      "requests": 2,
+      "upload": 0,
+      "download": 3316,
+      "peak_staged_bytes": 2238383,
+      "cache_bytes": 745748,
+      "shards": 1,
+      "cache_hits": 9,
+      "originals": 1
+    },
+    "full_read": {
+      "ms": 175.0,
+      "requests": 2,
+      "upload": 0,
+      "download": 3316,
+      "peak_staged_bytes": 2238383,
+      "cache_bytes": 745748,
+      "shards": 1,
+      "cache_hits": 9,
+      "originals": 1
+    },
+    "compact_cold": {
+      "ms": 215.3,
+      "requests": 4,
+      "upload": 0,
+      "download": 19011,
+      "peak_staged_bytes": 309036,
+      "cache_bytes": 14089,
+      "shards": 1,
+      "cache_hits": 0,
+      "originals": 1
+    },
+    "compact_warm": {
+      "ms": 130.5,
+      "requests": 2,
+      "upload": 0,
+      "download": 4922,
+      "peak_staged_bytes": 309036,
+      "cache_bytes": 14089,
+      "shards": 1,
+      "cache_hits": 2,
+      "originals": 1
+    },
+    "compact_hybrid": {
+      "ms": 2318.9,
+      "requests": 9,
+      "upload": 0,
+      "download": 43207,
+      "peak_staged_bytes": 954463,
+      "cache_bytes": 52374,
+      "shards": 3,
+      "cache_hits": 2,
+      "originals": 1
+    },
+    "compact_hybrid_warm": {
+      "ms": 1996.5,
+      "requests": 2,
+      "upload": 0,
+      "download": 4922,
+      "peak_staged_bytes": 954463,
+      "cache_bytes": 52374,
+      "shards": 3,
+      "cache_hits": 9,
+      "originals": 1
+    },
+    "compact_read": {
+      "ms": 98.9,
+      "requests": 2,
+      "upload": 0,
+      "download": 4922,
+      "peak_staged_bytes": 208057,
+      "cache_bytes": 52374,
+      "shards": 1,
+      "cache_hits": 1,
+      "originals": 1
+    },
+    "miss": {
+      "ms": 39.9,
+      "requests": 1,
+      "upload": 0,
+      "download": 4847,
+      "peak_staged_bytes": 0,
+      "cache_bytes": 52374,
+      "shards": 0,
+      "cache_hits": 0,
+      "originals": 0
+    },
+    "mcp": {
+      "ms": 404.1,
+      "requests": 6,
+      "upload": 0,
+      "download": 24021,
+      "verified": true
+    }
+  },
+  "transfer": {
+    "removed": 46,
+    "prefix_empty": true,
+    "requests": 239,
+    "by_api": {
+      "head_object": 99,
+      "put_object": 46,
+      "get_object": 47,
+      "delete_object": 46,
+      "list_objects_v2": 1
+    },
+    "uploaded": 1591182,
+    "downloaded": 877802
+  },
+  "status": "PASS"
+}

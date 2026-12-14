@@ -21,7 +21,8 @@ def mq(proc, **message):
 
 def review(kb, profile, case, key, usage, cap, *, tool="run_host_agent", arguments=None):
     samples = []
-    with subprocess.Popen([kb, "mcp", "--profile", profile], stdin=subprocess.PIPE,
+    command = [kb] if Path(kb).stem == "kb-agent-bridge" else [kb, "mcp"]
+    with subprocess.Popen([*command, "--profile", profile], stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE, text=True, encoding="utf8", env=pilot.kb_env()) as proc:
         try:
             mq(proc, method="initialize", id=1, params={

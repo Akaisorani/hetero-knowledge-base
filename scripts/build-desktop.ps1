@@ -5,8 +5,18 @@ $root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'enter-dev.ps1')
 if ($Online -and !$Bundle) { throw '-Online selects a bundle. Also pass -Bundle.' }
 Push-Location $root
+$buildLock = $null
 try {
     $engineTarget = Join-Path $root 'target'
+    # Tauri temporarily patches and then restores the executable. Overlapping
+    # bundles can silently restore an older frontend over a successful build.
+    New-Item -ItemType Directory -Path $engineTarget -Force | Out-Null
+    try {
+        $buildLock = [IO.File]::Open((Join-Path $engineTarget 'desktop-build.lock'),
+            [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
+    } catch [IO.IOException] {
+        throw 'Cannot lock desktop build. Wait for any running desktop build to finish before starting another.'
+    }
     if (-not $SkipEngineBuild) {
         & (Join-Path $PSScriptRoot 'build.ps1') -TargetDirectory $engineTarget -Offline:$Offline -Release:$Release -ExecutablesOnly:$Release
     }
@@ -24,6 +34,19 @@ try {
         $path = Join-Path $engineRuntime $name
         if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing engine runtime file: $path" }
         if ($Bundle) { Copy-Item -LiteralPath $path -Destination $bundleRuntime -Force }
+    }
+    $cloud = Join-Path $root 'target/cloud-helper/kb-storage'
+    if (Test-Path -LiteralPath (Join-Path $cloud 'kb-storage.exe')) {
+        $destinations = @($developmentRuntime)
+        if ($Bundle) { $destinations += $bundleRuntime }
+        foreach ($runtime in $destinations) {
+            $cloudDest = Join-Path $runtime 'cloud'
+            New-Item -ItemType Directory -Force -Path $cloudDest | Out-Null
+            Get-ChildItem -LiteralPath $cloud | Copy-Item -Destination $cloudDest -Recurse -Force
+            Copy-Item -LiteralPath (Join-Path $root 'target/cloud-helper/notices') -Destination $cloudDest -Recurse -Force
+        }
+    } elseif ($Bundle) {
+        throw 'Build the storage helper first using scripts/pack-cloud-helper.py (see docs/object-storage.md).'
     }
     # Keep the DSH plugin archive beside the runtime so the GUI can reveal it.
     $dshArchive = Join-Path $root '.local/releases/dsh-heterokb-0.9.9.tgz'
@@ -161,4 +184,7 @@ try {
             Start-Process -FilePath $exe -WorkingDirectory $root
         } finally { $env:KB_DESKTOP_PROJECT = $savedProject }
     }
-} finally { Pop-Location }
+} finally {
+    if ($null -ne $buildLock) { $buildLock.Dispose() }
+    Pop-Location
+}

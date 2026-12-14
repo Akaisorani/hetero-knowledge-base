@@ -17,6 +17,7 @@ pub struct Workspace {
     pub root: PathBuf,
     read_only: bool,
     pub(crate) origin: Option<crate::scoped::Origin>,
+    archive: Option<crate::archive::ArchiveReader>,
 }
 
 fn destination(path: &Path) -> Result<PathBuf> {
@@ -111,9 +112,17 @@ impl Workspace {
             !(read_only && origin.is_some()),
             "nested read views are unsupported"
         );
+        let archive = if let Some(path) = std::env::var_os("HETEROKB_ARCHIVE_VIEW") {
+            ensure!(
+                !create && origin.is_none() && crate::archive::authorized(&root, Path::new(&path))?,
+                "invalid archive view"
+            );
+            Some(crate::archive::ArchiveReader::default())
+        } else {None};
         let workspace = Self {
             root,
-            read_only,
+            read_only: read_only || archive.is_some(),
+            archive,
             origin,
         };
         if !create {
@@ -376,7 +385,9 @@ impl Workspace {
     }
 
     pub(crate) fn verify_source(&self, source: &SourceRef, root: &Path) -> Result<()> {
-        if let Some(origin) = &self.origin {
+        if let Some(archive) = &self.archive {
+            archive.source(source)
+        } else if let Some(origin) = &self.origin {
             origin.verify(
                 &source.source_id,
                 &source.file_id,
@@ -391,7 +402,13 @@ impl Workspace {
         }
     }
     pub(crate) fn verify_file(&self, file: &FileRecord, root: &Path) -> Result<()> {
-        if let Some(origin) = &self.origin {
+        if let Some(archive) = &self.archive {
+            archive.verify(&file.hash)?;
+            for item in &file.objects {
+                archive.source(&item.source)?;
+            }
+            Ok(())
+        } else if let Some(origin) = &self.origin {
             origin.verify(&file.source_id, &file.id, file.version, &file.hash, None)
         } else {
             crate::ingestion::verify_file(file, root)

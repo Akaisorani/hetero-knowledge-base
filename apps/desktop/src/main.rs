@@ -20,6 +20,7 @@ use tokio::{
 
 mod agent_setup;
 mod background_scan;
+mod cloud;
 mod mcp_server;
 mod source_watch;
 
@@ -243,6 +244,26 @@ enum Request {
     Catalog {
         workspace: PathBuf,
         fraud: Option<PathBuf>,
+    },
+    Dossier {
+        workspace: PathBuf,
+        sources: Vec<String>,
+        query: String,
+        repo: Option<PathBuf>,
+        revision: Option<String>,
+    },
+    Methods {
+        workspace: PathBuf,
+        sources: Vec<String>,
+        withdraw: Option<String>,
+        revision: Option<i64>,
+    },
+    GroundedAnswer {
+        question: String,
+        workspace: PathBuf,
+        sources: Vec<String>,
+        learn: bool,
+        use_procedures: bool,
     },
     Ask {
         question: String,
@@ -587,6 +608,39 @@ impl Request {
                     args.extend(["--fraud-dir".into(), dir.into()]);
                 }
                 return Ok((args, true));
+            }
+            Self::Dossier { workspace, sources, query, repo, revision } => {
+                let mut args: Vec<OsString> = vec![
+                    "dossier".into(), "--data-dir".into(), workspace.into(),
+                    "--query".into(), query.into(),
+                ];
+                for id in sources {
+                    args.extend(["--source".into(), id.into()]);
+                }
+                if let Some(root) = repo {
+                    args.extend(["--git".into(), root.into()]);
+                    if let Some(name) = revision {
+                        args.extend(["--ref".into(), name.into()]);
+                    }
+                }
+                return Ok((args, true));
+            }
+            Self::Methods { workspace, sources, withdraw, revision } => {
+                let mut args: Vec<OsString> = vec!["methods".into(), "--data-dir".into(), workspace.into()];
+                for source in sources {
+                    args.extend(["--source".into(), source.into()]);
+                }
+                if let (Some(id), Some(expected)) = (withdraw, revision) {
+                    args.extend(["--withdraw".into(), id.into(), "--revision".into(), expected.to_string().into()]);
+                }
+                return Ok((args, true));
+            }
+            Self::GroundedAnswer {question,workspace,sources,learn,use_procedures} => {
+                let mut args: Vec<OsString> = vec!["answer".into(),"--question".into(),question.into(),"--data-dir".into(),workspace.into()];
+                for source in sources { args.extend(["--source".into(),source.into()]); }
+                if learn { args.push("--learn".into()); }
+                if !use_procedures { args.push("--no-procedures".into()); }
+                return Ok((args,true));
             }
             Self::Ask {
                 question,
@@ -1008,7 +1062,16 @@ async fn perform(
     request: Request,
     manifests: Option<Vec<PathBuf>>,
     scan_progress: Option<bool>,
+    desktop_projects: Option<Vec<cloud::Project>>,
 ) -> Result<serde_json::Value, String> {
+    let backup = match &request {
+        Request::WorkspaceCopy { backup_dir, restore: false, .. } => Some(backup_dir.clone()),
+        _ => None,
+    };
+    let restored = match &request {
+        Request::WorkspaceCopy { backup_dir, restore: true, .. } => Some(cloud::read_projects(backup_dir)?),
+        _ => None,
+    };
     if let Request::InitDemo { fraud } = &request
         && fraud.join(".fraud-fixture").is_file()
     {
@@ -1041,6 +1104,8 @@ async fn perform(
             | Request::MultimodalSearch { .. }
             | Request::Related { .. }
             | Request::Proactive { .. }
+            | Request::Dossier { .. }
+            | Request::GroundedAnswer { .. }
             | Request::Ask { .. }
             | Request::IndexAgent { .. }
             | Request::ModelPrepare { .. }
@@ -1137,7 +1202,14 @@ async fn perform(
         },
     };
     *state.0.lock().map_err(message)? = None;
-    result
+    let mut value = result?;
+    if let (Some(path),Some(projects))=(backup,desktop_projects) {
+        cloud::save_projects(&path,&projects)?;
+    }
+    if let Some(projects)=restored {
+        value["desktop_projects"]=serde_json::json!(projects);
+    }
+    Ok(value)
 }
 
 async fn prepare_knowledge_example(
@@ -1361,12 +1433,14 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Running::default())
+        .manage(cloud::Cloud::default())
         .manage(Enrichment::default())
         .manage(mcp_server::McpServer::default())
         .manage(source_watch::SourceWatches::default())
         .manage(background_scan::BackgroundScan::default())
         .invoke_handler(tauri::generate_handler![
             defaults,
+            cloud::object_storage,
             choose_folder,
             choose_file,
             locate_file,

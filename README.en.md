@@ -11,7 +11,9 @@ Hetero Knowledge Base is a local-first, multi-engine knowledge base for document
 - **Agent access and memory.** Connect DeepSeek Harness or ChatGPT desktop through local plugins, or connect Codex and Claude Code through MCP. Grant workspace-level permissions and save project memories with evidence.
 - **Workspace management.** Add multiple source folders, index changes incrementally, inspect disk usage, and migrate or back up a workspace.
 
-The source tree is at **0.9.11**. This release adds resumable indexing for large folders, image and audiovisual search, and optional LLM-assisted query planning and reranking. Check Microsoft Store for the Store version. [Multimodal search (Chinese)](docs/multimodal-retrieval.md) · [Media setup (Chinese)](docs/visual-evidence.md)
+**GitHub 1.2.0** adds scoped projects, verified citation collections, reusable evidence review methods, revision checks, and spreadsheet and bibliography ingestion. The Windows storage panel can publish a dedicated workspace to private OSS or S3, monitor usage, switch snapshots and verify citations. Cloud credentials are optional. Teams can issue project-scoped credentials and co-edit handoff notes with versioned citations. See [team setup](docs/team-collaboration.md), [S3 / OSS shards and read-only cloud MCP](docs/object-storage.md), the [guide](docs/adaptive-projects.md) and [evaluation](docs/validation-v12.md) in Chinese.
+
+The application also supports resumable indexing for large folders, image and audiovisual search, and optional LLM-assisted query planning and reranking. Check Microsoft Store for the Store version. [Multimodal search (Chinese)](docs/multimodal-retrieval.md) · [Media setup (Chinese)](docs/visual-evidence.md)
 
 ## Install and use on Windows
 

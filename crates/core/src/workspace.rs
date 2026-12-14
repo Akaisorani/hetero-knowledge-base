@@ -135,28 +135,29 @@ pub fn evidence(data: &Path, id: &str, version: Option<i64>) -> Result<Citation>
         if result.status != "missing" {
             return Ok(result);
         }
-        if let Some(leaf) = crate::large_source::evidence_leaf(&ws, id)? {
-            let leaf = Workspace::open(&leaf, None, false)?;
-            let _leaf_reader = leaf.reader()?;
-            return evidence_at(
-                &leaf,
-                leaf.active()?.context("no published partition")?,
-                id,
-                version,
-            );
+        if let Some((leaf, source)) = crate::large_source::evidence_origin(&ws, id)? {
+            return partition_evidence(&leaf, source, id, version);
         }
         return Ok(result);
     }
-    let leaf = crate::large_source::evidence_leaf(&ws, id)?
+    let (leaf, source) = crate::large_source::evidence_origin(&ws, id)?
         .context("no published generation for this citation")?;
-    let leaf = Workspace::open(&leaf, None, false)?;
+    partition_evidence(&leaf, source, id, version)
+}
+
+fn partition_evidence(path: &Path, source: String, id: &str, version: Option<i64>) -> Result<Citation> {
+    let leaf = Workspace::open(path, None, false)?;
     let _leaf_reader = leaf.reader()?;
-    evidence_at(
+    let mut result = evidence_at(
         &leaf,
         leaf.active()?.context("no published partition")?,
         id,
         version,
-    )
+    )?;
+    if let Some(location) = &mut result.source {
+        location.source_id = source;
+    }
+    Ok(result)
 }
 
 fn evidence_at(

@@ -547,7 +547,7 @@ impl Session {
                         host["inputSchema"]["properties"]["draft_claims"] = json!({"type":"array",
                             "description":"Optional answer task input: atomic {id,statement} items to verify without drafting. Preserve subject, time and requested evidence sources."});
                         host["inputSchema"]["properties"]["use_procedures"] = json!({"type":"boolean",
-                            "description":"Enable or disable authorized procedure hints. If omitted, questions about repeated workflows use memory automatically."});
+                            "description":"Enable or disable authorized procedure hints. If omitted, reuse a verified procedure on matching task cues or explicit repeat requests."});
                         tools.push(host);
                     }
                     if self.sampling
@@ -560,11 +560,11 @@ impl Session {
                         .all(|name| tools.iter().any(|tool| tool["name"] == *name))
                     {
                         tools.push(json!({"name":LEARN_PROCEDURE,
-                            "description":"Run an evidence-grounded task and learn a private procedure when the result and routine pass independent checks. Use the same procedure_key for repeat runs and revisions. Low confidence needs review.",
+                            "description":"Run an evidence-grounded task and learn a private procedure when the result and routine pass independent checks. An omitted procedure_key is derived locally from the task. For evolving tasks use a stable procedure_key across revisions. Low confidence needs review.",
                             "inputSchema":{"type":"object","additionalProperties":false,
                                 "properties":{"workspace_id":{"type":"string"},"question":{"type":"string"},
                                     "procedure_key":{"type":"string"},"draft_claims":{"type":"array"},"use_procedures":{"type":"boolean"}},
-                                "required":["question","procedure_key"]},
+                                "required":["question"]},
                             "annotations":{"readOnlyHint":false}}));
                     }
                     ok(id, json!({"tools":tools}))
@@ -706,4 +706,28 @@ async fn run(endpoint: Endpoint) -> Result<()> {
     capture_job.shutdown().await;
     reader.await??;
     Ok(())
+}
+
+
+/// Drive the same bounded review loop from a configured first-party model.
+/// The caller supplies an ordinary scoped profile, rechecked on every tool call.
+pub async fn grounded_answer<F,Fut>(profile:Profile, args:&Value, learn:bool, mut sample:F)->Result<Value>
+where F:FnMut(Value)->Fut, Fut:std::future::Future<Output=Result<Value>> {
+    let endpoint = Endpoint::Local { kb:profile.kb_path.clone(), p:profile };
+    let (requests,mut inputs)=mpsc::channel::<Sample>(1);
+    let review=answer::run(&endpoint,args,requests,"local".to_string(),learn);
+    tokio::pin!(review);
+    loop {
+        tokio::select! {
+            result=&mut review=>{
+                let mut result=result?;
+                result["model_route"]=json!("configured");
+                return Ok(result)
+            },
+            Some(input)=inputs.recv()=>{
+                let output=sample(input.input).await.map(|v|v.to_string());
+                let _=input.respond.send(output);
+            }
+        }
+    }
 }

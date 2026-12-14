@@ -1,0 +1,453 @@
+{
+  "files": 1000000,
+  "dimensions": 384,
+  "shards": 250,
+  "raw_index_bytes": 1540000000,
+  "legacy_json_bytes": 160759522,
+  "legacy_limit": 67108864,
+  "tiered_root_bytes": 806146,
+  "objects": 2505,
+  "backend": "offline disk adapter",
+  "scorer": "synthetic 0.8 cosine + 0.2 keyword",
+  "queries": 12,
+  "top_k": 5,
+  "runs": {
+    "250": {
+      "load_root_ms": 32.59,
+      "base_rss": 51752960,
+      "peak_rss": 128143360,
+      "records": [
+        {
+          "ms": 8073.75,
+          "download": 1540268654,
+          "requests": 500,
+          "shards": 250,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 5127.72,
+          "download": 1540268654,
+          "requests": 500,
+          "shards": 250,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 4523.08,
+          "download": 1540268654,
+          "requests": 500,
+          "shards": 250,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 3879.41,
+          "download": 1540268654,
+          "requests": 500,
+          "shards": 250,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 3555.78,
+          "download": 1540268654,
+          "requests": 500,
+          "shards": 250,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 3989.32,
+          "download": 1540268654,
+          "requests": 500,
+          "shards": 250,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 4137.42,
+          "download": 1540268654,
+          "requests": 500,
+          "shards": 250,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 4171.86,
+          "download": 1540268654,
+          "requests": 500,
+          "shards": 250,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 3721.2,
+          "download": 1540268654,
+          "requests": 500,
+          "shards": 250,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 4135.56,
+          "download": 1540268654,
+          "requests": 500,
+          "shards": 250,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 4103.04,
+          "download": 1540268654,
+          "requests": 500,
+          "shards": 250,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 4599.93,
+          "download": 1540268654,
+          "requests": 500,
+          "shards": 250,
+          "overlap": 1.0,
+          "top1": true
+        }
+      ],
+      "p50": 4136.49,
+      "p95": 8073.75,
+      "mean_download": 1540268654,
+      "mean_requests": 500,
+      "overlap_at_5": 1.0,
+      "match_at_1": 1
+    },
+    "4": {
+      "load_root_ms": 13.54,
+      "base_rss": 51687424,
+      "peak_rss": 126750720,
+      "records": [
+        {
+          "ms": 89.65,
+          "download": 24644301,
+          "requests": 8,
+          "shards": 4,
+          "overlap": 0.8,
+          "top1": true
+        },
+        {
+          "ms": 85.05,
+          "download": 24644298,
+          "requests": 8,
+          "shards": 4,
+          "overlap": 0.8,
+          "top1": true
+        },
+        {
+          "ms": 86.1,
+          "download": 24644297,
+          "requests": 8,
+          "shards": 4,
+          "overlap": 0.8,
+          "top1": true
+        },
+        {
+          "ms": 90.59,
+          "download": 24644301,
+          "requests": 8,
+          "shards": 4,
+          "overlap": 0.8,
+          "top1": true
+        },
+        {
+          "ms": 84.8,
+          "download": 24644299,
+          "requests": 8,
+          "shards": 4,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 85.99,
+          "download": 24644298,
+          "requests": 8,
+          "shards": 4,
+          "overlap": 0.8,
+          "top1": true
+        },
+        {
+          "ms": 83.26,
+          "download": 24644300,
+          "requests": 8,
+          "shards": 4,
+          "overlap": 0.8,
+          "top1": true
+        },
+        {
+          "ms": 83.7,
+          "download": 24644301,
+          "requests": 8,
+          "shards": 4,
+          "overlap": 0.6,
+          "top1": false
+        },
+        {
+          "ms": 97.34,
+          "download": 24644299,
+          "requests": 8,
+          "shards": 4,
+          "overlap": 0.8,
+          "top1": true
+        },
+        {
+          "ms": 95.16,
+          "download": 24644296,
+          "requests": 8,
+          "shards": 4,
+          "overlap": 0.8,
+          "top1": true
+        },
+        {
+          "ms": 102.78,
+          "download": 24644307,
+          "requests": 8,
+          "shards": 4,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 86.64,
+          "download": 24644300,
+          "requests": 8,
+          "shards": 4,
+          "overlap": 0.4,
+          "top1": false
+        }
+      ],
+      "p50": 86.37,
+      "p95": 102.78,
+      "mean_download": 24644299.75,
+      "mean_requests": 8,
+      "overlap_at_5": 0.7833333333333333,
+      "match_at_1": 0.8333333333333334
+    },
+    "16": {
+      "load_root_ms": 15.0,
+      "base_rss": 51392512,
+      "peak_rss": 126468096,
+      "records": [
+        {
+          "ms": 323.69,
+          "download": 98577197,
+          "requests": 32,
+          "shards": 16,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 335.79,
+          "download": 98577205,
+          "requests": 32,
+          "shards": 16,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 293.58,
+          "download": 98577205,
+          "requests": 32,
+          "shards": 16,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 310.94,
+          "download": 98577199,
+          "requests": 32,
+          "shards": 16,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 347.54,
+          "download": 98577190,
+          "requests": 32,
+          "shards": 16,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 291.61,
+          "download": 98577193,
+          "requests": 32,
+          "shards": 16,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 298.83,
+          "download": 98577188,
+          "requests": 32,
+          "shards": 16,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 353.88,
+          "download": 98577185,
+          "requests": 32,
+          "shards": 16,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 418.49,
+          "download": 98577193,
+          "requests": 32,
+          "shards": 16,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 348.26,
+          "download": 98577189,
+          "requests": 32,
+          "shards": 16,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 331.98,
+          "download": 98577193,
+          "requests": 32,
+          "shards": 16,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 338.28,
+          "download": 98577201,
+          "requests": 32,
+          "shards": 16,
+          "overlap": 1.0,
+          "top1": true
+        }
+      ],
+      "p50": 333.88,
+      "p95": 418.49,
+      "mean_download": 98577194.83333333,
+      "mean_requests": 32,
+      "overlap_at_5": 1.0,
+      "match_at_1": 1
+    },
+    "64": {
+      "load_root_ms": 21.96,
+      "base_rss": 51720192,
+      "peak_rss": 126906368,
+      "records": [
+        {
+          "ms": 1466.49,
+          "download": 394308775,
+          "requests": 128,
+          "shards": 64,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 1472.27,
+          "download": 394308795,
+          "requests": 128,
+          "shards": 64,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 1155.89,
+          "download": 394308777,
+          "requests": 128,
+          "shards": 64,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 1145.24,
+          "download": 394308791,
+          "requests": 128,
+          "shards": 64,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 1132.03,
+          "download": 394308765,
+          "requests": 128,
+          "shards": 64,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 1174.08,
+          "download": 394308780,
+          "requests": 128,
+          "shards": 64,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 1286.45,
+          "download": 394308756,
+          "requests": 128,
+          "shards": 64,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 1099.61,
+          "download": 394308773,
+          "requests": 128,
+          "shards": 64,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 1016.94,
+          "download": 394308766,
+          "requests": 128,
+          "shards": 64,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 1037.06,
+          "download": 394308778,
+          "requests": 128,
+          "shards": 64,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 1065.43,
+          "download": 394308783,
+          "requests": 128,
+          "shards": 64,
+          "overlap": 1.0,
+          "top1": true
+        },
+        {
+          "ms": 955.83,
+          "download": 394308786,
+          "requests": 128,
+          "shards": 64,
+          "overlap": 1.0,
+          "top1": true
+        }
+      ],
+      "p50": 1138.63,
+      "p95": 1472.27,
+      "mean_download": 394308777.0833333,
+      "mean_requests": 128,
+      "overlap_at_5": 1.0,
+      "match_at_1": 1
+    }
+  },
+  "status": "PASS"
+}

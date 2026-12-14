@@ -55,6 +55,7 @@ struct Recovery {
     rejected: BTreeSet<(String, i64)>,
     rejected_bindings: BTreeSet<String>,
     searches: Vec<Value>,
+    new_sources: Vec<Vec<(String,i64)>>,
     reason: &'static str,
 }
 
@@ -229,8 +230,9 @@ fn search_gap(
     state: &Recovery,
     round: usize,
     fallback_query: &str,
+    learned_route: Option<Direction>,
 ) {
-    let requested = review.and_then(|row| row.direction);
+    let requested = review.and_then(|row| row.direction).or(learned_route);
     let mut direction = requested.unwrap_or(if round == 0 {
         Direction::Prepared
     } else {
@@ -321,7 +323,7 @@ async fn audit(
     }
     let response = model_sample(requests,parent,json!({
         "task":"audit_claims","question":question,"claims":audit,
-        "instruction":"Independently check each statement under its assigned quotes. Return JSON {supported_ids:[\"exact id\"]}. Reject contradictions and partial evidence. If open_aspect is present, the statement must answer that exact aspect with the same subject, scope and time. Follow the actual condition and return value in code. Decision projection metadata gives the verified effective policy for its subject at its as-of date. An earlier effective date is expected. A confirmed dated decision remains effective until replaced or withdrawn. A C++ call using a template specialization calls that function. Accept an ID only with enough quotes from the requested sources."
+        "instruction":"Independently check each statement under its assigned quotes. Return JSON {supported_ids:[\"exact id\"]}. Reject contradictions and partial evidence. Every statement must directly answer a requested aspect. Reject background-only facts, unrelated attributes of the right subject, and values from other versions unless a comparison is requested. Missing information cannot be supported by an unrelated quote. If open_aspect is present, the statement must answer that exact aspect with the same subject, scope and time. Follow the actual condition and return value in code. Decision projection metadata gives the verified effective policy for its subject at its as-of date. An earlier effective date is expected. A confirmed dated decision remains effective until replaced or withdrawn. Accept an ID only with enough quotes from the requested sources."
     })).await?;
     let parsed: Value = serde_json::from_str(&response).unwrap_or_default();
     Ok(parsed["supported_ids"]
@@ -383,7 +385,7 @@ pub(super) async fn run(
     let procedure_key = args.get("procedure_key").and_then(Value::as_str);
     ensure!(
         if learn {
-            procedure_key.is_some_and(|key| is_id(key) && key.len() <= 90)
+            args.get("procedure_key").is_none() || procedure_key.is_some_and(|key| is_id(key) && key.len() <= 90)
         } else {
             args.get("procedure_key").is_none()
         },
@@ -418,8 +420,7 @@ pub(super) async fn run(
     let mut procedures = Vec::new();
     let reuse = args["use_procedures"].as_bool().unwrap_or_else(|| {
         let question = question.to_lowercase();
-        learn
-            || [
+        [
                 "流程",
                 "按上次",
                 "复跑",
@@ -432,12 +433,13 @@ pub(super) async fn run(
             .iter()
             .any(|cue| question.contains(cue))
     });
-    if reuse && tools.iter().any(|tool| tool["name"] == "recall_memories") {
+    if args["use_procedures"] != false && tools.iter().any(|tool| tool["name"] == "recall_memories") {
         match invoke(
             endpoint,
             args,
             "recall_memories",
-            json!({"query":question,"limit":2,"mode":"semantic","memory_kind":"procedure"}),
+            if reuse { json!({"query":question,"limit":2,"mode":"semantic","memory_kind":"procedure"}) }
+            else { json!({"limit":12,"mode":"lexical","memory_kind":"procedure"}) },
         )
         .await
         {
@@ -447,7 +449,9 @@ pub(super) async fn run(
                         .as_array()
                         .into_iter()
                         .flatten()
-                        .take(2)
+                        .filter(|row| reuse || (row["procedure"]["verified_generation"].is_i64()
+                            && learning::applicable(question, &row["procedure"])))
+                        .take(if reuse { 2 } else { 1 })
                         .map(|row| {
                             json!({"title":row["title"],"object_id":row["object_id"],
                         "file_version":row["file_version"],"procedure":row["procedure"]})
@@ -464,6 +468,8 @@ pub(super) async fn run(
             Err(error) => return Err(error),
         }
     }
+    let learned_route: Option<Direction> = procedures.iter().find_map(|row|
+        serde_json::from_value(row["procedure"]["recovery_mode"].clone()).ok());
     let drafts: Vec<Draft> = if args.get("draft_claims").is_some() {
         serde_json::from_value(args["draft_claims"].clone())
             .map_err(|_| Fault("invalid_arguments"))?
@@ -471,7 +477,7 @@ pub(super) async fn run(
         let output = model_sample(&requests,&parent,json!({
             "task":"draft_claims","question":question,"sources":packet(&pool,None,false,&BTreeMap::new()),
             "procedure_hints":procedures,
-            "instruction":"Return JSON {claims:[{id:\"c1\",statement:\"one atomic candidate answer\"}]}. Include subject, scope and effective date when relevant. Include one unresolved claim phrased as a question for each requested aspect with insufficient evidence. Up to 8. Procedure memories may guide what to verify and do not support facts."
+            "instruction":"Return JSON {claims:[{id:\"c1\",statement:\"one atomic candidate answer\"}]}. Emit only claims that directly answer the requested attributes in the requested version. Do not add background, draft values, explanations of discarded alternatives or file names unless asked. Include subject, scope and effective date when relevant. Include one unresolved claim phrased as a question for each requested aspect with insufficient evidence. Up to 8. Group originals by the relevant learned evidence roles, including competing and missing evidence. Procedures may guide what to verify and cannot support facts."
         })).await?;
         serde_json::from_str::<Drafts>(&output)
             .map_err(|_| Fault("invalid_model_output"))?
@@ -515,7 +521,7 @@ pub(super) async fn run(
                     (!state.searches.is_empty()).then(|| json!({"id":draft.id,"searches":state.searches}))
                 }).collect::<Vec<_>>(),
                 "procedure_hints":if args.get("draft_claims").is_some() && round == 0 { procedures.as_slice() } else { &[] },
-                "instruction":"Return JSON {reviews:[{id:\"exact claim id\",evidence:[{source:0,quote:\"verbatim supporting words\"}],need:null}]}. Bind distinct originals when asked for different source categories. Read actual conditions and return values. As of a date means latest effective date on or before it. A C++ template specialization is a call to that function. Never reuse a source for a claim listed in its rejected_for. For insufficient evidence give need as a SHORT NEW SEARCH QUERY (file, symbol, literal, alias, or missing facet). Consult retrieval_history and change the route or entity when a prior search failed. Optional direction is prepared (cross-source proof), lexical (exact terms, filenames, symbols), contextual (surrounding dialog), hybrid (paraphrases), or linked (give focus as the index of a relevant source whose graph neighbors are needed). Keep evidence empty when it cannot support the claim. A claim ending in a question mark is an open aspect; when evidence resolves it, set resolved_statement to the precise factual answer. Preserve other claims and never claim a fact from a procedure."
+                "instruction":"Return JSON {reviews:[{id:\"exact claim id\",evidence:[{source:0,quote:\"verbatim supporting words\"}],need:null}]}. Bind distinct originals when asked for different source categories. Read actual conditions and return values. As of a date means latest effective date on or before it. Never reuse a source for a claim listed in its rejected_for. For insufficient evidence give need as a SHORT NEW SEARCH QUERY (file, symbol, literal, alias, or missing facet). Consult retrieval_history and change the route or entity when a prior search failed. Optional direction is prepared (cross-source proof), lexical (exact terms, filenames, symbols), contextual (surrounding dialog), hybrid (paraphrases), or linked (give focus as the index of a relevant source whose graph neighbors are needed). Keep evidence empty when it cannot support the claim. A claim ending in a question mark is an open aspect; when evidence resolves it, set resolved_statement to the precise factual answer. Preserve other claims and never claim a fact from a procedure."
             })).await?;
             let decoded: Value = serde_json::from_str(&output).unwrap_or_default();
             serde_json::from_value::<Vec<Review>>(decoded["reviews"].clone()).unwrap_or_default()
@@ -611,6 +617,7 @@ pub(super) async fn run(
                         } else {
                             question
                         },
+                        learned_route.filter(|_| round == 0),
                     );
                     missing.push(payload);
                 }
@@ -643,6 +650,7 @@ pub(super) async fn run(
                     add_candidates(&mut pool, &json!(alternate), Some(id), 4);
                     attempt["new_candidates"] = json!(pool.len() - before);
                     attempt["trigger"] = json!(state.reason);
+                    state.new_sources.push(pool[before..].iter().map(|candidate| (candidate.object.clone(),candidate.version)).collect());
                     state.searches.push(attempt);
                 }
             }
@@ -684,6 +692,13 @@ pub(super) async fn run(
         None => json!({"id":draft.id,"status":"uncertain","unverified_statement":draft.statement,
                        "reason":"insufficient_claim_evidence","evidence":[]})
     }).collect();
+    for (id, state) in &mut recovery {
+        let Some(proofs) = verified.get(id).and_then(Value::as_array) else { continue };
+        for (attempt, added) in state.searches.iter_mut().zip(&state.new_sources) {
+            attempt["contributed"] = json!(proofs.iter().any(|proof| added.iter().any(|(object,version)|
+                proof["object_id"] == *object && proof["file_version"] == *version)));
+        }
+    }
     let retrieval_diagnostics: Vec<_> = recovery
         .iter()
         .filter(|(_, state)| !state.searches.is_empty())
@@ -695,7 +710,8 @@ pub(super) async fn run(
     let mut result = json!({"status":if verified.len() == drafts.len() {"answered"} else {"partial"},
         "model_route":"host","generation":generation,"follow_up_searches":follow_up_searches,
         "procedures_consulted":procedures,"claims":claims,"retrieval_diagnostics":retrieval_diagnostics});
-    if let Some(key) = procedure_key {
+    if learn {
+        let key = procedure_key.unwrap_or_default();
         result["learning"] = match learning::learn(endpoint, args, &requests, &parent, key, &result)
             .await
         {

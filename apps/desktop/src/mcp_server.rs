@@ -63,6 +63,21 @@ pub enum Request {
         name: String,
         workspace: PathBuf,
         allow_write: bool,
+        project: Option<Value>,
+    },
+    CloseProject {
+        project_id: String,
+        workspace: PathBuf,
+    },
+    TeamCall {
+        project: Value,
+        workspace: PathBuf,
+        tool: String,
+        arguments: Value,
+    },
+    Cleanup {
+        device: String,
+        confirmation: Option<String>,
     },
     Permission {
         device: String,
@@ -137,16 +152,22 @@ pub async fn mcp_server(
             Ok(json!({"running":null}))
         }
         Request::Devices => manage(&executable, &store, json!({"action":"list"})).await,
+        Request::CloseProject {project_id,workspace} => manage(&executable,&store,json!({
+            "action":"close_project","project_id":project_id,"workspace":workspace
+        })).await,
+        Request::TeamCall {project,workspace,tool,arguments} => manage(&executable,&store,json!({
+            "action":"team_call","project":project,"workspace":workspace,"tool":tool,"arguments":arguments
+        })).await,
         Request::Create {
             name,
             workspace,
-            allow_write,
+            allow_write,project,
         } => {
             manage(
                 &executable,
                 &store,
                 json!({
-                    "action":"create","name":name,"workspace":workspace,"allow_write":allow_write
+                    "action":"create","name":name,"workspace":workspace,"allow_write":allow_write,"project":project
                 }),
             )
             .await
@@ -164,6 +185,9 @@ pub async fn mcp_server(
             )
             .await
         }
+        Request::Cleanup {device,confirmation} => manage(&executable,&store,json!({
+            "action":"cleanup","device":device,"confirmation":confirmation
+        })).await,
         Request::Revoke { device } => {
             manage(
                 &executable,

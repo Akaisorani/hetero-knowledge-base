@@ -1,0 +1,28 @@
+{
+  "status": "PASS",
+  "build": "26300",
+  "ubr": 9974,
+  "standard_user": true,
+  "offline_fresh_install_and_e5": true,
+  "original_source_preserved": true,
+  "uninstall_retained_workspace": true,
+  "candidate": "1.0.0",
+  "upgraded_from": [
+    "0.9.6",
+    "0.9.9",
+    "0.9.11"
+  ],
+  "offline_upgrade_from_096": true,
+  "generation": 1,
+  "old_citation_verified": true,
+  "reboot_reverified": [
+    "fresh",
+    "0.9.6",
+    "0.9.9",
+    "0.9.11"
+  ],
+  "nsis_sha256": {
+    "offline": "ef1ec730ef6d155f3c7068289e3b63a797be128734f67fa497562c283d1cf538",
+    "online": "c33484e9ab8a2e18182234fc6c3388400cfe137ade785f958cbefcdd7fd6152b"
+  }
+}

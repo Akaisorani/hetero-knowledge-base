@@ -17,13 +17,15 @@
   <div class="shell">
     <aside class="sidebar">
       <nav aria-label="工作区">
-        <button type="button" class="nav-item" data-page="sql"><span aria-hidden="true">◇</span> 统一 SQL</button>
+
         <button type="button" class="nav-item" data-page="search"><span aria-hidden="true">⌕</span> 知识检索</button>
-        <button type="button" class="nav-item active" data-page="library"><span aria-hidden="true">▤</span> 知识库管理</button>
+
         <button type="button" class="nav-item" data-page="sources"><span aria-hidden="true">▱</span> 数据源</button>
         <button type="button" class="nav-item" data-page="plugins"><span aria-hidden="true">⎋</span> Agent 接入</button>
+        <button type="button" class="nav-item" data-page="sql"><span aria-hidden="true">◇</span> 统一 SQL</button>
         <button type="button" class="nav-item" data-page="market"><span aria-hidden="true">□</span> 插件市场</button>
         <button type="button" class="nav-item" data-page="remote"><span aria-hidden="true">⇄</span> 跨设备连接</button>
+        <button type="button" class="nav-item active" data-page="library"><span aria-hidden="true">▤</span> 知识库管理</button>
         <button type="button" class="nav-item" data-page="llm"><span aria-hidden="true">⚙</span> LLM 配置</button>
       </nav>
       <div class="sidebar-end">
@@ -93,11 +95,12 @@
       <section id="search-page" hidden>
         <div class="page-head"><div><h1>知识检索</h1><p>搜索资料，核对原文，或沿图查看相关内容。</p></div></div>
         <form id="search-form" class="card search-form">
-          <label class="sr-only" for="question">搜索内容</label><input id="question" type="search" required maxlength="4096" placeholder="例如：跨引擎参数是如何批量传递的？">
-          <label for="search-source">来源</label><select id="search-source"><option value="">全部已启用来源</option></select>
-          <label for="retrieval-mode">检索方式</label><select id="retrieval-mode"><option value="hybrid" selected>文本混合</option><option value="multimodal">多模态</option><option value="vector">向量</option><option value="lexical">关键词</option><option value="prepared">会话证据</option><option value="vision">按画面找图</option></select>
+          <label class="sr-only" for="question">搜索内容</label><input id="question" type="search" required maxlength="4096" placeholder="输入关键词、文件名或问题">
+          <label for="search-source">搜索范围</label><select id="search-source"><option value="">全部已启用来源</option></select>
           <button type="submit" class="primary">检索</button>
           <button id="search-repair" type="button" class="secondary" hidden>补建关键词索引并重试</button>
+          <details id="search-options"><summary>高级搜索</summary><div class="actions">
+          <label for="retrieval-mode">检索方式</label><select id="retrieval-mode"><option value="hybrid" selected>文本混合</option><option value="multimodal">多模态</option><option value="vector">向量</option><option value="lexical">关键词</option><option value="prepared">会话证据</option><option value="vision">按画面找图</option></select>
           <div class="field-row search-range"><label for="search-range">搜索范围</label><select id="search-range"><option value="small">小</option><option value="medium" selected>中</option><option value="large">大</option></select></div>
           <div class="field-row search-range" id="multimodal-options" hidden>
             <label for="multimodal-llm">LLM 重排</label>
@@ -108,10 +111,79 @@
               <option value="visual">发送问题、节选和缩略图</option>
             </select>
           </div>
+          </div></details>
         </form>
+        <details class="card project-panel" id="answer-panel">
+          <summary>根据资料回答 · 使用已配置的模型</summary>
+          <p class="subtle" id="answer-disclosure">将上方问题、搜索范围内的相关原文节选、已配置的领域知识及匹配的方法发给模型。按结论核对引文，缺少依据时会尝试补搜。普通检索无需模型。</p>
+          <div class="actions">
+            <label>任务方法 <select id="answer-method">
+              <option value="learn">复用并学习已核实的方法</option>
+              <option value="reuse">仅复用</option>
+              <option value="off">不使用</option>
+            </select></label>
+            <button id="method-list" type="button" class="secondary">查看已学方法</button>
+            <button id="answer-go" type="button" class="primary">根据资料回答</button>
+          </div>
+          <small>仅学习有多份原件支持、通过复核的方法，保存在当前工作区，按来源组合隔离。原件失效时停用。模型判断仍可能出错。</small>
+          <div id="answer-output" aria-live="polite"></div>
+        </details>
+        <details class="card project-panel" id="project-panel">
+          <summary>项目与收藏<span id="project-status"></span></summary>
+          <p class="subtle">把多个来源放在一起搜索。项目和收藏保存在本机。可在下方邀请团队使用指定来源，停用来源会暂停整个项目的远程访问。切换项目请用上方搜索范围。</p>
+          <form id="project-editor">
+            <div class="actions"><label>项目名 <input id="project-name" maxlength="60" required placeholder="如季度复盘"></label>
+            <button class="primary" type="submit" id="project-save">创建项目</button>
+            <button type="button" id="project-new" class="secondary" hidden>新建其他项目</button>
+            <button type="button" id="project-remove" class="text-button" hidden>删除项目与收藏</button></div>
+            <div id="project-members"></div>
+          </form>
+          <div id="project-collection" hidden>
+            <details id="team-panel">
+              <summary>团队动态与交接</summary>
+              <p class="subtle" id="team-intro"></p>
+              <div id="team-actions">
+                <div class="actions">
+                  <button type="button" class="secondary" id="team-invite">邀请成员</button>
+                  <button type="button" class="secondary" id="team-load">刷新动态</button>
+                </div>
+                <form id="team-compose">
+                  <label for="team-text" id="team-label">新建交接记录</label>
+                  <textarea id="team-text" rows="3" maxlength="4096" required placeholder="记录决策、已完成的工作或待解决的问题。项目成员均可查看，读写成员可共同修改。"></textarea>
+                  <label class="check"><input type="checkbox" id="team-refs">附上项目收藏中的引用（最多 8 条，替换原引用）</label>
+                  <div class="actions">
+                    <button type="submit" id="team-save" class="primary">发布到项目</button>
+                    <button type="button" id="team-cancel" class="secondary" hidden>取消编辑</button>
+                  </div>
+                </form>
+                <p id="team-status" role="status" class="subtle"></p>
+                <div id="team-output"></div>
+                <button type="button" class="secondary" id="team-more" hidden>加载下一批</button>
+              </div>
+            </details>
+            <details id="dossier-panel">
+              <summary>按编号、题名或代码符号追踪原件</summary>
+              <p class="subtle">查找完整关键词并跟进原文中的编号和版本线索。仅检查本地资料，未发现公告不能证明没有更正或撤稿。</p>
+              <form id="dossier-form">
+                <div class="actions">
+                  <label>精确内容 <input id="dossier-key" required maxlength="160" placeholder="DOI、项目代号、函数名"></label>
+                  <button class="secondary" type="submit">追踪原件</button>
+                </div>
+                <div class="actions">
+                  <label>Git 版本核对（可选） <select id="dossier-repo"></select></label>
+                  <label id="dossier-version" hidden>分支、标签或提交 <input id="dossier-ref" value="HEAD" maxlength="160"></label>
+                </div>
+              </form>
+              <div id="dossier-output"></div>
+            </details>
+            <div class="actions"><h3>项目引文</h3><button id="project-export" type="button" class="secondary">核对并复制为 Markdown</button></div>
+            <p class="subtle">收藏只保存引用位置。复制前会重新核对原件，过期或停用的引文会阻止导出。</p>
+            <div id="project-citations"></div>
+          </div>
+        </details>
         <section class="card search-results">
-          <div class="section-head"><div><h2>来源证据</h2><small id="evidence-generation" class="subtle"></small></div><div class="actions"><button id="multi-visual-open" type="button" class="secondary" hidden>用多张图提问</button><button id="copy-context" type="button" class="secondary" disabled>复制 RAG 上下文</button></div></div>
-          <div id="evidence"><p class="empty">输入问题，搜索当前工作区。</p></div>
+          <div class="section-head"><div><h2>搜索结果</h2><small id="evidence-generation" class="subtle"></small></div><div class="actions"><button id="multi-visual-open" type="button" class="secondary" hidden>用多张图提问</button><button id="copy-context" type="button" class="secondary" disabled>复制选中内容与出处</button></div></div>
+          <p id="match-status" class="subtle" role="status" hidden></p><div id="evidence"><p class="empty">输入问题，搜索当前工作区。</p></div>
           <button type="button" class="secondary" id="more-related" hidden>加载更多相关实体</button>
         </section>
         <section class="card search-results" id="proactive-results" hidden>
@@ -142,11 +214,54 @@
               <div class="actions settings-actions"><button id="reembed" type="button" class="secondary">应用模型并重建</button></div>
             </section>
             <section class="card settings"><div class="section-head"><h2>索引状态</h2><button id="repair" type="button" class="secondary">重试 / 修复</button></div><div id="index-status"><p class="empty">新工作区需先选择来源目录并扫描。已有工作区可点击「刷新状态」。</p></div></section>
+        <details class="card settings lifecycle-card" id="storage-panel">
+          <summary>对象存储 <span class="subtle">可选 · 阿里云 OSS / 兼容 S3</span></summary>
+          <p class="subtle">将资料和索引发布到私有桶，其他计算节点按需读取。仅保存配置不会上传文件。每个工作区建议使用独立前缀。</p>
+          <fieldset id="cloud-fields" disabled>
+            <form id="cloud-form" autocomplete="off">
+              <div class="cloud-grid">
+                <label>存储服务<select id="cloud-provider"><option value="oss">阿里云 OSS</option><option value="s3">兼容 S3</option></select></label>
+                <label>账号备注（选填）<input id="cloud-account" maxlength="100" placeholder="例如 团队资料库"></label>
+                <label>桶名称<input id="cloud-bucket" required placeholder="my-private-bucket"></label>
+                <label>地域 ID<input id="cloud-region" required value="cn-beijing"></label>
+              </div>
+              <label>服务端点<input id="cloud-endpoint" type="url" required readonly></label>
+              <label class="check" id="cloud-internal-label"><input id="cloud-internal" type="checkbox">使用同地域 ECS 内网端点</label>
+              <div class="cloud-grid">
+                <label>对象前缀<input id="cloud-prefix" required value="heterokb/project"></label>
+                <label>本地缓存上限（MiB）<input id="cloud-cache" type="number" value="512" min="0" max="65536" required></label>
+                <label>AccessKey ID<input id="cloud-access" type="password" autocomplete="off" maxlength="128"></label>
+                <label>AccessKey Secret<input id="cloud-secret" type="password" autocomplete="new-password" maxlength="256"></label>
+              </div>
+              <p class="subtle" id="cloud-hint">密钥保存在本机 Windows 凭据管理器，不随工作区备份。</p>
+              <div class="actions"><button class="primary" id="cloud-save">保存连接</button>
+                <button class="secondary" type="button" id="cloud-test">测试连接</button>
+                <button class="text-button" type="button" id="cloud-forget">移除连接</button></div>
+            </form>
+            <div id="cloud-operations" hidden>
+              <div class="section-head"><h3>资源用量</h3><button class="text-button" id="cloud-usage">刷新云端用量</button></div>
+              <div class="cloud-grid" id="cloud-stats"></div>
+              <div class="actions"><p class="subtle">本机统计仅包含桌面端该连接的请求和对象正文，不代表账单。云端统计每次最多列举 1 万项。</p><button class="text-button" id="cloud-clear">清理本地缓存</button></div>
+              <div class="section-head"><h3>云端快照</h3><button class="secondary" id="cloud-publish">发布当前工作区</button></div>
+              <p class="subtle" id="cloud-current"></p>
+              <label>选择历史版本或粘贴可信的快照摘要<input id="cloud-pin" list="cloud-history" placeholder="64 位 SHA-256"></label>
+              <datalist id="cloud-history"></datalist>
+              <div class="actions"><button class="secondary" id="cloud-select">使用此版本</button><button class="text-button" id="cloud-copy">复制当前摘要</button></div>
+              <form id="cloud-search-form">
+                <div class="field-row"><input id="cloud-query" aria-label="检索当前云端快照" placeholder="在当前云端快照中检索" required maxlength="512"><button class="secondary" id="cloud-search">检索云端</button></div>
+                <label class="check"><input type="checkbox" id="cloud-hybrid">混合检索（需要本机 E5，可能读取更多分片）</label>
+                <label class="check" id="cloud-adaptive-label" hidden><input type="checkbox" id="cloud-adaptive">智能选片（节省流量，可能漏掉部分结果）</label>
+              </form>
+              <div id="cloud-results"></div>
+            </div>
+          </fieldset>
+          <output role="status" id="cloud-message"></output>
+        </details>
         <details class="card settings lifecycle-card"><summary>SQL 示例数据位置</summary>
           <label for="fraud-field">银行合成数据目录</label><div class="field-row"><input id="fraud-field" autocomplete="off"><button type="button" class="secondary" data-folder="fraud-field">选择</button></div>
         </details>
         <details class="card settings lifecycle-card" id="copy-workspace-panel"><summary>迁移、备份与恢复</summary>
-          <p class="subtle">备份保存已发布索引和知识记录。原件、模型文件及设备凭据需要单独保管。</p>
+          <p class="subtle">备份保存已发布索引、知识记录、项目和收藏。原件、模型文件及设备凭据需要单独保管。</p>
           <form id="workspace-copy-form"><label for="workspace-copy-mode">操作</label><select id="workspace-copy-mode"><option value="backup">备份当前工作区</option><option value="restore">从备份恢复为新工作区</option><option value="move">迁移并使用新工作区</option></select>
             <p id="workspace-move-note" class="subtle" hidden>迁移只复制已发布的索引和知识记录，并在校验后切换。旧工作区保留供核对。请先暂停写入旧工作区的外部服务。</p>
             <label id="backup-label" for="backup-field">备份目录</label><div class="field-row"><input id="backup-field" required autocomplete="off" placeholder="填写尚不存在的备份目录"><button id="backup-select" type="button" class="secondary">选择上级目录</button></div>
@@ -156,20 +271,34 @@
         </details>
       </section>
       <section id="sources-page" hidden>
-        <div class="page-head"><div><h1>数据源</h1></div></div>
+        <div class="page-head"><div><h1>数据源</h1><p>选择已有资料，原文件保留在原处。</p></div>
+          <div class="actions"><button class="primary" id="add-folder">添加目录</button><button class="secondary" id="add-chat">导入聊天</button><button class="secondary" id="add-db">添加数据库</button></div>
+        </div>
+          <section class="card settings" id="registered-sources">
+            <h2>数据源管理</h2>
+            <div id="source-list" aria-live="polite"></div>
+            <label class="check"><input type="checkbox" id="watch-field" checked> 打开应用期间自动维护已启用来源</label>
+            <div id="watch-options" class="maintenance-options" hidden>
+              <label>维护方式<select id="watch-mode"><option value="events">文件变化时增量扫描（推荐）</option><option value="scan">定时增量扫描</option></select></label>
+              <label id="watch-interval-row">执行间隔<select id="watch-interval"><option value="60">1 分钟</option><option value="300">5 分钟</option><option value="900">15 分钟</option><option value="3600">1 小时</option></select></label>
+            </div>
+            <p id="watch-status" role="status" class="subtle" hidden></p>
+
+          </section>
           <section class="card settings">
             <h2>添加目录</h2>
             <label for="source-field">目录路径</label><div class="field-row"><input id="source-field" autocomplete="off" placeholder="选择需要索引的目录"><button type="button" class="secondary" data-folder="source-field">选择目录</button></div>
-            <label for="ext-field">导入文件类型</label><input id="ext-field" placeholder="例如 pdf,docx,png,mp4,wav,mp3"><small>留空扫描常用文档。媒体需填写扩展名并安装 FFmpeg。同目录同名的 SRT / VTT 会随视频导入。</small>
+            <details id="source-options"><summary>文件类型、分批与媒体设置</summary><label for="ext-field">导入文件类型</label><input id="ext-field" placeholder="例如 pdf,docx,png,mp4,wav,mp3"><small>留空扫描常用文档。媒体需填写扩展名并安装 FFmpeg。同目录同名的 SRT / VTT 会随视频导入。</small>
             <label class="check"><input type="checkbox" id="large-directory"> 分批建索引（适用于大目录，支持断点续扫）</label>
-            <div class="actions settings-actions"><button id="preview-source" type="button" class="secondary">预览文件</button><button id="ingest" type="button" class="primary">扫描并索引</button></div>
-            <div id="source-preview" aria-live="polite"></div>
             <div class="actions"><button id="vision-index" type="button" class="secondary">更新视觉索引</button></div>
             <small>扫描图片或视频后更新视觉索引，即可按画面内容搜索。首次使用约下载 412 MB 的本地模型。</small>
             <p id="vision-index-status" role="status"></p>
             <button id="speech-prepare" type="button" class="secondary">准备本地语音转写</button>
             <small>用于录音和无字幕视频，首次下载约 64 MB。准备后扫描来源。</small>
             <p id="speech-status" role="status"></p>
+            </details>
+            <div class="actions settings-actions"><button id="preview-source" type="button" class="secondary">预览文件</button><button id="ingest" type="button" class="primary">扫描并索引</button></div>
+            <div id="source-preview" aria-live="polite"></div>
           </section>
           <section class="card settings">
             <h2>添加聊天记录</h2>
@@ -186,16 +315,7 @@
             <details><summary>如何填写清单</summary><p class="subtle">在 <code>dsn</code> 中填入主机、端口、数据库和登录信息。<code>tables</code> 中填写允许查询的表和 BIGINT 列。若连接凭据由环境变量管理，可用 <code>dsn_env</code> 填写变量名。请将含密码的清单保存在单独的本机目录。</p></details>
             <p id="manifest-result" class="subtle" role="status" hidden></p>
           </section>
-          <section class="card settings">
-            <h2>数据源管理</h2>
-            <label class="check"><input type="checkbox" id="watch-field" checked> 打开应用期间自动维护已启用来源</label>
-            <div id="watch-options" class="maintenance-options" hidden>
-              <label>维护方式<select id="watch-mode"><option value="events">文件变化时增量扫描（推荐）</option><option value="scan">定时增量扫描</option></select></label>
-              <label id="watch-interval-row">执行间隔<select id="watch-interval"><option value="60">1 分钟</option><option value="300">5 分钟</option><option value="900">15 分钟</option><option value="3600">1 小时</option></select></label>
-            </div>
-            <p id="watch-status" role="status" class="subtle" hidden></p>
-            <div id="source-list" aria-live="polite"></div>
-          </section>
+
       </section>
       <section id="plugins-page" hidden>
         <div class="page-head"><div><h1>Agent 接入</h1><p>让本机和其他设备上的 Agent 使用知识库。</p></div></div>
@@ -255,9 +375,12 @@
             <label for="mcp-device-name">设备名称</label><input id="mcp-device-name" maxlength="64" placeholder="例如 Linux 开发机" autocomplete="off" required>
             <label for="mcp-workspace">授权工作区</label>
             <div class="field-row"><input id="mcp-workspace" readonly required><button id="mcp-current" type="button" class="secondary">使用当前</button><button id="mcp-choose" type="button" class="secondary">选择其他工作区</button></div>
+            <label for="mcp-project">共享范围</label>
+            <select id="mcp-project" required></select>
+            <p id="mcp-scope-info" class="subtle" aria-live="polite"></p>
             <label for="mcp-permission">访问权限</label>
             <select id="mcp-permission"><option value="read">只读</option><option value="write">读写</option></select>
-            <p class="subtle">设备可以读取选定工作区的全部可检索资料及原文。读写凭据还可保存记录和记忆。</p>
+            <p class="subtle">每位成员、每台设备请单独生成凭据。读写成员可修改和撤回项目交接记录，也能保存自己的记忆。</p>
             <div class="actions settings-actions"><button id="mcp-device-cancel" type="button" class="secondary">取消</button><button type="submit" class="primary">生成凭据</button></div>
           </form>
           <div id="mcp-devices"></div>
@@ -421,6 +544,20 @@
     <progress id="large-scan-meter" aria-label="分批扫描进度"></progress>
     <div id="large-scan-result"></div>
   </dialog>
+  <dialog id="mcp-cleanup-dialog" aria-labelledby="mcp-cleanup-title">
+    <h2 id="mcp-cleanup-title">清理已撤销设备的私人数据？</h2>
+    <p id="mcp-cleanup-count"></p>
+    <p>只清理从未共享的记忆和请求回执。团队记录、曾经共享的记忆、原件和其他设备的数据会保留。不会修改已有备份。</p>
+    <form method="dialog" class="actions"><button value="cancel" class="secondary" autofocus>取消</button><button value="apply" class="primary">确认清理</button></form>
+  </dialog>
   <dialog id="mcp-revoke-dialog" aria-labelledby="mcp-revoke-title"><h2 id="mcp-revoke-title">撤销设备凭据？</h2><p id="mcp-revoke-note"></p><form method="dialog" class="actions"><button value="cancel" class="secondary" autofocus>取消</button><button value="revoke" class="primary">撤销凭据</button></form></dialog>
+  <dialog id="project-confirm" aria-labelledby="project-confirm-title" aria-describedby="project-confirm-note">
+    <h2 id="project-confirm-title"></h2>
+    <p id="project-confirm-note"></p>
+    <form method="dialog" class="actions">
+      <button value="cancel" class="secondary" autofocus>取消</button>
+      <button value="accept" class="primary" id="project-confirm-accept"></button>
+    </form>
+  </dialog>
 </body>
 </html>

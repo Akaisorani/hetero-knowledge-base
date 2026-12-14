@@ -190,7 +190,12 @@ impl Ocr {
         let dir = tempfile::tempdir()?;
         let input = dir.path().join("frame.jpg");
         fs::write(&input, jpg)?;
-        recognize(&self.command, &self.language, &input, &dir.path().join("text"))
+        recognize(
+            &self.command,
+            &self.language,
+            &input,
+            &dir.path().join("text"),
+        )
     }
 
     pub fn page(&self, page: &pdfium_render::prelude::PdfPage<'_>) -> Result<String> {
@@ -294,4 +299,172 @@ mod structure_tests {
         );
         assert_eq!(headings, vec![(0, 1), (text.find("Approval").unwrap(), 2)]);
     }
+}
+
+/// Read saved cells only. Never run macros, formulas, links or notebook code.
+pub(super) fn xlsx(bytes: &[u8]) -> Result<String> {
+    let mut zip = zip::ZipArchive::new(Cursor::new(bytes))?;
+    ensure!(zip.len() <= 4096, "too many workbook parts");
+    let workbook = xml(&mut zip, "xl/workbook.xml")?;
+    let links = xml(&mut zip, "xl/_rels/workbook.xml.rels")?;
+    let links = document(&links)?;
+    let mut targets = BTreeMap::new();
+    for rel in links
+        .descendants()
+        .filter(|n| n.has_tag_name("Relationship"))
+    {
+        if rel
+            .attribute("TargetMode")
+            .is_some_and(|mode| mode != "Internal")
+        {
+            continue;
+        }
+        if let Some((id, target)) = rel.attribute("Id").zip(rel.attribute("Target")) {
+            ensure!(
+                targets.insert(id, target).is_none(),
+                "duplicate workbook relationship"
+            );
+        }
+    }
+    let runs = |node: roxmltree::Node<'_, '_>| {
+        node.descendants()
+            .filter(|n| n.has_tag_name("t"))
+            .filter_map(|n| n.text())
+            .collect::<String>()
+    };
+    let mut strings = Vec::new();
+    if zip.file_names().any(|name| name == "xl/sharedStrings.xml") {
+        let shared = xml(&mut zip, "xl/sharedStrings.xml")?;
+        strings.extend(
+            document(&shared)?
+                .descendants()
+                .filter(|n| n.has_tag_name("si"))
+                .map(runs),
+        );
+    }
+    let mut out = String::new();
+    let mut total = 0;
+    for (idx, sheet) in document(&workbook)?
+        .descendants()
+        .filter(|n| n.has_tag_name("sheet"))
+        .enumerate()
+    {
+        ensure!(idx < 128, "too many worksheets");
+        if sheet.attribute("state").is_some_and(|s| s != "visible") {
+            continue;
+        }
+        let name = sheet.attribute("name").context("missing sheet name")?;
+        ensure!(name.len() <= 256, "oversized sheet name");
+        let id = sheet
+            .attributes()
+            .find(|a| a.name() == "id")
+            .context("missing sheet id")?
+            .value();
+        let target = *targets.get(id).context("missing internal worksheet")?;
+        let path = target.strip_prefix("/xl/").unwrap_or(target);
+        ensure!(
+            path.starts_with("worksheets/") && !path.contains("..") && !path.contains('\\'),
+            "invalid worksheet path"
+        );
+        let data = xml(&mut zip, &format!("xl/{path}"))?;
+        total += data.len();
+        ensure!(total <= XML_LIMIT * 8, "workbook XML exceeds 32 MiB");
+        let mut headers = BTreeMap::new();
+        let mut first = true;
+        for row in document(&data)?
+            .descendants()
+            .filter(|n| n.has_tag_name("row"))
+        {
+            if matches!(row.attribute("hidden"), Some("1" | "true")) {
+                continue;
+            }
+            let start = out.len();
+            for cell in row.children().filter(|n| n.has_tag_name("c")) {
+                let addr = cell.attribute("r").context("missing cell address")?;
+                let col = addr.trim_end_matches(|c: char| c.is_ascii_digit());
+                ensure!(
+                    !col.is_empty()
+                        && col.len() <= 3
+                        && col.bytes().all(|c| c.is_ascii_uppercase())
+                        && addr[col.len()..].parse::<u32>().is_ok(),
+                    "invalid cell address"
+                );
+                let raw = cell
+                    .children()
+                    .find(|n| n.has_tag_name("v"))
+                    .and_then(|n| n.text())
+                    .unwrap_or("");
+                let value = match cell.attribute("t") {
+                    Some("s") => strings
+                        .get(raw.parse::<usize>()?)
+                        .context("invalid shared string")?
+                        .clone(),
+                    Some("inlineStr") => runs(cell),
+                    _ => raw.to_owned(),
+                }
+                .replace(['\r', '\n'], " ");
+                if value.is_empty() {
+                    continue;
+                }
+                if first {
+                    headers.insert(col.to_owned(), value.chars().take(100).collect::<String>());
+                }
+                if out.len() > start {
+                    out.push_str(" | ");
+                }
+                out.push_str(&format!("{name}!{addr}"));
+                if !first && let Some(label) = headers.get(col) {
+                    out.push_str(&format!(" [{label}]"));
+                }
+                if cell.children().any(|n| n.has_tag_name("f")) {
+                    out.push_str(" [cached]");
+                }
+                out.push_str(" = ");
+                out.push_str(&value);
+                ensure!(out.len() <= XML_LIMIT, "workbook text exceeds 4 MiB");
+            }
+            if out.len() > start {
+                out.push('\n');
+                first = false;
+            }
+        }
+    }
+    Ok(out)
+}
+
+pub(super) fn notebook(bytes: &[u8]) -> Result<String> {
+    ensure!(bytes.len() <= XML_LIMIT * 4, "notebook exceeds 16 MiB");
+    let value: serde_json::Value = serde_json::from_slice(bytes)?;
+    let mut out = String::new();
+    for (i, cell) in value["cells"]
+        .as_array()
+        .context("missing notebook cells")?
+        .iter()
+        .enumerate()
+    {
+        let kind = cell["cell_type"].as_str().unwrap_or("");
+        if !matches!(kind, "markdown" | "code" | "raw") {
+            continue;
+        }
+        let source = &cell["source"];
+        let text = if let Some(lines) = source.as_array() {
+            lines
+                .iter()
+                .map(|line| line.as_str().context("invalid notebook line"))
+                .collect::<Result<String>>()?
+        } else {
+            source
+                .as_str()
+                .context("invalid notebook source")?
+                .to_owned()
+        };
+        out.push_str(&format!("Cell #{} ({kind})\n", i + 1));
+        for line in text.lines() {
+            out.push_str("  ");
+            out.push_str(line);
+            out.push('\n');
+        }
+        ensure!(out.len() <= XML_LIMIT, "notebook text exceeds 4 MiB");
+    }
+    Ok(out)
 }

@@ -199,6 +199,7 @@ fn supported(path: &Path) -> bool {
             | "pdf"
             | "docx"
             | "pptx"
+            | "xlsx" | "csv" | "tsv" | "ris" | "bib" | "ipynb"
             | "txt"
             | "rs"
             | "py"
@@ -550,7 +551,7 @@ pub fn partition_inventory(root: &Path, count: u16) -> Result<Vec<Vec<PathBuf>>>
 fn is_document_container(path: &Path) -> bool {
     path.extension()
         .and_then(|e| e.to_str())
-        .is_some_and(|ext| matches!(ext.to_ascii_lowercase().as_str(), "pdf" | "docx" | "pptx"))
+        .is_some_and(|ext| matches!(ext.to_ascii_lowercase().as_str(), "pdf" | "docx" | "pptx" | "xlsx"))
 }
 
 pub(crate) fn file_limit(path: &Path, options: &ScanOptions) -> u64 {
@@ -794,7 +795,8 @@ pub fn scan(
             .unwrap_or_default()
             .to_ascii_lowercase();
         let is_pdf = extension == "pdf";
-        let is_office = matches!(extension.as_str(), "docx" | "pptx");
+        let is_office = matches!(extension.as_str(), "docx" | "pptx" | "xlsx");
+        let notebook = extension == "ipynb";
         let is_visual = crate::media::format(&path).is_some();
         let existing = old.get(&relative).copied();
         let renamed = if existing.is_none() && new_hash_counts.get(&digest) == Some(&1) {
@@ -1056,8 +1058,23 @@ pub fn scan(
                         continue;
                     }
                 }
-            } else if is_office {
+            } else if is_office || notebook {
                 let parse = || -> Result<FileRecord> {
+                    if extension == "xlsx" || notebook {
+                        let (text, basis) = if notebook {
+                            (crate::office::notebook(&bytes)?, "notebook-source-utf8-v1")
+                        } else {
+                            (crate::office::xlsx(&bytes)?, "office-xlsx-cells-utf8-v1")
+                        };
+                        let mut record = parse_file(
+                            &file_id, source_id, &source_path, &relative, &digest, version,
+                            &encoding, &text, &[],
+                        )?;
+                        for object in &mut record.objects {
+                            object.source.offset_basis = basis.into();
+                        }
+                        return Ok(record);
+                    }
                     if extension == "docx" {
                         let (text, headings) = crate::office::docx(&bytes)?;
                         let mut record = parse_file(

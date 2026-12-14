@@ -1,5 +1,7 @@
 //! Local knowledge ingestion and explicit cross-engine retrieval (V0.1).
 pub mod agent_context;
+mod archive;
+pub mod archive_worker;
 pub mod backup;
 mod chunking;
 mod compiled_context;
@@ -475,6 +477,15 @@ pub struct EvidenceBundle {
 }
 
 pub async fn search(data: &Path, question: &str, options: SearchOptions) -> Result<EvidenceBundle> {
+    if let Some((root, count)) = archive::batch_root()? {
+        ensure!(
+            canonical(data)? == root && options.hops == 0 && options.source_id.is_none()
+                && options.focus_object.is_none(),
+            "invalid archive query"
+        );
+        let leaves = (0..count).map(|i| root.join(format!("leaf-{i}"))).collect();
+        return search_partitions(data, leaves, false, question, options, None).await;
+    }
     let parent = Workspace::open(data, None, false)?;
     let _lease = parent.reader()?;
     let mut leaves = large_source::leaves(&parent, options.source_id.as_deref())?;
@@ -489,8 +500,21 @@ pub async fn search(data: &Path, question: &str, options: SearchOptions) -> Resu
                 ensure!(include_base, "graph focus is outside the selected source");
             }
         }
-        let result = search_partitions(data, leaves, include_base, question, options.clone()).await?;
-        return cross_graph::enrich(&parent, question, &options, result);
+        if options.retrieval_mode == RetrievalMode::Lexical && options.focus_object.is_none() {
+            large_source::filter::prune(&parent, options.source_id.as_deref(), question, &mut leaves)?;
+        }
+        let result = search_partitions(data, leaves, include_base, question, options.clone(), None).await?;
+        let mut bundle = cross_graph::enrich(&parent, question, &options, result)?;
+        // Leaf workspaces have internal IDs, while the UI and project ACLs use
+        // the registered parent ID. Resolve independently before exposing it.
+        for hit in &mut bundle.evidence {
+            if let Some((_, source)) = large_source::evidence_origin(&parent, &hit.object_id)? {
+                hit.source.source_id = source;
+            }
+            ensure!(options.source_id.as_ref().is_none_or(|id| id == &hit.source.source_id),
+                "evidence outside registered source");
+        }
+        return Ok(bundle);
     }
     SearchSession::open(data)
         .await?
@@ -504,6 +528,7 @@ async fn search_partitions(
     include_base: bool,
     question: &str,
     options: SearchOptions,
+    prepared: Option<(&str, &[f32])>,
 ) -> Result<EvidenceBundle> {
     let mut best: Vec<(PathBuf, i64, engines::Hit)> = Vec::new();
     let mut first = None;
@@ -520,7 +545,13 @@ async fn search_partitions(
     let mut local = options.clone();
     local.source_id = None;
     // Overfetch a bounded set to replace candidates with stale originals.
-    let candidates = options.top_k.saturating_mul(2).clamp(1, 100);
+    let archive_batch = archive::batch_root()?.is_some();
+    let candidates = if archive_batch {
+        // A missing original fails a pinned read instead of falling back to another hit.
+        options.top_k.clamp(1, 100)
+    } else {
+        options.top_k.saturating_mul(2).clamp(1, 100)
+    };
     for target in targets {
         let mut session = match SearchSession::open(&target).await {
             Ok(session) => session,
@@ -530,7 +561,14 @@ async fn search_partitions(
             }
         };
         let current_model = session.view.model_snapshot.model.clone();
-        if model_id == current_model {
+        if let Some((model, vector)) = prepared {
+            ensure!(
+                archive_batch && model == current_model
+                    && vector.len() == session.view.model_snapshot.dimensions(),
+                "cloud vector profile mismatch"
+            );
+            session.query_vector = Some((question.to_owned(), vector.to_vec()));
+        } else if model_id == current_model {
             session.provider = provider.take();
             session.query_vector = query_vector.take();
         }
@@ -617,9 +655,14 @@ async fn search_partitions(
             Err(error) => last_error = Some(error),
         }
     }
+    if archive_batch && let Some(error) = last_error.take() {
+        return Err(error.context("incomplete archive query"));
+    }
     let partial = last_error.is_some();
     let mut combined = combined
         .ok_or_else(|| last_error.unwrap_or_else(|| anyhow::anyhow!("no partition results")))?;
+    ensure!(!archive_batch || (combined.stale_sources.is_empty() && combined.missing_objects.is_empty()),
+            "incomplete archive evidence");
     combined.evidence.sort_by(|a, b| {
         (a.depth > 0).cmp(&(b.depth > 0))
             .then_with(|| b.score.total_cmp(&a.score))

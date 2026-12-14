@@ -1791,11 +1791,12 @@ dependencies = [
 
 [[package]]
 name = "kb-desktop"
-version = "0.9.11"
+version = "1.2.0"
 dependencies = [
  "notify",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",

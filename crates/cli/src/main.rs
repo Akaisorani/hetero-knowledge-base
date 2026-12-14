@@ -7,7 +7,9 @@ use std::{
 use anyhow::{Context, Result, bail, ensure};
 
 mod agent;
+mod answer;
 mod collection;
+mod dossier;
 mod large_source;
 mod llm;
 mod vision;
@@ -87,6 +89,15 @@ fn main() -> Result<()> {
 
 async fn run(command: &str, args: &[std::ffi::OsString]) -> Result<()> {
     match command {
+        "__archive-profile" if args.len() == 3 => {
+            let profile = kb_core::archive_worker::profile(
+                Path::new(&args[1]), args[2].to_str().context("invalid model")?,
+            ).await?;
+            println!("{}", serde_json::to_string(&profile)?);
+        }
+        "__archive-worker" if args.len() == 1 => kb_core::archive_worker::serve().await?,
+        "answer" | "methods" => answer::run(command, &args[1..]).await?,
+        "dossier" => dossier::run(&args[1..]).await?,
         "vision-index" | "vision-search" => vision::run(command, &args[1..]).await?,
         "multimodal-search" => multimodal_search::run(&args[1..]).await?,
         "llm-auth" => llm::enterprise::run(&args[1..]).await?,
@@ -186,7 +197,7 @@ async fn run(command: &str, args: &[std::ffi::OsString]) -> Result<()> {
             );
             println!("{}", sql::HELP);
             println!(
-                "kb evidence --object-id ID [--file-version N] [--data-dir PATH]\nkb preview --root DIR [--extensions CSV]\nkb sources [--data-dir PATH]\nkb source-set --source-id ID --enabled yes|no [--data-dir PATH]\nkb source-remove --source-id ID [--data-dir PATH]\nkb backup --data-dir WORKSPACE --backup-dir NEW_DIR\nkb restore --backup-dir BACKUP --data-dir NEW_DIR"
+                "kb answer --question TEXT --data-dir PATH [--source ID ...] [--learn]\nkb methods --data-dir DIR [--source ID ...] [--withdraw RECORD --revision N]\nkb dossier --data-dir DIR --source ID --query TERM [--git ROOT] [--markdown]\nkb evidence --object-id ID [--file-version N] [--data-dir PATH]\nkb preview --root DIR [--extensions CSV]\nkb sources [--data-dir PATH]\nkb source-set --source-id ID --enabled yes|no [--data-dir PATH]\nkb source-remove --source-id ID [--data-dir PATH]\nkb backup --data-dir WORKSPACE --backup-dir NEW_DIR\nkb restore --backup-dir BACKUP --data-dir NEW_DIR"
             );
             println!(
                 "kb mcp --profile PATH   Run the local MCP server with an explicit connection profile."

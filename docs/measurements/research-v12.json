@@ -1,0 +1,556 @@
+{
+  "initial": {
+    "model": "deepseek-flash",
+    "tokens": 91605,
+    "passed": 12,
+    "cases": [
+      {
+        "kind": "bibliography",
+        "name": "Linden",
+        "correct": false,
+        "competing_value": true,
+        "extra": 0,
+        "tokens": 2888,
+        "seconds": 3.95
+      },
+      {
+        "kind": "bibliography",
+        "name": "Beacon",
+        "correct": false,
+        "competing_value": true,
+        "extra": 2,
+        "tokens": 4374,
+        "seconds": 6.85
+      },
+      {
+        "kind": "bibliography",
+        "name": "Reed",
+        "correct": false,
+        "competing_value": true,
+        "extra": 0,
+        "tokens": 3452,
+        "seconds": 4.78
+      },
+      {
+        "kind": "bibliography",
+        "name": "Vale",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2494,
+        "seconds": 3.16
+      },
+      {
+        "kind": "bibliography",
+        "name": "Hearth",
+        "correct": false,
+        "competing_value": true,
+        "extra": 2,
+        "tokens": 3991,
+        "seconds": 6.34
+      },
+      {
+        "kind": "record",
+        "name": "Kite",
+        "correct": false,
+        "competing_value": true,
+        "extra": 0,
+        "tokens": 2853,
+        "seconds": 3.5
+      },
+      {
+        "kind": "record",
+        "name": "Plaza",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2512,
+        "seconds": 3.86
+      },
+      {
+        "kind": "record",
+        "name": "Raven",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2608,
+        "seconds": 3.49
+      },
+      {
+        "kind": "record",
+        "name": "Barley",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2495,
+        "seconds": 3.6
+      },
+      {
+        "kind": "record",
+        "name": "Atlas",
+        "correct": false,
+        "competing_value": true,
+        "extra": 0,
+        "tokens": 2786,
+        "seconds": 3.45
+      },
+      {
+        "kind": "notice",
+        "name": "Flume",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2288,
+        "seconds": 3.36
+      },
+      {
+        "kind": "notice",
+        "name": "Depot",
+        "correct": false,
+        "competing_value": true,
+        "extra": 0,
+        "tokens": 3002,
+        "seconds": 4.03
+      },
+      {
+        "kind": "notice",
+        "name": "Crest",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2310,
+        "seconds": 3.27
+      },
+      {
+        "kind": "notice",
+        "name": "Topaz",
+        "correct": true,
+        "competing_value": false,
+        "extra": 2,
+        "tokens": 3562,
+        "seconds": 6.35
+      },
+      {
+        "kind": "notice",
+        "name": "Fjord",
+        "correct": false,
+        "competing_value": true,
+        "extra": 0,
+        "tokens": 2806,
+        "seconds": 3.61
+      },
+      {
+        "kind": "table",
+        "name": "Reef",
+        "correct": false,
+        "competing_value": true,
+        "extra": 0,
+        "tokens": 2606,
+        "seconds": 3.92
+      },
+      {
+        "kind": "table",
+        "name": "Spring",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2317,
+        "seconds": 3.25
+      },
+      {
+        "kind": "table",
+        "name": "Forest",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2267,
+        "seconds": 3.61
+      },
+      {
+        "kind": "table",
+        "name": "Hill",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2251,
+        "seconds": 3.39
+      },
+      {
+        "kind": "table",
+        "name": "Delta",
+        "correct": false,
+        "competing_value": true,
+        "extra": 0,
+        "tokens": 2578,
+        "seconds": 3.64
+      },
+      {
+        "kind": "notebook",
+        "name": "Track",
+        "correct": false,
+        "competing_value": true,
+        "extra": 0,
+        "tokens": 2749,
+        "seconds": 3.64
+      },
+      {
+        "kind": "notebook",
+        "name": "Saffron",
+        "correct": false,
+        "competing_value": true,
+        "extra": 0,
+        "tokens": 2838,
+        "seconds": 3.77
+      },
+      {
+        "kind": "notebook",
+        "name": "Boulder",
+        "correct": false,
+        "competing_value": true,
+        "extra": 0,
+        "tokens": 2686,
+        "seconds": 3.5
+      },
+      {
+        "kind": "notebook",
+        "name": "Vine",
+        "correct": false,
+        "competing_value": true,
+        "extra": 0,
+        "tokens": 2713,
+        "seconds": 3.57
+      },
+      {
+        "kind": "notebook",
+        "name": "Mallow",
+        "correct": false,
+        "competing_value": true,
+        "extra": 0,
+        "tokens": 2769,
+        "seconds": 3.94
+      },
+      {
+        "kind": "gap",
+        "name": "Flume",
+        "correct": false,
+        "competing_value": false,
+        "extra": 2,
+        "tokens": 3876,
+        "seconds": 6.4
+      },
+      {
+        "kind": "gap",
+        "name": "Linden",
+        "correct": false,
+        "competing_value": false,
+        "extra": 2,
+        "tokens": 4996,
+        "seconds": 6.72
+      },
+      {
+        "kind": "gap",
+        "name": "Reef",
+        "correct": false,
+        "competing_value": false,
+        "extra": 2,
+        "tokens": 3923,
+        "seconds": 6.54
+      },
+      {
+        "kind": "gap",
+        "name": "Vine",
+        "correct": true,
+        "competing_value": false,
+        "extra": 2,
+        "tokens": 4243,
+        "seconds": 6.6
+      },
+      {
+        "kind": "gap",
+        "name": "Atlas",
+        "correct": true,
+        "competing_value": false,
+        "extra": 2,
+        "tokens": 4372,
+        "seconds": 6.19
+      }
+    ]
+  },
+  "replay": {
+    "model": "deepseek-flash",
+    "tokens": 83900,
+    "passed": 30,
+    "cases": [
+      {
+        "kind": "bibliography",
+        "name": "Linden",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2616,
+        "seconds": 4.01
+      },
+      {
+        "kind": "bibliography",
+        "name": "Beacon",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2596,
+        "seconds": 3.12
+      },
+      {
+        "kind": "bibliography",
+        "name": "Reed",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2596,
+        "seconds": 3.19
+      },
+      {
+        "kind": "bibliography",
+        "name": "Vale",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2567,
+        "seconds": 3.64
+      },
+      {
+        "kind": "bibliography",
+        "name": "Hearth",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2454,
+        "seconds": 3.89
+      },
+      {
+        "kind": "record",
+        "name": "Kite",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2557,
+        "seconds": 3.18
+      },
+      {
+        "kind": "record",
+        "name": "Plaza",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2526,
+        "seconds": 3.2
+      },
+      {
+        "kind": "record",
+        "name": "Raven",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2629,
+        "seconds": 3.19
+      },
+      {
+        "kind": "record",
+        "name": "Barley",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2542,
+        "seconds": 3.11
+      },
+      {
+        "kind": "record",
+        "name": "Atlas",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2553,
+        "seconds": 3.39
+      },
+      {
+        "kind": "notice",
+        "name": "Flume",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2360,
+        "seconds": 3.85
+      },
+      {
+        "kind": "notice",
+        "name": "Depot",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2549,
+        "seconds": 3.41
+      },
+      {
+        "kind": "notice",
+        "name": "Crest",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2380,
+        "seconds": 3.19
+      },
+      {
+        "kind": "notice",
+        "name": "Topaz",
+        "correct": true,
+        "competing_value": false,
+        "extra": 1,
+        "tokens": 3543,
+        "seconds": 6.22
+      },
+      {
+        "kind": "notice",
+        "name": "Fjord",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2482,
+        "seconds": 3.38
+      },
+      {
+        "kind": "table",
+        "name": "Reef",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2384,
+        "seconds": 3.31
+      },
+      {
+        "kind": "table",
+        "name": "Spring",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2333,
+        "seconds": 3.2
+      },
+      {
+        "kind": "table",
+        "name": "Forest",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2332,
+        "seconds": 3.3
+      },
+      {
+        "kind": "table",
+        "name": "Hill",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2324,
+        "seconds": 3.32
+      },
+      {
+        "kind": "table",
+        "name": "Delta",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2329,
+        "seconds": 3.28
+      },
+      {
+        "kind": "notebook",
+        "name": "Track",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2429,
+        "seconds": 3.61
+      },
+      {
+        "kind": "notebook",
+        "name": "Saffron",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2522,
+        "seconds": 3.2
+      },
+      {
+        "kind": "notebook",
+        "name": "Boulder",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2441,
+        "seconds": 3.31
+      },
+      {
+        "kind": "notebook",
+        "name": "Vine",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2448,
+        "seconds": 25.84
+      },
+      {
+        "kind": "notebook",
+        "name": "Mallow",
+        "correct": true,
+        "competing_value": false,
+        "extra": 0,
+        "tokens": 2492,
+        "seconds": 3.5
+      },
+      {
+        "kind": "gap",
+        "name": "Flume",
+        "correct": true,
+        "competing_value": false,
+        "extra": 2,
+        "tokens": 3042,
+        "seconds": 6.38
+      },
+      {
+        "kind": "gap",
+        "name": "Linden",
+        "correct": true,
+        "competing_value": false,
+        "extra": 2,
+        "tokens": 6255,
+        "seconds": 31.46
+      },
+      {
+        "kind": "gap",
+        "name": "Reef",
+        "correct": true,
+        "competing_value": false,
+        "extra": 2,
+        "tokens": 3033,
+        "seconds": 5.47
+      },
+      {
+        "kind": "gap",
+        "name": "Vine",
+        "correct": true,
+        "competing_value": false,
+        "extra": 2,
+        "tokens": 4236,
+        "seconds": 6.34
+      },
+      {
+        "kind": "gap",
+        "name": "Atlas",
+        "correct": true,
+        "competing_value": false,
+        "extra": 2,
+        "tokens": 4350,
+        "seconds": 5.58
+      }
+    ]
+  }
+}

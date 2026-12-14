@@ -12,6 +12,7 @@ pub(super) struct Span {
 
 pub(super) fn profile(extension: &str) -> Option<String> {
     match extension {
+        "xlsx" | "ipynb" | "csv" | "tsv" | "ris" | "bib" => Some(format!("records-{extension}-v1")),
         "md" | "markdown" => Some("markdown-structure-v1".into()),
         "docx" => Some("office-docx-outline-v2".into()),
         "py" => Some("python-import-ast-v2".into()),
@@ -317,6 +318,50 @@ pub(super) fn split(
 ) -> Vec<Span> {
     let mut result = Vec::new();
     match extension {
+        "xlsx" | "ipynb" | "csv" | "tsv" | "ris" | "bib" => {
+            let mut start = 0;
+            let mut pos = 0;
+            let mut quoted = false;
+            let mut row = 0;
+            let header = text
+                .lines()
+                .next()
+                .unwrap_or_default()
+                .chars()
+                .take(160)
+                .collect::<String>();
+            for line in text.split_inclusive('\n') {
+                let boundary = match extension {
+                    "bib" => line.trim_start().starts_with('@'),
+                    "ris" => line.starts_with("TY  -"),
+                    "ipynb" => line.starts_with("Cell #"),
+                    _ => !quoted,
+                };
+                if boundary && pos > start {
+                    let trail = if matches!(extension, "csv" | "tsv") && row > 0 {
+                        &header
+                    } else {
+                        ""
+                    };
+                    write_spans(text, start..pos, offsets, trail, false, &mut result);
+                    if result.len() > 1800 {
+                        return legacy(text, offsets);
+                    }
+                    start = pos;
+                    row += 1;
+                }
+                if matches!(extension, "csv" | "tsv") && line.matches('"').count() % 2 == 1 {
+                    quoted = !quoted;
+                }
+                pos += line.len();
+            }
+            let trail = if matches!(extension, "csv" | "tsv") && row > 0 {
+                &header
+            } else {
+                ""
+            };
+            write_spans(text, start..pos, offsets, trail, false, &mut result);
+        }
         "md" | "markdown" => {
             let (headings, blocks) = markdown(text);
             sections(text, headings, &blocks, &mut result);

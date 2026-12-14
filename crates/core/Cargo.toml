@@ -13,6 +13,7 @@ arrow-schema.workspace = true
 datafusion.workspace = true
 encoding_rs.workspace = true
 futures.workspace = true
+fs4 = "=0.13.1"
 kb-catalog.workspace = true
 kb-engine-sdk.workspace = true
 lancedb.workspace = true

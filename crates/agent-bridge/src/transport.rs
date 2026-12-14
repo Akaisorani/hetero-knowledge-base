@@ -382,7 +382,7 @@ pub async fn run(args: &[OsString], kb: Option<PathBuf>) -> Result<()> {
             .await;
         }
         #[cfg(windows)]
-        "desktop-mcp" => host::manage(path("--state")?, &stdin(16_384)?)?,
+        "desktop-mcp" => host::manage(path("--state")?, &stdin(32_768)?).await?,
         "invite" => host::invite(path("--state")?, path("--profile")?)?,
         "resume-index" => {
             host::resume_job(

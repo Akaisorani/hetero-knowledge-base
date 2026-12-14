@@ -1,9 +1,10 @@
-export function bindMcpServer({ $, api, node, button, clipboard, currentWorkspace, visiblePath }) {
+export function bindMcpServer({ $, api, node, button, clipboard, currentWorkspace, visiblePath, teamProjects }) {
   const request = (action, args = {}) => api.invoke("mcp_server", { request: { action, ...args } });
   let settings = null;
   let devices = [];
   let busy = false;
   let revokeId = null;
+  let cleanup = null;
 
   function endpoint() {
     const host = settings?.running?.lan || settings?.running?.local;
@@ -25,13 +26,29 @@ export function bindMcpServer({ $, api, node, button, clipboard, currentWorkspac
     $("mcp-connection").hidden = !running;
     $("mcp-url").value = endpoint();
     for (const field of $("mcp-device-form").elements) field.disabled = busy;
+    const projects = new Map(teamProjects().map(p => [p.id, p.name]));
     const rows = devices.map(device => {
       const row = node("article", undefined, "mcp-device");
       row.dataset.device = device.id;
       const title = node("strong", device.name);
-      const workspace = node("p", visiblePath(device.workspace), "subtle");
+      const label = projects.get(device.project_id) || device.project_name;
+      const scope = device.project_id ? "项目「" + label + "」 · " + device.sources.length + " 个来源" : "整个工作区";
+      const workspace = node("p", scope + " · " + visiblePath(device.workspace) + " · 设备 " + device.id.slice(0, 8), "subtle");
       if (!device.active) {
-        row.append(title, workspace, node("p", "已撤销", "subtle"));
+        const preview = button("预览清理", () => execute(async () => {
+          const plan = await request("cleanup", {device:device.id});
+          if (!plan.memories && !plan.receipts) return "该设备没有可清理的私人数据。";
+          cleanup = {device:device.id, confirmation:plan.confirmation};
+          $("mcp-cleanup-count").textContent = device.name + " · 设备 " + device.id.slice(0,8) +
+            " 有 " + plan.memories + " 条私人记忆和 " + plan.receipts + " 条请求回执。删除后无法在此撤销。";
+          const dialog = $("mcp-cleanup-dialog");
+          dialog.returnValue = "";
+          dialog.showModal();
+        }));
+        preview.disabled = busy;
+        const footer = node("div", undefined, "actions");
+        footer.append(node("span", "已撤销", "subtle"), preview);
+        row.append(title, workspace, footer);
         return row;
       }
       const access = node("select");
@@ -144,27 +161,72 @@ export function bindMcpServer({ $, api, node, button, clipboard, currentWorkspac
   $("mcp-copy-worker").addEventListener("click", () => clipboard(visiblePath(settings.service_path), "已复制查询组件路径。"));
   $("mcp-firewall").addEventListener("click", () => execute(() => request("firewall")));
   const form = $("mcp-device-form");
-  const selectCurrent = () => { $("mcp-workspace").value = visiblePath(currentWorkspace()); };
+  const scope = $("mcp-project");
+  let options = [];
+  const available = () => $("mcp-workspace").value === visiblePath(currentWorkspace()) ? teamProjects() : [];
+  function explainScope() {
+    const project = options.find(p => p.id === scope.value);
+    $("mcp-scope-info").textContent = project ? "仅共享以下来源（含后续新增内容）和本项目交接记录\n" + project.paths.join("\n")
+      : scope.value === "all" ? "会开放整个工作区的可检索原文，包含今后新增的来源。团队协作建议在「知识检索 → 项目与收藏」创建项目。"
+      : "选择项目可限制团队成员的访问范围。仅支持当前工作区内已启用、未分批的来源。";
+  }
+  function loadScopes(id) {
+    options = available();
+    scope.replaceChildren(new Option("请选择共享范围", ""));
+    for (const project of options) {
+      const option = new Option(project.name + (project.ready ? "" : "（部分来源不可用）"), project.id);
+      option.disabled = !project.ready;
+      scope.add(option);
+    }
+    scope.add(new Option("整个工作区（适用于自己的设备）", "all"));
+    scope.value = id || "";
+    explainScope();
+  }
+  scope.onchange = explainScope;
+  const selectCurrent = () => { $("mcp-workspace").value = visiblePath(currentWorkspace()); loadScopes(); };
   $("mcp-current").addEventListener("click", selectCurrent);
   $("mcp-choose").addEventListener("click", () => execute(async () => {
     const workspace = await api.invoke("choose_folder");
-    if (workspace) $("mcp-workspace").value = visiblePath(workspace);
+    if (workspace) { $("mcp-workspace").value = visiblePath(workspace); loadScopes(); }
   }));
-  $("mcp-add").addEventListener("click", () => {
+  function openForm(projectId) {
     form.reset();
     selectCurrent();
     form.hidden = false;
+    if (projectId) loadScopes(projectId);
     $("mcp-device-name").focus();
-  });
+  }
+  $("mcp-add").addEventListener("click", () => openForm());
+  refresh.invite = projectId => {
+    openForm(projectId);
+    form.scrollIntoView({block:"center"});
+  };
   $("mcp-device-cancel").addEventListener("click", () => { form.hidden = true; });
   form.addEventListener("submit", event => {
     event.preventDefault();
     void execute(async () => {
-      await request("create", { name: $("mcp-device-name").value, workspace: $("mcp-workspace").value,
+      let project = null;
+      if (scope.value !== "all") {
+        const selected = options.find(p => p.id === scope.value);
+        if (!selected?.ready || !available().some(p => JSON.stringify(p) === JSON.stringify(selected))) {
+          throw new Error("项目范围已变化，请取消并重新添加设备。");
+        }
+        project = { id:selected.id, name:selected.name, sources:selected.sources };
+      }
+      await request("create", { project, name: $("mcp-device-name").value, workspace: $("mcp-workspace").value,
         allow_write: $("mcp-permission").value === "write" });
       form.hidden = true;
       await readDevices();
       return "设备凭据已生成。";
+    });
+  });
+  $("mcp-cleanup-dialog").addEventListener("close", event => {
+    const plan = cleanup;
+    cleanup = null;
+    if (event.target.returnValue !== "apply" || !plan) return;
+    void execute(async () => {
+      const done = await request("cleanup", plan);
+      return "已清理 " + done.memories + " 条私人记忆和 " + done.receipts + " 条请求回执。";
     });
   });
   $("mcp-revoke-dialog").addEventListener("close", event => {

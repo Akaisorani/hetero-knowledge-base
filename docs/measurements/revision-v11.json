@@ -1,0 +1,81 @@
+{
+  "cases": [
+    {
+      "domain": "patch",
+      "method": "none",
+      "implementation": false,
+      "source_verified": false,
+      "test": false,
+      "ci": true,
+      "task_success": false,
+      "wrong_version": false,
+      "tokens": 198,
+      "seconds": 0.23
+    },
+    {
+      "domain": "patch",
+      "method": "search",
+      "implementation": false,
+      "source_verified": false,
+      "test": true,
+      "ci": true,
+      "task_success": false,
+      "wrong_version": true,
+      "tokens": 529,
+      "seconds": 2.6
+    },
+    {
+      "domain": "patch",
+      "method": "project",
+      "implementation": true,
+      "source_verified": true,
+      "test": true,
+      "ci": true,
+      "task_success": true,
+      "wrong_version": false,
+      "tokens": 585,
+      "seconds": 0.62
+    },
+    {
+      "domain": "independent",
+      "method": "none",
+      "implementation": false,
+      "source_verified": false,
+      "test": false,
+      "ci": false,
+      "task_success": false,
+      "wrong_version": false,
+      "tokens": 185,
+      "seconds": 0.45
+    },
+    {
+      "domain": "independent",
+      "method": "search",
+      "implementation": true,
+      "source_verified": true,
+      "test": true,
+      "ci": true,
+      "task_success": true,
+      "wrong_version": false,
+      "tokens": 417,
+      "seconds": 2.9
+    },
+    {
+      "domain": "independent",
+      "method": "project",
+      "implementation": true,
+      "source_verified": true,
+      "test": true,
+      "ci": true,
+      "task_success": true,
+      "wrong_version": false,
+      "tokens": 488,
+      "seconds": 0.78
+    }
+  ],
+  "tokens": 2402,
+  "model": "deepseek-flash",
+  "upstream": "60096ace4738272cf358047bdea460a476dd7589",
+  "output_limit": 220,
+  "input_characters": 2400
+}

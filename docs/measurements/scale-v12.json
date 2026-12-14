@@ -1,0 +1,43 @@
+{
+  "phase": "idle",
+  "published": 196,
+  "files": 100000,
+  "objects": 300000,
+  "bytes_read": 3088890,
+  "workspace_bytes": 2233419882,
+  "original_ref_after_restart": true,
+  "migration_s": 16.35,
+  "routes": {
+    "equal": 5,
+    "filtered_ms": [
+      687.1,
+      646.4,
+      700.9,
+      657.6,
+      1574.9
+    ],
+    "full_ms": [
+      1124.8,
+      1083.1,
+      1264.7,
+      1117.0,
+      1386.8
+    ]
+  },
+  "refresh_s": 8.78,
+  "refresh_read_files": 1,
+  "incremental": "PASS",
+  "model": "multilingual-e5-small",
+  "old_version": "1.0.0",
+  "old_published": 90,
+  "new_version": "1.2.0-dev",
+  "old_filters": 0,
+  "filters": 106,
+  "queries": [
+    "FOLIO_000000",
+    "FOLIO_050000",
+    "FOLIO_099999",
+    "FOLIO_MISSING",
+    "review"
+  ]
+}

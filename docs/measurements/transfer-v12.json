@@ -1,0 +1,61 @@
+{
+  "cases": [
+    {
+      "kind": "venue",
+      "name": "Sparrow",
+      "correct": true,
+      "competing_value": false,
+      "extra": 0,
+      "tokens": 2212,
+      "seconds": 3.64
+    },
+    {
+      "kind": "film",
+      "name": "Harbour",
+      "correct": true,
+      "competing_value": false,
+      "extra": 0,
+      "tokens": 2172,
+      "seconds": 3.49
+    },
+    {
+      "kind": "library",
+      "name": "Birch",
+      "correct": true,
+      "competing_value": false,
+      "extra": 1,
+      "tokens": 3219,
+      "seconds": 5.5
+    },
+    {
+      "kind": "events",
+      "name": "Lagoon",
+      "correct": true,
+      "competing_value": false,
+      "extra": 0,
+      "tokens": 2235,
+      "seconds": 3.35
+    },
+    {
+      "kind": "gap",
+      "name": "Harbour",
+      "correct": true,
+      "competing_value": false,
+      "extra": 2,
+      "tokens": 2652,
+      "seconds": 5.14
+    },
+    {
+      "kind": "gap",
+      "name": "Sparrow",
+      "correct": true,
+      "competing_value": false,
+      "extra": 2,
+      "tokens": 2650,
+      "seconds": 4.93
+    }
+  ],
+  "tokens": 15140,
+  "task": "independent transfer, six synthetic questions",
+  "model": "deepseek-flash"
+}

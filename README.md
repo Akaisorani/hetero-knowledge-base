@@ -11,7 +11,11 @@ Hetero Knowledge Base 是一个本地优先的多引擎知识库。把工作文�
 - **Agent 接入与记忆**。在 DeepSeek Harness 和 ChatGPT 桌面端使用本机插件，也可让 Codex 和 Claude Code 经 MCP 检索和回读。按工作区管理读写权限，保存带证据的项目记忆。
 - **维护工作区**。添加多个来源目录，按文件变化增量扫描，查看磁盘占用，并迁移或备份工作区。
 
-源码版本为 **0.9.11**。本版加入大目录分片索引与断点续扫、图像和音视频检索，以及可选的 LLM 定向补搜和重排。商店版以商店显示的版本为准。[多模态检索指南](docs/multimodal-retrieval.md) · [媒体配置](docs/visual-evidence.md)
+**GitHub 1.2.0** 新增项目协作和可选的对象存储。可按项目检索、收藏和核对原文，使用内置 Agent 学习跨任务的核验方法，并追踪代码版本、题录和表格位置。还支持按项目邀请同事，共同修订带原文引用的交接记录。[团队协作](docs/team-collaboration.md) · [S3 / OSS 分片存储与只读 MCP](docs/object-storage.md) · [项目与方法使用指南](docs/adaptive-projects.md) · [验证范围与结果](docs/validation-v12.md)
+
+同时提供大目录分片索引与断点续扫、图像和音视频检索，以及可选的 LLM 定向补搜和重排。商店版以商店显示的版本为准。[多模态检索指南](docs/multimodal-retrieval.md) · [媒体配置](docs/visual-evidence.md)
+
+在「知识库管理 → 对象存储」连接阿里云 OSS 或兼容 S3 的私有桶，按需发布整个工作区。可查看请求和传输统计，切换历史版本并回读云端证据。个人本地使用无需云账号。
 
 ## Windows 安装与使用
 

@@ -204,6 +204,12 @@ struct Procedure {
     verified_generation: Option<i64>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     lookup_files: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    cues: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    evidence_roles: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    recovery_mode: Option<crate::claims::Direction>,
 }
 
 fn procedure(input: &Value) -> Result<String> {
@@ -215,6 +221,11 @@ fn procedure(input: &Value) -> Result<String> {
         || !(2..=6).contains(&item.steps.len())
         || !item.steps.iter().all(|step| short(step, 320))
         || item.verified_generation.is_some_and(|value| value < 1)
+        || item.cues.len() > 6
+        || item.evidence_roles.len() > 5
+        || !item.cues.iter().chain(&item.evidence_roles).all(|cue| {
+            short(cue, 80) && cue.chars().count() >= 2 && cue.chars().all(|c| c.is_alphanumeric() || " -_".contains(c))
+        })
         || item.lookup_files.len() > 3
         || !item.lookup_files.iter().all(|name| {
             !name.is_empty() && name.len() <= 120 && !name.contains(['/', '\\', '\r', '\n'])
@@ -496,7 +507,7 @@ fn write_impl(
         .read(true)
         .write(true)
         .open(p.data_dir.join("writer.lock"))?;
-    lock.try_lock().map_err(|_| Fault("workspace_busy"))?;
+    crate::team::acquire(&lock, p)?;
     let mut db = records::writer(p)?;
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     tx.execute_batch(records::SCHEMA)?;
@@ -588,6 +599,19 @@ fn write_impl(
             "UPDATE memory_heads SET revision=?4 WHERE workspace=?1 AND project=?2 AND id=?3",
             params![p.workspace_id, p.scope_id, old, rev + 1],
         )?;
+    }
+    if p.team_id.is_some() {
+        let was_shared = head.as_ref().is_some_and(|row|row.3=="project");
+        if visibility=="project" && put {
+            crate::team::append(&tx,p,&format!("memory:{id}"),expected+1,"shared")?;
+        } else if was_shared {
+            crate::team::append(&tx,p,&format!("memory:{id}"),expected+1,"unshared")?;
+        }
+        if let (Some(old),Some(rev))=(supersedes,target) {
+            let was_project:bool=tx.query_row("SELECT visibility='project' FROM memory_revisions WHERE workspace=?1 AND project=?2 AND id=?3 AND revision=?4",
+                params![p.workspace_id,p.scope_id,old,rev],|row|row.get(0))?;
+            if was_project {crate::team::append(&tx,p,&format!("memory:{old}"),rev+1,"superseded")?;}
+        }
     }
     if let Some(change) = captured {
         preference_capture::remember(&tx, p, change, id)?;

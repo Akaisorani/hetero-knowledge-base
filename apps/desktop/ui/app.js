@@ -1,3 +1,5 @@
+import { bindStorage } from "./storage.js";
+import { bindTeam } from "./team.js";
 import { bindKnowledgeGraph } from "./knowledge-graph.js";
 import { bindRemote } from "./remote.js";
 import { bindMcpServer } from "./mcp-server.js";
@@ -44,6 +46,7 @@ function notify(message, error = false) {
   banner.classList.toggle("error", error);
 }
 function choosePage(page) {
+  if (app.page !== page && !app.busy) notify("");
   app.page = page;
   if (page === "llm" && app.domainWorkspace !== app.settings.workspace) void loadDomainContext();
   if (page === "plugins" && app.settings.workspace) void refreshHostConnection(true);
@@ -68,6 +71,7 @@ function chooseOutput(output) {
 }
 function setBusy(value, cancellable = false) {
   app.busy = value;
+  for (const control of $("team-actions").querySelectorAll("input,button,textarea")) control.disabled = value;
   document.querySelector("main").setAttribute("aria-busy", String(value));
   $("cancel").hidden = !(value && cancellable === true);
   $("sql").readOnly = value;
@@ -81,6 +85,8 @@ function setBusy(value, cancellable = false) {
   $("search-form").querySelector("button[type=submit]").disabled = value;
   $("search-repair").disabled = value;
   $("ask-button").disabled = value || !app.settings.agentQuery;
+  $("answer-go").disabled = value;
+  $("answer-method").disabled = value;
   $("im-choose").disabled = value;
   $("im-preview").disabled = value;
   $("im-reset").disabled = value;
@@ -99,7 +105,7 @@ async function perform(request, options = {}) {
   const manifests = ["sql", "ask", "catalog"].includes(request.action) ?
     options.manifests ?? databaseSources().filter(entry => entry.enabled).map(entry => entry.path) : null;
   try {
-    return await api.invoke("perform", { request, manifests, scanProgress: options.scanProgress ?? false });
+    return await api.invoke("perform", { request, manifests, desktopProjects: request.action === "workspace_copy" && !request.restore ? projects() : null, scanProgress: options.scanProgress ?? false });
   } catch (error) {
     const detail = String(error);
     if (request.action === "remote" || request.action === "remote_push") {
@@ -107,6 +113,7 @@ async function perform(request, options = {}) {
       if (/\bconflict\b/i.test(detail)) throw new Error("提交的版本或内容与已有记录冲突。请查询主机上的最新版本再提交。");
       if (/stale_evidence|evidence_unavailable/i.test(detail)) throw new Error("这条远端证据已变化或不在可读范围内，请重新检索。");
     }
+    if (/local Git lookup failed|run local Git|pass a repository root/.test(detail)) throw new Error("请确认本机安装了 Git，已选择仓库根目录且目标版本存在。也可以选择不核对 Git。");
     if (/source has changed; rescan/i.test(detail)) throw new Error("来源文件已经变化。请重新扫描该目录，再启用来源。");
     if (/authorized source roots must not overlap/i.test(detail)) {
       const existing = detail.match(/already registered: (.+?)\. Reuse the registered folder/s)?.[1];
@@ -119,7 +126,8 @@ async function perform(request, options = {}) {
     if (/scan byte budget exceeded|workspace object budget exceeded|workspace text budget exceeded/i.test(detail) && request.action === "ingest" && !request.file) {
       throw new Error("所选资料超过普通索引的一次构建预算。请在「添加目录」勾选「分批建索引」后扫描。");
     }
-    if (/partition-aware copy/i.test(detail)) throw new Error("此工作区含分批索引。当前请在添加大目录前将工作区设置到有足够空间的磁盘。");
+    if (/workspace disk has less than/.test(detail)) throw new Error("工作区剩余空间不足 512 MiB，已暂停分批扫描。请释放空间后续扫。");
+    if (/large source scan is already running/i.test(detail)) throw new Error("分批扫描进行中，请等扫描完成再备份或迁移。");
     if (request.action === "index_agent" && String(error) === "查询已取消。") {
       throw new Error("索引 Agent 已取消。可读取当前代际的记录，或重新执行任务。");
     }
@@ -626,6 +634,7 @@ function saveSettings() {
     clearWorkspaceOutput();
   }
   app.settings = next;
+  if (workspaceChanged) app.resetCloud?.();
   if (workspaceChanged) renderSources([]);
   localStorage.setItem(storage, JSON.stringify(next));
   showSettings();
@@ -801,6 +810,9 @@ function renderSources(sources) {
       if (source.last_error) details.append(node("p", source.last_error, "subtle"));
     }
     const actions = node("div", undefined, "actions");
+    if (source.enabled && (large?.published || source.last_success_generation != null)) {
+      actions.append(sourceAction("搜索", () => searchSource(source.source_id)));
+    }
     if (source.enabled) actions.append(sourceAction("扫描", () => {
       if (source.sharded) {
         enqueueLargeScan(app.settings.workspace, source.source_id, source.root, true);
@@ -825,6 +837,7 @@ function renderSources(sources) {
     list.append(row);
   }
   const databases = databaseSources();
+  $("registered-sources").classList.toggle("empty-sources", !sources.length && !databases.length);
   for (const entry of databases) {
     const row = node("div", undefined, "source-row");
     const details = node("div");
@@ -841,7 +854,8 @@ function renderSources(sources) {
     list.append(row);
   }
   if (!sources.length && !databases.length) list.append(node("p", "尚未添加数据源。", "subtle"));
-  scope.value = sources.some(s => s.enabled && s.source_id === previous) ? previous : "";
+  for (const project of projects()) scope.add(new Option("项目 · " + project.name, project.id));
+  scope.value = Array.from(scope.options).some(option => option.value === previous) ? previous : "";
   updateSearchScope();
 }
 function selectSourceForScan(root) {
@@ -862,18 +876,314 @@ async function chooseScanSource() {
   finally { setBusy(false); }
   if (selected) $("ingest").focus();
 }
+function projectStorage() { return storage + ".projects." + pathKey(app.settings.workspace); }
+function projects() { return JSON.parse(localStorage.getItem(projectStorage()) || "[]"); }
+function currentProject() { return projects().find(p => p.id === $("search-source").value); }
+function storeProject(project, remove = false, replaceId = project.id) {
+  const list = projects().filter(p => p.id !== replaceId);
+  if (!remove) list.push(project);
+  localStorage.setItem(projectStorage(), JSON.stringify(list));
+}
+function activeMembers(project) {
+  return app.sources.filter(s => s.enabled && project.members.includes(s.source_id));
+}
+function descriptor(p) {
+  const members = activeMembers(p);
+  return {id:p.id.slice(8), name:p.name, sources:p.members, paths:members.map(s => s.root),
+    ready:members.length > 0 && members.length === p.members.length && members.every(s => !s.sharded)};
+}
+function renderProject() {
+  const p = currentProject();
+  app.renderTeam?.(p);
+  $("project-name").value = p?.name || "";
+  $("project-save").textContent = p ? "保存项目" : "创建项目";
+  $("project-new").hidden = $("project-remove").hidden = $("project-collection").hidden = !p;
+  const active = p ? activeMembers(p) : [];
+  $("project-status").textContent = p ? " · " + p.name + " · 可用来源 " + active.length + "/" + p.members.length + " · 收藏 " + p.refs.length : "";
+  const members = $("project-members");
+  members.replaceChildren();
+  for (const s of app.sources) {
+    const label = node("label");
+    const mark = node("input");
+    mark.type = "checkbox";
+    mark.value = s.source_id;
+    mark.checked = p ? p.members.includes(s.source_id) : $("search-source").value === s.source_id;
+    mark.disabled = !s.enabled && !mark.checked;
+    label.append(mark, document.createTextNode(" " + s.root + (s.enabled ? "" : "（已停用）")));
+    members.append(label);
+  }
+  const list = $("project-citations");
+  list.replaceChildren();
+  if (!p) return;
+  const repo = $("dossier-repo");
+  const selected = repo.value;
+  repo.replaceChildren(new Option("不核对 Git",""));
+  for (const source of active.filter(s => !s.file)) repo.add(new Option(source.root,source.source_id));
+  if (active.some(s => s.source_id === selected)) repo.value = selected;
+  $("dossier-version").hidden = !repo.value;
+  $("project-export").disabled = !p.refs.length;
+  for (const ref of p.refs) {
+    const enabled = active.some(s => s.source_id === ref.source);
+    const row = node("div", undefined, "actions");
+    if (enabled) row.append(button(ref.label, () => previewEvidence(app.settings.workspace, ref.id, ref.version)));
+    else row.append(node("span","来源已移出或停用，无法访问"));
+    row.append(button("移出收藏", () => {
+      p.refs = p.refs.filter(r => r !== ref);
+      storeProject(p);
+      renderProject();
+    }));
+    list.append(row);
+  }
+}
+function selectProject(id) {
+  $("search-source").value = id;
+  $("search-source").dispatchEvent(new Event("change"));
+}
+function pinEvidence(item) {
+  const p = currentProject();
+  if (!p || !activeMembers(p).some(s => s.source_id === item.source.source_id)) return notify("请重新选择项目。", true);
+  if (p.refs.some(r => r.id === item.object_id && r.version === item.source.version)) return notify("这条引用已在收藏中。");
+  if (p.refs.length >= 100) return notify("每个项目最多收藏 100 条引用。", true);
+  p.refs.push({ id:item.object_id, version:item.source.version, source:item.source.source_id,
+    label:item.source.path.split(/[\\/]/).pop() + " · 行 " + item.source.start_line + " · v" + item.source.version });
+  storeProject(p);
+  renderProject();
+  notify("已收藏到“" + p.name + "”。");
+}
+function bindAnswer() {
+  const policy = $("answer-method");
+  const output = $("answer-output");
+  const key = storage + ".answer-policy";
+  if (["reuse","off"].includes(localStorage.getItem(key))) policy.value = localStorage.getItem(key);
+  policy.onchange = () => localStorage.setItem(key,policy.value);
+  $("question").addEventListener("input", () => output.replaceChildren());
+  $("search-source").addEventListener("change", () => output.replaceChildren());
+  $("method-list").onclick = () => task("正在核对方法的原始依据…", async () => {
+    const workspace = app.settings.workspace;
+    const scope = $("search-source").value;
+    const project = currentProject();
+    const sources = project ? activeMembers(project).map(s => s.source_id) : (scope ? [scope] : []);
+    if (scope && !sources.length) throw new Error("项目没有可用来源。");
+    const args = { action:"methods", workspace, sources };
+    const result = await perform(args);
+    output.replaceChildren();
+    for (const method of result.citations) {
+      const row = node("details");
+      row.append(node("summary",method.title));
+      const proc = method.procedure;
+      row.append(node("p",proc.trigger),node("p","证据类型 · " + (proc.evidence_roles || []).join("、")));
+      const steps = node("ol");
+      for (const step of proc.steps) steps.append(node("li",step));
+      row.append(steps,node("p","核对方法 · " + proc.verify));
+      for (const [index,ref] of method.evidence.entries()) {
+        row.append(button("依据 " + (index+1),() => previewEvidence(workspace,ref.object_id,ref.file_version)));
+      }
+      row.append(button("停用此方法",() => task("正在停用…", async () => {
+        if (workspace !== app.settings.workspace || scope !== $("search-source").value) throw new Error("范围已变更。");
+        await perform({...args,withdraw:method.object_id,revision:method.file_version});
+        row.remove();
+        notify("方法已停用，原件与历史记录仍保留。");
+      })));
+      output.append(row);
+    }
+    if (!result.citations.length) output.append(node("p","此范围内还没有可复用的方法。","subtle"));
+    notify(result.truncated ? "仅显示最近 30 条方法。" : "已核对可用方法。");
+  });
+  $("answer-go").onclick = () => {
+    const question = $("question").value.trim();
+    if (!question) { $("question").focus(); return notify("请先在上方输入问题。",true); }
+    if (!app.settings.agentQuery || (app.llm && !app.llm.has_key && app.llm.key_source !== "enterprise")) {
+      choosePage("llm");
+      return notify("请启用自然语言查询并配置可用的模型。",true);
+    }
+    const workspace = app.settings.workspace;
+    const scope = $("search-source").value;
+    const project = currentProject();
+    const members = project ? activeMembers(project) : app.sources.filter(s => s.enabled && (!scope || s.source_id === scope));
+    if (!members.length) return notify("此范围没有可用来源。",true);
+    if (members.some(s => s.sharded)) return notify("分批目录暂不支持逐条回答。请选择普通来源或使用上方检索。",true);
+    const sources = scope ? members.map(s => s.source_id) : [];
+    output.replaceChildren();
+    return task("正在核对证据并补搜缺失内容…", async () => {
+      const result = await perform({action:"grounded_answer", question, workspace, sources,
+        learn:policy.value === "learn", use_procedures:policy.value !== "off"});
+      if (workspace !== app.settings.workspace || scope !== $("search-source").value || question !== $("question").value.trim()) return;
+      const learning = {learned:"已学习新方法",updated:"已更新方法",current:"已有适用方法",stopped:"已停用该方法",
+        review_required:"未自动保存方法，证据或置信度不足",deferred:"来源变化，本次未保存方法"};
+      const used = result.procedures_consulted || [];
+      output.append(node("p", ["补搜 " + result.follow_up_searches + " 次",
+        ...used.map(p => "参考方法“" + p.title + "”"), learning[result.learning?.status]].filter(Boolean).join(" · "), "subtle"));
+      for (const claim of result.claims) {
+        if (claim.status !== "supported") {
+          output.append(node("p", "未找到充分依据，暂不能确定。", "subtle"));
+          continue;
+        }
+        output.append(node("p",claim.statement));
+        for (const ref of claim.evidence) {
+          output.append(node("blockquote", ref.quote),
+            button((ref.file_name || "原件") + " · v" + ref.file_version + " · 核对原文",
+              () => previewEvidence(workspace,ref.object_id,ref.file_version,ref.quote)));
+        }
+      }
+      notify(result.status === "answered" ? "已逐条核对引文。" : "部分问题没有充分依据。");
+    },true);
+  };
+}
+function bindDossier() {
+  const output = $("dossier-output");
+  const repo = $("dossier-repo");
+  const reset = () => output.replaceChildren();
+  $("search-source").addEventListener("change", () => {
+    reset();
+    repo.value = "";
+    $("dossier-version").hidden = true;
+    $("dossier-key").value = "";
+    $("dossier-ref").value = "HEAD";
+  });
+  $("dossier-form").addEventListener("input", reset);
+  repo.onchange = () => { $("dossier-version").hidden = !repo.value; };
+  $("dossier-form").onsubmit = event => {
+    event.preventDefault();
+    const p = currentProject();
+    if (!p) return;
+    const members = activeMembers(p);
+    if (!members.length) return notify("请先为该项目启用来源。",true);
+    const workspace = app.settings.workspace;
+    const query = $("dossier-key").value.trim();
+    const revision = $("dossier-ref").value.trim() || "HEAD";
+    const root = members.find(s => s.source_id === repo.value)?.root;
+    reset();
+    return task("正在追踪本地原件并核对版本…", async () => {
+      const response = await perform({ action:"dossier",workspace,query,sources:members.map(s => s.source_id),
+        repo:root || null,revision:root ? revision : null });
+      if (workspace !== app.settings.workspace || currentProject()?.id !== p.id ||
+          query !== $("dossier-key").value.trim() || root !== members.find(s => s.source_id === repo.value)?.root ||
+          revision !== ($("dossier-ref").value.trim() || "HEAD")) return;
+      const git = { matches_revision:"与目标提交内容一致",working_copy_differs:"与目标提交内容有差异",not_in_revision:"目标提交不含此文件" };
+      const ci = { reported_pass:"回执记录通过",reported_failure:"回执记录失败",different_or_missing_revision:"回执与目标提交不符或缺少提交号",
+        revision_unknown:"未核对提交",missing_suite:"回执缺少测试名称",unverified:"回执待核对" };
+      if (response.revision) output.append(node("p","目标提交 " + response.revision));
+      for (const note of response.notices) output.append(node("p", "待核对 · 本地资料提到" +
+        (note.relation === "retracts" ? "撤回 " : "修订 ") + note.target));
+      if (response.truncated) output.append(node("p","候选较多，结果可能不完整。请缩小范围。"));
+      if (response.unmatched.length) output.append(node("p","未找到直接依据 · " + response.unmatched.join("、")));
+      for (const ref of response.evidence) {
+        const row = node("details");
+        const meta = ref.metadata;
+        row.append(node("summary",[meta.title || ref.source.path.split(/[\\/]/).pop(),meta.year,meta.version,
+          meta.doi,meta.pmid,git[ref.git?.state],ci[ref.receipt]].filter(Boolean).join(" · ")));
+        row.append(node("p",citation(ref.source),"subtle"),node("blockquote",ref.text),
+          button("核对原文",() => previewEvidence(workspace,ref.object_id,ref.source.version)),
+          button("收藏到项目",() => pinEvidence(ref)));
+        output.append(row);
+      }
+      notify("已核对 " + response.evidence.length + " 条原件。");
+    },true);
+  };
+}
+function confirmProject(action, note) {
+  const dialog = $("project-confirm");
+  if (dialog.open) return Promise.resolve(false);
+  $("project-confirm-title").textContent = action + "？";
+  $("project-confirm-note").textContent = note;
+  $("project-confirm-accept").textContent = action;
+  dialog.returnValue = "";
+  dialog.showModal();
+  return new Promise(resolve => {
+    dialog.addEventListener("close", () => resolve(dialog.returnValue === "accept"), {once:true});
+  });
+}
+function bindProjects() {
+  app.renderTeam = bindTeam({ $, api, app, node, button, task, notify, currentProject, descriptor, choosePage, confirmProject });
+  const close = p => api.invoke("mcp_server", {request:{action:"close_project",
+    project_id:descriptor(p).id, workspace:app.settings.workspace}});
+  $("project-editor").addEventListener("submit", event => {
+    event.preventDefault();
+    if (app.busy) return;
+    const p = currentProject() || {id:"project:" + crypto.randomUUID(), refs:[]};
+    p.name = $("project-name").value.trim();
+    p.members = Array.from($("project-members").querySelectorAll("input:checked"), input => input.value);
+    if (!p.name || !p.members.length || p.members.length > 16) return notify("请填写项目名并选择 1 至 16 个来源。", true);
+    if (projects().some(other => other.id !== p.id && other.name === p.name)) return notify("项目名称已存在。",true);
+    const previous = currentProject();
+    const changed = previous && JSON.stringify([...previous.members].sort()) !== JSON.stringify([...p.members].sort());
+    task("正在保存项目…", async () => {
+      if (changed) {
+        if (!await confirmProject("更改项目来源", "将撤销这个项目的所有设备凭据。新范围的交接记录和共享记忆将重新开始。")) return notify("");
+        await close(previous);
+        p.id = "project:" + crypto.randomUUID();
+      }
+      storeProject(p, false, previous?.id);
+      renderSources(app.sources);
+      selectProject(p.id);
+      notify(changed ? "已撤销旧项目凭据。请重新邀请成员。" : "项目已保存。上方搜索范围已切换到此项目。");
+    });
+  });
+  $("project-new").onclick = () => { if (!app.busy) selectProject(""); };
+  $("project-remove").onclick = () => {
+    const p = currentProject();
+    if (!p || app.busy) return;
+    task("正在撤销项目凭据…", async () => {
+      if (!await confirmProject("删除项目并撤销凭据", "将移除“" + p.name + "”及其收藏，并撤销所有项目凭据。原文件和索引会保留。")) return notify("");
+      await close(p);
+      storeProject(p,true);
+      renderSources(app.sources);
+      selectProject("");
+      notify("项目已移除，项目凭据已撤销。");
+    });
+  };
+  $("project-export").onclick = () => task("正在核对项目中的每条引用…", async () => {
+    const p = currentProject();
+    const workspace = app.settings.workspace;
+    const blocks = ["# " + p.name];
+    for (const ref of p.refs) {
+      if (!activeMembers(p).some(s => s.source_id === ref.source)) throw new Error("有来源已移出或停用，请先移除对应收藏。");
+      const record = await verifyEvidence(workspace,ref.id,ref.version);
+      if (record.source.source_id !== ref.source || !record.text?.trim()) throw new Error("引用来源不匹配或原文缺失。");
+      blocks.push("## " + citation(record.source) + "\n\n" + ref.id + " v" + ref.version + "\n\n> " + record.text.trim().replaceAll("\n","\n> "));
+    }
+    if (JSON.stringify(currentProject()) !== JSON.stringify(p) || workspace !== app.settings.workspace) throw new Error("项目已变更，请重试。");
+    await clipboard(blocks.join("\n\n"), "已核对并复制项目引文。");
+  });
+}
+async function searchProject(p, query, mode) {
+  if (!["lexical","hybrid","vector"].includes(mode)) throw new Error("项目范围支持文本混合、关键词和向量。多模态或会话证据请先选择单个来源。");
+  const members = activeMembers(p);
+  if (!members.length) throw new Error("此项目没有可用来源，请到数据源页启用。");
+  const workspace = app.settings.workspace;
+  if (mode !== "lexical" && !app.settings.testModel) await prepareModel(workspace,app.settings.model);
+  const results = [];
+  for (const s of members) {
+    const data = await perform({ action:"search", query, workspace, top_k:8, hops:0, retrieval_mode:mode, source_id:s.source_id });
+    if (data.evidence.some(item => item.source.source_id !== s.source_id)) throw new Error("结果超出项目来源范围，已停止展示。");
+    results.push(data);
+  }
+  if (workspace !== app.settings.workspace || currentProject()?.id !== p.id) return;
+  const evidence = [];
+  for (let rank=0; rank<8; rank++) {
+    for (const group of results) if (group.evidence[rank]) evidence.push(group.evidence[rank]);
+  }
+  renderEvidence({ evidence:evidence.slice(0,24), generation:results[0].generation, stale_sources:results.flatMap(r => r.stale_sources || []) });
+  notify("已搜索项目中的 " + members.length + "/" + p.members.length + " 个来源。");
+}
 function updateSearchScope() {
+  renderProject();
   const scoped = Boolean($("search-source").value);
   $("search-range").disabled = scoped;
   $("search-range").title = scoped ? "按单一来源仅检索直接命中。" : "";
 }
 function clearWorkspaceOutput() {
+  app.renderTeam?.(null);
+  $("answer-output").replaceChildren();
+  $("dossier-output").replaceChildren();
+  $("project-citations").replaceChildren();
   app.evidence = [];
   app.searchContext = null;
   app.checked.clear();
   setRelatedSearch();
   app.graphView?.reset();
   $("evidence-generation").textContent = "";
+  $("match-status").hidden = true;
   $("copy-context").disabled = true;
   $("search-repair").hidden = true;
   hideEmpty($("evidence"), "输入问题，搜索当前工作区。");
@@ -913,6 +1223,16 @@ function showScanProgress(update) {
   $("scan-stage").textContent = (scanStages[update.stage] || update.stage) + count;
   $("scan-current").textContent = visiblePath(update.path || "");
 }
+function searchSource(id) {
+  if (!app.sources.some(source => source.enabled && source.source_id === id)) return notify("该来源已停用，请先启用。", true);
+  $("scan-dialog").close();
+  $("large-scan-dialog").close();
+  $("search-source").value = id;
+  $("search-source").dispatchEvent(new Event("change"));
+  choosePage("search");
+  $("question").focus();
+  $("question").select();
+}
 function setScanDialogResult(summary, scan, error = false) {
   $("scan-meter").hidden = true;
   $("scan-current").textContent = "";
@@ -920,7 +1240,12 @@ function setScanDialogResult(summary, scan, error = false) {
   $("scan-close").textContent = "关闭";
   const panel = $("scan-result");
   panel.replaceChildren(node("p", summary, error ? "scan-error" : ""));
-  if (scan) showFailedPaths(panel, scan, true);
+  if (scan) {
+    const root = pathKey($("scan-root").textContent);
+    const source = app.sources.find(entry => entry.enabled && pathKey(entry.root) === root);
+    if (source) panel.append(button("搜索这批资料", () => searchSource(source.source_id), "primary"));
+    showFailedPaths(panel, scan, true);
+  }
 }
 function showPreviousScan(root, report) {
   if (app.activeScan) return;
@@ -938,6 +1263,20 @@ function scanWithDialog(root, extensions = "", conversations = null, source = nu
     app.activeScan = true;
     if (!$("scan-dialog").open) $("scan-dialog").show();
     try {
+      if (!source && !conversations && !app.sources.some(entry => pathKey(entry.root) === pathKey(root))) {
+        const preview = await perform({ action: "preview", root, extensions: extensions || null });
+        if (preview.over_byte_budget || preview.selected_files > 2000 || preview.selected_bytes > 128 * 1024 * 1024) {
+          const workspace = app.settings.workspace;
+          const result = await perform({ action: "large_register", workspace, root, extensions: extensions || null,
+            model: app.settings.testModel ? null : app.settings.model || null, test_model: app.settings.testModel });
+          await refreshStatus();
+          const foreground = $("scan-dialog").open;
+          $("scan-dialog").close();
+          enqueueLargeScan(workspace,result.source_id,root,foreground);
+          notify("目录较大，已自动分批。可在数据源中查看进度。");
+          return;
+        }
+      }
       const report = await indexSource(root, extensions, conversations, source, true);
       setScanDialogResult(report.summary, report.scan);
       if (conversations) resetConversationSelection();
@@ -956,7 +1295,8 @@ function scanWithDialog(root, extensions = "", conversations = null, source = nu
 const largeJobsKey = storage + ".large-scans";
 function largeScanSummary(status) {
   const phase = { queued: "等待扫描", planning: "正在盘点文件", building: "正在建索引", idle: "扫描完成" }[status.phase] || status.phase;
-  return `${phase} · 已发布 ${status.published} 批 · 剩余 ${status.remaining} 批 · ${status.files} 个文件`;
+  const warning = status.free_bytes != null && status.free_bytes < 2 ** 31 ? " · 剩余空间不足 2 GiB，请及时清理" : "";
+  return `${phase} · 已发布 ${status.published} 批 · 剩余 ${status.remaining} 批 · ${status.files} 个文件${warning}`;
 }
 function drawLargeScan() {
   const dialog = app.largeDialog;
@@ -977,6 +1317,7 @@ function drawLargeScan() {
     panel.replaceChildren();
     if (status?.error) panel.append(node("p", status.error, "scan-error"));
     if (status?.phase === "idle") {
+      if (status.published) panel.append(button("搜索这批资料", () => searchSource(status.id), "primary"));
       panel.append(node("p", `本轮读取 ${status.report.read_files} 个变化文件 · 新增 ${status.report.added} · 更新 ${status.report.updated} · 删除 ${status.report.deleted}`));
       const speech = speechScanSummary(status.report);
       if (speech) panel.append(node("p", speech, "subtle"));
@@ -1430,7 +1771,26 @@ function renderEvidence(data, append = false) {
   app.evidence = append ? app.evidence.concat(data.evidence) : data.evidence;
   $("multi-visual-open").hidden = !app.evidence.some(item => item.source.visual && !item.source.visual.audio_only);
   if (!append) app.checked.clear();
-  data.evidence.forEach((item, index) => { if (item.excerpt?.trim()) app.checked.add(offset + index); });
+  const query = app.searchQuery.toLowerCase().trim();
+  const identifiers = query.match(/[a-z0-9]+(?:[_-][a-z0-9]+)+/g) || [];
+  const containsQuery = item => {
+    const excerpt = item.excerpt?.toLowerCase();
+    if (!excerpt || !query || item.depth > 0) return false;
+    if (identifiers.length) {
+      const tokens = new Set(excerpt.match(/[a-z0-9_-]+/g));
+      return identifiers.every(id => tokens.has(id));
+    }
+    return excerpt.includes(query);
+  };
+  if (!append) {
+    const direct = data.evidence.findIndex(containsQuery);
+    if (direct >= 0) app.checked.add(direct);
+    const hint = $("match-status");
+    hint.hidden = !data.evidence.length || direct >= 0;
+    hint.textContent = identifiers.length
+      ? "返回的摘录中没有完整匹配该代号的原文。以下仅为相似资料，请核对后再引用。"
+      : "以下是可能相关的资料，请核对原文后选择要引用的内容。";
+  }
   app.searchGeneration = data.generation;
   const stale = data.stale_sources?.length;
   const decision = app.searchContext?.citations.find(item => item.decision)?.decision;
@@ -1447,7 +1807,7 @@ function renderEvidence(data, append = false) {
     include.type = "checkbox";
     include.checked = app.checked.has(index);
     include.disabled = !item.excerpt?.trim();
-    include.setAttribute("aria-label", `将证据 ${index + 1} 加入 RAG 上下文`);
+    include.setAttribute("aria-label", `将证据 ${index + 1} 加入引用`);
     include.addEventListener("change", () => {
       if (include.checked) app.checked.add(index);
       else app.checked.delete(index);
@@ -1456,7 +1816,9 @@ function renderEvidence(data, append = false) {
     const details = node("div");
     const mediaRelation = { REFERENCES_MEDIA: "引用媒体", REFERENCED_BY: "被原文引用",
       ALIGNED_MEDIA: "同一视频时间段", ADJACENT_TRANSCRIPT: "相邻语音片段", TARGET_MATCH: "定向检索命中" };
-    details.append(node("strong", `${item.kind} · ${mediaRelation[item.relation] || item.relation} · ${item.score.toFixed(3)}`),
+    const title = item.source.path.split(/[\\/]/).pop();
+    const origin = containsQuery(item) ? "原文匹配" : mediaRelation[item.relation] || (item.depth ? "关联资料" : "相关资料");
+    details.append(node("strong", title + " · " + origin),
       node("p", citation(item.source), "evidence-path"));
     if (item.excerpt) details.append(node("p", item.excerpt));
     if (item.path?.length) {
@@ -1470,7 +1832,11 @@ function renderEvidence(data, append = false) {
       }
       details.append(trace);
     }
-    row.append(include, details, button("核对原文", () => previewEvidence(app.settings.workspace, item.object_id, item.source.version), "secondary"));
+    const actions = node("div", undefined, "evidence-actions");
+    actions.append(button("核对原文", () => previewEvidence(app.settings.workspace, item.object_id, item.source.version), "secondary"));
+    if (item.excerpt?.trim()) actions.append(button("复制引用", () => copyContext([index])));
+    if (currentProject() && item.excerpt?.trim()) actions.append(button("收藏到项目", () => pinEvidence(item)));
+    row.append(include, details, actions);
     return row;
   });
   if (append) holder.append(...records);
@@ -1516,7 +1882,10 @@ function searchEvidence(repair = false) {
   setRelatedSearch();
   const source = $("search-source").value || null;
   const partitioned = source ? app.largeSources.has(source) : [...app.largeSources.values()].some(entry => entry.enabled && entry.published > 0);
+  app.searchQuery = query;
   const mode = $("retrieval-mode").value;
+  const project = currentProject();
+  if (project) return task("正在按来源搜索项目…", () => searchProject(project,query,mode));
   if (mode === "multimodal") return task("正在合并文字、画面和已验证的关系…", async () => {
     $("search-repair").hidden = true;
     const range = $("search-range").value;
@@ -1620,29 +1989,30 @@ async function clipboard(text, done) {
     notify(copied ? done : "复制失败，请手动选择文本。", !copied);
   }
 }
-function copyContext() {
-  const indices = Array.from(app.checked).sort((a, b) => a - b);
+function copyContext(single = null) {
+  const indices = single || Array.from(app.checked).sort((a, b) => a - b);
   return task("正在逐条核对所选证据与关联依据…", async () => {
     const selected = [];
     const chosen = new Set(indices.map(index => app.evidence[index].object_id));
     const compiled = app.searchContext;
-    const useCompiled = compiled?.citations.length && (indices.length === app.evidence.length ||
-      compiled.citations.every(item => chosen.has(item.context_for || item.object_id)));
+    const useCompiled = !single && compiled?.citations.length &&
+      compiled.citations.every(item => chosen.has(item.context_for || item.object_id));
     const verified = new Map();
     const immutableWorkspace = app.settings.workspace;
+    const partitioned = [...app.largeSources.values()].some(source => source.enabled && source.published);
     let generation = null;
     const check = async (id, version) => {
       const key = JSON.stringify([id, version]);
       if (!verified.has(key)) verified.set(key, await verifyEvidence(immutableWorkspace, id, version));
       const record = verified.get(key);
-      if (generation !== null && record.generation !== generation) throw new Error("核对期间索引已更新，请重新检索。");
+      if (!partitioned && generation !== null && record.generation !== generation) throw new Error("核对期间索引已更新，请重新检索。");
       generation = record.generation;
       return record;
     };
     for (const i of indices) {
       const item = app.evidence[i];
       const record = await check(item.object_id, item.source.version);
-      if (item.depth > 0 && record.generation !== app.searchGeneration) throw new Error("关联索引已更新，请重新检索后复制。");
+      if (!partitioned && item.depth > 0 && record.generation !== app.searchGeneration) throw new Error("关联索引已更新，请重新检索后复制。");
       await check(item.root_id, item.root_version);
       await check(item.relation_evidence_id, item.relation_evidence_version);
       for (const step of item.path || []) {
@@ -1652,6 +2022,16 @@ function copyContext() {
       }
       const excerpt = record.excerpt ?? record.text;
       if (!excerpt?.trim()) throw new Error("当前对象缺少可复制的正文。");
+      const fragment = compiled?.citations.find(c => c.object_id === item.object_id && c.file_version === item.source.version);
+      if (!useCompiled && fragment?.message) {
+        const m = fragment.message;
+        const bytes = new TextEncoder().encode(record.text ?? excerpt);
+        const quoted = new TextDecoder("utf-8", {fatal:true}).decode(bytes.slice(fragment.start_byte, fragment.end_byte));
+        if (quoted !== fragment.excerpt) throw new Error("聊天原句已变化，请重新搜索。");
+        const location = [m.conversation, m.speaker || m.role, m.time || "", m.message_id || ""].join(" · ");
+        selected.push("[" + item.object_id + " v" + fragment.file_version + " " + fragment.start_byte + "–" + fragment.end_byte + "] " + location + "\n" + quoted);
+        continue;
+      }
       selected.push(`[${selected.length + 1}] ${citation(record.source)}\n对象 ${item.object_id} · ${item.relation}\n${excerpt.trim()}`);
     }
     if (useCompiled) {
@@ -1667,17 +2047,37 @@ function copyContext() {
       }
     }
     if (!selected.length) return;
-    if (![...app.largeSources.values()].some(source => source.enabled && source.published)) {
+    if (partitioned) {
+      for (const key of verified.keys()) {
+        const [id, version] = JSON.parse(key);
+        await verifyEvidence(immutableWorkspace, id, version);
+      }
+    } else {
       const status = await perform({ action: "status", workspace: immutableWorkspace });
       if (status.active_generation !== generation) throw new Error("核对期间索引已更新，请重新检索。");
     }
     const text = useCompiled ? compiled.text.trimEnd() : selected.join("\n\n");
-    await clipboard(`检索代际 ${app.searchGeneration}\n\n${text}`, "已核对并复制所选证据的 RAG 上下文。");
+    await clipboard(`检索代际 ${app.searchGeneration}\n\n${text}`, "已核对并复制所选内容与出处。");
   });
 }
 function bind() {
+  for (const [id, field] of [["add-folder","source-field"], ["add-chat","im-file"], ["add-db","manifest-field"]]) {
+    $(id).onclick = () => {
+      $(field).closest("section").scrollIntoView({block:"start"});
+      $(field).focus();
+    };
+  }
+  document.addEventListener("keydown", event => {
+    if (event.ctrlKey && event.key.toLowerCase() === "k" && !document.querySelector("dialog[open]")) {
+      event.preventDefault();
+      choosePage("search");
+      $("question").focus();
+      $("question").select();
+    }
+  });
+  bindStorage({ $, api, app, node, button, clipboard, confirmProject });
   bindRemote({ $, api, node, button, task, perform, notify, storage, clipboard });
-  app.refreshMcpServer = bindMcpServer({ $, api, node, button, clipboard, visiblePath, currentWorkspace: () => app.settings.workspace });
+  app.refreshMcpServer = bindMcpServer({ $, api, node, button, clipboard, visiblePath, teamProjects: () => projects().map(descriptor), currentWorkspace: () => app.settings.workspace });
   app.graphView = bindKnowledgeGraph({
     $,
     openProof: item => previewEvidence(app.settings.workspace, item.id, item.version),
@@ -2010,6 +2410,7 @@ function bind() {
           if (key.startsWith(prefix)) profiles[`${pathKey(backup)}|${key.slice(prefix.length)}`] = value;
         }
         app.settings.databaseSources.push(...databaseSources(workspace).map(entry => ({ ...entry, workspace: backup })));
+        localStorage.setItem(storage + ".projects." + pathKey(backup), JSON.stringify(projects()));
         $("workspace-field").value = backup;
         saveSettings();
         await refreshStatus();
@@ -2019,6 +2420,7 @@ function bind() {
         return;
       }
       if (restore) {
+        localStorage.setItem(storage + ".projects." + pathKey(workspace), JSON.stringify(report.desktop_projects || []));
         $("workspace-field").value = workspace;
         $("source-field").value = "";
         $("watch-field").checked = false;
@@ -2050,6 +2452,8 @@ function bind() {
   $("ingest").addEventListener("click", () => {
     const root = $("source-field").value.trim();
     const extensions = $("ext-field").value.trim();
+    const exists = app.sources.find(source => pathKey(source.root) === pathKey(root));
+    if (exists?.sharded) return enqueueLargeScan(app.settings.workspace,exists.source_id,exists.root,true);
     if (!$("large-directory").checked) return scanWithDialog(root,extensions);
     return task("正在登记分批目录…", async () => {
       if (!root) throw new Error("请选择要扫描的目录。");
@@ -2080,6 +2484,9 @@ function bind() {
     await refreshStatus();
     notify("模型已应用，新索引已发布。");
   }));
+  bindAnswer();
+  bindDossier();
+  bindProjects();
   $("search-form").addEventListener("submit", (event) => {
     event.preventDefault();
     searchEvidence();
@@ -2110,7 +2517,7 @@ function bind() {
     $("visual-answer").textContent = "";
     $("send-visual").disabled = false;
   });
-  $("copy-context").addEventListener("click", copyContext);
+  $("copy-context").addEventListener("click", () => copyContext());
 }
 async function loadLibrary() {
   try {

@@ -156,6 +156,27 @@ async function main() {
     await new Promise(resolve => modelServer.listen(0, "127.0.0.1", resolve));
     env.HETEROKB_E5_TEST_ORIGIN = "http://127.0.0.1:" + modelServer.address().port;
   }
+  const answers = process.argv.includes("--answers");
+  if (answers) {
+    delete env.KB_ENTERPRISE_MODEL_CONFIG;
+    modelServer = http.createServer(async (request, response) => {
+      let body = "";
+      for await (const part of request) body += part.toString();
+      const packet = JSON.parse(JSON.parse(body).messages[1].content);
+      const text = "budget permits three attempts.";
+      const proof = packet.sources?.find(s => s.excerpt.includes(text));
+      const output = packet.task === "draft_claims" ? {claims:[{id:"c1", statement:originalText}]} :
+        packet.task === "review_claims" ? {reviews:[{id:"c1",evidence:proof ? [{source:proof.source,quote:text}] : [],need:null}]} :
+        {supported_ids:["c1"]};
+      response.writeHead(200,{"Content-Type":"application/json"});
+      response.end(JSON.stringify({choices:[{finish_reason:"stop",message:{content:JSON.stringify(output)}}]}));
+    });
+    await new Promise(resolve => modelServer.listen(0,"127.0.0.1",resolve));
+    env.KB_LLM_API_KEY = "local-answers";
+    env.KB_LLM_API_URL = "http://127.0.0.1:" + modelServer.address().port + "/v1";
+    env.KB_LLM_MODEL = "fixture";
+    env.KB_LLM_PROTOCOL = "chat_completions";
+  }
   if (proactive) {
     let admitRequest;
     firstFactRequest = new Promise(resolve => { admitRequest = resolve; });
@@ -209,6 +230,12 @@ async function main() {
     page.setDefaultTimeout(90000);
     // Observe the clipboard payload without overwriting the user's system clipboard.
     await context.addInitScript(() => {
+      document.addEventListener("DOMContentLoaded", () => {
+        for (const id of ["search-options", "source-options"]) {
+          const details = document.getElementById(id);
+          if (details) details.open = true;
+        }
+      });
       Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
         writeText: async value => { window.testClipboard = value; },
       } });
@@ -283,6 +310,98 @@ async function main() {
       return;
     }
     await page.waitForSelector('body[data-ready="true"]');
+    for (const option of ["source-options", "search-options"]) {
+      await page.locator("#" + option).evaluate(el => el.open = true);
+    }
+    if (process.argv.includes("--storage-only")) {
+      const endpoint=process.env.KB_TEST_MOTO;
+      assert.match(endpoint,/^http:\/\/127\.0\.0\.1:\d+$/);
+      const source=path.join(scratch,"cloud-source");
+      await fs.mkdir(source);
+      const doc=path.join(source,"note.md");
+      const kb=(...args)=>JSON.parse(execFileSync(path.join(packagedRuntime,"kb.exe"),[...args,"--data-dir",workspace],{env,encoding:"utf8",windowsHide:true}));
+      await fs.writeFile(doc,"CLOUD_CANARY 取件码为青叶。");
+      kb("ingest","--root",source,"--embedding","test");
+      const hit=kb("search","CLOUD_CANARY","--retrieval-mode","lexical","--hops","0").evidence[0];
+      const project={id:"project:"+randomUUID(),name:"验收项目",members:[hit.source.source_id],refs:[{id:hit.object_id,version:1,source:hit.source.source_id,label:"note.md"}]};
+      const projectKey=w=>"hetero-kb.settings.v03.projects."+w.toLowerCase();
+      await page.evaluate(([k,p])=>localStorage.setItem(k,JSON.stringify([p])),[projectKey(workspace),project]);
+      await clickNav("library");
+      await page.locator("#workspace-field").fill(workspace);
+      await page.locator("#model-field").fill("");
+      await page.locator("#test-model").check();
+      await page.locator("#save-settings").click();
+      await waitIdle();
+      const f=name=>page.locator("#cloud-"+name);
+      const check=async text=>{
+        await page.waitForFunction(t=>{const output=document.querySelector("#cloud-message");return output.classList.contains("error")||output.textContent.includes(t)},text,{timeout:30000});
+        assert.ok((await f("message").innerText()).includes(text),await f("message").innerText());
+      };
+      await page.locator("#storage-panel > summary").click();
+      await check("尚未配置");
+      assert.equal(await f("adaptive").count(),1,"outdated storage UI");
+      await f("region").fill("cn-shanghai");
+      assert.equal(await f("endpoint").inputValue(),"https://oss-cn-shanghai.aliyuncs.com");
+      await f("provider").selectOption("s3");
+      await f("endpoint").fill(endpoint);
+      await f("bucket").fill("desktop-test");
+      const secret=randomUUID();
+      await f("access").fill("desktop-test-id");await f("secret").fill(secret);
+      await f("save").click();await check("连接已保存");
+      try {
+        assert.equal(await f("secret").inputValue(),"");
+        assert.ok(!(await page.evaluate(()=>JSON.stringify(localStorage))).includes(secret));
+        await f("bucket").fill("another-target");
+        await f("save").click();await check("更换连接目标后需重新填写");
+        assert.equal(await f("test").isDisabled(),true);
+        await f("bucket").fill("desktop-test");
+        await f("save").click();await check("连接已保存");
+        await f("test").click();await check("连接成功");
+        const publish=async()=>{
+          await f("publish").click();
+          await page.locator("#project-confirm-accept").click();
+          await check("发布完成");
+          return f("pin").inputValue();
+        };
+        const first=await publish();
+        assert.match(first,/^[0-9a-f]{64}$/);
+        await fs.writeFile(doc,"CLOUD_CANARY 取件码更新为蓝天。");
+        kb("ingest","--root",source,"--embedding","test");
+        const second=await publish();
+        assert.notEqual(second,first);
+        await f("usage").click();await check("用量已更新");
+        assert.match(await f("stats").innerText(),/累计请求 [1-9]/);
+        assert.match(await f("stats").innerText(),/云端 [1-9]/);
+        assert.match(await f("stats").innerText(),/累计上传 [1-9]/);
+        await f("pin").fill(first);await f("select").click();await check("快照已切换");
+        await f("query").fill("CLOUD_CANARY");await f("search").click();await check("找到 1 条");
+        assert.match(await f("results").innerText(),/青叶/);
+        await f("results").locator("button").click();await check("已核对原件");
+        await f("hybrid").check();await f("adaptive").check();
+        await f("search").click();await check("找到 1 条");
+        assert.match(await f("stats").innerText(),/下载 [1-9]/);
+        assert.match(await f("stats").innerText(),/本地缓存 [1-9]/);
+        await f("clear").click();await check("缓存已清理");
+        assert.match(await f("stats").innerText(),/本地缓存 0 B/);
+      } finally {
+        await f("forget").click({timeout:5000});
+        await page.locator("#project-confirm-accept").click();
+        await check("已移除凭据");
+      }
+      const backup=path.join(scratch,"backup"), restored=path.join(scratch,"restored");
+      await page.locator("#copy-workspace-panel > summary").click();
+      await page.locator("#backup-field").fill(backup);
+      await page.locator("#copy-workspace-submit").click();
+      await page.locator("#copy-workspace-result").filter({hasText:"已备份"}).waitFor();
+      await page.locator("#workspace-copy-mode").selectOption("restore");
+      await page.locator("#restore-field").fill(restored);
+      await page.locator("#copy-workspace-submit").click();
+      await page.locator("#copy-workspace-result").filter({hasText:"已恢复"}).waitFor();
+      assert.deepEqual(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),projectKey(restored)),[project]);
+      assert.deepEqual(errors,[]);
+      console.log("PASS: WebView storage, credential isolation, endpoint, publish, rollback, proof, usage, eviction, projects and favorites");
+      return;
+    }
     if (speech) {
       await clickNav("library");
       await page.locator("#workspace-field").fill(workspace);
@@ -1085,7 +1204,7 @@ async function main() {
     assert.equal(await page.locator("#watch-field").isChecked(), true);
     assert.equal(await page.locator("#watch-mode").inputValue(), "events");
     assert.deepEqual(await page.locator("#sources-page > section > h2").allTextContents(),
-      ["添加目录", "添加聊天记录", "添加数据库", "数据源管理"]);
+      ["数据源管理", "添加目录", "添加聊天记录", "添加数据库"]);
     const watchBounds = await page.locator("label.check").filter({ has: page.locator("#watch-field") }).boundingBox();
     const managerBounds = await page.locator("#source-list").boundingBox();
     assert.ok(watchBounds.width < managerBounds.width - 100, "checkbox label must not span its card");
@@ -1111,9 +1230,152 @@ async function main() {
     await finishScan("sources");
     await row(alpha).getByRole("button", { name: "扫描报告" }).click();
     await page.locator("#scan-result").getByText(malformed, { exact: true }).waitFor();
-    await page.locator("#scan-close").click();
-    await clickNav("search");
+    await page.getByRole("button", {name:"搜索这批资料"}).click();
+    assert.ok(await page.locator("#search-source").inputValue());
+    await page.locator("#search-source").selectOption("");
+    await search("从未登记的项目代号 ZULU_9472 的审批人是谁");
+    assert.equal(await page.locator(".evidence-item input:checked").count(), 0);
+    assert.ok(await page.locator("#copy-context").isDisabled());
+    await search("ALPHA_DOCUMENT");
+    assert.equal(await page.locator(".evidence-item input:checked").count(), 1);
+    await page.locator("#project-panel > summary").click();
+    await page.locator("#project-name").fill("Project Echo");
+    await page.locator("#project-members input").first().check();
+    await page.locator("#project-save").click();
+    assert.match(await page.locator("#search-source").inputValue(), /^project:/);
+    await search("ALPHA_DOCUMENT");
+    await page.getByRole("button",{name:"收藏到项目"}).first().click();
+    if (answers) {
+      await page.locator("#answer-panel summary").click();
+      await page.locator("#answer-go").click();
+      await waitIdle();
+      assert.match(await page.locator("#answer-output").innerText(), /three attempts/, await page.locator("#notice").innerText());
+      await page.locator("#answer-output button").first().click();
+      await waitIdle();
+      assert.match(await page.locator("#evidence-text").innerText(), /three attempts/);
+      await page.keyboard.press("Escape");
+      await page.locator("#answer-panel summary").click();
+      report.answer_verified = true;
+    }
+    await page.locator("#dossier-panel > summary").click();
+    await page.locator("#dossier-key").fill("ALPHA_DOCUMENT");
+    await page.locator("#dossier-form button").click();
     await waitIdle();
+    await page.locator("#dossier-output summary").first().click();
+    assert.match(await page.locator("#dossier-output").innerText(), /three attempts/);
+    await page.locator("#dossier-panel > summary").click();
+    report.dossier_verified = true;
+    await page.locator("#project-export").click();
+    await waitIdle();
+    assert.match(await page.evaluate(() => window.testClipboard), /Project Echo[\s\S]+three attempts/);
+    const verifyProjectZoom = async selector => {
+      const overflow = await page.locator(selector).evaluate(panel => {
+        const original = document.body.style.zoom;
+        const overflowing = [];
+        for (const zoom of [1, 1.25, 1.5]) {
+          document.body.style.zoom = String(zoom);
+          for (const element of [panel, ...panel.querySelectorAll("button, input, textarea, select")]) {
+            if (!element.offsetWidth) continue;
+            const r = element.getBoundingClientRect();
+            if (r.right > window.innerWidth + 2 || r.left < -2)
+              overflowing.push([zoom,element.id || element.tagName, Math.round(r.right),window.innerWidth]);
+          }
+        }
+        document.body.style.zoom = original;
+        return overflowing;
+      });
+      assert.deepEqual(overflow,[],selector+" controls outside the viewport");
+    };
+    await page.locator("#team-panel > summary").focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(() => document.activeElement.id), "team-invite");
+    await page.locator("#team-text").fill("Synthetic handoff α");
+    await page.locator("#team-refs").check();
+    await page.locator("#team-save").click();
+    await waitIdle();
+    const team = page.locator("#team-output");
+    assert.match(await team.innerText(), /Synthetic handoff α/);
+    await team.getByText("核对引用 1").click();
+    await waitIdle();
+    assert.match(await team.innerText(), /three attempts/);
+    await team.getByText("编辑",{exact:true}).click();
+    await waitIdle();
+    await page.locator("#team-text").fill("Revised handoff β");
+    await page.locator("#team-save").click();
+    await waitIdle();
+    assert.match(await team.innerText(), /v2[\s\S]+Revised handoff β/);
+    assert.doesNotMatch(await team.innerText(), /Synthetic handoff/);
+    await verifyProjectZoom("#team-panel");
+    await page.locator("#team-invite").press("Enter");
+    await verifyProjectZoom("#mcp-device-form");
+    assert.match(await page.locator("#mcp-project option:checked").innerText(), /Project Echo/);
+    await page.locator("#mcp-device-name").fill("QA coworker");
+    await page.locator("#mcp-permission").selectOption("write");
+    await page.locator("#mcp-device-form button[type=submit]").click();
+    await page.locator(".mcp-device").filter({hasText:"QA coworker"}).waitFor();
+    assert.match(await page.locator("#mcp-devices").innerText(), /Project Echo/);
+    const probe = net.createServer();
+    await new Promise(resolve => probe.listen(0,"127.0.0.1",resolve));
+    const rpcPort = probe.address().port;
+    await new Promise(resolve => probe.close(resolve));
+    await page.locator("#mcp-port").fill(String(rpcPort));
+    await page.locator("#mcp-start").click();
+    await page.locator("#mcp-status").filter({hasText:"服务运行中"}).waitFor();
+    await page.locator(".mcp-device").getByText("复制 Claude Code 配置").click();
+    await page.waitForFunction(() => window.testClipboard?.includes("mcpServers"));
+    const connection = await page.evaluate(() => {
+      const config = JSON.parse(window.testClipboard).mcpServers["heterokb-remote"];
+      window.testClipboard = "";
+      return config;
+    });
+    const remote = async (name, args, code = 200) => {
+      const res = await fetch(connection.url,{method:"POST",headers:{"Content-Type":"application/json",...connection.headers},
+        body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}})});
+      assert.equal(res.status,code);
+      if (code===200) return (await res.json()).result.structuredContent;
+    };
+    const handoff = (await remote("project_changes",{before:0})).changes[0];
+    assert.match(handoff.excerpt,/Revised handoff/);
+    assert.match((await remote("get_evidence",handoff.evidence[0])).excerpt,/three attempts/);
+    await page.locator('.nav-item[data-page="search"]').click();
+    await team.getByText("编辑",{exact:true}).click();
+    await waitIdle();
+    await page.locator("#team-text").fill("unpublished draft");
+    const receipt = await remote("apply_knowledge_change", {kind:"record.put",record_id:handoff.object_id.slice(7),
+      text:"Remote signoff",expected_revision:2,idempotency_key:randomUUID(),evidence:handoff.evidence});
+    assert.equal(receipt.revision,3);
+    await page.locator("#team-save").click();
+    await waitIdle();
+    assert.match(await page.locator("#team-status").innerText(),/草稿已保留/);
+    await page.locator("#team-load").click();
+    await waitIdle();
+    assert.equal(await page.locator("#team-text").inputValue(),"unpublished draft");
+    assert.match(await team.innerText(),/QA coworker[\s\S]+Remote signoff/);
+    await page.locator("#team-cancel").click();
+    await page.locator("#project-remove").click();
+    await page.locator("#project-confirm[open]").waitFor();
+    await page.keyboard.press("Escape");
+    await waitIdle();
+    assert.equal((await remote("project_changes",{before:0})).changes[0].file_version,3);
+    await page.locator("#project-remove").click();
+    await page.locator("#project-confirm[open]").waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.value),"cancel");
+    await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(() => document.activeElement.id),"project-confirm-accept");
+    await page.keyboard.press("Enter");
+    report.project_keyboard_and_zoom = true;
+    await waitIdle();
+    assert.equal(await page.locator("#search-source").inputValue(),"");
+    await remote("project_changes",{},401);
+    await page.locator('.nav-item[data-page="plugins"]').click();
+    await page.locator("#mcp-stop").click();
+    await page.locator("#mcp-status").filter({hasText:"服务已停止"}).waitFor();
+    await page.locator('.nav-item[data-page="search"]').click();
+    report.team_verified = true;
+    report.team_conflict_and_revocation_verified = true;
+    await page.locator("#project-panel > summary").click();
+    report.project_verified = true;
     await page.locator("#retrieval-mode").selectOption("lexical");
     await pickNarrowSearch();
     assert.match(await openPreview("EXACTPDF", "proof.pdf", "EXACTPDF"), /第 2 页.*版本 1/);

@@ -1,6 +1,6 @@
 [package]
 name = "kb-desktop"
-version = "0.9.11"
+version = "1.2.0"
 edition = "2024"
 rust-version = "1.91"
 publish = false
@@ -11,6 +11,7 @@ publish = false
 tauri-build = { version = "=2.7.6", features = [] }
 
 [dependencies]
+sha2 = "0.10"
 tauri = { version = "=2.12.7", features = ["custom-protocol"] }
 tauri-plugin-dialog = "=2.8.4"
 serde = { version = "1", features = ["derive"] }

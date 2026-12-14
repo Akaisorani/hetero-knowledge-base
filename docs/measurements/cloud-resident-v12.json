@@ -1,0 +1,475 @@
+{
+  "files": 72,
+  "shards": 12,
+  "model": "multilingual-e5-small",
+  "top_k": 5,
+  "backend": "Moto loopback",
+  "delta_reused": 11,
+  "runs": {
+    "v2_full": {
+      "cold": {
+        "ms": 4580.77,
+        "download": 395586,
+        "gets": 47,
+        "shards": 12
+      },
+      "queries": 12,
+      "p50": 4132.9,
+      "p95": 4527.37,
+      "peak_engine_rss": 912568320,
+      "idle_engine_rss": 0,
+      "recall_at_1": 0.5833333333333334,
+      "recall_at_5": 0.9166666666666666,
+      "overlap_at_5": 1.0,
+      "mean_download": 30128,
+      "cache_bytes": 365441,
+      "records": [
+        {
+          "ms": 4527.37,
+          "download": 30172,
+          "gets": 11,
+          "shards": 12,
+          "overlap": 1.0,
+          "gold_rank": 1
+        },
+        {
+          "ms": 4081.15,
+          "download": 30091,
+          "gets": 11,
+          "shards": 12,
+          "overlap": 1.0,
+          "gold_rank": 2
+        },
+        {
+          "ms": 4155.9,
+          "download": 30091,
+          "gets": 11,
+          "shards": 12,
+          "overlap": 1.0,
+          "gold_rank": 1
+        },
+        {
+          "ms": 4113.66,
+          "download": 30106,
+          "gets": 11,
+          "shards": 12,
+          "overlap": 1.0,
+          "gold_rank": 1
+        },
+        {
+          "ms": 4282.51,
+          "download": 30175,
+          "gets": 11,
+          "shards": 12,
+          "overlap": 1.0,
+          "gold_rank": 2
+        },
+        {
+          "ms": 4093.23,
+          "download": 30067,
+          "gets": 11,
+          "shards": 12,
+          "overlap": 1.0,
+          "gold_rank": 1
+        },
+        {
+          "ms": 4086.41,
+          "download": 30091,
+          "gets": 11,
+          "shards": 12,
+          "overlap": 1.0,
+          "gold_rank": 2
+        },
+        {
+          "ms": 4108.15,
+          "download": 30049,
+          "gets": 11,
+          "shards": 12,
+          "overlap": 1.0,
+          "gold_rank": null
+        },
+        {
+          "ms": 4147.34,
+          "download": 30154,
+          "gets": 11,
+          "shards": 12,
+          "overlap": 1.0,
+          "gold_rank": 1
+        },
+        {
+          "ms": 4125.77,
+          "download": 30121,
+          "gets": 11,
+          "shards": 12,
+          "overlap": 1.0,
+          "gold_rank": 1
+        },
+        {
+          "ms": 4145.11,
+          "download": 30139,
+          "gets": 11,
+          "shards": 12,
+          "overlap": 1.0,
+          "gold_rank": 1
+        },
+        {
+          "ms": 4140.02,
+          "download": 30286,
+          "gets": 11,
+          "shards": 12,
+          "overlap": 1.0,
+          "gold_rank": 3
+        }
+      ]
+    },
+    "v3_full": {
+      "cold": {
+        "ms": 2980.05,
+        "download": 418089,
+        "gets": 59,
+        "shards": 12
+      },
+      "queries": 12,
+      "p50": 551.68,
+      "p95": 890.31,
+      "peak_engine_rss": 905105408,
+      "idle_engine_rss": 905105408,
+      "recall_at_1": 0.5833333333333334,
+      "recall_at_5": 0.9166666666666666,
+      "overlap_at_5": 1.0,
+      "mean_download": 716,
+      "cache_bytes": 397466,
+      "records": [
+        {
+          "ms": 890.31,
+          "download": 759,
+          "gets": 10,
+          "shards": 12,
+          "overlap": 1.0,
+          "gold_rank": 1
+        },
+        {
+          "ms": 592.49,
+          "download": 678,
+          "gets": 10,
+          "shards": 12,
+          "overlap": 1.0,
+          "gold_rank": 2
+        },
+        {
+          "ms": 547.26,
+          "download": 678,
+          "gets": 10,
+          "shards": 12,
+          "overlap": 1.0,
+          "gold_rank": 1
+        },
+        {
+          "ms": 588.69,
+          "download": 693,
+          "gets": 10,
+          "shards": 12,
+          "overlap": 1.0,
+          "gold_rank": 1
+        },
+        {
+          "ms": 482.38,
+          "download": 762,
+          "gets": 10,
+          "shards": 12,
+          "overlap": 1.0,
+          "gold_rank": 2
+        },
+        {
+          "ms": 556.11,
+          "download": 654,
+          "gets": 10,
+          "shards": 12,
+          "overlap": 1.0,
+          "gold_rank": 1
+        },
+        {
+          "ms": 494.51,
+          "download": 678,
+          "gets": 10,
+          "shards": 12,
+          "overlap": 1.0,
+          "gold_rank": 2
+        },
+        {
+          "ms": 593.05,
+          "download": 636,
+          "gets": 10,
+          "shards": 12,
+          "overlap": 1.0,
+          "gold_rank": null
+        },
+        {
+          "ms": 493.25,
+          "download": 741,
+          "gets": 10,
+          "shards": 12,
+          "overlap": 1.0,
+          "gold_rank": 1
+        },
+        {
+          "ms": 528.79,
+          "download": 708,
+          "gets": 10,
+          "shards": 12,
+          "overlap": 1.0,
+          "gold_rank": 1
+        },
+        {
+          "ms": 534.22,
+          "download": 726,
+          "gets": 10,
+          "shards": 12,
+          "overlap": 1.0,
+          "gold_rank": 1
+        },
+        {
+          "ms": 649.36,
+          "download": 873,
+          "gets": 10,
+          "shards": 12,
+          "overlap": 1.0,
+          "gold_rank": 3
+        }
+      ]
+    },
+    "v3_4": {
+      "cold": {
+        "ms": 1983.58,
+        "download": 184213,
+        "gets": 23,
+        "shards": 4
+      },
+      "queries": 12,
+      "p50": 254.35,
+      "p95": 439.23,
+      "peak_engine_rss": 904634368,
+      "idle_engine_rss": 904634368,
+      "recall_at_1": 0.5833333333333334,
+      "recall_at_5": 1.0,
+      "overlap_at_5": 0.5666666666666667,
+      "mean_download": 21398,
+      "cache_bytes": 397466,
+      "records": [
+        {
+          "ms": 394.17,
+          "download": 63383,
+          "gets": 13,
+          "shards": 4,
+          "overlap": 0.6,
+          "gold_rank": 1
+        },
+        {
+          "ms": 374.85,
+          "download": 32119,
+          "gets": 9,
+          "shards": 4,
+          "overlap": 0.6,
+          "gold_rank": 2
+        },
+        {
+          "ms": 360.67,
+          "download": 63194,
+          "gets": 13,
+          "shards": 4,
+          "overlap": 0.8,
+          "gold_rank": 1
+        },
+        {
+          "ms": 439.23,
+          "download": 63611,
+          "gets": 13,
+          "shards": 4,
+          "overlap": 0.6,
+          "gold_rank": 1
+        },
+        {
+          "ms": 237.42,
+          "download": 393,
+          "gets": 5,
+          "shards": 4,
+          "overlap": 0.4,
+          "gold_rank": 2
+        },
+        {
+          "ms": 371.6,
+          "download": 31873,
+          "gets": 9,
+          "shards": 4,
+          "overlap": 0.4,
+          "gold_rank": 1
+        },
+        {
+          "ms": 250.9,
+          "download": 357,
+          "gets": 5,
+          "shards": 4,
+          "overlap": 0.4,
+          "gold_rank": 2
+        },
+        {
+          "ms": 198.6,
+          "download": 336,
+          "gets": 5,
+          "shards": 4,
+          "overlap": 0.6,
+          "gold_rank": 4
+        },
+        {
+          "ms": 222.24,
+          "download": 378,
+          "gets": 5,
+          "shards": 4,
+          "overlap": 0.8,
+          "gold_rank": 1
+        },
+        {
+          "ms": 251.66,
+          "download": 351,
+          "gets": 5,
+          "shards": 4,
+          "overlap": 0.6,
+          "gold_rank": 1
+        },
+        {
+          "ms": 257.04,
+          "download": 351,
+          "gets": 5,
+          "shards": 4,
+          "overlap": 0.4,
+          "gold_rank": 1
+        },
+        {
+          "ms": 235.14,
+          "download": 435,
+          "gets": 5,
+          "shards": 4,
+          "overlap": 0.6,
+          "gold_rank": 3
+        }
+      ]
+    },
+    "v3_2": {
+      "cold": {
+        "ms": 1881.96,
+        "download": 121192,
+        "gets": 15,
+        "shards": 2
+      },
+      "queries": 12,
+      "p50": 229.71,
+      "p95": 306.13,
+      "peak_engine_rss": 906719232,
+      "idle_engine_rss": 906719232,
+      "recall_at_1": 0.75,
+      "recall_at_5": 1.0,
+      "overlap_at_5": 0.35,
+      "mean_download": 26637,
+      "cache_bytes": 397466,
+      "records": [
+        {
+          "ms": 283.25,
+          "download": 63415,
+          "gets": 13,
+          "shards": 2,
+          "overlap": 0.6,
+          "gold_rank": 1
+        },
+        {
+          "ms": 211.82,
+          "download": 384,
+          "gets": 5,
+          "shards": 2,
+          "overlap": 0.4,
+          "gold_rank": 2
+        },
+        {
+          "ms": 256.65,
+          "download": 63170,
+          "gets": 13,
+          "shards": 2,
+          "overlap": 0.2,
+          "gold_rank": 1
+        },
+        {
+          "ms": 306.13,
+          "download": 31924,
+          "gets": 9,
+          "shards": 2,
+          "overlap": 0.4,
+          "gold_rank": 1
+        },
+        {
+          "ms": 304.86,
+          "download": 32095,
+          "gets": 9,
+          "shards": 2,
+          "overlap": 0.2,
+          "gold_rank": 1
+        },
+        {
+          "ms": 162.87,
+          "download": 330,
+          "gets": 5,
+          "shards": 2,
+          "overlap": 0.2,
+          "gold_rank": 1
+        },
+        {
+          "ms": 245.2,
+          "download": 32011,
+          "gets": 9,
+          "shards": 2,
+          "overlap": 0.2,
+          "gold_rank": 1
+        },
+        {
+          "ms": 169.73,
+          "download": 369,
+          "gets": 5,
+          "shards": 2,
+          "overlap": 0.2,
+          "gold_rank": 2
+        },
+        {
+          "ms": 150.54,
+          "download": 336,
+          "gets": 5,
+          "shards": 2,
+          "overlap": 0.6,
+          "gold_rank": 1
+        },
+        {
+          "ms": 251.43,
+          "download": 31757,
+          "gets": 9,
+          "shards": 2,
+          "overlap": 0.6,
+          "gold_rank": 1
+        },
+        {
+          "ms": 179.14,
+          "download": 31894,
+          "gets": 9,
+          "shards": 2,
+          "overlap": 0.2,
+          "gold_rank": 1
+        },
+        {
+          "ms": 214.23,
+          "download": 31964,
+          "gets": 9,
+          "shards": 2,
+          "overlap": 0.4,
+          "gold_rank": 2
+        }
+      ]
+    }
+  },
+  "status": "PASS"
+}

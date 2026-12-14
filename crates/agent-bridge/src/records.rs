@@ -172,7 +172,7 @@ pub(crate) fn write(p: &Profile, a: &Value) -> Result<Value> {
         .read(true)
         .write(true)
         .open(p.data_dir.join("writer.lock"))?;
-    lock.try_lock().map_err(|_| Fault("workspace_busy"))?;
+    crate::team::acquire(&lock, p)?;
     let mut c = writer(p)?;
     let tx = c.transaction_with_behavior(TransactionBehavior::Immediate)?;
     tx.execute_batch(SCHEMA)?;
@@ -193,11 +193,15 @@ pub(crate) fn write(p: &Profile, a: &Value) -> Result<Value> {
             ],
         )?
     } else {
-        tx.execute("UPDATE records SET revision=revision+1,body=?1,evidence=?2 WHERE workspace=?3 AND scope=?4 AND id=?5 AND revision=?6 AND author=?7 AND body IS NOT NULL",
-          params![body,evidence.to_string(),p.workspace_id,p.scope_id,id,expected,p.principal_id])?
+        tx.execute("UPDATE records SET revision=revision+1,body=?1,evidence=?2 WHERE workspace=?3 AND scope=?4 AND id=?5 AND revision=?6 AND (author=?7 OR ?8) AND body IS NOT NULL",
+          params![body,evidence.to_string(),p.workspace_id,p.scope_id,id,expected,p.principal_id,p.team_id.is_some()])?
     };
     if changed == 0 {
         return Err(Fault("conflict").into());
+    }
+    if p.team_id.is_some() {
+        crate::team::append(&tx, p, &format!("record:{id}"), expected+1,
+            if body.is_none() {"retracted"} else if expected==0 {"created"} else {"edited"})?;
     }
     let job = uuid::Uuid::new_v4().to_string();
     let receipt = json!({"status":"published","job_id":job,"object_id":format!("record:{id}"),"revision":expected+1});

@@ -1,0 +1,34 @@
+{
+  "platform": "Windows x64",
+  "embedding": "multilingual-e5-small",
+  "fixture": "scripts/verify-mixed-scale.py --gib 100",
+  "initial": {
+    "status": "PASS",
+    "files": 143,
+    "read_bytes": 107395382815,
+    "objects": 474,
+    "parts": 6,
+    "peak_worker_rss": 979533824,
+    "scan_seconds": 201.1,
+    "workspace_bytes": 11615650,
+    "refresh_files": 1,
+    "verified": 3
+  },
+  "release": {
+    "status": "PASS",
+    "files": 143,
+    "read_bytes": 107395382815,
+    "objects": 474,
+    "parts": 6,
+    "peak_worker_rss": 986624000,
+    "peak_process_tree_rss": 986624000,
+    "refresh_seconds": 3.39,
+    "warm_lexical_samples": 60,
+    "warm_lexical_p50_ms": 61.62,
+    "warm_lexical_p95_ms": 6581.23,
+    "scan_seconds": 199.17,
+    "workspace_bytes": 11402661,
+    "refresh_files": 1,
+    "verified": 3
+  }
+}

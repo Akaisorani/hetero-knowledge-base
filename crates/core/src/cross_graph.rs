@@ -291,7 +291,9 @@ fn connect_entry(tx: &Transaction<'_>, origin: &str, id: &str) -> Result<()> {
             .iter()
             .map(|word| format!("\"{word}\""))
             .collect::<Vec<_>>()
-            .join(" OR ");
+            // A link needs three shared terms. For exactly three, avoid
+            // enumerating every record with just one common template word.
+            .join(if terms.len() == 3 { " AND " } else { " OR " });
         let mut q=tx.prepare("SELECT n.id,n.terms FROM term_index JOIN nodes n ON n.rowid=term_index.rowid WHERE term_index MATCH ?1 AND n.origin<>?2 ORDER BY bm25(term_index),n.id LIMIT 32")?;
         let mut related = Vec::new();
         for row in q.query_map(params![matches, origin], |r| {

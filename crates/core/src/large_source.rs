@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS pass(singleton INTEGER PRIMARY KEY, epoch INTEGER NOT
 CREATE TABLE IF NOT EXISTS partitions(id INTEGER PRIMARY KEY, pending INTEGER NOT NULL, generation INTEGER, files INTEGER NOT NULL DEFAULT 0, objects INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS inventory(path TEXT PRIMARY KEY, part INTEGER NOT NULL, bytes INTEGER NOT NULL, stamp TEXT NOT NULL, epoch INTEGER NOT NULL, dirty INTEGER NOT NULL, removed INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS inventory_part ON inventory(part,removed);
+CREATE TABLE IF NOT EXISTS keyword_filters(part INTEGER PRIMARY KEY, generation INTEGER NOT NULL, bits BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS routes(object_id TEXT PRIMARY KEY, part INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS routes_part ON routes(part);";
 
@@ -58,6 +59,7 @@ pub struct Status {
     pub files: i64,
     pub objects: i64,
     pub report: ScanReport,
+    pub free_bytes: Option<u64>,
 }
 
 struct Registration {
@@ -171,6 +173,7 @@ fn status(entry: &Registration, db: Option<&Connection>) -> Result<Status> {
         files: 0,
         objects: 0,
         report: ScanReport::default(),
+        free_bytes: fs4::available_space(&entry.directory).ok(),
     };
     if let Some(db) = db {
         let (phase, report): (String, String) =
@@ -231,7 +234,7 @@ fn estimate(path: &Path, bytes: u64) -> u64 {
         .unwrap_or_default()
         .to_string_lossy()
         .to_ascii_lowercase();
-    if matches!(ext.as_str(), "pdf" | "docx" | "pptx") || crate::media::format(path).is_some() {
+    if matches!(ext.as_str(), "pdf" | "docx" | "pptx" | "xlsx") || crate::media::format(path).is_some() {
         8 * MIB
     } else {
         bytes.max(16 * 1024)
@@ -373,7 +376,9 @@ fn commit_partition(
         .context("partition has no published generation")?;
     let ws = Workspace::open(leaf, None, false)?;
     let catalog = ws.catalog()?;
+    let bits = filter::build(&ws.generation_dir(active))?;
     let tx = db.transaction()?;
+    tx.execute("INSERT OR REPLACE INTO keyword_filters VALUES (?1,?2,?3)",params![id,active,bits])?;
     tx.execute("DELETE FROM routes WHERE part=?1", [id])?;
     {
         let mut rows =
@@ -492,6 +497,8 @@ pub async fn run(
             db.execute("UPDATE pass SET phase='idle' WHERE singleton=1", [])?;
             return status(&entry, Some(&db));
         }
+        ensure!(current.free_bytes.is_none_or(|available| available >= 512 * MIB),
+            "partition paused: workspace disk has less than 512 MiB free");
         if finished >= steps {
             return Ok(current);
         }
@@ -572,6 +579,48 @@ fn scan_lock(directory: &Path) -> Result<File> {
     Ok(file)
 }
 
+/// Hold these locks under the parent writer lease until the complete snapshot is staged.
+pub(crate) fn snapshot_locks(ws: &Workspace) -> Result<Vec<File>> {
+    let mut locks = Vec::new();
+    for entry in registrations(ws, None)? {
+        if entry.directory.try_exists()? {
+            ensure!(canonical(&entry.directory)? == entry.directory, "invalid partition storage");
+            locks.push(scan_lock(&entry.directory)?);
+        }
+    }
+    Ok(locks)
+}
+
+/// Include disabled sources and unfinished inventories. A worker may have been
+/// interrupted between publishing a leaf and committing its routing table.
+pub(crate) fn snapshot_files(ws: &Workspace) -> Result<Vec<PathBuf>> {
+    let mut files = Vec::new();
+    for entry in registrations(ws, None)? {
+        let Some(db) = plan_db(&entry.directory, false)? else { continue };
+        files.push(entry.directory.join("inventory.db"));
+        let mut statement = db.prepare("SELECT id,generation FROM partitions WHERE generation IS NOT NULL")?;
+        let rows = statement.query_map([], |row| Ok((row.get::<_, i64>(0)?,row.get::<_, i64>(1)?)))?;
+        for row in rows {
+            let (id,generation) = row?;
+            let path = partition(&entry.directory,id);
+            ensure!(canonical(&path)? == path, "invalid partition directory");
+            let leaf = Workspace::open(&path,None,false)?;
+            ensure!(leaf.active()? == Some(generation) && leaf.pending()?.is_empty(),
+                "resume the interrupted partition before copying");
+            let directory = leaf.generation_dir(generation);
+            ensure!(directory.join("graph.lbdb").is_file() && directory.join("vectors").is_dir(),
+                "incomplete partition generation");
+            files.extend([path.join(".knowledge-workspace"), path.join("catalog.db"), directory]);
+            for name in crate::backup::VISUAL_INDEXES {
+                if path.join(name).is_file() {
+                    files.push(path.join(name));
+                }
+            }
+        }
+    }
+    Ok(files)
+}
+
 pub(crate) fn change(ws: &Workspace, id: &str, enabled: Option<bool>) -> Result<()> {
     let entry = registration(ws, id)?;
     let _worker = entry
@@ -638,6 +687,10 @@ pub(crate) fn published_origins(ws: &Workspace, id:Option<&str>) -> Result<Vec<(
 }
 
 pub(crate) fn evidence_leaf(ws: &Workspace, id: &str) -> Result<Option<PathBuf>> {
+    Ok(evidence_origin(ws, id)?.map(|entry| entry.0))
+}
+
+pub(crate) fn evidence_origin(ws: &Workspace, id: &str) -> Result<Option<(PathBuf,String)>> {
     for entry in registrations(ws, None)?
         .into_iter()
         .filter(|entry| entry.enabled)
@@ -653,8 +706,10 @@ pub(crate) fn evidence_leaf(ws: &Workspace, id: &str) -> Result<Option<PathBuf>>
         {
             let path = partition(&entry.directory, part);
             ensure!(canonical(&path)? == path, "invalid partition directory");
-            return Ok(Some(path));
+            return Ok(Some((path,entry.id)));
         }
     }
     Ok(None)
 }
+
+pub(crate) mod filter;

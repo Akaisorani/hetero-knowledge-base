@@ -8,10 +8,10 @@ use std::{collections::HashSet, path::Path};
 #[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub(super) struct NativeGrant {
-    source_id: String,
+    pub(super) source_id: String,
     conversation_ids: Option<Vec<String>>,
     #[serde(default, skip_serializing)]
-    whole_source: bool,
+    pub(super) whole_source: bool,
 }
 
 pub(super) fn validate(p: &Profile) -> Result<()> {
