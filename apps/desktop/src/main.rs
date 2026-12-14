@@ -10,15 +10,16 @@ use std::{
 };
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
+    io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
     process::Command,
     sync::oneshot,
 };
 
 mod agent_setup;
+mod background_scan;
 mod mcp_server;
 mod source_watch;
 
@@ -315,6 +316,16 @@ enum Request {
     Sources {
         workspace: PathBuf,
     },
+    LargeSources {
+        workspace: PathBuf,
+    },
+    LargeRegister {
+        workspace: PathBuf,
+        root: PathBuf,
+        extensions: Option<String>,
+        model: Option<PathBuf>,
+        test_model: bool,
+    },
     WorkspaceCopy {
         workspace: PathBuf,
         backup_dir: PathBuf,
@@ -341,9 +352,40 @@ enum Request {
         object_id: String,
         file_version: i64,
     },
+    VisualEvidence {
+        workspace: PathBuf,
+        object_id: String,
+        file_version: i64,
+        question: Option<String>,
+    },
+    AudioEvidence {
+        workspace: PathBuf,
+        object_id: String,
+        file_version: i64,
+    },
+    SpeechPrepare,
+    Vision {
+        workspace: PathBuf,
+        query: Option<String>,
+        source_id: Option<String>,
+    },
+    MultimodalSearch {
+        workspace: PathBuf,
+        query: String,
+        source_id: Option<String>,
+        graph: String,
+        llm: String,
+    },
+    VisualAsk {
+        workspace: PathBuf,
+        question: String,
+        references: Vec<(String, i64)>,
+    },
     Ingest {
         workspace: PathBuf,
         root: PathBuf,
+        #[serde(default)]
+        file: bool,
         extensions: Option<String>,
         model: Option<PathBuf>,
         test_model: bool,
@@ -361,9 +403,6 @@ enum Request {
         test_model: bool,
         share_excerpts: bool,
         expect_action: Option<String>,
-    },
-    Facts {
-        workspace: PathBuf,
     },
     Status {
         workspace: PathBuf,
@@ -672,6 +711,29 @@ impl Request {
             Self::Sources { workspace } => {
                 vec!["sources".into(), "--data-dir".into(), workspace.into()]
             }
+            Self::LargeSources { workspace } => {
+                vec!["large-source".into(), "list".into(), workspace.into()]
+            }
+            Self::LargeRegister {
+                workspace,
+                root,
+                extensions,
+                model,
+                test_model,
+            } => vec![
+                "large-source".into(),
+                "register".into(),
+                workspace.into(),
+                root.into(),
+                extensions.unwrap_or_else(|| "all".into()).into(),
+                if test_model {
+                    "test".into()
+                } else {
+                    model
+                        .map(|p| p.into_os_string())
+                        .unwrap_or_else(|| "auto".into())
+                },
+            ],
             Self::WorkspaceCopy {
                 workspace,
                 backup_dir,
@@ -757,17 +819,55 @@ impl Request {
                 "--file-version".into(),
                 file_version.to_string().into(),
             ],
+            Self::VisualEvidence { workspace, object_id, file_version, question } => {
+                let mut args = vec![
+                    if question.is_some() { "visual-answer" } else { "visual-evidence" }.into(),
+                    "--data-dir".into(), workspace.into(), "--object-id".into(), object_id.into(),
+                    "--file-version".into(), file_version.to_string().into(),
+                ];
+                if let Some(question) = question {
+                    args.extend(["--question".into(), question.into(), "--share-visual".into(), "yes".into()]);
+                }
+                return Ok((args, true));
+            }
+            Self::AudioEvidence {workspace,object_id,file_version} => {
+                return Ok((vec!["audio-evidence".into(),"--data-dir".into(),workspace.into(),
+                    "--object-id".into(),object_id.into(),"--file-version".into(),file_version.to_string().into()],true));
+            }
+            Self::SpeechPrepare => return Ok((vec!["speech-prepare".into()],true)),
+            Self::Vision {workspace,query,source_id} => {
+                let mut args=vec![if query.is_some() {"vision-search"} else {"vision-index"}.into(),
+                    "--data-dir".into(),workspace.into()];
+                if let Some(query)=query { args.extend(["--query".into(),query.into()]); }
+                if let Some(source)=source_id { args.extend(["--source-id".into(),source.into()]); }
+                return Ok((args,true));
+            }
+            Self::MultimodalSearch { workspace, query, source_id, graph, llm } => {
+                let mut args = vec!["multimodal-search".into(), "--data-dir".into(), workspace.into(),
+                    "--query".into(), query.into(), "--graph".into(), graph.into(), "--llm".into(), llm.into()];
+                if let Some(source) = source_id { args.extend(["--source-id".into(), source.into()]); }
+                return Ok((args, true));
+            }
+            Self::VisualAsk {workspace,question,references} => {
+                return Ok((vec!["visual-answer".into(),"--data-dir".into(),workspace.into(),
+                    "--question".into(),question.into(),"--share-visual".into(),"yes".into(),
+                    "--references".into(),serde_json::to_string(&references).map_err(message)?.into()],true));
+            }
             Self::Ingest {
                 workspace,
                 root,
+                file,
                 extensions,
                 model,
                 test_model,
                 im_conversations,
                 expected_source_id,
             } => {
-                if !root.is_dir() {
-                    return Err("请选择可读取的来源目录。".into());
+                if file && !root.is_file() {
+                    return Err("请选择可读取的聊天记录文件。".into());
+                }
+                if !file && !root.is_dir() {
+                    return Err("请选择可读取的目录。".into());
                 }
                 let mut args = vec![
                     "ingest".into(),
@@ -797,9 +897,6 @@ impl Request {
             }
             Self::Status { workspace } => {
                 vec!["status".into(), "--data-dir".into(), workspace.into()]
-            }
-            Self::Facts { workspace } => {
-                vec!["facts".into(), "--data-dir".into(), workspace.into()]
             }
             Self::IndexAgent {
                 role,
@@ -909,7 +1006,8 @@ async fn perform(
     app: AppHandle,
     state: State<'_, Running>,
     request: Request,
-    manifest: Option<PathBuf>,
+    manifests: Option<Vec<PathBuf>>,
+    scan_progress: Option<bool>,
 ) -> Result<serde_json::Value, String> {
     if let Request::InitDemo { fraud } = &request
         && fraud.join(".fraud-fixture").is_file()
@@ -917,21 +1015,30 @@ async fn perform(
         return Ok(serde_json::json!({"ready":true}));
     }
     let executable = worker(&app)?;
-    let manifest = manifest
-        .map(|path| {
-            let path = path
-                .canonicalize()
-                .map_err(|_| "找不到外部引擎清单文件。")?;
-            if !path.is_file() {
-                return Err("请选择外部引擎清单文件。");
+    let manifests = manifests
+        .map(|paths| {
+            if paths.len() > 32 {
+                return Err("最多可启用 32 份数据库清单。");
             }
-            Ok(path)
+            paths
+                .into_iter()
+                .map(|path| {
+                    let path = path
+                        .canonicalize()
+                        .map_err(|_| "找不到外部引擎清单文件。")?;
+                    if !path.is_file() {
+                        return Err("请选择外部引擎清单文件。");
+                    }
+                    Ok(path)
+                })
+                .collect::<Result<Vec<_>, _>>()
         })
         .transpose()?;
     let cancellable = matches!(
         &request,
         Request::Sql { .. }
             | Request::Search { .. }
+            | Request::MultimodalSearch { .. }
             | Request::Related { .. }
             | Request::Proactive { .. }
             | Request::Ask { .. }
@@ -1019,7 +1126,12 @@ async fn perform(
         },
         other => match other.args() {
             Ok((args, _)) => {
-                run_worker(&executable, args, None, manifest.as_deref(), receiver).await
+                let opts = WorkerOptions {
+                    manifests: manifests.as_deref(),
+                    progress: scan_progress.unwrap_or(false).then_some(&app),
+                    background: false,
+                };
+                run_worker(&executable, args, None, Some(opts), receiver).await
             }
             Err(error) => Err(error),
         },
@@ -1109,6 +1221,7 @@ async fn prepare_knowledge_example(
     let (args, _) = Request::Ingest {
         workspace,
         root: source,
+        file: false,
         extensions: Some("md,rs,txt".into()),
         model: Some(model),
         test_model: false,
@@ -1120,21 +1233,35 @@ async fn prepare_knowledge_example(
     Ok(serde_json::json!({"ready":true}))
 }
 
+struct WorkerOptions<'a> {
+    manifests: Option<&'a [PathBuf]>,
+    progress: Option<&'a AppHandle>,
+    background: bool,
+}
+
 async fn run_worker(
     executable: &Path,
     args: Vec<OsString>,
     input: Option<String>,
-    manifest: Option<&Path>,
+    options: Option<WorkerOptions<'_>>,
     cancel: oneshot::Receiver<()>,
 ) -> Result<serde_json::Value, String> {
     let mut command = Command::new(executable);
-    if let Some(path) = manifest {
-        command.env("KB_ENGINE_MANIFEST", path);
+    let progress = options.as_ref().and_then(|options| options.progress);
+    let background = options.as_ref().is_some_and(|options| options.background);
+    if let Some(paths) = options.and_then(|options| options.manifests) {
+        command.env(
+            "KB_ENGINE_MANIFESTS",
+            serde_json::to_string(paths).map_err(message)?,
+        );
+    }
+    if progress.is_some() {
+        command.env("KB_SCAN_PROGRESS", "1");
     }
     let mut child = command
         .args(args)
         .current_dir(executable.parent().ok_or("缺少查询组件目录")?)
-        .creation_flags(0x08000000) // CREATE_NO_WINDOW
+        .creation_flags(if background { 0x08004000 } else { 0x08000000 }) // CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS for scans
         .stdin(if input.is_some() {
             Stdio::piped()
         } else {
@@ -1145,9 +1272,13 @@ async fn run_worker(
         .kill_on_drop(true)
         .spawn()
         .map_err(message)?;
+    let _job = background
+        .then(|| background_scan::own_process(&child))
+        .transpose()
+        .map_err(message)?;
     let stdin = child.stdin.take();
     let mut stdout = child.stdout.take().ok_or("无法读取任务输出")?;
-    let mut stderr = child.stderr.take().ok_or("无法读取任务错误信息")?;
+    let stderr = child.stderr.take().ok_or("无法读取任务错误信息")?;
     let write_input = async move {
         if let Some(input) = input {
             let mut stdin =
@@ -1156,11 +1287,11 @@ async fn run_worker(
         }
         Ok::<_, std::io::Error>(())
     };
-    let (mut output, mut errors) = (Vec::new(), Vec::new());
-    let status = tokio::select! {
+    let mut output = Vec::new();
+    let (status, _, _, errors) = tokio::select! {
         result = async {
-            tokio::try_join!(child.wait(), write_input, stdout.read_to_end(&mut output), stderr.read_to_end(&mut errors))
-        } => result.map_err(message)?.0,
+            tokio::try_join!(child.wait(), write_input, stdout.read_to_end(&mut output), read_worker_errors(stderr, progress, background))
+        } => result.map_err(message)?,
         _ = cancel => {
             if child.try_wait().map_err(message)?.is_none() {
                 child.kill().await.map_err(message)?;
@@ -1170,9 +1301,50 @@ async fn run_worker(
     };
     if !status.success() {
         let text = String::from_utf8_lossy(&errors);
-        return Err(text.trim().chars().take(6000).collect());
+        let text = text.trim();
+        let start = text.char_indices().rev().nth(5999).map_or(0, |(i, _)| i);
+        return Err(text[start..].to_owned());
     }
     serde_json::from_slice(&output).map_err(message)
+}
+
+async fn read_worker_errors(
+    stderr: tokio::process::ChildStderr,
+    progress: Option<&AppHandle>,
+    background: bool,
+) -> std::io::Result<Vec<u8>> {
+    let mut stderr = BufReader::new(stderr);
+    let mut errors = Vec::new();
+    let mut line = Vec::new();
+    while stderr.read_until(b'\n', &mut line).await? != 0 {
+        if let Some(app) = progress
+            && let Some(json) = line.strip_prefix(b"KB_SCAN_PROGRESS ")
+        {
+            if let Ok(update) = serde_json::from_slice::<serde_json::Value>(json) {
+                let _ = app.emit(
+                    if background {
+                        "large-scan-progress"
+                    } else {
+                        "scan-progress"
+                    },
+                    update,
+                );
+            }
+        } else if let Some(app) = progress
+            && let Some(json) = line.strip_prefix(b"KB_LARGE_SCAN_STATUS ")
+        {
+            if let Ok(update) = serde_json::from_slice::<serde_json::Value>(json) {
+                let _ = app.emit("large-scan-status", update);
+            }
+        } else {
+            errors.extend_from_slice(&line);
+            if errors.len() > 64 * 1024 {
+                errors.drain(..errors.len() - 32 * 1024);
+            }
+        }
+        line.clear();
+    }
+    Ok(errors)
 }
 
 #[tauri::command]
@@ -1192,6 +1364,7 @@ fn main() {
         .manage(Enrichment::default())
         .manage(mcp_server::McpServer::default())
         .manage(source_watch::SourceWatches::default())
+        .manage(background_scan::BackgroundScan::default())
         .invoke_handler(tauri::generate_handler![
             defaults,
             choose_folder,
@@ -1204,6 +1377,7 @@ fn main() {
             agent_setup::agent_connection,
             mcp_server::mcp_server,
             source_watch::observe_sources,
+            background_scan::scan_large_source,
             perform,
             cancel_query
         ])

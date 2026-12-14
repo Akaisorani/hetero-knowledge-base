@@ -132,7 +132,10 @@ h2 { margin: 0; font-size: 15px; }
 .settings label { font-weight: 560; font-size: 12px; margin-top: 4px; }
 .field-row { display: flex; gap: 8px; }
 .field-row input { flex: 1; }
-.check { display: flex; align-items: center; gap: 6px; }
+.check, .mcp-checkbox { display: inline-flex; align-items: flex-start; gap: 6px; width: fit-content; max-width: 100%; justify-self: start; }
+.check input, .mcp-checkbox input { flex: 0 0 auto; }
+.check { cursor: pointer; }
+#im-list { display: grid; gap: 3px; }
 .settings-actions { justify-content: flex-end; margin-top: 4px; }
 .status-list { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 7px 11px; margin: 5px 0; font-size: 12px; }
 .status-list dt { color: var(--muted); }
@@ -176,7 +179,7 @@ h2 { margin: 0; font-size: 15px; }
 #mcp-panel h3 { margin: 4px 0; }
 .mcp-network { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; }
 .mcp-network input[type="number"] { display: block; width: 110px; margin-top: 4px; }
-.mcp-checkbox { display: inline-flex; gap: 6px; align-items: center; align-self: end; min-height: 34px; }
+.mcp-checkbox { align-items: center; align-self: center; cursor: pointer; }
 #mcp-device-form:not([hidden]), #mcp-lan-fields:not([hidden]) { display: grid; gap: 8px; }
 #mcp-device-form { padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
 .mcp-device { padding: 10px 0; border-top: 1px solid var(--line); display: grid; gap: 5px; }
@@ -184,10 +187,6 @@ h2 { margin: 0; font-size: 15px; }
 .mcp-device select { width: auto; }
 .maintenance-options { display: flex; flex-wrap: wrap; gap: 10px 16px; }
 .maintenance-options label { display: flex; align-items: center; gap: 8px; }
-.fact-list { max-height: 420px; overflow: auto; }
-.fact-list details { border-top: 1px solid var(--line); padding: 8px 2px; }
-.fact-list summary { cursor: pointer; overflow-wrap: anywhere; }
-.fact-list blockquote { margin: 5px 0 10px; padding-left: 10px; border-left: 2px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
 .search-form { flex-wrap: wrap; }
 .search-form input[type=search] { min-width: 220px; }
 #search-source { max-width: min(240px, 40vw); }
@@ -195,12 +194,18 @@ h2 { margin: 0; font-size: 15px; }
 .source-row > div:first-child { min-width: 0; overflow-wrap: anywhere; }
 .source-row .actions { flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; max-width: 56%; }
 .source-row p, #source-preview p { margin: 4px 0 0; }
-#scan-progress { display: flex; align-items: center; gap: 8px; color: var(--muted); }
-#scan-progress progress { width: 64px; accent-color: var(--violet); }
 dialog { width: min(680px, 86vw); max-height: 80vh; overflow: auto; padding: 20px; color: var(--ink); border: 1px solid var(--line); border-radius: 10px; }
 dialog::backdrop { background: rgb(23 28 48 / .42); }
 dialog h2 { font-size: 17px; }
 dialog form { justify-content: flex-end; }
+#scan-dialog, #large-scan-dialog { position: fixed; top: min(15vh, 120px); box-shadow: 0 15px 58px #19223635; }
+#scan-root, #scan-current, #scan-result, #large-scan-root, #large-scan-result { overflow-wrap: anywhere; }
+#scan-result > p { white-space: pre-wrap; }
+#scan-meter, #large-scan-meter { width: 100%; accent-color: var(--violet); }
+.scan-error { color: #a42b3b; }
+.scan-failures { margin-top: 8px; }
+.scan-failures ul { padding-left: 20px; max-height: 42vh; overflow: auto; }
+.scan-failures li + li { margin-top: 8px; }
 #remove-scope { white-space: pre-wrap; overflow-wrap: anywhere; }
 #evidence-text { padding: 12px; background: var(--paper); max-height: 49vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
 .search-range { width: auto; margin: 0; }
@@ -212,3 +217,6 @@ dialog form { justify-content: flex-end; }
 .plugin-tabs button[aria-pressed="true"] { background: var(--violet-pale); color: var(--violet); }
 #workspace-short { max-width: 100%; color: var(--violet); text-decoration: underline; }
 #library-page .card, #sources-page .card, #plugins-page .card, #llm-page .card { margin-bottom: 14px; }
+#evidence-image { max-width: 100%; max-height: 52vh; object-fit: contain; }
+#visual-answer { white-space: pre-wrap; }
+#vision-index-status { white-space: pre-wrap; }

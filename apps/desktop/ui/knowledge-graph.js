@@ -72,7 +72,13 @@ export function bindKnowledgeGraph({ $, openProof, expand }) {
         ...prior, id, version, canExpand: record?.virtual ? false : prior?.canExpand || canExpand,
         name: record?.label || leaf || prior?.name || id.split("-")[0] + " " + id.slice(-7),
         proof: record?.proof || prior?.proof,
-        location: record?.source?.page ? `第 ${record.source.page} 页` :
+        location: record?.source?.visual ? (record.source.visual.type === "video_frame"
+          ? `视频帧 · ${(record.source.visual.timestamp_ms / 1000).toFixed(3)} 秒`
+          : record.source.visual.type === "transcript" ? `语音转写 · ${(record.source.visual.start_ms / 1000).toFixed(2)} 秒`
+            : ["video_subtitle", "external_subtitle"].includes(record.source.visual.type)
+              ? `字幕 · ${(record.source.visual.start_ms / 1000).toFixed(2)} 秒`
+              : record.source.visual.tile ? "图像区域" : "整张图像")
+          : record?.source?.page ? `第 ${record.source.page} 页` :
           record?.source?.start_line ? `第 ${record.source.start_line} 行` : prior?.location,
         match: (record?.depth === 0) || prior?.match,
       });

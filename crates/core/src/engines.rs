@@ -89,6 +89,17 @@ pub async fn write_vectors(
     snapshot: &Snapshot,
     previous: Option<&Path>,
 ) -> Result<VectorBuild> {
+    write_vectors_using(path, snapshot, previous, None).await
+}
+
+pub(crate) type ProviderCache = Arc<std::sync::Mutex<Option<crate::embedding::Provider>>>;
+
+pub(crate) async fn write_vectors_using(
+    path: &Path,
+    snapshot: &Snapshot,
+    previous: Option<&Path>,
+    provider: Option<ProviderCache>,
+) -> Result<VectorBuild> {
     let (mut cached, previous_index_unavailable) = if let Some(previous) = previous {
         match previous_vectors(previous, &snapshot.model, snapshot.dimensions()).await {
             Ok(vectors) => (vectors, false),
@@ -98,8 +109,11 @@ pub async fn write_vectors(
         (BTreeMap::new(), false)
     };
     let copy = snapshot.clone();
+    let provider = provider.unwrap_or_default();
     let (dimensions, embeddings, build) = tokio::task::spawn_blocking(move || -> Result<_> {
-        let mut provider = None;
+        let mut provider = provider
+            .lock()
+            .map_err(|_| anyhow::anyhow!("embedding worker interrupted"))?;
         let mut vectors = Vec::new();
         let mut encoded = 0;
         for object in copy.objects().filter(|o| o.searchable()) {
@@ -109,7 +123,7 @@ pub async fn write_vectors(
                 continue;
             }
             if provider.is_none() {
-                provider = Some(crate::embedding::Provider::open(&copy)?);
+                *provider = Some(crate::embedding::Provider::open(&copy)?);
             }
             let vector = provider
                 .as_mut()
@@ -256,7 +270,7 @@ pub(crate) fn graph(path: &Path, read_only: bool) -> Result<lbug::Database> {
         path,
         lbug::SystemConfig::default()
             .read_only(read_only)
-            .buffer_pool_size(64 * 1024 * 1024)
+            .buffer_pool_size(if read_only { 64 } else { 256 } * 1024 * 1024)
             .max_num_threads(2)
             .max_db_size(4 * 1024 * 1024 * 1024),
     )?)
@@ -279,7 +293,10 @@ pub(crate) fn write_graph_rows(
     let conn = lbug::Connection::new(&db)?;
     conn.query("CREATE NODE TABLE Object(id STRING,kind STRING,PRIMARY KEY(id))")?;
     conn.query("CREATE REL TABLE Link(FROM Object TO Object,relation STRING,evidence STRING,method STRING,confidence DOUBLE)")?;
-    conn.query("BEGIN TRANSACTION")?;
+    let node_ids: BTreeSet<_> = nodes.iter().map(|(id, _)| *id).collect();
+    ensure!(node_ids.len() == nodes.len(), "duplicate graph object ID");
+    // Native COPY resolves primary keys in bulk. Repeated MATCH/CREATE
+    // batches need buffers for scans over the growing node table.
     let node_type = lbug::LogicalType::Struct {
         fields: vec![
             ("id".into(), lbug::LogicalType::String),
@@ -287,8 +304,8 @@ pub(crate) fn write_graph_rows(
         ],
     };
     let mut node =
-        conn.prepare("UNWIND $rows AS item CREATE (:Object {id:item.id,kind:item.kind})")?;
-    for batch in nodes.chunks(500) {
+        conn.prepare("COPY Object FROM (UNWIND $rows AS item RETURN item.id,item.kind)")?;
+    for batch in nodes.chunks(4096) {
         let rows = batch
             .iter()
             .map(|(id, kind)| {
@@ -301,7 +318,8 @@ pub(crate) fn write_graph_rows(
         conn.execute(
             &mut node,
             vec![("rows", lbug::Value::List(node_type.clone(), rows))],
-        )?;
+        )
+        .context("load graph nodes")?;
     }
     let edge_type = lbug::LogicalType::Struct {
         fields: ["src", "dst", "relation", "evidence", "method"]
@@ -313,10 +331,13 @@ pub(crate) fn write_graph_rows(
             )))
             .collect(),
     };
-    let mut edge = conn.prepare("UNWIND $rows AS item MATCH (a:Object),(b:Object) WHERE a.id=item.src AND b.id=item.dst CREATE (a)-[:Link {relation:item.relation,evidence:item.evidence,method:item.method,confidence:item.confidence}]->(b)")?;
-    for batch in edges.chunks(500) {
+    let mut edge = conn.prepare("COPY Link FROM (UNWIND $rows AS item RETURN item.src,item.dst,item.relation,item.evidence,item.method,item.confidence)")?;
+    for batch in edges.chunks(4096) {
         let rows = batch
             .iter()
+            .filter(|edge| {
+                node_ids.contains(edge.from.as_str()) && node_ids.contains(edge.to.as_str())
+            })
             .map(|edge| {
                 lbug::Value::Struct(vec![
                     ("src".into(), lbug::Value::String(edge.from.clone())),
@@ -333,14 +354,17 @@ pub(crate) fn write_graph_rows(
                     ("confidence".into(), lbug::Value::Double(edge.confidence)),
                 ])
             })
-            .collect();
+            .collect::<Vec<_>>();
+        if rows.is_empty() {
+            continue;
+        }
         conn.execute(
             &mut edge,
             vec![("rows", lbug::Value::List(edge_type.clone(), rows))],
-        )?;
+        )
+        .context("load graph relationships")?;
     }
-    conn.query("COMMIT")?;
-    conn.query("CHECKPOINT")?;
+    conn.query("CHECKPOINT").context("checkpoint graph index")?;
     Ok(())
 }
 

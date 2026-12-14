@@ -65,7 +65,7 @@ impl Origin {
         )?)
     }
 
-    pub(crate) fn verify(&self, source: &str, file: &str, version: i64, hash: &str) -> Result<()> {
+    pub(crate) fn verify(&self, source: &str, file: &str, version: i64, hash: &str, location:Option<&crate::model::VisualLocation>) -> Result<()> {
         let db = self.current()?.catalog()?;
         let (path, root): (String, String) = db.query_row(
             "SELECT f.path,s.root_uri FROM files f JOIN sources s USING(source_id)
@@ -73,7 +73,10 @@ impl Origin {
              AND EXISTS(SELECT 1 FROM knowledge_state WHERE key='active_generation' AND CAST(value AS INTEGER)=?5)",
             params![file, source, version, hash, self.generation], |row| Ok((row.get(0)?,row.get(1)?)),
         )?;
-        verify_source_bytes(Path::new(&path), hash, Path::new(&root))
+        let path=Path::new(&path);
+        let root=Path::new(&root);
+        verify_source_bytes(path, hash, root)?;
+        crate::media::verify_companion(path,root,location)
     }
 }
 
@@ -303,7 +306,8 @@ pub async fn create_read_view_with_claims(
         "read view destination must be new"
     );
     let db = parent.catalog()?;
-    let mut query = db.prepare("SELECT root_uri FROM sources WHERE kind='filesystem'")?;
+    let mut query =
+        db.prepare("SELECT root_uri FROM sources WHERE kind IN ('filesystem','filesystem_file')")?;
     let mut protected = query
         .query_map([], |row| row.get::<_, String>(0))?
         .map(|s| s.map(PathBuf::from))

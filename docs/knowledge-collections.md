@@ -8,6 +8,8 @@
 
 ## 大库扫描
 
+Windows 桌面可在「数据源 → 添加目录」勾选「分批建索引」。桌面按文件数量和预计抽取量分批，支持后台继续、重启续扫和知识检索归并。以下固定散列分片命令仍适用于独立 CLI 集合。[桌面容量与检查点](workspace-scale.md)
+
 ```powershell
 kb scan-shards .local/collection ./fixtures/feature-trace 32 .local/models/multilingual-e5-small --steps 4
 kb scan-shards .local/collection ./fixtures/feature-trace 32 .local/models/multilingual-e5-small

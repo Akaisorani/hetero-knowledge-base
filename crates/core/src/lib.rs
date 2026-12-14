@@ -3,6 +3,7 @@ pub mod agent_context;
 pub mod backup;
 mod chunking;
 mod compiled_context;
+pub mod cross_graph;
 mod decisions;
 pub mod embedding;
 mod engineering;
@@ -13,8 +14,14 @@ mod guided;
 mod im;
 mod im_sources;
 pub mod ingestion;
+pub mod large_source;
+pub mod media;
 mod lexical;
 pub mod model;
+pub mod multimodal_search;
+mod natural_facts;
+pub mod speech;
+mod speech_cache;
 mod office;
 mod personal;
 pub mod plugin_process;
@@ -25,18 +32,19 @@ pub mod related;
 pub mod scoped;
 mod store;
 pub mod unified;
+pub mod vision;
 pub mod workspace;
 
 use std::{
     collections::{BTreeMap, BTreeSet},
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 use anyhow::{Context, Result, ensure};
 use serde::Serialize;
 
 use engines::{Expansion, Link};
-use ingestion::{ScanOptions, canonical};
+use ingestion::{MAX_WORKSPACE_OBJECTS, MAX_WORKSPACE_TEXT_BYTES, ScanOptions, canonical};
 use model::*;
 use store::Workspace;
 
@@ -66,20 +74,45 @@ pub async fn ingest(
 pub async fn ingest_with_model(
     data: &Path,
     authorized_root: &Path,
+    options: ScanOptions,
+    selected_model: Option<Option<embedding::LocalModel>>,
+) -> Result<IngestReport> {
+    ingest_with_verified_model(data, authorized_root, options, selected_model, None).await
+}
+
+async fn ingest_with_verified_model(
+    data: &Path,
+    authorized_root: &Path,
     mut options: ScanOptions,
     selected_model: Option<Option<embedding::LocalModel>>,
+    provider: Option<engines::ProviderCache>,
 ) -> Result<IngestReport> {
     let data = data.to_owned();
     let root = authorized_root.to_owned();
+    let mut progress = ingestion::Progress::new(options.progress);
+    let progress_root = root.clone();
+    let verified = provider.is_some();
     let (workspace, _writer, snapshot, generation, mut report) = tokio::task::spawn_blocking(move || -> Result<_> {
-        let root = canonical(&root)?;
-        ensure!(root.is_dir(), "authorized root must be a directory");
+        let original = root;
+        let root = canonical(&original)?;
+        let file_source = root.is_file();
+        ensure!(root.is_dir() || (file_source && options.shard.is_none()
+            && root.extension().is_some_and(|e| e.eq_ignore_ascii_case("json") || e.eq_ignore_ascii_case("jsonl"))),
+            "authorized source must be a directory or a JSON/JSONL chat export");
+        if file_source {
+            ensure!(!ingestion::is_link(&std::fs::symlink_metadata(&original)?), "chat export must not be a link");
+        }
         let workspace = Workspace::open(&data, Some(&root), options.expected_source_id.is_none())?;
         let guard = workspace.lock()?;
         let shard_marker = workspace.root.join(".scan-shard");
-        match options.shard {
-            Some((index,count)) => {
-                let identity = serde_json::to_vec(&(index,count,&root))?;
+        let identity = match (options.shard, options.managed_shard) {
+            (Some((index,count)), None) => Some(serde_json::to_vec(&(index,count,&root))?),
+            (None, Some(index)) => Some(serde_json::to_vec(&("managed",index,&root))?),
+            (None, None) => None,
+            _ => anyhow::bail!("ambiguous source partition"),
+        };
+        match identity {
+            Some(identity) => {
                 if shard_marker.try_exists()? {
                     ensure!(std::fs::read(&shard_marker)? == identity, "workspace belongs to another scan partition");
                 } else {
@@ -93,15 +126,17 @@ pub async fn ingest_with_model(
             None => ensure!(!shard_marker.try_exists()?, "use scan-shards to maintain this workspace"),
         }
         let source_id = if let Some(id) = options.expected_source_id.take() {
-            ensure!(workspace.roots()?.get(&id) == Some(&root), "source no longer matches its enabled registration; select it again");
+            ensure!(crate::workspace::source_list(&workspace)?.into_iter().any(|source|
+                source.source_id == id && source.enabled && source.root == root && source.file == file_source),
+                "source no longer matches its enabled registration; select it again");
             id
-        } else { workspace.source(&root)? };
+        } else { workspace.source(&root, file_source)? };
         crate::workspace::scan_start(&workspace,&source_id)?;
         let prepared = (|| -> Result<_> {
         let active = workspace.active()?;
         let mut previous = if let Some(generation) = active { workspace.snapshot(generation)? } else { Snapshot::empty() };
         let model_changed = if let Some(selected) = selected_model {
-            if let Some(model) = &selected { model.verify()?; }
+            if let Some(model) = &selected && !verified { model.verify()?; }
             let changed = match (&previous.local_model, &selected) {
                 (Some(old), Some(new)) => !old.same_identity(new),
                 (None, None) => false,
@@ -119,6 +154,13 @@ pub async fn ingest_with_model(
             previous.im_scopes.insert(source_id.clone(),scope.clone());
         }
         options.reparse_im = changed_scope;
+        options.speech_checkpoint_root = Some(workspace.root.clone());
+        let (other_objects, other_bytes) = previous.files.iter()
+            .filter(|file| file.source_id != source_id)
+            .flat_map(|file| &file.objects)
+            .fold((0,0), |(count, bytes), object| (count + 1, bytes + object.text.len()));
+        options.workspace_remaining = Some((MAX_WORKSPACE_OBJECTS.saturating_sub(other_objects),
+            MAX_WORKSPACE_TEXT_BYTES.saturating_sub(other_bytes)));
         let old_files = previous.files.iter().filter(|f| f.source_id == source_id).cloned().collect::<Vec<_>>();
         let (new_files, scan) = ingestion::scan(&root, &source_id, &old_files, &options)?;
         im::reconcile(&mut previous,&source_id,&new_files)?;
@@ -127,11 +169,14 @@ pub async fn ingest_with_model(
             previous.files.retain(|f| f.source_id != source_id);
             previous.files.extend(new_files);
             previous.files.sort_by(|a,b| a.id.cmp(&b.id));
-            ensure!(previous.objects().count() <= 25_000, "workspace object budget exceeded; split source into smaller authorized roots/workspaces");
-            ensure!(previous.objects().map(|o|o.text.len()).sum::<usize>() <= 128 * 1024 * 1024,"workspace text budget exceeded");
+            ensure!(previous.objects().count() <= MAX_WORKSPACE_OBJECTS, "workspace object budget exceeded ({}); split the material across workspaces", MAX_WORKSPACE_OBJECTS);
+            ensure!(previous.objects().map(|o|o.text.len()).sum::<usize>() <= MAX_WORKSPACE_TEXT_BYTES,"workspace text budget exceeded (128 MiB)");
             previous.edges = ingestion::relations(&previous.files);
         }
-        let generation = if changed { Some(workspace.stage_for(&previous,None,Some(&source_id))?) } else { active };
+        let generation = if changed {
+            ingestion::Progress::new(options.progress).update("publish", &root, 0, None);
+            Some(workspace.stage_for(&previous,None,Some(&source_id))?)
+        } else { active };
         if !changed {crate::workspace::scan_succeeded(&workspace.catalog()?,&source_id,generation.context("active generation is missing")?)?;}
         let report = IngestReport { source_id:source_id.clone(), generation, scan, objects: previous.objects().count(), model: previous.model.clone(), reused_generation: !changed, warnings: vec![] };
         Ok((previous,generation,report))
@@ -141,14 +186,19 @@ pub async fn ingest_with_model(
         Ok((workspace, guard, snapshot, generation, report))
     }).await??;
     if !report.reused_generation {
-        build_generation(
+        build_generation_using(
             &workspace,
             generation.context("missing generation")?,
             &snapshot,
             false,
+            provider,
         )
         .await?;
+        if let Err(error)=cross_graph::refresh_base(&workspace) {
+            report.warnings.push(format!("cross-partition graph refresh pending: {error:#}"));
+        }
     }
+    progress.update("complete", &progress_root, 1, Some(1));
     let workspace_root = workspace.root.clone();
     if let Err(error) = tokio::task::spawn_blocking(move || {
         Workspace::open(&workspace_root, None, false)?.purge_inactive()
@@ -179,6 +229,16 @@ async fn build_generation(
     snapshot: &Snapshot,
     repair_facts: bool,
 ) -> Result<()> {
+    build_generation_using(workspace, generation, snapshot, repair_facts, None).await
+}
+
+async fn build_generation_using(
+    workspace: &Workspace,
+    generation: i64,
+    snapshot: &Snapshot,
+    repair_facts: bool,
+    provider: Option<engines::ProviderCache>,
+) -> Result<()> {
     let root = workspace.root.clone();
     tokio::task::spawn_blocking(move || -> Result<()> {
         let workspace = Workspace::open(&root, None, false)?;
@@ -198,8 +258,13 @@ async fn build_generation(
         } else {
             None
         };
-        let metrics =
-            engines::write_vectors(&path.join("vectors"), &visible, previous.as_deref()).await?;
+        let metrics = engines::write_vectors_using(
+            &path.join("vectors"),
+            &visible,
+            previous.as_deref(),
+            provider,
+        )
+        .await?;
         std::fs::write(
             path.join("vector-build.json"),
             serde_json::to_vec(&metrics)?,
@@ -410,10 +475,176 @@ pub struct EvidenceBundle {
 }
 
 pub async fn search(data: &Path, question: &str, options: SearchOptions) -> Result<EvidenceBundle> {
+    let parent = Workspace::open(data, None, false)?;
+    let _lease = parent.reader()?;
+    let mut leaves = large_source::leaves(&parent, options.source_id.as_deref())?;
+    if !leaves.is_empty() {
+        let mut include_base = options.source_id.is_none() && parent.active()?.is_some();
+        if let Some(focus) = &options.focus_object {
+            if let Some(leaf) = large_source::evidence_leaf(&parent, focus)?.filter(|leaf| leaves.contains(leaf)) {
+                leaves = vec![leaf];
+                include_base = false;
+            } else {
+                leaves.clear();
+                ensure!(include_base, "graph focus is outside the selected source");
+            }
+        }
+        let result = search_partitions(data, leaves, include_base, question, options.clone()).await?;
+        return cross_graph::enrich(&parent, question, &options, result);
+    }
     SearchSession::open(data)
         .await?
         .search(question, options)
         .await
+}
+
+async fn search_partitions(
+    data: &Path,
+    leaves: Vec<PathBuf>,
+    include_base: bool,
+    question: &str,
+    options: SearchOptions,
+) -> Result<EvidenceBundle> {
+    let mut best: Vec<(PathBuf, i64, engines::Hit)> = Vec::new();
+    let mut first = None;
+    let mut provider = None;
+    let mut query_vector = None;
+    let mut model_id = String::new();
+    let mut last_error = None;
+    let mut counts = (0, 0);
+    let mut ranking = SearchTimings::default();
+    let targets = include_base
+        .then_some(data.to_owned())
+        .into_iter()
+        .chain(leaves);
+    let mut local = options.clone();
+    local.source_id = None;
+    // Overfetch a bounded set to replace candidates with stale originals.
+    let candidates = options.top_k.saturating_mul(2).clamp(1, 100);
+    for target in targets {
+        let mut session = match SearchSession::open(&target).await {
+            Ok(session) => session,
+            Err(error) => {
+                last_error = Some(error);
+                continue;
+            }
+        };
+        let current_model = session.view.model_snapshot.model.clone();
+        if model_id == current_model {
+            session.provider = provider.take();
+            session.query_vector = query_vector.take();
+        }
+        let result = session.rank(question, &local).await;
+        model_id = current_model;
+        provider = session.provider.take();
+        query_vector = session.query_vector.take();
+        let (hits, timings, found) = match result {
+            Ok(rank) => rank,
+            Err(error) => {
+                last_error = Some(error);
+                continue;
+            }
+        };
+        counts.0 += found.0;
+        counts.1 += found.1;
+        ranking.model_load_ms += timings.model_load_ms;
+        ranking.encode_ms += timings.encode_ms;
+        ranking.vector_ms += timings.vector_ms;
+        ranking.lexical_ms += timings.lexical_ms;
+        let generation = session.view.generation;
+        if first.is_none() {
+            first = Some((target.clone(), generation));
+        }
+        best.extend(
+            hits.into_iter()
+                .map(|hit| (target.clone(), generation, hit)),
+        );
+        best.sort_by(|a, b| {
+            b.2.score
+                .total_cmp(&a.2.score)
+                .then_with(|| a.2.id.cmp(&b.2.id))
+        });
+        best.truncate(candidates);
+    }
+    let Some(first) = first else {
+        return Err(last_error.unwrap_or_else(|| anyhow::anyhow!("no published partition")));
+    };
+    // Rank with on-disk indexes first. Only finalists can trigger original
+    // file verification and graph expansion, regardless of partition count.
+    let mut finalists = BTreeMap::<(PathBuf, i64), Vec<engines::Hit>>::new();
+    for (target, generation, hit) in best {
+        finalists.entry((target, generation)).or_default().push(hit);
+    }
+    if finalists.is_empty() {
+        finalists.entry(first).or_default();
+    }
+
+    let mut combined: Option<EvidenceBundle> = None;
+    for ((target, generation), hits) in finalists {
+        let result = async {
+            let session = SearchSession::open(&target).await?;
+            ensure!(
+                session.view.generation == generation,
+                "partition changed during search; retry the query"
+            );
+            session
+                .render(
+                    question,
+                    local.clone(),
+                    hits,
+                    SearchTimings::default(),
+                    (0, 0),
+                )
+                .await
+        }
+        .await;
+        match result {
+            Ok(mut result) => {
+                ranking.evidence_ms += result.timings.evidence_ms;
+                if let Some(existing) = &mut combined {
+                    existing.graph_batches += result.graph_batches;
+                    existing.graph_candidates += result.graph_candidates;
+                    existing.graph_pruned += result.graph_pruned;
+                    existing.graph_truncated |= result.graph_truncated;
+                    existing.test_embedding &= result.test_embedding;
+                    existing.missing_objects.append(&mut result.missing_objects);
+                    existing.stale_sources.append(&mut result.stale_sources);
+                    existing.evidence.append(&mut result.evidence);
+                } else {
+                    combined = Some(result);
+                }
+            }
+            Err(error) => last_error = Some(error),
+        }
+    }
+    let partial = last_error.is_some();
+    let mut combined = combined
+        .ok_or_else(|| last_error.unwrap_or_else(|| anyhow::anyhow!("no partition results")))?;
+    combined.evidence.sort_by(|a, b| {
+        (a.depth > 0).cmp(&(b.depth > 0))
+            .then_with(|| b.score.total_cmp(&a.score))
+            .then_with(|| a.object_id.cmp(&b.object_id))
+    });
+    let mut roots = std::collections::BTreeSet::new();
+    combined.evidence.retain(|item| {
+        if item.depth == 0 && roots.len() < options.top_k {
+            roots.insert(item.object_id.clone())
+        } else {
+            item.depth > 0 && (roots.contains(&item.root_id) || options.focus_object.as_ref() == Some(&item.root_id))
+        }
+    });
+    let limit = if options.hops == 0 {
+        options.top_k.min(options.limit)
+    } else {
+        options.limit
+    };
+    combined.evidence_truncated |= combined.evidence.len() > limit || partial;
+    combined.evidence.truncate(limit);
+    combined.context = None;
+    combined.source_id = options.source_id;
+    combined.timings = ranking;
+    (combined.vector_candidates, combined.lexical_candidates) = counts;
+    Ok(combined)
 }
 
 /// A sequence of evidence queries on one leased generation. Each query
@@ -421,12 +652,14 @@ pub async fn search(data: &Path, question: &str, options: SearchOptions) -> Resu
 pub struct SearchSession {
     view: std::sync::Arc<SearchView>,
     provider: Option<embedding::Provider>,
+    query_vector: Option<(String, Vec<f32>)>,
 }
 impl SearchSession {
     pub async fn open(data: &Path) -> Result<Self> {
         Ok(Self {
             view: std::sync::Arc::new(SearchView::open(data).await?),
             provider: None,
+            query_vector: None,
         })
     }
     pub async fn search(
@@ -434,6 +667,15 @@ impl SearchSession {
         question: &str,
         options: SearchOptions,
     ) -> Result<EvidenceBundle> {
+        let (hits, timings, counts) = self.rank(question, &options).await?;
+        self.render(question, options, hits, timings, counts).await
+    }
+
+    async fn rank(
+        &mut self,
+        question: &str,
+        options: &SearchOptions,
+    ) -> Result<(Vec<engines::Hit>, SearchTimings, (usize, usize))> {
         let view = &self.view;
         ensure!(
             view.workspace.active()? == Some(view.generation),
@@ -484,30 +726,40 @@ impl SearchSession {
         };
         let mut timings = SearchTimings::default();
         let vector = if mode != RetrievalMode::Lexical && !view.empty {
-            let provider = self.provider.take();
-            let model = view.model_snapshot.clone();
-            let question = question.to_owned();
-            let (provider, vector, load_ms, encode_ms) =
-                tokio::task::spawn_blocking(move || -> Result<_> {
-                    let start = std::time::Instant::now();
-                    let mut provider = match provider {
-                        Some(p) => p,
-                        None => embedding::Provider::open(&model)?,
-                    };
-                    let load_ms = start.elapsed().as_secs_f64() * 1e3;
-                    let encoding = std::time::Instant::now();
-                    let vector = provider.embed(&question, true)?;
-                    Ok((
-                        provider,
-                        vector,
-                        load_ms,
-                        encoding.elapsed().as_secs_f64() * 1e3,
-                    ))
-                })
-                .await??;
-            self.provider = Some(provider);
-            timings.model_load_ms = load_ms;
-            timings.encode_ms = encode_ms;
+            let vector = if let Some((_, vector)) = self
+                .query_vector
+                .as_ref()
+                .filter(|(key, _)| key == question)
+            {
+                vector.clone()
+            } else {
+                let provider = self.provider.take();
+                let model = view.model_snapshot.clone();
+                let text = question.to_owned();
+                let (provider, vector, load_ms, encode_ms) =
+                    tokio::task::spawn_blocking(move || -> Result<_> {
+                        let start = std::time::Instant::now();
+                        let mut provider = match provider {
+                            Some(p) => p,
+                            None => embedding::Provider::open(&model)?,
+                        };
+                        let load_ms = start.elapsed().as_secs_f64() * 1e3;
+                        let encoding = std::time::Instant::now();
+                        let vector = provider.embed(&text, true)?;
+                        Ok((
+                            provider,
+                            vector,
+                            load_ms,
+                            encoding.elapsed().as_secs_f64() * 1e3,
+                        ))
+                    })
+                    .await??;
+                self.provider = Some(provider);
+                timings.model_load_ms = load_ms;
+                timings.encode_ms = encode_ms;
+                self.query_vector = Some((question.to_owned(), vector.clone()));
+                vector
+            };
             let start = std::time::Instant::now();
             let hits = engines::vector_neighbors(
                 &view
@@ -557,6 +809,19 @@ impl SearchSession {
                 depth,
             ),
         };
+        Ok((hits, timings, counts))
+    }
+
+    async fn render(
+        &self,
+        question: &str,
+        options: SearchOptions,
+        hits: Vec<engines::Hit>,
+        mut timings: SearchTimings,
+        counts: (usize, usize),
+    ) -> Result<EvidenceBundle> {
+        let view = &self.view;
+        let mode = options.retrieval_mode;
         let start = std::time::Instant::now();
         let mut bundle = if mode.is_guided() {
             let view = view.clone();
@@ -661,24 +926,17 @@ impl SearchView {
             let generation = workspace
                 .active()?
                 .context("no published index; run ingest or repair")?;
-            let snapshot = workspace.snapshot(generation)?;
-            let enabled = workspace.roots()?;
-            let empty = !snapshot
-                .files
-                .iter()
-                .filter(|f| enabled.contains_key(&f.source_id))
-                .flat_map(|f| &f.objects)
-                .any(Object::searchable);
+            let (model, local_model, empty) = workspace.search_header(generation)?;
             Ok(Self {
                 workspace,
                 reader: std::sync::Arc::new(reader),
                 generation,
                 empty,
                 model_snapshot: Snapshot {
-                    model: snapshot.model,
+                    model,
                     im_scopes: Default::default(),
                     im_history: Default::default(),
-                    local_model: snapshot.local_model,
+                    local_model,
                     files: vec![],
                     edges: vec![],
                 },

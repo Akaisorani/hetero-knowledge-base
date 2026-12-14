@@ -19,6 +19,8 @@ pub struct SourceWatches(Mutex<BTreeMap<String, SourceWatch>>);
 pub struct WatchTarget {
     id: String,
     root: PathBuf,
+    #[serde(default)]
+    file: bool,
 }
 
 #[derive(Serialize)]
@@ -41,6 +43,7 @@ struct SourceWatch {
     watcher: Option<RecommendedWatcher>,
     available: bool,
     warning: Option<String>,
+    file: bool,
 }
 
 fn path_key(path: &Path) -> PathBuf {
@@ -60,17 +63,18 @@ fn path_key(path: &Path) -> PathBuf {
     }
 }
 
-fn is_available(path: &Path) -> bool {
+fn is_available(path: &Path, file: bool) -> bool {
     std::fs::symlink_metadata(path).is_ok_and(|meta| {
+        let kind_matches = if file { meta.is_file() } else { meta.is_dir() };
         #[cfg(windows)]
         {
             use std::os::windows::fs::MetadataExt;
             // A moved source may be replaced with a junction. Its replacement needs explicit selection.
-            meta.is_dir() && meta.file_attributes() & 0x400 == 0
+            kind_matches && meta.file_attributes() & 0x400 == 0
         }
         #[cfg(not(windows))]
         {
-            meta.is_dir() && !meta.file_type().is_symlink()
+            kind_matches && !meta.file_type().is_symlink()
         }
     })
 }
@@ -111,7 +115,7 @@ fn observe(event: notify::Result<Event>, root: &Path, pending: &Mutex<Option<Pen
 }
 
 impl SourceWatch {
-    fn new(root: PathBuf) -> Self {
+    fn new(root: PathBuf, file: bool) -> Self {
         let now = Instant::now();
         let parent = root.parent().map(Path::to_owned);
         let mut state = Self {
@@ -125,6 +129,7 @@ impl SourceWatch {
             watcher: None,
             available: false,
             warning: None,
+            file,
         };
         state.arm();
         state
@@ -133,7 +138,7 @@ impl SourceWatch {
     fn arm(&mut self) {
         let root_key = path_key(&self.root);
         let pending = Arc::clone(&self.pending);
-        self.available = is_available(&self.root);
+        self.available = is_available(&self.root, self.file);
         self.warning = None;
         self.watcher =
             match notify::recommended_watcher(move |event| observe(event, &root_key, &pending)) {
@@ -147,6 +152,7 @@ impl SourceWatch {
                         ));
                     }
                     if self.available
+                        && !self.file
                         && let Err(error) = watcher.watch(&self.root, RecursiveMode::Recursive)
                     {
                         self.warning = Some(format!(
@@ -177,7 +183,7 @@ impl SourceWatch {
         let Some(event) = due else {
             return Ok(false);
         };
-        let available = is_available(&self.root);
+        let available = is_available(&self.root, self.file);
         if event.rearm || available != self.available {
             self.arm();
         }
@@ -195,11 +201,17 @@ pub fn observe_sources(
     let targets: BTreeMap<_, _> = sources
         .into_iter()
         .filter(|s| s.root.is_absolute())
-        .map(|s| (s.id, s.root))
+        .map(|s| (s.id, (s.root, s.file)))
         .collect();
-    watches.retain(|id, old| targets.get(id) == Some(&old.root));
-    for (id, root) in targets {
-        watches.entry(id).or_insert_with(|| SourceWatch::new(root));
+    watches.retain(|id, old| {
+        targets
+            .get(id)
+            .is_some_and(|(root, file)| *root == old.root && *file == old.file)
+    });
+    for (id, (root, file)) in targets {
+        watches
+            .entry(id)
+            .or_insert_with(|| SourceWatch::new(root, file));
     }
     let mut update = WatchUpdate {
         changed: Vec::new(),

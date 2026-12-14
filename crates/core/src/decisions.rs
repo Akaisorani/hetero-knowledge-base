@@ -14,24 +14,24 @@ use crate::{
 };
 
 #[derive(Clone, Copy, Eq, PartialEq)]
-enum State {
+pub(crate) enum State {
     Confirmed,
     Withdrawn,
     Proposed,
 }
 
-struct Entry<'a> {
-    key: &'a str,
-    effective: NaiveDate,
-    state: State,
-    value: &'a str,
+pub(crate) struct Entry<'a> {
+    pub key: &'a str,
+    pub effective: NaiveDate,
+    pub state: State,
+    pub value: &'a str,
 }
 
-fn key_char(ch: char) -> bool {
+pub(crate) fn key_char(ch: char) -> bool {
     ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-' | '.')
 }
 
-fn entry(line: &str) -> Option<Entry<'_>> {
+pub(crate) fn entry(line: &str) -> Option<Entry<'_>> {
     let mut fields = line.strip_prefix("Decision ")?.split('|').map(str::trim);
     let key = fields.next()?;
     let (project, field) = key.split_once('.')?;
@@ -85,7 +85,7 @@ pub(super) fn build(tx: &Transaction<'_>, snapshot: &Snapshot) -> Result<()> {
 pub(super) struct Status {
     pub subject: String,
     pub as_of: NaiveDate,
-    pub effective: NaiveDate,
+    pub effective: Option<NaiveDate>,
     pub state: &'static str,
     pub values: Vec<String>,
 }
@@ -94,6 +94,7 @@ pub(super) struct Status {
 pub(super) struct Selection {
     pub proofs: Vec<(Quote, Status)>,
     pub excluded: BTreeSet<String>,
+    pub project_aliases: Vec<Quote>,
 }
 
 pub(super) fn select(
@@ -267,7 +268,7 @@ pub(super) fn select(
             Status {
                 subject: subject.clone(),
                 as_of,
-                effective,
+                effective: Some(effective),
                 state,
                 values,
             },

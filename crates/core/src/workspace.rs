@@ -17,6 +17,8 @@ use crate::{
 pub struct Source {
     pub source_id: String,
     pub root: PathBuf,
+    pub file: bool,
+    pub sharded: bool,
     pub enabled: bool,
     pub scan_state: String,
     pub last_attempt_utc: Option<String>,
@@ -40,8 +42,8 @@ pub(crate) fn source_list(ws: &Workspace) -> Result<Vec<Source>> {
     };
     let mut stmt = db.prepare("SELECT s.source_id,s.root_uri,s.enabled,coalesce(a.phase,'idle'),a.last_attempt_utc,a.last_success_utc,a.last_success_generation,a.last_error,
       (SELECT count(*) FROM index_jobs j WHERE j.object_id=('generation:' || a.pending_generation) AND j.state='failed'),
-      (SELECT count(*) FROM index_jobs j WHERE j.object_id=('generation:' || a.pending_generation) AND j.state IN ('pending','running'))
-      FROM sources s LEFT JOIN source_activity a USING(source_id) WHERE s.kind='filesystem' ORDER BY s.root_uri")?;
+      (SELECT count(*) FROM index_jobs j WHERE j.object_id=('generation:' || a.pending_generation) AND j.state IN ('pending','running')),s.kind='filesystem_file',s.kind='sharded'
+      FROM sources s LEFT JOIN source_activity a USING(source_id) WHERE s.kind IN ('filesystem','filesystem_file','sharded') ORDER BY s.root_uri")?;
     Ok(stmt
         .query_map([], |r| {
             let phase: String = r.get(3)?;
@@ -50,6 +52,8 @@ pub(crate) fn source_list(ws: &Workspace) -> Result<Vec<Source>> {
             Ok(Source {
                 source_id: r.get(0)?,
                 root: PathBuf::from(r.get::<_, String>(1)?),
+                file: r.get(10)?,
+                sharded: r.get(11)?,
                 enabled: r.get(2)?,
                 scan_state: if interrupted {
                     "interrupted".into()
@@ -126,7 +130,41 @@ pub(crate) fn logical_path(source: &SourceRef, root: &Path) -> Result<String> {
 pub fn evidence(data: &Path, id: &str, version: Option<i64>) -> Result<Citation> {
     let ws = Workspace::open(data, None, false)?;
     let _lease = ws.reader()?;
-    let generation = ws.active()?.context("no published generation")?;
+    if let Some(generation) = ws.active()? {
+        let result = evidence_at(&ws, generation, id, version)?;
+        if result.status != "missing" {
+            return Ok(result);
+        }
+        if let Some(leaf) = crate::large_source::evidence_leaf(&ws, id)? {
+            let leaf = Workspace::open(&leaf, None, false)?;
+            let _leaf_reader = leaf.reader()?;
+            return evidence_at(
+                &leaf,
+                leaf.active()?.context("no published partition")?,
+                id,
+                version,
+            );
+        }
+        return Ok(result);
+    }
+    let leaf = crate::large_source::evidence_leaf(&ws, id)?
+        .context("no published generation for this citation")?;
+    let leaf = Workspace::open(&leaf, None, false)?;
+    let _leaf_reader = leaf.reader()?;
+    evidence_at(
+        &leaf,
+        leaf.active()?.context("no published partition")?,
+        id,
+        version,
+    )
+}
+
+fn evidence_at(
+    ws: &Workspace,
+    generation: i64,
+    id: &str,
+    version: Option<i64>,
+) -> Result<Citation> {
     let mut result = Citation {
         object_id: id.into(),
         generation,
@@ -241,6 +279,10 @@ pub async fn change_source(data: &Path, id: &str, enabled: Option<bool>) -> Resu
         .into_iter()
         .find(|s| s.source_id == id)
         .context("unknown source")?;
+    if source.sharded {
+        crate::large_source::change(&ws, id, enabled)?;
+        return Ok(ws.active()?.unwrap_or(0));
+    }
     let active = ws.active()?.context("no published generation")?;
     ensure!(
         ws.pending()?.is_empty(),
@@ -270,6 +312,12 @@ pub async fn change_source(data: &Path, id: &str, enabled: Option<bool>) -> Resu
         }),
     )?;
     crate::build_generation(&ws, generation, &snapshot, false).await?;
+    if enabled.is_none() && let Err(error) = crate::speech_cache::forget(&ws.root, id) {
+        eprintln!("Speech checkpoint cleanup pending: {error:#}");
+    }
+    if let Err(error) = crate::cross_graph::refresh_base(&ws) {
+        eprintln!("Cross-partition graph refresh pending: {error:#}");
+    }
     ws.purge_inactive()?;
     Ok(generation)
 }

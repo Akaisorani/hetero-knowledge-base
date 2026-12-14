@@ -11,6 +11,7 @@ path = "src/main.rs"
 
 [dependencies]
 anyhow.workspace = true
+base64 = "0.22"
 kb-engine-smoke.workspace = true
 kb-core.workspace = true
 kb-engine-sdk.workspace = true

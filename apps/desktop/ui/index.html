@@ -20,11 +20,11 @@
         <button type="button" class="nav-item" data-page="sql"><span aria-hidden="true">◇</span> 统一 SQL</button>
         <button type="button" class="nav-item" data-page="search"><span aria-hidden="true">⌕</span> 知识检索</button>
         <button type="button" class="nav-item active" data-page="library"><span aria-hidden="true">▤</span> 知识库管理</button>
-        <button type="button" class="nav-item" data-page="sources"><span aria-hidden="true">▱</span> 来源目录</button>
+        <button type="button" class="nav-item" data-page="sources"><span aria-hidden="true">▱</span> 数据源</button>
         <button type="button" class="nav-item" data-page="plugins"><span aria-hidden="true">⎋</span> Agent 接入</button>
         <button type="button" class="nav-item" data-page="market"><span aria-hidden="true">□</span> 插件市场</button>
         <button type="button" class="nav-item" data-page="remote"><span aria-hidden="true">⇄</span> 跨设备连接</button>
-        <button type="button" class="nav-item" data-page="llm"><span aria-hidden="true">⚙</span> Agent 配置</button>
+        <button type="button" class="nav-item" data-page="llm"><span aria-hidden="true">⚙</span> LLM 配置</button>
       </nav>
       <div class="sidebar-end">
         <span class="caption">数据位置</span>
@@ -95,13 +95,22 @@
         <form id="search-form" class="card search-form">
           <label class="sr-only" for="question">搜索内容</label><input id="question" type="search" required maxlength="4096" placeholder="例如：跨引擎参数是如何批量传递的？">
           <label for="search-source">来源</label><select id="search-source"><option value="">全部已启用来源</option></select>
-          <label for="retrieval-mode">检索方式</label><select id="retrieval-mode"><option value="vector">向量</option><option value="lexical">关键词</option><option value="hybrid">混合</option><option value="prepared">会话证据</option></select>
+          <label for="retrieval-mode">检索方式</label><select id="retrieval-mode"><option value="hybrid" selected>文本混合</option><option value="multimodal">多模态</option><option value="vector">向量</option><option value="lexical">关键词</option><option value="prepared">会话证据</option><option value="vision">按画面找图</option></select>
           <button type="submit" class="primary">检索</button>
           <button id="search-repair" type="button" class="secondary" hidden>补建关键词索引并重试</button>
           <div class="field-row search-range"><label for="search-range">搜索范围</label><select id="search-range"><option value="small">小</option><option value="medium" selected>中</option><option value="large">大</option></select></div>
+          <div class="field-row search-range" id="multimodal-options" hidden>
+            <label for="multimodal-llm">LLM 重排</label>
+            <select id="multimodal-llm">
+              <option value="off">关闭 · 全程本机</option>
+              <option value="plan">仅发送问题 · 拆分检索目标</option>
+              <option value="text">发送问题和原文节选</option>
+              <option value="visual">发送问题、节选和缩略图</option>
+            </select>
+          </div>
         </form>
         <section class="card search-results">
-          <div class="section-head"><div><h2>来源证据</h2><small id="evidence-generation" class="subtle"></small></div><div class="actions"><button id="copy-context" type="button" class="secondary" disabled>复制 RAG 上下文</button></div></div>
+          <div class="section-head"><div><h2>来源证据</h2><small id="evidence-generation" class="subtle"></small></div><div class="actions"><button id="multi-visual-open" type="button" class="secondary" hidden>用多张图提问</button><button id="copy-context" type="button" class="secondary" disabled>复制 RAG 上下文</button></div></div>
           <div id="evidence"><p class="empty">输入问题，搜索当前工作区。</p></div>
           <button type="button" class="secondary" id="more-related" hidden>加载更多相关实体</button>
         </section>
@@ -121,7 +130,7 @@
         <section class="card settings lifecycle-card">
           <h2>知识库工作区</h2>
           <p class="subtle">这里保存索引和知识记录。一个工作区可以登记多个原件目录。</p>
-          <button class="text-button" type="button" data-page="sources">前往来源目录 →</button>
+          <button class="text-button" type="button" data-page="sources">前往数据源 →</button>
           <label class="sr-only" for="workspace-field">当前工作区</label><div class="field-row"><input id="workspace-field" autocomplete="off"><button type="button" class="secondary" data-folder="workspace-field">选择目录</button></div>
           <div class="actions"><button id="save-settings" type="button" class="secondary">保存设置</button><button id="start-workspace-move" type="button" class="secondary">迁移当前工作区</button><button id="workspace-size" type="button" class="secondary">查看占用</button></div>
           <output id="workspace-size-output" class="subtle" aria-live="polite"></output>
@@ -133,11 +142,8 @@
               <div class="actions settings-actions"><button id="reembed" type="button" class="secondary">应用模型并重建</button></div>
             </section>
             <section class="card settings"><div class="section-head"><h2>索引状态</h2><button id="repair" type="button" class="secondary">重试 / 修复</button></div><div id="index-status"><p class="empty">新工作区需先选择来源目录并扫描。已有工作区可点击「刷新状态」。</p></div></section>
-        <details class="card settings lifecycle-card"><summary>外部数据引擎与 SQL 示例</summary>
-          <p class="subtle">外部引擎适配关系数据库。清单声明连接类型、可读表和列，连接密码由环境变量提供。引擎能力由适配器报告。</p>
-          <button type="button" class="secondary" id="engine-template">复制 PostgreSQL 模板</button>
-            <label for="fraud-field">银行合成数据目录<span class="hint-divider">（SQL 示例）</span></label><div class="field-row"><input id="fraud-field" autocomplete="off"><button type="button" class="secondary" data-folder="fraud-field">选择</button></div>
-            <label for="manifest-field">外部引擎清单</label><div class="field-row"><input id="manifest-field" autocomplete="off" placeholder="可选 JSON 文件"><button type="button" class="secondary" id="manifest-select">选择</button></div>
+        <details class="card settings lifecycle-card"><summary>SQL 示例数据位置</summary>
+          <label for="fraud-field">银行合成数据目录</label><div class="field-row"><input id="fraud-field" autocomplete="off"><button type="button" class="secondary" data-folder="fraud-field">选择</button></div>
         </details>
         <details class="card settings lifecycle-card" id="copy-workspace-panel"><summary>迁移、备份与恢复</summary>
           <p class="subtle">备份保存已发布索引和知识记录。原件、模型文件及设备凭据需要单独保管。</p>
@@ -148,33 +154,47 @@
             <div class="actions"><button id="copy-workspace-submit" type="submit" class="primary">创建备份</button></div>
           </form><p id="copy-workspace-result" role="status"></p>
         </details>
-        <section class="card settings lifecycle-card">
-          <div class="section-head"><h2>实体与关系</h2><button id="load-facts" type="button" class="secondary">读取当前代际</button></div>
-          <div id="facts-result"><p class="subtle">读取工作区已提取的候选实体、关系及其来源证据。</p></div>
-        </section>
       </section>
       <section id="sources-page" hidden>
-        <div class="page-head"><div><h1 id="library-title">来源目录</h1><p id="library-intro">选择资料目录，预览并建立索引。</p></div></div>
+        <div class="page-head"><div><h1>数据源</h1></div></div>
           <section class="card settings">
-            <div class="section-head"><h2>来源目录</h2><button id="source-add" type="button" class="secondary">＋ 添加来源</button></div>
-            <div id="source-list" aria-live="polite"><p class="subtle">在这里添加资料目录。每个来源可以单独扫描、停用或移除。</p></div>
-            <label for="source-field">本次扫描的目录</label><div class="field-row"><input id="source-field" autocomplete="off" placeholder="选择需要索引的目录"><button type="button" class="secondary" data-folder="source-field">选择</button></div>
-            <label for="ext-field">导入文件类型</label><input id="ext-field" placeholder="例如 pdf,docx,pptx,md，留空使用全部支持类型">
-            <details class="im-select"><summary>限定聊天导出的会话</summary>
-              <p class="subtle">支持 QQChatExporter JSON、ChatLab JSON / JSONL 和 Hetero KB 消息导出。选择来源目录中的文件，勾选要导入的群聊或私聊。提交后将以本次全部勾选项替换该来源的会话范围。</p>
-              <label for="im-file">导出文件</label><div class="field-row"><input id="im-file" autocomplete="off" placeholder="聊天导出的 JSON 或 JSONL 文件路径"><button type="button" id="im-choose" class="secondary">选择</button><button type="button" id="im-preview" class="secondary">预览会话</button></div>
-              <button type="button" id="im-reset" class="text-button" hidden>取消这次选择</button>
-              <p id="im-count" role="status" class="subtle"></p><div id="im-list"></div>
-            </details>
+            <h2>添加目录</h2>
+            <label for="source-field">目录路径</label><div class="field-row"><input id="source-field" autocomplete="off" placeholder="选择需要索引的目录"><button type="button" class="secondary" data-folder="source-field">选择目录</button></div>
+            <label for="ext-field">导入文件类型</label><input id="ext-field" placeholder="例如 pdf,docx,png,mp4,wav,mp3"><small>留空扫描常用文档。媒体需填写扩展名并安装 FFmpeg。同目录同名的 SRT / VTT 会随视频导入。</small>
+            <label class="check"><input type="checkbox" id="large-directory"> 分批建索引（适用于大目录，支持断点续扫）</label>
             <div class="actions settings-actions"><button id="preview-source" type="button" class="secondary">预览文件</button><button id="ingest" type="button" class="primary">扫描并索引</button></div>
             <div id="source-preview" aria-live="polite"></div>
-            <div id="scan-progress" hidden role="status"><progress aria-label="本地索引任务进度"></progress><span> 正在解析资料并构建索引…</span></div>
-            <label class="check"><input type="checkbox" id="watch-field"> 打开应用期间自动维护已启用来源</label>
+            <div class="actions"><button id="vision-index" type="button" class="secondary">更新视觉索引</button></div>
+            <small>扫描图片或视频后更新视觉索引，即可按画面内容搜索。首次使用约下载 412 MB 的本地模型。</small>
+            <p id="vision-index-status" role="status"></p>
+            <button id="speech-prepare" type="button" class="secondary">准备本地语音转写</button>
+            <small>用于录音和无字幕视频，首次下载约 64 MB。准备后扫描来源。</small>
+            <p id="speech-status" role="status"></p>
+          </section>
+          <section class="card settings">
+            <h2>添加聊天记录</h2>
+            <p class="subtle">选择一份 QQChatExporter、ChatLab 或 Hetero KB 导出的 JSON / JSONL 文件，再勾选要导入的会话。</p>
+            <label for="im-file">导出文件</label><div class="field-row"><input id="im-file" autocomplete="off" placeholder="聊天记录文件路径"><button type="button" id="im-choose" class="secondary">选择文件</button><button type="button" id="im-preview" class="secondary">预览会话</button></div>
+            <p id="im-count" role="status" class="subtle"></p><div id="im-list"></div>
+            <div class="actions settings-actions"><button type="button" id="im-reset" class="text-button" hidden>清空选择</button><button type="button" id="im-ingest" class="primary">导入所选会话</button></div>
+          </section>
+          <section class="card settings">
+            <h2>添加数据库</h2>
+            <p class="subtle">使用 JSON 清单声明连接和可查询的表。统一 SQL 按需读取数据库。</p>
+            <label for="manifest-field">数据库清单</label><div class="field-row"><input id="manifest-field" autocomplete="off" placeholder="选择 JSON 清单"><button type="button" class="secondary" id="manifest-select">选择文件</button></div>
+            <div class="actions settings-actions"><button type="button" class="secondary" id="engine-template">复制 PostgreSQL 模板</button><button type="button" class="primary" id="manifest-add">添加数据库</button></div>
+            <details><summary>如何填写清单</summary><p class="subtle">在 <code>dsn</code> 中填入主机、端口、数据库和登录信息。<code>tables</code> 中填写允许查询的表和 BIGINT 列。若连接凭据由环境变量管理，可用 <code>dsn_env</code> 填写变量名。请将含密码的清单保存在单独的本机目录。</p></details>
+            <p id="manifest-result" class="subtle" role="status" hidden></p>
+          </section>
+          <section class="card settings">
+            <h2>数据源管理</h2>
+            <label class="check"><input type="checkbox" id="watch-field" checked> 打开应用期间自动维护已启用来源</label>
             <div id="watch-options" class="maintenance-options" hidden>
               <label>维护方式<select id="watch-mode"><option value="events">文件变化时增量扫描（推荐）</option><option value="scan">定时增量扫描</option></select></label>
               <label id="watch-interval-row">执行间隔<select id="watch-interval"><option value="60">1 分钟</option><option value="300">5 分钟</option><option value="900">15 分钟</option><option value="3600">1 小时</option></select></label>
             </div>
             <p id="watch-status" role="status" class="subtle" hidden></p>
+            <div id="source-list" aria-live="polite"></div>
           </section>
       </section>
       <section id="plugins-page" hidden>
@@ -324,11 +344,11 @@
         <p id="market-status" role="status"></p>
       </section>
       <section id="llm-page" hidden>
-        <div class="page-head"><div><h1>Agent 配置</h1><p>为自然语言查询和主动维护配置同一个模型服务。</p></div><span class="summary" id="llm-state">正在读取配置…</span></div>
+        <div class="page-head"><div><h1>LLM 配置</h1><p>为自然语言查询和主动维护配置同一个模型服务。</p></div><span class="summary" id="llm-state">正在读取配置…</span></div>
         <section class="card settings lifecycle-card">
           <label class="check"><input type="checkbox" id="agent-query" checked> 自然语言查询</label>
           <label class="check"><input type="checkbox" id="agent-maintain" checked> 主动维护知识库</label>
-          <p class="subtle">配置模型后，主动维护会在索引完成后于后台用少量原文节选提取事实。节选发往下方配置的模型地址。关闭此开关即可暂停。</p>
+          <p class="subtle">配置模型后，主动维护从少量原文节选中提炼决策、偏好和已发生事件，并关联原文引用。节选发往下方配置的模型地址。</p>
           <p id="agent-maintain-status" class="subtle" role="status"></p>
         </section>
         <form id="llm-form" class="card settings llm-card">
@@ -359,8 +379,48 @@
       </section>
     </main>
   </div>
-  <dialog id="evidence-dialog" aria-labelledby="evidence-title"><h2 id="evidence-title">原文预览</h2><p id="evidence-location" class="evidence-path"></p><dl id="message-info" class="status-list" hidden></dl><pre id="evidence-text"></pre><form method="dialog" class="actions"><button type="button" id="locate-evidence" class="text-button">在文件夹中定位</button><button autofocus class="secondary">关闭</button></form></dialog>
+  <dialog id="evidence-dialog" aria-labelledby="evidence-title">
+    <h2 id="evidence-title">原文预览</h2><p id="evidence-location" class="evidence-path"></p>
+    <dl id="message-info" class="status-list" hidden></dl>
+    <img id="evidence-image" alt="引用中的图片或视频帧" hidden>
+    <audio id="evidence-audio" controls preload="metadata" aria-label="引用中的原音片段" hidden></audio>
+    <pre id="evidence-text"></pre>
+    <form id="visual-question" hidden>
+      <label for="visual-question-input">关于这张图的问题</label>
+      <input id="visual-question-input" maxlength="1024" required>
+      <button id="send-visual" class="secondary">发送此图给配置的模型</button>
+      <p id="visual-answer" role="status"></p>
+    </form>
+    <form method="dialog" class="actions"><button type="button" id="locate-evidence" class="text-button">在文件夹中定位</button><button autofocus class="secondary">关闭</button></form>
+  </dialog>
+  <dialog id="multi-visual-dialog" aria-labelledby="multi-visual-title">
+    <h2 id="multi-visual-title">用多张图提问</h2>
+    <p>可选 1 到 4 张证据。点击发送后，选中的图会发给 LLM 配置中的模型。</p>
+    <form id="multi-visual-form">
+      <div id="multi-visual-sources"></div>
+      <label for="multi-visual-question">问题</label>
+      <input id="multi-visual-question" maxlength="1024" required>
+      <button id="multi-visual-send" class="secondary">发送所选图片并提问</button>
+      <div id="multi-visual-result" role="status"></div>
+    </form>
+    <form method="dialog" class="actions"><button autofocus class="secondary">关闭</button></form>
+  </dialog>
   <dialog id="remove-dialog" aria-labelledby="remove-title"><h2 id="remove-title">移除来源索引？</h2><p id="remove-scope"></p><form method="dialog" class="actions"><button value="cancel" class="secondary" autofocus>取消</button><button value="remove" class="primary">移除索引</button></form></dialog>
+  <dialog id="scan-dialog" aria-labelledby="scan-title">
+    <div class="section-head"><h2 id="scan-title">扫描数据源</h2><button type="button" id="scan-close" class="secondary">收起</button></div>
+    <p id="scan-root" class="subtle"></p>
+    <p id="scan-stage" role="status"></p>
+    <progress id="scan-meter" aria-label="当前扫描阶段进度"></progress>
+    <p id="scan-current" class="subtle"></p>
+    <div id="scan-result"></div>
+  </dialog>
+  <dialog id="large-scan-dialog" aria-labelledby="large-scan-title">
+    <div class="section-head"><h2 id="large-scan-title">分批扫描目录</h2><button type="button" id="large-scan-background" class="secondary">转到后台</button></div>
+    <p id="large-scan-root" class="subtle"></p>
+    <p id="large-scan-stage" role="status"></p>
+    <progress id="large-scan-meter" aria-label="分批扫描进度"></progress>
+    <div id="large-scan-result"></div>
+  </dialog>
   <dialog id="mcp-revoke-dialog" aria-labelledby="mcp-revoke-title"><h2 id="mcp-revoke-title">撤销设备凭据？</h2><p id="mcp-revoke-note"></p><form method="dialog" class="actions"><button value="cancel" class="secondary" autofocus>取消</button><button value="revoke" class="primary">撤销凭据</button></form></dialog>
 </body>
 </html>

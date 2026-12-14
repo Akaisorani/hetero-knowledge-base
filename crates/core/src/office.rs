@@ -186,6 +186,13 @@ impl Ocr {
         format!("pdfium-7881-ocr-v1:{}", self.language)
     }
 
+    pub fn image(&self, jpg: &[u8]) -> Result<String> {
+        let dir = tempfile::tempdir()?;
+        let input = dir.path().join("frame.jpg");
+        fs::write(&input, jpg)?;
+        recognize(&self.command, &self.language, &input, &dir.path().join("text"))
+    }
+
     pub fn page(&self, page: &pdfium_render::prelude::PdfPage<'_>) -> Result<String> {
         use pdfium_render::prelude::PdfRenderConfig;
         let rendered = page.render_with_config(

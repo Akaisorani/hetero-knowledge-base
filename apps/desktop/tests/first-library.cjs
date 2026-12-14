@@ -36,6 +36,9 @@ async function main() {
   const onlineFirst = process.argv.includes("--online-first");
   const watchHost = process.argv.includes("--watch-host");
   const proactive = process.argv.includes("--proactive");
+  const vision = process.argv.includes("--vision");
+  const speech = process.argv.includes("--speech");
+  const visual = vision || process.argv.includes("--visual");
   const scratch = upgrade ? path.resolve(process.env.KB_GUI_UPGRADE_DIR) : await fs.mkdtemp(path.join(repo, ".local", "desktop-071-"));
   if (upgrade) {
     assert.equal(path.dirname(scratch), path.join(repo, ".local"));
@@ -67,6 +70,20 @@ async function main() {
     await Promise.all([fs.mkdir(alpha), fs.mkdir(beta)]);
     await Promise.all([...inputs].map(([file, text]) => fs.writeFile(file, text)));
   }
+  if (speech) {
+    const command = [
+      "Add-Type -AssemblyName System.Speech",
+      "$voice=[System.Speech.Synthesis.SpeechSynthesizer]::new()",
+      "$selected=$voice.GetInstalledVoices() | Where-Object {$_.VoiceInfo.Culture.Name -eq 'en-US'} | Select-Object -First 1",
+      "$voice.SelectVoice($selected.VoiceInfo.Name)",
+      "$voice.SetOutputToWaveFile($env:KB_TEST_RECORDING)",
+      "$voice.Speak('The review confirmed the silver cartridge.')",
+      "$voice.Dispose()",
+    ].join("\n");
+    execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", command], {
+      windowsHide: true, env: { ...process.env, KB_TEST_RECORDING: path.join(alpha, "meeting.wav") },
+    });
+  }
   const digest = text => createHash("sha256").update(text).digest("hex");
   const desktop = process.env.KB_DESKTOP_EXE || path.join(repo, "target", "desktop", "debug", "kb-desktop.exe");
   const bundled = Boolean(process.env.KB_DESKTOP_EXE);
@@ -87,10 +104,44 @@ async function main() {
   let child, browser, page, remoteHost, imInbox;
   let modelServer;
   let modelRequests = 0;
+  let visualPayload;
+  let multimodalPayload;
   let firstFactRequest;
   let releaseFactRequest;
   const assets = new Map([["/onnx/model.onnx", ["model.onnx", 470268510]], ["/tokenizer.json", ["tokenizer.json", 17082730]]]);
-  if (onlineFirst) {
+  if (visual) {
+    assert.ok(path.isAbsolute(env.KB_FFMPEG_PATH || ""), "configure KB_FFMPEG_PATH and KB_FFPROBE_PATH for this test");
+    execFileSync(env.KB_FFMPEG_PATH, ["-v", "error", "-f", "lavfi", "-i", "testsrc=s=2200x1200:r=1",
+      "-frames:v", "1", path.join(alpha, "desktopvisual.png")], { windowsHide: true });
+    if (vision) execFileSync(env.KB_FFMPEG_PATH, ["-v", "error", "-f", "lavfi", "-i", "color=blue:s=320x200:r=1",
+      "-frames:v", "1", path.join(alpha, "aurora-other.png")], { windowsHide: true });
+    if (vision) await fs.writeFile(path.join(alpha, "media-note.md"),
+      "The archived status console is in this [supporting screenshot](aurora-other.png).");
+    delete env.KB_ENTERPRISE_MODEL_CONFIG;
+    modelServer = http.createServer(async (request, response) => {
+      let body = "";
+      for await (const part of request) body += part.toString();
+      const payload = JSON.parse(body);
+      response.writeHead(200, { "Content-Type": "application/json" });
+      if (payload.messages[0].content.startsWith("Rank source excerpts")) {
+        const parts = payload.messages[1].content;
+        multimodalPayload = typeof parts === "string" ? JSON.parse(parts) : JSON.parse(parts[0].text);
+        const content = JSON.stringify({ order: multimodalPayload.candidates.map(item => item.label),
+          discard: [], focus: [] });
+        response.end(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content } }] }));
+        return;
+      }
+      visualPayload = payload;
+      const multi = visualPayload.messages[1].content.length > 2;
+      const content = multi ? JSON.stringify({ claims: [{ text: "Synthetic comparison", sources: ["V1", "V2"] }] }) : '{"answer":"Synthetic visual answer"}';
+      response.end(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content } }] }));
+    });
+    await new Promise(resolve => modelServer.listen(0, "127.0.0.1", resolve));
+    env.KB_LLM_API_KEY = "local-visual-fixture";
+    env.KB_LLM_API_URL = "http://127.0.0.1:" + modelServer.address().port + "/v1";
+    env.KB_LLM_MODEL = "fixture-vision";
+    env.KB_LLM_PROTOCOL = "chat_completions";
+  } else if (onlineFirst) {
     modelServer = http.createServer((request, response) => {
       const asset = assets.get(request.url.split("?")[0]);
       const range = /^bytes=(\d+)-(\d+)$/.exec(request.headers.range ?? "");
@@ -165,6 +216,18 @@ async function main() {
   };
   const waitIdle = () => page.waitForFunction(() => !document.getElementById("save-settings").disabled);
   const clickNav = name => page.locator('.nav-item[data-page="' + name + '"]').click();
+  const finishScan = async (next = "search", timeout = 90000) => {
+    if (await page.locator("#scan-dialog").count()) {
+      await page.locator("#scan-stage").filter({ hasText: /^扫描完成/ }).waitFor({ timeout });
+      assert.equal(await page.locator('#sources-page').isVisible(), true);
+      await page.locator("#scan-close").click();
+      if (next !== "sources") await clickNav(next);
+    } else {
+      await page.locator("#search-page").waitFor({ timeout });
+      if (next !== "search") await clickNav(next);
+    }
+    await waitIdle();
+  };
   const search = async query => {
     await page.locator("#question").fill(query);
     await page.locator("#search-form [type=submit]").click();
@@ -220,6 +283,89 @@ async function main() {
       return;
     }
     await page.waitForSelector('body[data-ready="true"]');
+    if (speech) {
+      await clickNav("library");
+      await page.locator("#workspace-field").fill(workspace);
+      await page.locator("#test-model").check();
+      await page.locator("#save-settings").click();
+      await waitIdle();
+      await clickNav("sources");
+      await page.locator("#watch-field").uncheck();
+      await page.locator("#speech-prepare").click();
+      await page.locator("#speech-status").filter({ hasText: "本地转写可用" }).waitFor();
+      await page.locator("#source-field").fill(alpha);
+      await page.locator("#ext-field").fill("wav");
+      await page.locator("#ingest").click();
+      await finishScan();
+      await page.locator("#retrieval-mode").selectOption("lexical");
+      await search("silver cartridge");
+      await page.locator(".evidence-item").filter({ hasText: "silver cartridge" }).first().getByRole("button", { name: "核对原文" }).click();
+      await page.locator("#evidence-dialog[open]").waitFor();
+      await page.waitForFunction(() => document.querySelector("#evidence-audio").readyState >= 1);
+      assert.match(await page.locator("#evidence-location").innerText(), /本地转写.*秒.*版本 1/);
+      assert.ok(!(await page.locator("#multi-visual-open").isVisible()));
+      assert.deepEqual(errors, []);
+      console.log("PASS desktop local speech setup, audio search, timed citation and original playback");
+      return;
+    }
+    if (visual) {
+      await clickNav("library");
+      await page.locator("#workspace-field").fill(workspace);
+      await page.locator("#test-model").check();
+      await page.locator("#save-settings").click();
+      await waitIdle();
+      await clickNav("sources");
+      await page.locator("#watch-field").uncheck();
+      await page.locator("#source-field").fill(alpha);
+      await page.locator("#ext-field").fill(vision ? "png,md" : "png");
+      await page.locator("#ingest").click();
+      await finishScan();
+      await page.locator("#retrieval-mode").selectOption("lexical");
+      await search("desktopvisual");
+      await page.locator(".evidence-item").filter({ hasText: "desktopvisual.png" }).first().getByRole("button", { name: "核对原文" }).click();
+      await page.locator("#evidence-dialog[open]").waitFor();
+      await page.waitForFunction(() => document.querySelector("#evidence-image").naturalWidth > 0);
+      assert.match(await page.locator("#evidence-location").innerText(), /图像.*版本 1/);
+      assert.equal(visualPayload, undefined);
+      await page.locator("#visual-question-input").fill("What does this image show?");
+      await page.locator("#send-visual").click();
+      await page.getByText("Synthetic visual answer", { exact: true }).waitFor();
+      assert.match(visualPayload.messages[1].content[1].image_url.url, /^data:image\/jpeg;base64,\/9j\//);
+      if (vision) {
+        await page.locator("#evidence-dialog").getByRole("button", { name: "关闭" }).click();
+        await clickNav("sources");
+        await page.locator("#vision-index").click();
+        await page.locator("#vision-index-status").filter({ hasText: /新增 6 项.*失败 0 项/ }).waitFor();
+        await waitIdle();
+        await clickNav("search");
+        await page.locator("#retrieval-mode").selectOption("vision");
+        await search("一张蓝色的画面");
+        await page.locator(".evidence-item").filter({ hasText: "aurora-other.png" }).first().waitFor();
+        await page.locator("#multi-visual-open").click();
+        assert.equal(await page.locator("#multi-visual-sources input:checked").count(), 2);
+        await page.locator("#multi-visual-question").fill("Compare these images.");
+        await page.locator("#multi-visual-send").click();
+        await page.getByText("Synthetic comparison", { exact: true }).waitFor();
+        assert.equal(visualPayload.messages[1].content.length, 3);
+        assert.equal(await page.locator("#multi-visual-result button").count(), 2);
+        await page.locator("#multi-visual-dialog").getByRole("button", { name: "关闭" }).click();
+        await page.locator("#retrieval-mode").selectOption("multimodal");
+        assert.equal(await page.locator("#multimodal-llm").inputValue(), "off");
+        await search("archived status console supporting screenshot");
+        await page.locator(".evidence-item").filter({ hasText: /VISUAL_MATCH|引用媒体/ }).filter({ hasText: "aurora-other.png" }).first().waitFor();
+        assert.equal(multimodalPayload, undefined);
+        await page.locator("#multimodal-llm").selectOption("text");
+        await search("archived status console supporting screenshot");
+        assert.ok(multimodalPayload.candidates.some(item => item.excerpt.includes("archived status console")));
+        assert.ok(multimodalPayload.candidates.every(item => item.image_position === null));
+        await page.locator("#multimodal-llm").selectOption("visual");
+        await search("archived status console supporting screenshot");
+        assert.ok(multimodalPayload.candidates.some(item => item.image_position === 1));
+      }
+      assert.deepEqual(errors, []);
+      console.log(vision ? "PASS GUI visual and multimodal search, local preview, explicit text rerank and multi-image citations" : "PASS visual indexing, WebView image preview and explicit model request");
+      return;
+    }
     if (process.env.KB_GUI_EXPECT_VERSION) {
       assert.equal(await page.locator(".version").innerText(), process.env.KB_GUI_EXPECT_VERSION);
     }
@@ -297,7 +443,7 @@ async function main() {
       await clickNav("sources");
       await page.locator("#source-field").fill(alpha);
       await page.locator("#ingest").click();
-      await page.locator("#search-page").waitFor();
+      await finishScan();
       await waitIdle();
       await clickNav("plugins");
       await page.locator("#host-capture-status").filter({ hasText: "启用后保存" }).waitFor();
@@ -369,13 +515,11 @@ async function main() {
       await page.locator("#test-model").check();
       await page.locator("#save-settings").click();
       await clickNav("sources");
-      await page.locator("#source-field").fill(root);
-      await page.getByText("限定聊天导出的会话", { exact: true }).click();
       await page.locator("#im-file").fill(path.join(root, filename));
       await page.locator("#im-preview").click();
       await page.locator("#im-list label").filter({ hasText: "1 条事件" }).locator("input").check();
-      await page.locator("#ingest").click();
-      await page.locator("#search-page").waitFor();
+      await page.locator("#im-ingest").click();
+      await finishScan();
       await waitIdle();
       await page.locator("#retrieval-mode").selectOption("lexical");
       await pickNarrowSearch();
@@ -418,13 +562,11 @@ async function main() {
       await page.locator("#test-model").check();
       await page.locator("#save-settings").click();
       await clickNav("sources");
-      await page.locator("#source-field").fill(alpha);
-      await page.getByText("限定聊天导出的会话", { exact: true }).click();
       await page.locator("#im-file").fill(exportFile);
       await page.locator("#im-preview").click();
       await page.locator("#im-list label").filter({ hasText: "Synthetic permitted room" }).locator("input").check();
-      await page.locator("#ingest").click();
-      await page.locator("#search-page").waitFor();
+      await page.locator("#im-ingest").click();
+      await finishScan();
       await waitIdle();
       await page.locator("#retrieval-mode").selectOption("lexical");
       await pickNarrowSearch();
@@ -524,7 +666,7 @@ async function main() {
     await page.evaluate(settings => localStorage.setItem("hetero-kb.settings.v03", JSON.stringify(settings)), { workspace, fraud });
     await page.reload();
     await page.waitForSelector('body[data-ready="true"]');
-    await page.locator("#library-title").filter({ hasText: "导入第一份资料" }).waitFor();
+    await page.locator("#sources-page h1").filter({ hasText: "数据源" }).waitFor();
     await waitIdle();
     if (proactive) {
       await clickNav("llm");
@@ -542,7 +684,7 @@ async function main() {
       await clickNav("sources");
       await page.locator("#source-field").fill(alpha);
       await page.locator("#ingest").click();
-      await page.locator("#search-page").waitFor();
+      await finishScan();
       assert.equal(modelRequests, 0);
       await page.locator("#retrieval-mode").selectOption("lexical");
       await openPreview("ALPHA_DOCUMENT", "decision.txt", "three attempts");
@@ -552,11 +694,12 @@ async function main() {
       })]);
       await openPreview("ALPHA_DOCUMENT", "decision.txt", "three attempts");
       releaseFactRequest();
-      await page.locator("#agent-maintain-status").filter({ hasText: "1 条实体" }).waitFor({ state: "attached" });
+      await page.locator("#agent-maintain-status").filter({ hasText: "1 条有原文支持的知识记录" }).waitFor({ state: "attached" });
       const worker = path.join(packagedRuntime, "kb.exe");
       const run = args => JSON.parse(execFileSync(worker, args, { env, encoding: "utf8", windowsHide: true, timeout: 10000 }));
       const facts = run(["facts", "--data-dir", workspace]);
-      assert.equal(facts.entities.some(entity => entity.name === "ALPHA_DOCUMENT"), true);
+      assert.deepEqual(facts.entities, []);
+      assert.deepEqual(facts.relations, []);
       await page.locator("#retrieval-mode").selectOption("prepared");
       await search("Activities during my commute");
       const derived = page.locator("#proactive-results");
@@ -580,6 +723,90 @@ async function main() {
         source_unchanged: true, workspace_domain_context: true}));
       return;
     }
+    if (process.argv.includes("--large-source")) {
+      assert.equal(await page.locator("#retrieval-mode").inputValue(), "hybrid");
+      assert.equal(await page.getByRole("button", { name: "LLM 配置" }).count(), 1);
+      await clickNav("library");
+      assert.equal(await page.locator("#library-page").getByRole("heading", { name: "实体与关系" }).count(), 0);
+      await page.locator("#model-field").fill("");
+      await page.locator("#test-model").check();
+      await page.locator("#save-settings").click();
+      await waitIdle();
+      await clickNav("sources");
+      await page.locator("#watch-field").uncheck();
+      await page.locator("#source-field").fill(alpha);
+      await page.locator("#ingest").click();
+      await finishScan("sources");
+      const large = path.join(scratch, "large-source");
+      await fs.mkdir(large);
+      const count = 6144;
+      const file = number => path.join(large, `entry-${String(number).padStart(5, "0")}.txt`);
+      for (let offset = 0; offset < count; offset += 64) {
+        await Promise.all(Array.from({ length: 64 }, (_, n) => fs.writeFile(file(offset + n), `BULKNOTE synthetic article ${offset + n}.`)));
+      }
+      await page.locator("#source-field").fill(large);
+      await page.locator("#ext-field").fill("txt");
+      await page.locator("#large-directory").check();
+      await page.locator("#ingest").click();
+      await page.locator("#large-scan-dialog[open]").waitFor();
+      await page.locator("#large-scan-stage").filter({ hasText: /已发布 [1-9]\d* 批/ }).waitFor();
+      await page.locator("#large-scan-background").click();
+      await clickNav("search");
+      await page.locator("#retrieval-mode").selectOption("lexical");
+      await page.locator("#search-source").selectOption({ label: alpha });
+      assert.match(await openPreview("ALPHA_DOCUMENT", "decision.txt", "three attempts"), /版本 1/);
+      const kb = (...args) => JSON.parse(execFileSync(path.join(packagedRuntime,"kb.exe"), args,
+        { env, encoding:"utf8", timeout:20000, windowsHide:true }));
+      const status = () => kb("large-source","list",workspace).find(item => item.root === large);
+      const checkpoint = status();
+      assert.ok(checkpoint.published > 0 && checkpoint.remaining > 0, "close the desktop with an incomplete scan");
+      await close();
+      const stopped = status();
+      assert.ok(stopped.published >= checkpoint.published && stopped.remaining > 0);
+      await launch();
+      await page.waitForSelector('body[data-ready="true"]');
+      await clickNav("sources");
+      await row(large).getByText(/扫描完成.*已发布 12 批/).waitFor({timeout:180000});
+      assert.equal(status().files,count);
+      await clickNav("search");
+      await page.locator("#retrieval-mode").selectOption("lexical");
+      await page.locator("#search-source").selectOption({ label: large });
+      await search("BULKNOTE");
+      const first = page.locator(".evidence-item").filter({ hasText: "BULKNOTE" }).first();
+      await first.getByRole("button", { name: "核对原文" }).click();
+      await page.locator("#evidence-dialog[open]").waitFor();
+      await page.locator("#evidence-dialog").getByRole("button", { name: "关闭" }).click();
+      await fs.writeFile(file(500), "NEWBULK exact incremental update.");
+      await fs.unlink(file(501));
+      await fs.writeFile(file(count), "ADDEDBULK exact incremental addition.");
+      await clickNav("sources");
+      await row(large).getByRole("button", { name: "扫描", exact: true }).click();
+      await page.locator("#large-scan-result").getByText(/本轮读取 2 个变化文件/).waitFor({timeout:120000});
+      const final = status();
+      assert.equal(final.files,count);
+      assert.equal(final.report.updated,1);
+      assert.equal(final.report.added,1);
+      assert.equal(final.report.deleted,1);
+      await page.locator("#large-scan-background").click();
+      await clickNav("search");
+      await page.locator("#search-source").selectOption({ label: large });
+      assert.match(await openPreview("NEWBULK", path.basename(file(500)), "exact incremental update"), /版本 2/);
+      await clickNav("sources");
+      await page.locator("#watch-field").check();
+      await page.locator("#watch-status").filter({ hasText: "监控 2 个来源" }).waitFor({timeout:15000});
+      await fs.writeFile(file(502),"WATCHEDBULK changed by the source directory watcher.");
+      await row(large).getByRole("button", {name:"扫描进度"}).click();
+      await page.locator("#large-scan-result").getByText(/本轮读取 1 个变化文件/).waitFor({timeout:30000});
+      await page.locator("#large-scan-background").click();
+      assert.equal(status().report.read_files,1);
+      await clickNav("search");
+      await page.locator("#search-source").selectOption({ label:large });
+      assert.match(await openPreview("WATCHEDBULK",path.basename(file(502)),"source directory watcher"),/版本 2/);
+      assert.deepEqual(errors,[]);
+      console.log(JSON.stringify({status:"PASS", files:count, checkpoint:stopped.published, resumed_partitions:12-stopped.published,
+        searched_while_running:true, background_changed_files:final.report.read_files, watched_changed_files:1, citation_version:2}));
+      return;
+    }
     if (onlineFirst) {
       assert.equal(modelRequests, 0);
       assert.equal(await page.locator("#model-field").inputValue(), "");
@@ -587,7 +814,7 @@ async function main() {
       await page.locator("#preview-source").click(); await waitIdle();
       assert.equal(modelRequests, 0);
       await page.locator("#ingest").click();
-      await page.locator("#search-page").waitFor({ timeout: 120000 });
+      await finishScan("search", 120000);
       await waitIdle();
       assert.ok(modelRequests > 1);
       const downloads = modelRequests;
@@ -626,7 +853,7 @@ async function main() {
       await page.locator("#save-settings").click();
       await clickNav("sources");
       await page.locator("#source-field").fill(alpha);
-      await page.locator("#ingest").click(); await page.locator("#search-page").waitFor(); await waitIdle();
+      await page.locator("#ingest").click(); await finishScan(); await waitIdle();
       await clickNav("library");
       const anotherWorkspace = path.join(scratch,"another-workspace");
       await page.locator("#workspace-field").fill(anotherWorkspace);
@@ -639,7 +866,7 @@ async function main() {
       assert.equal(await page.locator("#source-field").inputValue(), beta);
       assert.equal(await page.locator("#ext-field").inputValue(), "md");
       await page.locator("#watch-field").uncheck();
-      await page.locator("#ingest").click(); await page.locator("#search-page").waitFor(); await waitIdle();
+      await page.locator("#ingest").click(); await finishScan(); await waitIdle();
       assert.ok((await page.locator("#notice").innerText()).includes(beta));
       await clickNav("plugins");
       await page.locator("#host-state").filter({ hasText: "已开启读写" }).waitFor();
@@ -705,7 +932,7 @@ async function main() {
       assert.match(moved.source.path,/after[\\/]draft\.md$/);
       generation = newest(); const outside = path.join(scratch,"moved-source");
       await fs.rename(alpha,outside);
-      await watcher.filter({hasText:"目录不可用，保留现有索引"}).waitFor({timeout:15000});
+      await watcher.filter({hasText:"来源不可用，保留现有索引"}).waitFor({timeout:15000});
       assert.equal(newest(),generation);
       await fs.rename(outside,alpha);
       await watcher.filter({hasText:"监控 2 个来源"}).waitFor({timeout:15000});
@@ -855,14 +1082,37 @@ async function main() {
       console.log(JSON.stringify(measured));
       return;
     }
+    assert.equal(await page.locator("#watch-field").isChecked(), true);
+    assert.equal(await page.locator("#watch-mode").inputValue(), "events");
+    assert.deepEqual(await page.locator("#sources-page > section > h2").allTextContents(),
+      ["添加目录", "添加聊天记录", "添加数据库", "数据源管理"]);
+    const watchBounds = await page.locator("label.check").filter({ has: page.locator("#watch-field") }).boundingBox();
+    const managerBounds = await page.locator("#source-list").boundingBox();
+    assert.ok(watchBounds.width < managerBounds.width - 100, "checkbox label must not span its card");
+    await page.locator("#watch-field").uncheck();
+    await page.evaluate(async () => {
+      window.testScanStages = [];
+      await window.__TAURI__.event.listen("scan-progress", ({ payload }) => window.testScanStages.push(payload));
+    });
+    const malformed = path.join(alpha, "invalid.txt");
+    await fs.writeFile(malformed, Buffer.from([0, 65, 0]));
     const started = Date.now();
     await page.locator("#source-field").fill(alpha);
     await page.locator("#preview-source").click();
-    await page.locator("#source-preview").getByText(/可导入 3 个文件/).waitFor();
+    await page.locator("#source-preview").getByText(/可导入 4 个文件/).waitFor();
     assert.match(await page.locator("#source-preview").innerText(), /格式不支持 1/);
     await assert.rejects(fs.stat(workspace), { code: "ENOENT" });
     await page.locator("#ingest").click();
-    await page.locator("#search-page").waitFor();
+    await page.locator("#scan-result").getByText(malformed, { exact: true }).waitFor();
+    const stages = await page.evaluate(() => window.testScanStages);
+    assert.ok(stages.some(update => update.stage === "discover" && update.path === alpha));
+    assert.ok(stages.some(update => update.stage === "parse" && update.total === 4));
+    assert.ok(stages.some(update => update.stage === "publish"));
+    await finishScan("sources");
+    await row(alpha).getByRole("button", { name: "扫描报告" }).click();
+    await page.locator("#scan-result").getByText(malformed, { exact: true }).waitFor();
+    await page.locator("#scan-close").click();
+    await clickNav("search");
     await waitIdle();
     await page.locator("#retrieval-mode").selectOption("lexical");
     await pickNarrowSearch();
@@ -889,10 +1139,10 @@ async function main() {
     await page.locator(".evidence-item").filter({ hasText: "three attempts" }).getByRole("button", { name: "核对原文" }).click();
     await waitIdle();
     assert.equal(await page.locator("#evidence-dialog").isVisible(), false);
-    await clickNav("sources"); await page.locator("#ingest").click(); await page.locator("#search-page").waitFor();
+    await clickNav("sources"); await page.locator("#ingest").click(); await finishScan();
     assert.match(await openPreview("ALPHA_DOCUMENT", "decision.txt", "one attempt"), /版本 2/);
     await clickNav("sources"); await page.locator("#source-field").fill(beta);
-    await page.locator("#ingest").click(); await page.locator("#search-page").waitFor(); await waitIdle();
+    await page.locator("#ingest").click(); await finishScan(); await waitIdle();
     await page.locator("#search-source").selectOption({ label: beta });
     assert.equal(await page.locator("#search-range").isDisabled(), true);
     await openPreview("BETA_DOCUMENT", "decision.txt", "eight retries");
@@ -924,19 +1174,57 @@ async function main() {
     const exported = JSON.stringify({ provider: "fixture-im", tenant_id: "test", account_id: "test-user",
       conversations: [room("group", "g-1", "ALLOWED_MARKER group decision"), room("direct", "dm-1", "EXCLUDED_MARKER private note")] });
     await fs.writeFile(exportFile, exported);
+    await fs.writeFile(path.join(conversations, "sibling.txt"), "SIBLING_SHOULD_BE_UNINDEXED");
     await clickNav("sources");
-    await page.locator("#source-field").fill(conversations);
-    await page.getByText("限定聊天导出的会话", { exact: true }).click();
     await page.locator("#im-file").fill(exportFile);
     await page.locator("#im-preview").click(); await page.locator("#im-count").filter({ hasText: "0 / 2" }).waitFor();
-    await page.locator("#ingest").click(); await page.locator("#notice").filter({ hasText: "至少选择一个" }).waitFor();
+    await page.locator("#im-ingest").click(); await page.locator("#notice").filter({ hasText: "至少选择一个" }).waitFor();
     await page.locator("#im-list label").filter({ hasText: "g-1" }).locator("input").check();
-    await page.locator("#ingest").click(); await page.locator("#search-page").waitFor(); await waitIdle();
-    await page.locator("#search-source").selectOption({ label: conversations });
+    await page.locator("#im-ingest").click(); await finishScan("sources");
+    assert.equal(await row(exportFile).count(), 1);
+    assert.equal(await row(conversations).count(), 0);
+    await clickNav("search");
+    await page.locator("#search-source").selectOption({ label: exportFile });
     await openPreview("ALLOWED_MARKER", "two-rooms.json", "ALLOWED_MARKER");
     await search("EXCLUDED_MARKER");
     assert.ok(!(await page.locator("#evidence").innerText()).includes("private note"));
+    await page.locator("#search-source").selectOption("");
+    await search("SIBLING_SHOULD_BE_UNINDEXED");
+    assert.ok(!(await page.locator("#evidence").innerText()).includes("sibling.txt"));
     assert.equal((await fs.readFile(exportFile, "utf8")), exported);
+    await clickNav("sources");
+    await page.locator("#engine-template").click();
+    await page.locator("#notice").filter({ hasText: "已复制模板" }).waitFor();
+    const template = JSON.parse(await page.evaluate(() => window.testClipboard));
+    assert.match(template.connections[0].dsn, /host=YOUR_HOST.*user=YOUR_USERNAME.*password=YOUR_PASSWORD/);
+    for (const name of ["primary_db", "analytics_db"]) {
+      const manifest = path.join(scratch, name + ".kb-engines.json");
+      const content = structuredClone(template);
+      content.connections[0].name = name;
+      if (name === "analytics_db") {
+        delete content.connections[0].dsn;
+        content.connections[0].dsn_env = "TEST_POSTGRES_DSN";
+      }
+      await fs.writeFile(manifest, JSON.stringify(content));
+      await page.locator("#manifest-field").fill(manifest);
+      await page.locator("#manifest-add").click();
+      await row(manifest).getByText("数据库清单 · 已启用").waitFor();
+      await waitIdle();
+    }
+    await clickNav("sql");
+    await page.locator("#sql-advanced > summary").click();
+    await page.locator("#copy-catalog").click(); await waitIdle();
+    const catalog = await page.evaluate(() => window.testClipboard);
+    assert.match(catalog, /primary_db/); assert.match(catalog, /analytics_db/);
+    await clickNav("sources");
+    const analyticsManifest = path.join(scratch, "analytics_db.kb-engines.json");
+    await row(analyticsManifest).getByRole("button", { name: "停用" }).click();
+    await row(analyticsManifest).getByText("数据库清单 · 已停用").waitFor();
+    await row(analyticsManifest).getByRole("button", { name: "启用" }).click();
+    await row(analyticsManifest).getByText("数据库清单 · 已启用").waitFor();
+    await row(analyticsManifest).getByRole("button", { name: "移除", exact: true }).click();
+    await row(analyticsManifest).waitFor({ state: "detached" });
+    assert.ok(await fs.stat(analyticsManifest));
     const backup = path.join(scratch, "backup");
     const restored = path.join(scratch, "restored");
     await clickNav("library");
@@ -950,9 +1238,8 @@ async function main() {
     await page.locator("#copy-workspace-result").filter({ hasText: "已恢复" }).waitFor();
     assert.equal(await page.locator("#workspace-field").inputValue(), restored);
     await clickNav("sources");
-    assert.equal(await page.locator("#source-add").isVisible(), true);
-    await row(alpha).getByRole("button", { name: "选择扫描" }).click();
-    assert.equal(await page.locator("#source-field").inputValue(), alpha);
+    await row(alpha).getByRole("button", { name: "扫描", exact: true }).click();
+    await finishScan("sources");
     await clickNav("library");
     await page.locator("#workspace-size").click();
     await page.locator("#workspace-size-output").filter({ hasText: "关键词" }).waitFor();
@@ -965,7 +1252,11 @@ async function main() {
     assert.ok(await fs.stat(path.join(restored, "catalog.db")));
     await clickNav("search");
     assert.match(await openPreview("EXACTPDF", "proof.pdf", "EXACTPDF"), /第 2 页.*版本 1/);
-    await clickNav("sources"); await row(alpha).getByRole("button", { name: "查看 SQL 计划" }).click();
+    await clickNav("sources");
+    assert.equal(await row(alpha).getByRole("button", { name: "查看 SQL 计划" }).count(), 0);
+    await clickNav("sql");
+    await page.locator("#sql").fill("SELECT object_id, file_version, path, excerpt FROM knowledge.objects WHERE kind='chunk' AND path LIKE '%decision.txt'");
+    await page.locator("#plan-button").click();
     await page.locator("#tree .node-select").first().waitFor();
     await page.locator("#run-button").click();
     const sqlRow = page.locator("#results tbody tr").filter({ hasText: "decision.txt" }).first();
@@ -981,10 +1272,11 @@ async function main() {
       assert.equal(digest(await fs.readFile(file)), digest(file === path.join(alpha, "decision.txt") ? changedText : text));
     }
     assert.deepEqual(errors, []);
-    Object.assign(report, { status: "PASS", desktop: (await page.locator(".version").innerText()), preview_files: 3, skipped: 1,
+    Object.assign(report, { status: "PASS", desktop: (await page.locator(".version").innerText()), preview_files: 4, skipped: 1,
       pdf_page: 2, message_id: "m-101", text_line: 1, updated_version: 2, unchanged_inputs: true,
       clipboard_payload_verified: true, stale_copy_blocked: true, source_scope_verified: true,
-      disable_restart_enable_remove: true, im_selection_verified: true, backup_restore_verified: true, workspace_migration_verified: true, example_plan_verified: true, source_sql_plan_and_citation: true });
+      disable_restart_enable_remove: true, im_selection_verified: true, single_file_scope: true, live_scan_progress: true,
+      database_catalog_and_management: true, backup_restore_verified: true, workspace_migration_verified: true, example_plan_verified: true, source_sql_plan_and_citation: true });
     await fs.mkdir(path.join(repo, ".local", "reports"), { recursive: true });
     await fs.writeFile(path.join(repo, ".local", "reports", "v071-desktop-e2e.json"), JSON.stringify(report, null, 2));
     console.log(JSON.stringify(report));

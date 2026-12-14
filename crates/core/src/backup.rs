@@ -114,9 +114,14 @@ fn copy_published(data: &Path, to: &Path, migrate: bool) -> Result<Manifest> {
         ws.pending()?.is_empty(),
         "finish pending index repair before copying the workspace"
     );
+    let sources = workspace::source_list(&ws)?;
+    ensure!(
+        !sources.iter().any(|source| source.sharded),
+        "workspace backup and migration for partitioned sources require a partition-aware copy"
+    );
     let generation = ws.active()?.context("no published generation")?;
     let dest = new_destination(to, &ws.root)?;
-    for source in workspace::source_list(&ws)? {
+    for source in sources {
         ensure!(
             !dest.starts_with(source.root),
             "backup destination is inside a source"
@@ -194,7 +199,9 @@ pub fn restore(from: &Path, to: &Path) -> Result<Manifest> {
     );
     {
         let catalog = Connection::open_with_flags(&catalog_file, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-        let mut query = catalog.prepare("SELECT root_uri FROM sources WHERE kind='filesystem'")?;
+        let mut query = catalog.prepare(
+            "SELECT root_uri FROM sources WHERE kind IN ('filesystem','filesystem_file')",
+        )?;
         for source in query.query_map([], |r| r.get::<_, String>(0))? {
             ensure!(
                 !dest.starts_with(Path::new(&source?)),

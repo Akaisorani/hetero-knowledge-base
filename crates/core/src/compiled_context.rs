@@ -35,6 +35,8 @@ pub struct Fragment {
     pub message: Option<ChatContext>,
     pub context_for: Option<String>,
     pub page: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub visual: Option<crate::model::VisualLocation>,
     pub start_line: usize,
     pub end_line: usize,
     pub artifact: bool,
@@ -54,6 +56,7 @@ impl Fragment {
             message: item.message.clone(),
             context_for: None,
             page: item.source.page,
+            visual: item.source.visual.clone(),
             start_line: item.source.start_line,
             end_line: item.source.end_line,
             decision: None,
@@ -72,6 +75,7 @@ impl Fragment {
             message: item.message.clone(),
             context_for: anchor.map(str::to_owned),
             page: item.page,
+            visual: item.visual.clone(),
             start_line: item.start_line,
             end_line: item.end_line,
             decision: None,
@@ -101,6 +105,8 @@ impl Fragment {
                 label(message.time.as_deref().unwrap_or("")),
                 label(message.message_id.as_deref().unwrap_or(""))
             )
+        } else if let Some(visual) = &self.visual {
+            format!("{} · {}", label(&self.file_name), visual.label())
         } else if let Some(page) = self.page {
             format!("{} · 第 {page} 页", label(&self.file_name))
         } else {
@@ -120,7 +126,7 @@ impl Fragment {
                     status.subject,
                     status.as_of,
                     status.state,
-                    status.effective,
+                    status.effective.map(|date| date.to_string()).unwrap_or_else(|| "date unverified".into()),
                     if status.values.is_empty() {
                         String::new()
                     } else {
@@ -150,6 +156,23 @@ impl Fragment {
     }
 }
 
+pub(crate) fn multimodal(generation: i64, evidence: &[Evidence], base: Option<Context>) -> Context {
+    let mut old = base.map_or_else(Vec::new, |context| context.citations);
+    let mut text = String::new();
+    let mut citations = Vec::new();
+    for item in evidence {
+        let reused = old.iter().position(|fragment| {
+            fragment.object_id == item.object_id && fragment.file_version == item.source.version
+        }).map(|index| old.swap_remove(index));
+        let Some(fragment) = reused.or_else(|| Fragment::evidence(item)) else { continue };
+        let segment = fragment.render();
+        if citations.len() == MAX_ITEMS || text.len() + segment.len() > MAX_BYTES { break; }
+        text.push_str(&segment);
+        citations.push(fragment);
+    }
+    Context { generation, bytes: text.len(), citations, text }
+}
+
 pub(super) fn compile(
     generation: i64,
     evidence: &[Evidence],
@@ -160,11 +183,14 @@ pub(super) fn compile(
     let mut text = String::new();
     let mut citations = Vec::new();
     let mut used = BTreeSet::new();
+    let aliases:BTreeSet<_>=decision.project_aliases.iter().map(|quote| (quote.object_id.clone(),quote.start_byte,quote.end_byte)).collect();
     let mut add = |item: Fragment| {
-        if decision.excluded.contains(&item.object_id) {
+        let locator=(item.object_id.clone(),item.start_byte,item.end_byte);
+        let is_alias=aliases.contains(&locator);
+        if decision.excluded.contains(&item.object_id) && !is_alias {
             return None;
         }
-        let key = (item.object_id.clone(), item.file_version);
+        let key = (item.object_id.clone(), item.file_version, is_alias.then_some((item.start_byte,item.end_byte)));
         if used.contains(&key) {
             return Some(false);
         }
@@ -184,6 +210,9 @@ pub(super) fn compile(
         let mut fragment = Fragment::quote(&quote, None);
         fragment.decision = Some(status);
         add(fragment);
+    }
+    for quote in decision.project_aliases {
+        add(Fragment::quote(&quote,None));
     }
     let direct: Vec<_> = evidence.iter().filter(|item| item.depth == 0).collect();
     for item in direct

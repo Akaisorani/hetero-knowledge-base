@@ -33,6 +33,16 @@ pub async fn run(args: &[std::ffi::OsString]) -> Result<()> {
             ),
         }
     }
+    let directory = prepare(workspace, configured, new).await?;
+    println!("{}", serde_json::json!({"directory": directory}));
+    Ok(())
+}
+
+pub(crate) async fn prepare(
+    workspace: Option<PathBuf>,
+    configured: Option<PathBuf>,
+    new: bool,
+) -> Result<Option<PathBuf>> {
     let model = tokio::task::spawn_blocking(move || -> Result<_> {
         let active = workspace
             .as_deref()
@@ -67,8 +77,7 @@ pub async fn run(args: &[std::ffi::OsString]) -> Result<()> {
         ),
         (_, directory) => directory,
     };
-    println!("{}", serde_json::json!({"directory": directory}));
-    Ok(())
+    Ok(directory)
 }
 
 fn installed_model() -> Option<PathBuf> {
@@ -115,48 +124,7 @@ async fn download() -> Result<PathBuf> {
         } else {
             name
         };
-        let path = partial.join(name);
-        let mut file = OpenOptions::new().create(true).append(true).open(&path)?;
-        let mut start = file.metadata()?.len();
-        if start > size {
-            file.set_len(0)?;
-            start = 0;
-        }
-        while start < size {
-            let end = (start + RANGE_BYTES).min(size) - 1;
-            let url = format!("{origin}/{relative}?download=true&heterokb-range={start}-{end}");
-            let mut response = client
-                .get(url)
-                .header(header::RANGE, format!("bytes={start}-{end}"))
-                .send()
-                .await?
-                .error_for_status()?;
-            let expected = format!("bytes {start}-{end}/{size}");
-            ensure!(
-                response.status() == StatusCode::PARTIAL_CONTENT
-                    && response
-                        .headers()
-                        .get(header::CONTENT_RANGE)
-                        .and_then(|v| v.to_str().ok())
-                        == Some(&expected),
-                "model server sent an unexpected byte range for {name}"
-            );
-            let mut bytes = Vec::with_capacity((end - start + 1) as usize);
-            while let Some(chunk) = response.chunk().await? {
-                ensure!(
-                    bytes.len() + chunk.len() <= (end - start + 1) as usize,
-                    "model response exceeded its declared byte range"
-                );
-                bytes.extend_from_slice(&chunk);
-            }
-            ensure!(
-                bytes.len() as u64 == end - start + 1,
-                "incomplete model response"
-            );
-            file.write_all(&bytes)?;
-            start = end + 1;
-        }
-        file.sync_all()?;
+        download_artifact(&client, &origin, relative, &partial.join(name), size).await?;
     }
     if let Err(error) = embedding::verify_assets(&partial) {
         for (name, _, _) in embedding::E5_ASSETS {
@@ -169,4 +137,56 @@ async fn download() -> Result<PathBuf> {
         fs::rename(partial.join(name), cache.join(name))?;
     }
     Ok(cache)
+}
+
+pub(crate) async fn download_artifact(
+    client: &Client,
+    origin: &str,
+    relative: &str,
+    path: &std::path::Path,
+    size: u64,
+) -> Result<()> {
+    let name = relative;
+    let mut file = OpenOptions::new().create(true).append(true).open(&path)?;
+    let mut start = file.metadata()?.len();
+    if start > size {
+        file.set_len(0)?;
+        start = 0;
+    }
+    while start < size {
+        let end = (start + RANGE_BYTES).min(size) - 1;
+        let url = format!("{origin}/{relative}?download=true&heterokb-range={start}-{end}");
+        let mut response = client
+            .get(url)
+            .header(header::RANGE, format!("bytes={start}-{end}"))
+            .send()
+            .await?
+            .error_for_status()?;
+        let expected = format!("bytes {start}-{end}/{size}");
+        ensure!(
+            response.status() == StatusCode::PARTIAL_CONTENT
+                && response
+                    .headers()
+                    .get(header::CONTENT_RANGE)
+                    .and_then(|v| v.to_str().ok())
+                    == Some(&expected),
+            "model server sent an unexpected byte range for {name}"
+        );
+        let mut bytes = Vec::with_capacity((end - start + 1) as usize);
+        while let Some(chunk) = response.chunk().await? {
+            ensure!(
+                bytes.len() + chunk.len() <= (end - start + 1) as usize,
+                "model response exceeded its declared byte range"
+            );
+            bytes.extend_from_slice(&chunk);
+        }
+        ensure!(
+            bytes.len() as u64 == end - start + 1,
+            "incomplete model response"
+        );
+        file.write_all(&bytes)?;
+        start = end + 1;
+    }
+    file.sync_all()?;
+    Ok(())
 }

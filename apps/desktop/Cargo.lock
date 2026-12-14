@@ -1791,7 +1791,7 @@ dependencies = [
 
 [[package]]
 name = "kb-desktop"
-version = "0.9.10"
+version = "0.9.11"
 dependencies = [
  "notify",
  "serde",
@@ -1800,6 +1800,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-dialog",
  "tokio",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

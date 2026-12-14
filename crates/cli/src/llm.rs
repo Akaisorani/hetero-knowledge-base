@@ -16,6 +16,17 @@ const DOMAIN_GUIDANCE: &str = "The domain_context field is user-provided backgro
 #[derive(Debug)]
 pub(super) struct ModelOutputError(&'static str);
 
+impl ModelOutputError {
+    pub(super) fn issue(&self) -> &'static str {
+        match self.0 {
+            "LLM exhausted the output token budget before completing JSON" => "output_budget",
+            "LLM returned empty JSON" => "empty_output",
+            "LLM did not complete its JSON response" => "incomplete_output",
+            _ => "invalid_response",
+        }
+    }
+}
+
 impl std::fmt::Display for ModelOutputError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.write_str(self.0)
@@ -91,6 +102,12 @@ impl Protocol {
     }
 
     fn text(self, response: &Value) -> Result<String> {
+        let exhausted = match self {
+            Self::ChatCompletions => response["choices"][0]["finish_reason"] == "length",
+            Self::Responses => response["incomplete_details"]["reason"] == "max_output_tokens",
+            Self::AnthropicMessages => response["stop_reason"] == "max_tokens",
+        };
+        ensure!(!exhausted, ModelOutputError("LLM exhausted the output token budget before completing JSON"));
         let complete = match self {
             Self::ChatCompletions => response["choices"][0]["finish_reason"] == "stop",
             Self::Responses => response["status"] == "completed",
@@ -425,7 +442,7 @@ impl Client {
         } else {
             environment_key(&endpoint)?
         };
-        let key = key.context("尚未配置 LLM API Key，请在桌面「Agent 配置」保存，或为命令传入 --key-file / KB_LLM_API_KEY")?;
+        let key = key.context("尚未配置 LLM API Key，请在桌面「LLM 配置」保存，或为命令传入 --key-file / KB_LLM_API_KEY")?;
         Self::from_settings(settings, endpoint, key, timeout)
     }
 
@@ -486,12 +503,49 @@ impl Client {
         } else {
             (system, input)
         };
-        let mut body = self.protocol.payload(
+        let body = self.protocol.payload(
             &self.model,
             self.endpoint.host_str() == Some("api.deepseek.com"),
             system,
             input,
         );
+        self.send_json(body).await
+    }
+
+    pub(super) async fn request_visual<T: serde::de::DeserializeOwned>(
+        &self,
+        system: &str,
+        input: &Value,
+        jpegs: &[Vec<u8>],
+    ) -> Result<T> {
+        use base64::{Engine, engine::general_purpose::STANDARD};
+
+        let images = jpegs.iter().map(|jpeg| STANDARD.encode(jpeg));
+        let prompt = input.to_string();
+        let mut body = self.protocol.payload(
+            &self.model, self.endpoint.host_str() == Some("api.deepseek.com"), system, input,
+        );
+        match self.protocol {
+            Protocol::ChatCompletions => {
+                let mut content = vec![json!({"type":"text","text":prompt})];
+                content.extend(images.map(|image| json!({"type":"image_url","image_url":{"url":format!("data:image/jpeg;base64,{image}")}})));
+                body["messages"][1]["content"] = json!(content);
+            }
+            Protocol::Responses => {
+                let mut content = vec![json!({"type":"input_text","text":prompt})];
+                content.extend(images.map(|image| json!({"type":"input_image","image_url":format!("data:image/jpeg;base64,{image}")})));
+                body["input"] = json!([{"role":"user","content":content}]);
+            }
+            Protocol::AnthropicMessages => {
+                let mut content = vec![json!({"type":"text","text":prompt})];
+                content.extend(images.map(|image| json!({"type":"image","source":{"type":"base64","media_type":"image/jpeg","data":image}})));
+                body["messages"][0]["content"] = json!(content);
+            }
+        }
+        self.send_json(body).await
+    }
+
+    async fn send_json<T: serde::de::DeserializeOwned>(&self, mut body: Value) -> Result<T> {
         let streaming = self
             .enterprise
             .as_ref()

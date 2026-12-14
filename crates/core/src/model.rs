@@ -62,6 +62,62 @@ pub struct SourceRef {
     pub message_id: Option<String>,
     #[serde(default)]
     pub page: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visual: Option<VisualLocation>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum VisualLocation {
+    Image { width: u32, height: u32, tile: Option<[u32; 4]> },
+    VideoFrame {
+        width: u32, height: u32, timestamp_ms: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        shot: Option<[u64; 2]>,
+    },
+    VideoSubtitle { start_ms: u64, end_ms: u64, stream: u32 },
+    ExternalSubtitle { start_ms: u64, end_ms: u64, name: String, sha256: String },
+    Transcript { start_ms: u64, end_ms: u64, audio_only: bool, model: String },
+}
+
+impl VisualLocation {
+    pub fn label(&self) -> String {
+        match self {
+            Self::Image { tile: Some([x,y,w,h]), .. } => format!("图像区域 / Image tile x={x} y={y} {w}×{h}"),
+            Self::Image { width,height, .. } => format!("图像 / Image {width}×{height}"),
+            Self::VideoFrame { timestamp_ms, shot: Some([start,end]), .. } =>
+                format!("镜头 / Shot {start}–{end} ms · 视频帧 @ {timestamp_ms} ms"),
+            Self::VideoFrame { timestamp_ms, .. } => format!("视频帧 / Video frame @ {timestamp_ms} ms"),
+            Self::VideoSubtitle { start_ms, end_ms, .. } =>
+                format!("视频字幕 / Subtitle {start_ms}–{end_ms} ms"),
+            Self::ExternalSubtitle { start_ms, end_ms, name, .. } =>
+                format!("外置字幕 / External subtitle {name} · {start_ms}–{end_ms} ms"),
+            Self::Transcript { start_ms, end_ms, .. } =>
+                format!("本地语音转写 / Local transcript {start_ms}–{end_ms} ms"),
+        }
+    }
+
+    pub(crate) fn timestamp(&self) -> Option<u64> {
+        match self {
+            Self::Image { .. } => None,
+            Self::VideoFrame { timestamp_ms, .. } => Some(*timestamp_ms),
+            Self::VideoSubtitle { start_ms, end_ms, .. }
+            | Self::ExternalSubtitle { start_ms, end_ms, .. }
+            | Self::Transcript { start_ms, end_ms, .. } =>
+                Some(start_ms.saturating_add(end_ms.saturating_sub(*start_ms)/2)),
+        }
+    }
+
+    pub fn audio_only(&self) -> bool {
+        matches!(self, Self::Transcript {audio_only:true,..})
+    }
+
+    pub(crate) fn companion(&self) -> Option<(&str,&str)> {
+        match self {
+            Self::ExternalSubtitle {name,sha256,..} => Some((name,sha256)),
+            _ => None,
+        }
+    }
 }
 
 pub fn offset_basis() -> String {
@@ -198,7 +254,17 @@ pub struct EventHead {
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ScanReport {
+    #[serde(default)]
+    pub speech_windows_inferred: usize,
+    #[serde(default)]
+    pub speech_windows_reused: usize,
+    #[serde(default)]
+    pub speech_windows_silent: usize,
     pub discovered: usize,
+    #[serde(default)]
+    pub read_files: usize,
+    #[serde(default)]
+    pub read_bytes: u64,
     pub indexed: usize,
     pub unchanged: usize,
     pub added: usize,
@@ -224,7 +290,17 @@ pub struct ScanReport {
     pub office_files: usize,
     #[serde(default)]
     pub office_failed: usize,
+    #[serde(default)]
+    pub failed_paths: usize,
+    #[serde(default)]
+    pub failures: Vec<ScanFailure>,
     pub warnings: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ScanFailure {
+    pub path: std::path::PathBuf,
+    pub reason: String,
 }
 
 /// A replaceable provider contract. This implementation is explicitly a test

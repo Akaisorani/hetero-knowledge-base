@@ -11,7 +11,7 @@ Hetero Knowledge Base is a local-first, multi-engine knowledge base for document
 - **Agent access and memory.** Connect DeepSeek Harness or ChatGPT desktop through local plugins, or connect Codex and Claude Code through MCP. Grant workspace-level permissions and save project memories with evidence.
 - **Workspace management.** Add multiple source folders, index changes incrementally, inspect disk usage, and migrate or back up a workspace.
 
-The source tree is at **0.9.10**. This release adds enterprise model sign-in, workspace domain context, a virtual-source SDK, and a desktop plugin market. Check Microsoft Store for the Store version. [Configuration guide (Chinese)](docs/plugin-platform-quickstart.md)
+The source tree is at **0.9.11**. This release adds resumable indexing for large folders, image and audiovisual search, and optional LLM-assisted query planning and reranking. Check Microsoft Store for the Store version. [Multimodal search (Chinese)](docs/multimodal-retrieval.md) · [Media setup (Chinese)](docs/visual-evidence.md)
 
 ## Install and use on Windows
 

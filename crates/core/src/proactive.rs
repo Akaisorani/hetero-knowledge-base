@@ -197,6 +197,8 @@ fn relative(when: NaiveDate, wording: &str) -> Option<(NaiveDate, Option<NaiveDa
 
 pub(crate) fn validate(object: &Object, model: &str, draft: &ClaimDraft) -> Result<Claim> {
     ensure!(draft.kind != Kind::Unknown, "unrecognized claim type");
+    ensure!(!matches!(object.source.visual,Some(crate::model::VisualLocation::Transcript {..})),
+        "automatic speech transcription requires original audio review before recording a fact");
     let mut proof = facts::evidence(object, model, &draft.quote, draft.confidence)?;
     let commute_audio = |text: &str| {
         any(text, &["commute", "通勤"]) && any(text, &["podcast", "audiobook", "播客", "有声"])

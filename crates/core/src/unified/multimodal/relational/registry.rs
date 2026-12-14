@@ -39,6 +39,7 @@ struct Connection {
     name: String,
     driver: String,
     dsn_env: Option<String>,
+    dsn: Option<String>,
     plugin: Option<process::Config>,
     #[serde(default = "enabled")]
     enabled: bool,
@@ -78,7 +79,22 @@ impl Registry {
                 .adapters
                 .insert("fraud".into(), Arc::new(Sqlite(path.to_owned())));
         }
-        if let Some(path) = std::env::var_os("KB_ENGINE_MANIFEST") {
+        let manifests = if let Some(paths) = std::env::var_os("KB_ENGINE_MANIFESTS") {
+            serde_json::from_str::<Vec<std::path::PathBuf>>(
+                paths.to_str().context("invalid engine manifest paths")?,
+            )
+            .context("invalid engine manifest paths")?
+        } else {
+            std::env::var_os("KB_ENGINE_MANIFEST")
+                .map(std::path::PathBuf::from)
+                .into_iter()
+                .collect()
+        };
+        ensure!(
+            manifests.len() <= 32,
+            "at most 32 engine manifests can be enabled"
+        );
+        for path in manifests {
             let path = std::fs::canonicalize(path).context("find engine manifest")?;
             let base = path
                 .parent()
@@ -123,21 +139,34 @@ impl Registry {
                 let (dialect, capabilities, adapter): (_, _, Arc<dyn Adapter>) = match (
                     connection.driver.as_str(),
                     connection.dsn_env,
+                    connection.dsn,
                     connection.plugin,
                 ) {
-                    ("postgresql", Some(dsn_env), None) => {
+                    ("postgresql", Some(dsn_env), None, None) => {
                         ensure!(
                             identifier(&dsn_env, false),
                             "dsn_env must name an environment variable"
                         );
-                        (Dialect::Postgres, None, Arc::new(Postgres { dsn_env }))
+                        (
+                            Dialect::Postgres,
+                            None,
+                            Arc::new(Postgres(PostgresConfig::Environment(dsn_env))),
+                        )
                     }
-                    ("process", None, Some(config)) => {
+                    ("postgresql", None, Some(dsn), None) => {
+                        let config = parse_dsn(&dsn)?;
+                        (
+                            Dialect::Postgres,
+                            None,
+                            Arc::new(Postgres(PostgresConfig::Direct(config))),
+                        )
+                    }
+                    ("process", None, None, Some(config)) => {
                         let (dialect, capabilities, plugin) = process::Plugin::bind(base, config)?;
                         (dialect, Some(capabilities), Arc::new(plugin))
                     }
                     _ => bail!(
-                        "driver requires a valid PostgreSQL DSN variable or process configuration"
+                        "use exactly one of dsn or dsn_env for PostgreSQL, or plugin for a process adapter"
                     ),
                 };
                 let source = Source {
@@ -369,9 +398,22 @@ impl Adapter for Sqlite {
     }
 }
 
-#[derive(Debug)]
-struct Postgres {
-    dsn_env: String,
+enum PostgresConfig {
+    Direct(Config),
+    Environment(String),
+}
+
+struct Postgres(PostgresConfig);
+
+impl fmt::Debug for Postgres {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Postgres")
+    }
+}
+
+fn parse_dsn(dsn: &str) -> Result<Config> {
+    dsn.parse()
+        .map_err(|_| anyhow::anyhow!("invalid PostgreSQL connection configuration"))
 }
 
 struct ConnectionTask(tokio::task::JoinHandle<()>);
@@ -388,15 +430,16 @@ impl Adapter for Postgres {
         schema: SchemaRef,
         control: Control,
     ) -> SendableRecordBatchStream {
-        let env = self.dsn_env.clone();
+        let config = match &self.0 {
+            PostgresConfig::Direct(config) => Ok(config.clone()),
+            PostgresConfig::Environment(env) => std::env::var(env)
+                .with_context(|| format!("PostgreSQL connection variable {env} is missing"))
+                .and_then(|dsn| parse_dsn(&dsn)),
+        };
         let (send, stream) = channel(schema.clone());
         tokio::spawn(async move {
             let run = async {
-                let dsn = std::env::var(&env)
-                    .with_context(|| format!("PostgreSQL connection variable {env} is missing"))?;
-                let mut config: Config = dsn
-                    .parse()
-                    .map_err(|_| anyhow::anyhow!("invalid PostgreSQL connection configuration"))?;
+                let mut config = config?;
                 let local = !config.get_hosts().is_empty()
                     && config.get_hosts().iter().all(|host| match host {
                         Host::Tcp(host) => host

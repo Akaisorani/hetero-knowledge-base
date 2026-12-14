@@ -22,6 +22,8 @@ pub struct Quote {
     pub excerpt: String,
     pub file_name: String,
     pub page: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub visual: Option<crate::model::VisualLocation>,
     pub start_line: usize,
     pub end_line: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -320,6 +322,7 @@ pub(super) fn quote(object: &Object, excerpt: &str) -> Quote {
             .unwrap_or("")
             .into(),
         page: object.source.page,
+        visual: object.source.visual.clone(),
         start_line,
         end_line,
         message: chat_context(object),

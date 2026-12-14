@@ -4,7 +4,7 @@
     {
       "name": "remote",
       "driver": "postgresql",
-      "dsn_env": "HETEROKB_POSTGRES_DSN",
+      "dsn": "host=YOUR_HOST port=5432 dbname=YOUR_DATABASE user=YOUR_USERNAME password=YOUR_PASSWORD sslmode=require",
       "enabled": true,
       "tables": [
         {"name": "accounts", "schema": "public", "table": "accounts", "columns": ["id", "category"]}

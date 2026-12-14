@@ -445,6 +445,7 @@ fn prepare_version(
         let mut checked = false;
         for object in file.objects.iter().filter(|o| {
             o.searchable()
+                && !matches!(o.source.visual,Some(crate::model::VisualLocation::Transcript {..}))
                 && done.get(&o.id).is_none_or(|version| {
                     proactive
                         && (*version == 0
@@ -503,6 +504,8 @@ pub fn prepare_selected(data: &Path, refs: &BTreeMap<String, i64>) -> Result<Ext
                 object.searchable() && *version == object.source.version,
                 "selected object version is stale"
             );
+            ensure!(!matches!(object.source.visual,Some(crate::model::VisualLocation::Transcript {..})),
+                "automatic speech transcription requires original audio review before recording a fact");
             ensure!(
                 source_id.is_none_or(|source| source == &file.source_id),
                 "select objects from one source"

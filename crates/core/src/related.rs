@@ -168,7 +168,7 @@ pub(super) struct Verified<'a> {
     view: &'a SearchView,
     roots: BTreeMap<String, std::path::PathBuf>,
     objects: BTreeMap<String, Option<Object>>,
-    files: BTreeMap<String, bool>,
+    files: BTreeMap<(String,Option<(String,String)>), bool>,
 }
 
 impl<'a> Verified<'a> {
@@ -188,7 +188,9 @@ impl<'a> Verified<'a> {
             .collect();
         for object in self.view.workspace.lookup(self.view.generation, &missing)? {
             let source = &object.source;
-            let valid = *self.files.entry(source.file_id.clone()).or_insert_with(|| {
+            let companion=source.visual.as_ref().and_then(crate::model::VisualLocation::companion)
+                .map(|(name,digest)|(name.into(),digest.into()));
+            let valid = *self.files.entry((source.file_id.clone(),companion)).or_insert_with(|| {
                 self.roots
                     .get(&source.source_id)
                     .is_some_and(|root| self.view.workspace.verify_source(source, root).is_ok())

@@ -219,6 +219,10 @@ impl Workspace {
                 "DELETE FROM knowledge_generations WHERE generation=?1",
                 [generation],
             )?;
+            tx.execute(
+                "DELETE FROM knowledge_state WHERE key=?1",
+                [format!("search-header:{generation}")],
+            )?;
             tx.commit()?;
         }
         Ok(())
@@ -250,15 +254,31 @@ impl Workspace {
         fs::create_dir_all(&path)?;
         Ok(())
     }
-    pub fn source(&self, root: &Path) -> Result<String> {
+    pub fn source(&self, root: &Path, file: bool) -> Result<String> {
+        self.source_kind(
+            root,
+            if file {
+                "filesystem_file"
+            } else {
+                "filesystem"
+            },
+            None,
+        )
+    }
+    pub(crate) fn source_kind(
+        &self,
+        root: &Path,
+        kind: &str,
+        configuration: Option<&str>,
+    ) -> Result<String> {
         let mut connection = self.catalog()?;
         let sources = crate::workspace::source_list(self)?;
         let tx = connection.transaction()?;
         let uri = root.to_str().context("non-Unicode root")?;
         if let Some(id) = tx
             .query_row(
-                "SELECT source_id FROM sources WHERE root_uri=?1",
-                [uri],
+                "SELECT source_id FROM sources WHERE root_uri=?1 AND kind=?2",
+                params![uri, kind],
                 |r| r.get(0),
             )
             .optional()?
@@ -284,16 +304,22 @@ impl Workspace {
         }
         let id = new_id("source");
         tx.execute(
-            "INSERT INTO sources(source_id,kind,root_uri,enabled) VALUES (?1,'filesystem',?2,1)",
-            params![id, uri],
+            "INSERT INTO sources(source_id,kind,root_uri,enabled) VALUES (?1,?2,?3,1)",
+            params![id, kind, uri],
         )?;
+        if let Some(configuration) = configuration {
+            tx.execute(
+                "INSERT INTO knowledge_state(key,value) VALUES (?1,?2)",
+                params![format!("large-source:{id}"), configuration],
+            )?;
+        }
         tx.commit()?;
         Ok(id)
     }
     pub fn roots(&self) -> Result<std::collections::BTreeMap<String, PathBuf>> {
         let connection = self.catalog()?;
         let mut statement = connection.prepare(
-            "SELECT source_id,root_uri FROM sources WHERE enabled=1 AND kind='filesystem'",
+            "SELECT source_id,root_uri FROM sources WHERE enabled=1 AND kind IN ('filesystem','filesystem_file')",
         )?;
         Ok(statement
             .query_map([], |r| {
@@ -329,6 +355,26 @@ impl Workspace {
         Ok(snapshot)
     }
 
+    pub(crate) fn search_header(
+        &self,
+        generation: i64,
+    ) -> Result<(String, Option<crate::embedding::LocalModel>, bool)> {
+        let value: Option<String> = self
+            .catalog()?
+            .query_row(
+                "SELECT value FROM knowledge_state WHERE key=?1",
+                [format!("search-header:{generation}")],
+                |row| row.get(0),
+            )
+            .optional()?;
+        if let Some(value) = value {
+            return Ok(serde_json::from_str(&value)?);
+        }
+        let snapshot = self.snapshot(generation)?;
+        let empty = !snapshot.objects().any(Object::searchable);
+        Ok((snapshot.model, snapshot.local_model, empty))
+    }
+
     pub(crate) fn verify_source(&self, source: &SourceRef, root: &Path) -> Result<()> {
         if let Some(origin) = &self.origin {
             origin.verify(
@@ -336,14 +382,17 @@ impl Workspace {
                 &source.file_id,
                 source.version,
                 &source.file_hash,
+                source.visual.as_ref(),
             )
         } else {
-            crate::ingestion::verify_source_bytes(Path::new(&source.path), &source.file_hash, root)
+            let path=Path::new(&source.path);
+            crate::ingestion::verify_source_bytes(path, &source.file_hash, root)?;
+            crate::media::verify_companion(path,root,source.visual.as_ref())
         }
     }
     pub(crate) fn verify_file(&self, file: &FileRecord, root: &Path) -> Result<()> {
         if let Some(origin) = &self.origin {
-            origin.verify(&file.source_id, &file.id, file.version, &file.hash)
+            origin.verify(&file.source_id, &file.id, file.version, &file.hash, None)
         } else {
             crate::ingestion::verify_file(file, root)
         }
@@ -380,6 +429,17 @@ impl Workspace {
         tx.execute(
             "INSERT INTO knowledge_generations VALUES (?1,'building',?2,NULL)",
             params![generation, serde_json::to_string(snapshot)?],
+        )?;
+        tx.execute(
+            "INSERT INTO knowledge_state VALUES (?1,?2)",
+            params![
+                format!("search-header:{generation}"),
+                serde_json::to_string(&(
+                    &snapshot.model,
+                    &snapshot.local_model,
+                    !snapshot.objects().any(Object::searchable)
+                ))?
+            ],
         )?;
         if let Some(change) = change {
             tx.execute(
@@ -447,7 +507,7 @@ impl Workspace {
             completed == 2,
             "both engine jobs must succeed before publication"
         );
-        tx.execute("DELETE FROM files WHERE source_id IN (SELECT source_id FROM sources WHERE kind='filesystem')", [])?;
+        tx.execute("DELETE FROM files WHERE source_id IN (SELECT source_id FROM sources WHERE kind IN ('filesystem','filesystem_file'))", [])?;
         for file in &snapshot.files {
             tx.execute(
                 "INSERT INTO files VALUES (?1,?2,?3,?4,?5,'ready')",

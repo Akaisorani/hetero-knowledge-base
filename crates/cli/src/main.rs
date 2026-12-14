@@ -8,9 +8,13 @@ use anyhow::{Context, Result, bail, ensure};
 
 mod agent;
 mod collection;
+mod large_source;
 mod llm;
+mod vision;
+mod speech_setup;
 mod mcp_worker;
 mod model_setup;
+mod multimodal_search;
 mod plugins;
 mod proactive;
 mod related;
@@ -62,6 +66,12 @@ async fn ingest_model(
     Ok(Some(Some(model)))
 }
 
+fn emit_scan_progress(progress: kb_core::ingestion::ScanProgress<'_>) {
+    if let Ok(json) = serde_json::to_string(&progress) {
+        eprintln!("KB_SCAN_PROGRESS {json}");
+    }
+}
+
 fn main() -> Result<()> {
     let args = std::env::args_os().skip(1).collect::<Vec<_>>();
     let command = args.first().and_then(|a| a.to_str()).unwrap_or("--help");
@@ -77,9 +87,21 @@ fn main() -> Result<()> {
 
 async fn run(command: &str, args: &[std::ffi::OsString]) -> Result<()> {
     match command {
+        "vision-index" | "vision-search" => vision::run(command, &args[1..]).await?,
+        "multimodal-search" => multimodal_search::run(&args[1..]).await?,
         "llm-auth" => llm::enterprise::run(&args[1..]).await?,
         "plugin" => plugins::run(&args[1..]).await?,
         "scan-shards" => collection::scan(&args[1..]).await?,
+        "large-source" => large_source::run(&args[1..]).await?,
+        "cross-links" => {
+            ensure!(args.len()==2,"usage: kb cross-links WORKSPACE");
+            println!("{}",serde_json::json!({"changed_objects":kb_core::cross_graph::refresh(Path::new(&args[1]))?}));
+        }
+        "visual-evidence" | "visual-answer" | "audio-evidence" => sql::run(command, &args[1..]).await?,
+        "speech-prepare" => {
+            ensure!(args.len()==1,"usage: kb speech-prepare");
+            speech_setup::prepare().await?;
+        }
         "federate" => collection::query(&args[1..]).await?,
         "im-preview" => {
             ensure!(
@@ -176,6 +198,10 @@ async fn run(command: &str, args: &[std::ffi::OsString]) -> Result<()> {
             println!("{}", sql::CONTEXT_HELP);
             println!("{}", plugins::HELP);
             println!("kb llm-auth login|status|refresh|revoke|forget");
+            println!("kb speech-prepare\nkb audio-evidence --data-dir PATH --object-id ID --file-version N");
+            println!("kb vision-index --data-dir PATH [--model-dir PATH] [--profile fixed|naflex-int8] [--source-id ID]\nkb vision-search --query TEXT --data-dir PATH [--model-dir PATH] [--profile fixed|naflex-int8] [--source-id ID] [--top-k N]\nkb visual-answer --data-dir PATH --references JSON --question TEXT --share-visual yes");
+            println!("kb cross-links WORKSPACE\nkb visual-evidence --data-dir PATH --object-id ID --file-version N\nkb visual-answer --data-dir PATH --object-id ID --file-version N --question TEXT --share-visual yes");
+            println!("kb multimodal-search --query TEXT --data-dir PATH [--source-id ID] [--top-k N] [--graph off|media|all] [--llm off|plan|text|visual]");
         }
         "mcp" => kb_agent_bridge::stdio(&args[1..], Some(std::env::current_exe()?)).await?,
         "model-prepare" => model_setup::run(&args[1..]).await?,
@@ -314,11 +340,10 @@ async fn run(command: &str, args: &[std::ffi::OsString]) -> Result<()> {
             };
             match command {
                 "ingest" => {
-                    let root = PathBuf::from(
-                        values
-                            .get("--root")
-                            .context("ingest requires an explicit --root directory")?,
-                    );
+                    let root =
+                        PathBuf::from(values.get("--root").context(
+                            "ingest requires an explicit --root directory or chat export",
+                        )?);
                     let options = kb_core::ingestion::ScanOptions {
                         im_conversations: values
                             .get("--im-conversations")
@@ -340,7 +365,10 @@ async fn run(command: &str, args: &[std::ffi::OsString]) -> Result<()> {
                                 Ok(ids)
                             })
                             .transpose()?,
-                        max_files: number("--max-files", 2000)?,
+                        max_files: number("--max-files", kb_core::ingestion::DEFAULT_MAX_FILES)?,
+                        progress: (std::env::var_os("KB_SCAN_PROGRESS").as_deref()
+                            == Some(std::ffi::OsStr::new("1")))
+                        .then_some(emit_scan_progress),
                         expected_source_id: values
                             .get("--expected-source-id")
                             .map(|value| {
