@@ -269,12 +269,14 @@ async function main() {
     page.setDefaultTimeout(90000);
     // Observe the clipboard payload without overwriting the user's system clipboard.
     const installTestClipboard = () => {
-      document.addEventListener("DOMContentLoaded", () => {
+      const expandOptions = () => {
         for (const id of ["search-options", "source-options"]) {
           const details = document.getElementById(id);
           if (details) details.open = true;
         }
-      });
+      };
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", expandOptions, {once:true});
+      else expandOptions();
       Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
         writeText: async value => { window.testClipboard = value; },
       } });
