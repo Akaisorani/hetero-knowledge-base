@@ -1,0 +1,301 @@
+{
+  "rules": {
+    "found": 11,
+    "expected": 23,
+    "wrong": 0,
+    "complete": 4,
+    "cases": [
+      {
+        "query": "登机牌",
+        "target": "abc",
+        "returned": [
+          "a"
+        ],
+        "matched": 1,
+        "extra": [],
+        "missed": [
+          "b",
+          "c"
+        ]
+      },
+      {
+        "query": "boarding pass",
+        "target": "abc",
+        "returned": [
+          "b"
+        ],
+        "matched": 1,
+        "extra": [],
+        "missed": [
+          "a",
+          "c"
+        ]
+      },
+      {
+        "query": "quiet hours",
+        "target": "ef",
+        "returned": [
+          "e"
+        ],
+        "matched": 1,
+        "extra": [],
+        "missed": [
+          "f"
+        ]
+      },
+      {
+        "query": "断点恢复",
+        "target": "hi",
+        "returned": [
+          "h"
+        ],
+        "matched": 1,
+        "extra": [],
+        "missed": [
+          "i"
+        ]
+      },
+      {
+        "query": "ExecVecMerge",
+        "target": "klm",
+        "returned": [
+          "k"
+        ],
+        "matched": 1,
+        "extra": [],
+        "missed": [
+          "l",
+          "m"
+        ]
+      },
+      {
+        "query": "single_node_mergeinto",
+        "target": "klm",
+        "returned": [
+          "m"
+        ],
+        "matched": 1,
+        "extra": [],
+        "missed": [
+          "k",
+          "l"
+        ]
+      },
+      {
+        "query": "时间预算",
+        "target": "no",
+        "returned": [
+          "n"
+        ],
+        "matched": 1,
+        "extra": [],
+        "missed": [
+          "o"
+        ]
+      },
+      {
+        "query": "layout review",
+        "target": "qr",
+        "returned": [
+          "r"
+        ],
+        "matched": 1,
+        "extra": [],
+        "missed": [
+          "q"
+        ]
+      },
+      {
+        "query": "货运面单",
+        "target": "d",
+        "returned": [
+          "d"
+        ],
+        "matched": 1,
+        "extra": [],
+        "missed": []
+      },
+      {
+        "query": "星河",
+        "target": "g",
+        "returned": [
+          "g"
+        ],
+        "matched": 1,
+        "extra": [],
+        "missed": []
+      },
+      {
+        "query": "临时令牌",
+        "target": "p",
+        "returned": [
+          "p"
+        ],
+        "matched": 1,
+        "extra": [],
+        "missed": []
+      },
+      {
+        "query": "库存预测",
+        "target": "",
+        "returned": [],
+        "matched": 0,
+        "extra": [],
+        "missed": []
+      }
+    ]
+  },
+  "curation": {
+    "groups": 4,
+    "model_calls": 2,
+    "notes": 18,
+    "processed": 18,
+    "proposed": 6,
+    "seconds": 1.91
+  },
+  "llm": {
+    "found": 21,
+    "expected": 23,
+    "wrong": 0,
+    "complete": 10,
+    "cases": [
+      {
+        "query": "登机牌",
+        "target": "abc",
+        "returned": [
+          "a",
+          "b",
+          "c"
+        ],
+        "matched": 3,
+        "extra": [],
+        "missed": []
+      },
+      {
+        "query": "boarding pass",
+        "target": "abc",
+        "returned": [
+          "b",
+          "a",
+          "c"
+        ],
+        "matched": 3,
+        "extra": [],
+        "missed": []
+      },
+      {
+        "query": "quiet hours",
+        "target": "ef",
+        "returned": [
+          "e"
+        ],
+        "matched": 1,
+        "extra": [],
+        "missed": [
+          "f"
+        ]
+      },
+      {
+        "query": "断点恢复",
+        "target": "hi",
+        "returned": [
+          "h",
+          "i"
+        ],
+        "matched": 2,
+        "extra": [],
+        "missed": []
+      },
+      {
+        "query": "ExecVecMerge",
+        "target": "klm",
+        "returned": [
+          "k",
+          "l",
+          "m"
+        ],
+        "matched": 3,
+        "extra": [],
+        "missed": []
+      },
+      {
+        "query": "single_node_mergeinto",
+        "target": "klm",
+        "returned": [
+          "m",
+          "k",
+          "l"
+        ],
+        "matched": 3,
+        "extra": [],
+        "missed": []
+      },
+      {
+        "query": "时间预算",
+        "target": "no",
+        "returned": [
+          "n"
+        ],
+        "matched": 1,
+        "extra": [],
+        "missed": [
+          "o"
+        ]
+      },
+      {
+        "query": "layout review",
+        "target": "qr",
+        "returned": [
+          "r",
+          "q"
+        ],
+        "matched": 2,
+        "extra": [],
+        "missed": []
+      },
+      {
+        "query": "货运面单",
+        "target": "d",
+        "returned": [
+          "d"
+        ],
+        "matched": 1,
+        "extra": [],
+        "missed": []
+      },
+      {
+        "query": "星河",
+        "target": "g",
+        "returned": [
+          "g"
+        ],
+        "matched": 1,
+        "extra": [],
+        "missed": []
+      },
+      {
+        "query": "临时令牌",
+        "target": "p",
+        "returned": [
+          "p"
+        ],
+        "matched": 1,
+        "extra": [],
+        "missed": []
+      },
+      {
+        "query": "库存预测",
+        "target": "",
+        "returned": [],
+        "matched": 0,
+        "extra": [],
+        "missed": []
+      }
+    ]
+  },
+  "handbook": {
+    "groups": 4,
+    "notes": 10,
+    "excerpt_chars": 512
+  }
+}

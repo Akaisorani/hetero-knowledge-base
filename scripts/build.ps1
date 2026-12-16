@@ -39,6 +39,10 @@ try {
     else { Write-Warning 'PDF parsing needs scripts/setup-pdfium.ps1.' }
     if (Test-Path -LiteralPath $onnxRuntime) {
         $runtimeFiles += $onnxRuntime
+        foreach ($name in 'onnxruntime-dml.dll','DirectML.dll') {
+            $gpu = Join-Path $projectRoot ".tools/onnxruntime/dml/$name"
+            if (Test-Path -LiteralPath $gpu) { $runtimeFiles += $gpu }
+        }
         $providers = Join-Path (Split-Path $onnxRuntime) 'onnxruntime_providers_shared.dll'
         if (Test-Path -LiteralPath $providers) { $runtimeFiles += $providers }
     } else { Write-Warning 'Local Embedding needs scripts/setup-local-model.ps1; test embedding remains available.' }

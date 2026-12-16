@@ -18,6 +18,8 @@ use crate::{
     store::Workspace,
 };
 
+mod control;
+pub use control::{BrowseOptions, browse, control};
 const FILES_PER_PART: usize = 512;
 const MIB: u64 = 1024 * 1024;
 const PLAN_SCHEMA: &str = "
@@ -26,11 +28,15 @@ CREATE TABLE IF NOT EXISTS partitions(id INTEGER PRIMARY KEY, pending INTEGER NO
 CREATE TABLE IF NOT EXISTS inventory(path TEXT PRIMARY KEY, part INTEGER NOT NULL, bytes INTEGER NOT NULL, stamp TEXT NOT NULL, epoch INTEGER NOT NULL, dirty INTEGER NOT NULL, removed INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS inventory_part ON inventory(part,removed);
 CREATE TABLE IF NOT EXISTS keyword_filters(part INTEGER PRIMARY KEY, generation INTEGER NOT NULL, bits BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS scheduler(singleton INTEGER PRIMARY KEY,paused INTEGER NOT NULL,priority TEXT);
+INSERT OR IGNORE INTO scheduler VALUES (1,0,NULL);
 CREATE TABLE IF NOT EXISTS routes(object_id TEXT PRIMARY KEY, part INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS routes_part ON routes(part);";
 
 #[derive(Clone, Deserialize, Serialize, PartialEq, Eq)]
 pub struct Configuration {
+    #[serde(default)]
+    pub exclude:String,
     pub extensions: Option<BTreeSet<String>>,
     pub model_dir: Option<PathBuf>,
     pub test_model: bool,
@@ -40,6 +46,7 @@ pub struct Configuration {
 impl Default for Configuration {
     fn default() -> Self {
         Self {
+            exclude:String::new(),
             extensions: None,
             model_dir: None,
             test_model: false,
@@ -56,6 +63,8 @@ pub struct Status {
     pub phase: String,
     pub published: i64,
     pub remaining: i64,
+    pub total_parts: i64,
+    pub paused: bool,
     pub files: i64,
     pub objects: i64,
     pub report: ScanReport,
@@ -72,6 +81,7 @@ struct Registration {
 
 pub fn register(data: &Path, root: &Path, config: Configuration) -> Result<String> {
     let root = canonical(root)?;
+    ingestion::check_source_root(&root)?;
     ensure!(root.is_dir(), "large source must be a directory");
     ensure!(
         (1..=FILES_PER_PART).contains(&config.files_per_part),
@@ -81,6 +91,7 @@ pub fn register(data: &Path, root: &Path, config: Configuration) -> Result<Strin
         !config.test_model || config.model_dir.is_none(),
         "select a local model or test vectors"
     );
+    crate::scan_policy::Rules::parse(&config.exclude)?;
     ingestion::validate_extensions(&ScanOptions {
         extensions: config.extensions.clone(),
         ..Default::default()
@@ -88,6 +99,15 @@ pub fn register(data: &Path, root: &Path, config: Configuration) -> Result<Strin
     let ws = Workspace::open(data, Some(&root), true)?;
     let _lock = ws.lock()?;
     let id = ws.source_kind(&root, "sharded", Some(&serde_json::to_string(&config)?))?;
+    let previous = registration(&ws,&id)?;
+    if previous.config.exclude != config.exclude {
+        let db = plan_db(&previous.directory, true)?.context("missing inventory")?;
+        let _guard = scan_lock(&previous.directory)?;
+        ensure!(matches!(status(&previous,Some(&db))?.phase.as_str(),"queued"|"idle"), "请在本轮分批扫描完成后修改排除规则");
+        let mut next = previous.config;
+        next.exclude = config.exclude;
+        ws.catalog()?.execute("UPDATE knowledge_state SET value=?1 WHERE key=?2",params![serde_json::to_string(&next)?,format!("large-source:{id}")])?;
+    }
     Ok(id)
 }
 
@@ -170,6 +190,8 @@ fn status(entry: &Registration, db: Option<&Connection>) -> Result<Status> {
         phase: "queued".into(),
         published: 0,
         remaining: 0,
+        total_parts: 0,
+        paused: false,
         files: 0,
         objects: 0,
         report: ScanReport::default(),
@@ -181,6 +203,10 @@ fn status(entry: &Registration, db: Option<&Connection>) -> Result<Status> {
                 Ok((r.get(0)?, r.get(1)?))
             })?;
         result.phase = phase;
+        result.total_parts=db.query_row("SELECT count(*) FROM partitions",[],|r|r.get(0))?;
+        if db.table_exists(None,"scheduler")? {
+            result.paused=db.query_row("SELECT paused FROM scheduler WHERE singleton=1",[],|r|r.get(0))?;
+        }
         if !report.is_empty() {
             result.report = serde_json::from_str(&report)?;
         }
@@ -252,6 +278,7 @@ fn inventory(
     } else {None};
     db.execute("UPDATE pass SET phase='planning' WHERE singleton=1", [])?;
     let scan = ScanOptions {
+        exclude: entry.config.exclude.clone(),
         extensions: entry.config.extensions.clone(),
         progress,
         ..Default::default()
@@ -388,6 +415,7 @@ fn commit_partition(
             insert.execute(params![row?, id])?;
         }
     }
+    tx.execute("UPDATE scheduler SET priority=NULL WHERE priority IN (SELECT path FROM inventory WHERE part=?1)",[id])?;
     tx.execute("DELETE FROM inventory WHERE part=?1 AND removed=1", [id])?;
     if update.scan.failed_paths == 0 {
         tx.execute("UPDATE inventory SET dirty=0 WHERE part=?1", [id])?;
@@ -499,11 +527,11 @@ pub async fn run(
         }
         ensure!(current.free_bytes.is_none_or(|available| available >= 512 * MIB),
             "partition paused: workspace disk has less than 512 MiB free");
-        if finished >= steps {
+        if current.paused || finished >= steps {
             return Ok(current);
         }
         let part: i64 = db.query_row(
-            "SELECT id FROM partitions WHERE pending=1 ORDER BY id LIMIT 1",
+            "SELECT id FROM partitions WHERE pending=1 ORDER BY CASE WHEN id=(SELECT part FROM inventory WHERE path=(SELECT priority FROM scheduler WHERE singleton=1) AND removed=0) THEN 0 ELSE 1 END,id LIMIT 1",
             [],
             |r| r.get(0),
         )?;
@@ -530,6 +558,7 @@ pub async fn run(
         let leaf = partition(&entry.directory, part);
         let options = ScanOptions {
             managed_shard: Some(part),
+            exclude: entry.config.exclude.clone(),
             planned_paths: Some(paths),
             reuse_paths: Some(reuse),
             progress,

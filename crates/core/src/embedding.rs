@@ -1,11 +1,14 @@
-//! Pinned, CPU-only E5 inference. No network client or automatic downloads.
+//! Pinned E5 inference. No network client or automatic downloads.
+pub mod assets;
+mod batch;
 use std::{
     fs,
     path::{Path, PathBuf},
 };
 
+use crate::compute::ModelSession as Session;
 use anyhow::{Context, Result, ensure};
-use ort::{session::Session, value::Tensor};
+use batch::Encoder;
 use serde::{Deserialize, Serialize};
 use tokenizers::Tokenizer;
 
@@ -108,19 +111,26 @@ pub fn verify_assets(directory: &Path) -> Result<()> {
             "incorrect model artifact size: {name}"
         );
         ensure!(
-            crate::model::file_sha256(&path)? == expected,
+            assets::matches(&path, expected)?,
             "model artifact SHA256 mismatch: {name}"
         );
     }
     Ok(())
 }
 
-pub struct Provider {
-    local: Option<LocalProvider>,
+type LocalSession = std::sync::Arc<std::sync::Mutex<Encoder>>;
+type CachedModel = std::sync::Mutex<Option<(LocalModel, LocalSession)>>;
+static WARM: std::sync::OnceLock<CachedModel> = std::sync::OnceLock::new();
+
+/// Enabled only in short-lived desktop workers. No cached data, leases or results.
+pub fn enable_model_reuse() {
+    assets::enable();
+    crate::vision::enable_model_reuse();
+    WARM.get_or_init(Default::default);
 }
-struct LocalProvider {
-    session: Session,
-    tokenizer: Tokenizer,
+
+pub struct Provider {
+    local: Option<LocalSession>,
 }
 
 impl Provider {
@@ -133,41 +143,26 @@ impl Provider {
             snapshot.model == model.id,
             "snapshot embedding identity mismatch"
         );
-        let directory = model.resolved_directory()?;
-        // Always use the staged DLL beside the executable, never the working directory.
-        let runtime = std::env::current_exe()?
-            .parent()
-            .context("executable directory missing")?
-            .join(if cfg!(target_os = "linux") {
-                "libonnxruntime.so"
-            } else {
-                "onnxruntime.dll"
+        if let Some(slot) = WARM.get()
+            && let Ok(guard) = slot.lock()
+            && let Some((previous, local)) = guard.as_ref()
+            && previous == model
+        {
+            return Ok(Self {
+                local: Some(local.clone()),
             });
-        ensure!(
-            runtime.is_file(),
-            "ONNX Runtime library missing beside the application"
-        );
-        ort::init_from(runtime.to_string_lossy())
-            .with_name("knowledge-local-cpu")
-            .with_telemetry(false)
-            .commit()?;
-        let session = Session::builder()?
-            .with_intra_threads(4)?
-            .with_inter_threads(1)?
-            .commit_from_file(directory.join("model.onnx"))?;
-        let mut tokenizer = Tokenizer::from_file(directory.join("tokenizer.json"))
+        }
+        let directory = model.resolved_directory()?;
+        let session = Session::open(directory.join("model.onnx"), "e5")?;
+        let tokenizer = Tokenizer::from_file(directory.join("tokenizer.json"))
             .map_err(|e| anyhow::anyhow!("load local tokenizer: {e}"))?;
-        tokenizer
-            .with_truncation(None)
-            .map_err(|e| anyhow::anyhow!("tokenizer: {e}"))?;
-        tokenizer.with_padding(None);
-        ensure!(
-            tokenizer.token_to_id("<s>") == Some(0) && tokenizer.token_to_id("</s>") == Some(2),
-            "unexpected pinned tokenizer special tokens"
-        );
-        Ok(Self {
-            local: Some(LocalProvider { session, tokenizer }),
-        })
+        let local = std::sync::Arc::new(std::sync::Mutex::new(Encoder::new(session, tokenizer)?));
+        if let Some(slot) = WARM.get()
+            && let Ok(mut guard) = slot.lock()
+        {
+            *guard = Some((model.clone(), local.clone()));
+        }
+        Ok(Self { local: Some(local) })
     }
     pub fn dimensions(&self) -> usize {
         if self.local.is_some() {
@@ -177,71 +172,42 @@ impl Provider {
         }
     }
     pub fn embed(&mut self, text: &str, query: bool) -> Result<Vec<f32>> {
-        let Some(local) = &mut self.local else {
-            return Ok(TestEmbedding.embed(text));
+        self.encode(&[text], query)?
+            .pop()
+            .context("empty embedding result")
+    }
+    pub fn memory_passages(model: &LocalModel, texts: &[&str]) -> Result<Vec<Vec<f32>>> {
+        ensure!(texts.len()<=80,"memory embedding batch too large");
+        Self::open(&Snapshot { model:model.id.clone(),local_model:Some(model.clone()),files:vec![],edges:vec![],
+            im_scopes:Default::default(),im_history:Default::default() })?.passages(texts)
+    }
+    pub(crate) fn passages(&mut self, texts: &[&str]) -> Result<Vec<Vec<f32>>> {
+        self.encode(texts, false)
+    }
+    fn encode(&self, texts: &[&str], query: bool) -> Result<Vec<Vec<f32>>> {
+        let Some(local) = &self.local else {
+            return Ok(texts.iter().map(|s| TestEmbedding.embed(s)).collect());
         };
-        let prefix = if query { "query: " } else { "passage: " };
-        let prefix_ids = local
-            .tokenizer
-            .encode(prefix, false)
-            .map_err(|e| anyhow::anyhow!("tokenize prefix: {e}"))?;
-        let encoded = local
-            .tokenizer
-            .encode(text, false)
-            .map_err(|e| anyhow::anyhow!("tokenize: {e}"))?;
-        let tokens = encoded.get_ids();
-        let mut result = vec![0_f32; E5_DIMENSIONS];
-        let mut windows = 0;
-        // Every overlapping token window receives the E5 retrieval prefix. Long
-        // messages are represented completely instead of silently truncated.
-        for start in (0..tokens.len().max(1)).step_by(416) {
-            let end = (start + 480).min(tokens.len());
-            let mut ids = vec![0_i64]; // pinned XLM-R <s>
-            ids.extend(prefix_ids.get_ids().iter().map(|v| i64::from(*v)));
-            ids.extend(tokens[start..end].iter().map(|v| i64::from(*v)));
-            ids.push(2); // pinned XLM-R </s>
-            let length = ids.len();
-            ensure!(length <= 512, "embedding window exceeds model context");
-            let mask = vec![1_i64; length];
-            let mut inputs = ort::inputs![
-                "input_ids" => Tensor::from_array(([1, length], ids))?,
-                "attention_mask" => Tensor::from_array(([1, length], mask))?
-            ];
-            if local
-                .session
-                .inputs
-                .iter()
-                .any(|input| input.name == "token_type_ids")
-            {
-                inputs.push((
-                    "token_type_ids".into(),
-                    Tensor::from_array(([1, length], vec![0_i64; length]))?.into(),
-                ));
-            }
-            let outputs = local.session.run(inputs)?;
-            let (shape, data) = outputs[0].try_extract_tensor::<f32>()?;
-            ensure!(
-                shape.as_ref() == [1, length as i64, E5_DIMENSIONS as i64],
-                "unexpected model output shape"
-            );
-            let mut pooled = vec![0_f32; E5_DIMENSIONS];
-            for token in data.chunks_exact(E5_DIMENSIONS) {
-                for (sum, value) in pooled.iter_mut().zip(token) {
-                    *sum += *value / length as f32;
-                }
-            }
-            normalize(&mut pooled)?;
-            for (sum, value) in result.iter_mut().zip(pooled) {
-                *sum += value;
-            }
-            windows += 1;
-            if end == tokens.len() {
-                break;
-            }
-        }
-        ensure!(windows > 0, "no embedding windows");
-        normalize(&mut result)?;
-        Ok(result)
+        let mut encoder = local
+            .lock()
+            .map_err(|_| anyhow::anyhow!("model session unavailable"))?;
+        let limit = std::env::var("KB_E5_BATCH_SIZE")
+            .ok()
+            .and_then(|v| v.parse::<usize>().ok())
+            .filter(|v| (1..=64).contains(v));
+        encoder.encode(texts, query, limit)
+    }
+    pub(crate) fn take_stats(&self) -> batch::Stats {
+        self.local
+            .as_ref()
+            .and_then(|s| s.lock().ok().map(|mut e| std::mem::take(&mut e.stats)))
+            .unwrap_or_default()
+    }
+    pub(crate) fn backend(&self) -> String {
+        self.local
+            .as_ref()
+            .and_then(|s| s.lock().ok().map(|e| e.session.label()))
+            .unwrap_or_else(|| "test".into())
     }
 }
 fn normalize(vector: &mut [f32]) -> Result<()> {

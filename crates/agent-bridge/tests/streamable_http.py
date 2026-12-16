@@ -28,7 +28,7 @@ def verify(opts):
         approved.mkdir()
         excluded.mkdir()
         (approved / "decision.md").write_text(QUOTE, encoding="utf8")
-        (excluded / "secret.md").write_text("PRIVATE_SENTINEL_471 not in the approved project.", encoding="utf8")
+        (excluded / "unrelated.md").write_text("PRIVATE_SENTINEL_471 not in the approved project.", encoding="utf8")
         selected = json.loads(cli("ingest", "--root", approved, "--data-dir", workspace,
                                   "--embedding", "test"))["source_id"]
         cli("ingest", "--root", excluded, "--data-dir", workspace, "--embedding", "test")
@@ -101,7 +101,7 @@ def verify(opts):
             assert rpc("missing", {})["error"]["code"] == -32601
             assert rpc("tools/call", {"arguments":[]})["error"]["code"] == -32602
             assert {t["name"] for t in rpc("tools/list", {})["result"]["tools"]}.isdisjoint(
-                {"apply_knowledge_change", "get_job", "run_host_agent"})
+                {"apply_knowledge_change", "get_job", "run_host_agent", "report_retrieval_feedback"})
             assert "apply_knowledge_change" in {t["name"] for t in rpc("tools/list", {}, write_token)["result"]["tools"]}
 
             search = {"query": "MCPSEAL473", "retrieval_mode": "lexical", "graph": False}
@@ -109,6 +109,15 @@ def verify(opts):
             ref = {key: citation[key] for key in ("object_id", "file_version")}
             assert citation["excerpt"].startswith("MCPSEAL473")
             assert QUOTE in call("get_evidence", ref)["structuredContent"]["excerpt"]
+            signal = dict(query="lostterm",task_id="demo",outcome="missed",**ref)
+            assert call("report_retrieval_feedback", signal)["isError"]
+            assert call("report_retrieval_feedback", signal, write_token)["structuredContent"]["changed"]
+            assert not call("report_retrieval_feedback", signal, write_token)["structuredContent"]["changed"]
+            foreign = json.loads(cli("search","PRIVATE_SENTINEL_471","--data-dir",workspace,
+                                     "--retrieval-mode","lexical"))["evidence"][0]
+            assert call("report_retrieval_feedback", dict(signal, object_id=foreign["object_id"],
+                        file_version=foreign["source"]["version"]),write_token)["isError"]
+            report["feedback_scope"]="PASS"
             hidden = call("search_knowledge", dict(search, query="PRIVATE_SENTINEL_471"))
             assert not hidden["structuredContent"]["citations"], hidden
             assert call("search_knowledge", dict(search, workspace_id="foreign"))["isError"]

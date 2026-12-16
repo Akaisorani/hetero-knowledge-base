@@ -17,6 +17,10 @@ try {
     } catch [IO.IOException] {
         throw 'Cannot lock desktop build. Wait for any running desktop build to finish before starting another.'
     }
+    if (!(Test-Path -LiteralPath '.tools/onnxruntime/dml/DirectML.dll') -or
+        !(Test-Path -LiteralPath '.tools/onnxruntime/dml/onnxruntime-dml.dll')) {
+        & (Join-Path $PSScriptRoot 'setup-directml.ps1') -Offline:$Offline
+    }
     if (-not $SkipEngineBuild) {
         & (Join-Path $PSScriptRoot 'build.ps1') -TargetDirectory $engineTarget -Offline:$Offline -Release:$Release -ExecutablesOnly:$Release
     }
@@ -29,31 +33,56 @@ try {
     $bundleRuntime = Join-Path $desktop 'runtime'
     New-Item -ItemType Directory -Path $developmentRuntime,$bundleRuntime -Force | Out-Null
     $runtimeFiles = @('kb.exe', 'kb-agent-bridge.exe', 'lbug_shared.dll', 'libssl-3-x64.dll', 'libcrypto-3-x64.dll',
-        'onnxruntime.dll', 'onnxruntime_providers_shared.dll', 'pdfium.dll')
+        'onnxruntime.dll', 'onnxruntime-dml.dll', 'DirectML.dll', 'onnxruntime_providers_shared.dll', 'pdfium.dll')
+    $runtimeSources = @{}
     foreach ($name in $runtimeFiles) {
         $path = Join-Path $engineRuntime $name
+        if ($name -in 'onnxruntime-dml.dll','DirectML.dll') {
+            $path = Join-Path '.tools/onnxruntime/dml' $name
+        }
         if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing engine runtime file: $path" }
-        if ($Bundle) { Copy-Item -LiteralPath $path -Destination $bundleRuntime -Force }
+        $runtimeSources[$name] = [IO.Path]::GetFullPath((Resolve-Path -LiteralPath $path).Path)
+        # A later cargo test/build stages runtime/ again, even outside a bundle.
+        # Keep its release inputs aligned with the tested development binary.
+        if ($Bundle -or $Release) { Copy-Item -LiteralPath $path -Destination $bundleRuntime -Force }
     }
     $cloud = Join-Path $root 'target/cloud-helper/kb-storage'
-    if (Test-Path -LiteralPath (Join-Path $cloud 'kb-storage.exe')) {
-        $destinations = @($developmentRuntime)
-        if ($Bundle) { $destinations += $bundleRuntime }
-        foreach ($runtime in $destinations) {
-            $cloudDest = Join-Path $runtime 'cloud'
-            New-Item -ItemType Directory -Force -Path $cloudDest | Out-Null
-            Get-ChildItem -LiteralPath $cloud | Copy-Item -Destination $cloudDest -Recurse -Force
-            Copy-Item -LiteralPath (Join-Path $root 'target/cloud-helper/notices') -Destination $cloudDest -Recurse -Force
-        }
-    } elseif ($Bundle) {
-        throw 'Build the storage helper first using scripts/pack-cloud-helper.py (see docs/object-storage.md).'
+    function Copy-KnowledgeStorageRuntime([string]$runtime) {
+        $cloudDest = Join-Path $runtime 'cloud'
+        New-Item -ItemType Directory -Force -Path $cloudDest | Out-Null
+        Get-ChildItem -LiteralPath $cloud | Copy-Item -Destination $cloudDest -Recurse -Force
+        Copy-Item -LiteralPath (Join-Path $root 'target/cloud-helper/notices') -Destination $cloudDest -Recurse -Force
     }
+    $hasCloud = Test-Path -LiteralPath (Join-Path $cloud 'kb-storage.exe')
+    if ($Bundle -and !$hasCloud) { throw 'Build the storage helper first using scripts/pack-cloud-helper.py (see docs/object-storage.md).' }
+    if ($hasCloud -and ($Bundle -or $Release)) { Copy-KnowledgeStorageRuntime $bundleRuntime }
     # Keep the DSH plugin archive beside the runtime so the GUI can reveal it.
-    $dshArchive = Join-Path $root '.local/releases/dsh-heterokb-0.9.9.tgz'
-    if (!(Test-Path -LiteralPath $dshArchive -PathType Leaf)) {
+    $dshArchive = Join-Path $root '.local/releases/dsh-heterokb-0.9.10.tgz'
+    $pluginInput = Get-ChildItem -LiteralPath "$root/integrations/dsh" -File
+    if (!(Test-Path -LiteralPath $dshArchive -PathType Leaf) -or
+        ($pluginInput | Where-Object { $_.LastWriteTimeUtc -gt (Get-Item -LiteralPath $dshArchive).LastWriteTimeUtc })) {
         $dshDist = Split-Path -Parent $dshArchive
         New-Item -ItemType Directory -Path $dshDist -Force | Out-Null
-        & npm pack "$root/integrations/dsh" --ignore-scripts --pack-destination $dshDist
+        if (Get-Command npm -ErrorAction SilentlyContinue) {
+            & npm pack "$root/integrations/dsh" --ignore-scripts --pack-destination $dshDist
+        } else {
+            # This package has no generated files or install scripts. Keep the npm package/ layout.
+            & python -B -c @'
+import json, pathlib, sys, tarfile
+src, dest = map(pathlib.Path, sys.argv[1:])
+manifest = json.loads((src / 'package.json').read_text(encoding='utf8'))
+if dest.name != manifest['name'] + '-' + manifest['version'] + '.tgz' or manifest.get('scripts'):
+    raise ValueError('Check DSH package version and build scripts')
+tmp = dest.with_suffix('.tgz.tmp')
+with tarfile.open(tmp, 'w:gz') as archive:
+    for name in ['package.json', *manifest['files']]:
+        path = src / name
+        if path.name != name or not path.is_file() or path.is_symlink():
+            raise ValueError('Expected a regular plugin file')
+        archive.add(path, arcname='package/' + name)
+tmp.replace(dest)
+'@ "$root/integrations/dsh" $dshArchive
+        }
         if ($LASTEXITCODE -ne 0) { throw 'Unable to package the bundled DSH plugin' }
     }
     if ($Bundle) { Copy-Item -LiteralPath $dshArchive -Destination $bundleRuntime -Force }
@@ -90,6 +119,7 @@ try {
         New-Item -ItemType Directory -Path $pdfiumNotices -Force | Out-Null
         Get-ChildItem -LiteralPath '.tools/pdfium/licenses' -File |
             ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $pdfiumNotices -Force }
+        Copy-Item -Path '.tools/onnxruntime/dml/*.txt' -Destination $notices -Force
         foreach ($name in 'LICENSE','ThirdPartyNotices.txt') {
             Copy-Item -LiteralPath ".tools/onnxruntime/onnxruntime-win-x64-1.22.0/$name" -Destination (Join-Path $notices "ONNX-$name") -Force
         }
@@ -120,8 +150,9 @@ try {
         Copy-Item -LiteralPath $dshArchive -Destination $developmentRuntime -Force
         # tauri-build copies its declared resources while building. Stage the current
         # CLI afterwards so a retained bundle cannot replace the development worker.
+        if ($hasCloud) { Copy-KnowledgeStorageRuntime $developmentRuntime }
         foreach ($name in $runtimeFiles) {
-            Copy-Item -LiteralPath (Join-Path $engineRuntime $name) -Destination $developmentRuntime -Force
+            Copy-Item -LiteralPath $runtimeSources[$name] -Destination $developmentRuntime -Force
         }
         foreach ($name in 'msvcp140.dll','msvcp140_1.dll','vcruntime140.dll','vcruntime140_1.dll') {
             Copy-Item -LiteralPath (Join-Path $crt $name) -Destination $developmentRuntime -Force

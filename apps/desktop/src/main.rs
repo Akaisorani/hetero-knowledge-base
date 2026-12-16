@@ -5,24 +5,25 @@ use std::{
     fs,
     io::{ErrorKind, Write},
     path::{Path, PathBuf},
-    process::Stdio,
     sync::Mutex,
 };
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
-use tokio::{
-    io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
-    process::Command,
-    sync::oneshot,
-};
+use tokio::sync::oneshot;
 
 mod agent_setup;
 mod background_scan;
 mod cloud;
 mod mcp_server;
 mod source_watch;
+mod scheduler;
+mod library_ui;
+mod resident;
+mod process_worker;
+use process_worker::{run_worker,WorkerOptions};
+mod compute;
 
 #[derive(Serialize)]
 struct Defaults {
@@ -38,6 +39,7 @@ struct Defaults {
 
 #[tauri::command]
 fn defaults(app: AppHandle) -> Result<Defaults, String> {
+    compute::initialize(&app)?;
     app_defaults(&app)
 }
 
@@ -173,7 +175,7 @@ async fn enrich_source(
         &executable,
         vec!["__maintain-facts".into(), workspace.into(), root.into()],
         None,
-        None,
+        Some(WorkerOptions { manifests: None, progress: None, background: true, parser: false }),
         receiver,
     )
     .await;
@@ -707,6 +709,8 @@ impl Request {
                     threshold.to_string().into(),
                     "--top-k".into(),
                     top_k.to_string().into(),
+                    "--direct-limit".into(),
+                    "8".into(),
                     "--page-size".into(),
                     page_size.to_string().into(),
                     "--retrieval-mode".into(),
@@ -1032,7 +1036,7 @@ impl Request {
 }
 
 #[derive(Default)]
-struct Running(Mutex<Option<Job>>);
+struct Running(Mutex<Option<Job>>, Mutex<Option<Job>>);
 struct Job {
     cancellable: bool,
     cancel: Option<oneshot::Sender<()>>,
@@ -1063,7 +1067,11 @@ async fn perform(
     manifests: Option<Vec<PathBuf>>,
     scan_progress: Option<bool>,
     desktop_projects: Option<Vec<cloud::Project>>,
+    scan_exclude: Option<String>,
 ) -> Result<serde_json::Value, String> {
+    if scan_exclude.as_ref().is_some_and(|pattern| pattern.len() > 8192 || pattern.contains('\0')) {
+        return Err("排除规则过长或含空字符".into());
+    }
     let backup = match &request {
         Request::WorkspaceCopy { backup_dir, restore: false, .. } => Some(backup_dir.clone()),
         _ => None,
@@ -1097,6 +1105,25 @@ async fn perform(
                 .collect::<Result<Vec<_>, _>>()
         })
         .transpose()?;
+    let filterable=matches!(&request,Request::Ingest{..}|Request::Preview{..}|Request::LargeRegister{..});
+    let query = matches!(&request, Request::Search { .. } | Request::Related { .. });
+    let maintenance = matches!(
+        &request,
+        Request::Ingest { .. }
+            | Request::Preview { .. }
+            | Request::SpeechPrepare
+            | Request::ImPreview { .. }
+            | Request::Vision { query: None, .. }
+            | Request::IndexAgent { .. }
+            | Request::ModelPrepare { for_index: true, .. }
+            | Request::LargeRegister { .. }
+            | Request::Repair { .. }
+            | Request::Reembed { .. }
+            | Request::Status { .. }
+            | Request::Sources { .. }
+            | Request::LargeSources { .. }
+    );
+    let slot = if maintenance { &state.1 } else { &state.0 };
     let cancellable = matches!(
         &request,
         Request::Sql { .. }
@@ -1112,7 +1139,7 @@ async fn perform(
     );
     let (sender, receiver) = oneshot::channel();
     {
-        let mut active = state.0.lock().map_err(message)?;
+        let mut active = slot.lock().map_err(message)?;
         if active.is_some() {
             return Err("本地任务正在运行，请稍后重试。".into());
         }
@@ -1190,18 +1217,23 @@ async fn perform(
             Err(error) => Err(error),
         },
         other => match other.args() {
-            Ok((args, _)) => {
+            Ok((args, _)) if query => resident::search(&executable, args, receiver).await,
+            Ok((mut args, _)) => {
+                if filterable && let Some(pattern)=scan_exclude.filter(|s|!s.trim().is_empty()) {
+                    args.extend(["--exclude".into(),pattern.into()]);
+                }
                 let opts = WorkerOptions {
                     manifests: manifests.as_deref(),
-                    progress: scan_progress.unwrap_or(false).then_some(&app),
-                    background: false,
+                    progress: (scan_progress.unwrap_or(false) || matches!(args.first().and_then(|v|v.to_str()),Some("model-prepare"|"ingest"|"vision-index"))).then_some(&app),
+                    background: maintenance,
+                    parser: false,
                 };
                 run_worker(&executable, args, None, Some(opts), receiver).await
             }
             Err(error) => Err(error),
         },
     };
-    *state.0.lock().map_err(message)? = None;
+    *slot.lock().map_err(message)? = None;
     let mut value = result?;
     if let (Some(path),Some(projects))=(backup,desktop_projects) {
         cloud::save_projects(&path,&projects)?;
@@ -1305,123 +1337,12 @@ async fn prepare_knowledge_example(
     Ok(serde_json::json!({"ready":true}))
 }
 
-struct WorkerOptions<'a> {
-    manifests: Option<&'a [PathBuf]>,
-    progress: Option<&'a AppHandle>,
-    background: bool,
-}
-
-async fn run_worker(
-    executable: &Path,
-    args: Vec<OsString>,
-    input: Option<String>,
-    options: Option<WorkerOptions<'_>>,
-    cancel: oneshot::Receiver<()>,
-) -> Result<serde_json::Value, String> {
-    let mut command = Command::new(executable);
-    let progress = options.as_ref().and_then(|options| options.progress);
-    let background = options.as_ref().is_some_and(|options| options.background);
-    if let Some(paths) = options.and_then(|options| options.manifests) {
-        command.env(
-            "KB_ENGINE_MANIFESTS",
-            serde_json::to_string(paths).map_err(message)?,
-        );
-    }
-    if progress.is_some() {
-        command.env("KB_SCAN_PROGRESS", "1");
-    }
-    let mut child = command
-        .args(args)
-        .current_dir(executable.parent().ok_or("缺少查询组件目录")?)
-        .creation_flags(if background { 0x08004000 } else { 0x08000000 }) // CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS for scans
-        .stdin(if input.is_some() {
-            Stdio::piped()
-        } else {
-            Stdio::null()
-        })
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true)
-        .spawn()
-        .map_err(message)?;
-    let _job = background
-        .then(|| background_scan::own_process(&child))
-        .transpose()
-        .map_err(message)?;
-    let stdin = child.stdin.take();
-    let mut stdout = child.stdout.take().ok_or("无法读取任务输出")?;
-    let stderr = child.stderr.take().ok_or("无法读取任务错误信息")?;
-    let write_input = async move {
-        if let Some(input) = input {
-            let mut stdin =
-                stdin.ok_or_else(|| std::io::Error::other("无法打开本地查询进程的输入"))?;
-            stdin.write_all(input.as_bytes()).await?;
-        }
-        Ok::<_, std::io::Error>(())
-    };
-    let mut output = Vec::new();
-    let (status, _, _, errors) = tokio::select! {
-        result = async {
-            tokio::try_join!(child.wait(), write_input, stdout.read_to_end(&mut output), read_worker_errors(stderr, progress, background))
-        } => result.map_err(message)?,
-        _ = cancel => {
-            if child.try_wait().map_err(message)?.is_none() {
-                child.kill().await.map_err(message)?;
-            }
-            return Err("查询已取消。".into());
-        }
-    };
-    if !status.success() {
-        let text = String::from_utf8_lossy(&errors);
-        let text = text.trim();
-        let start = text.char_indices().rev().nth(5999).map_or(0, |(i, _)| i);
-        return Err(text[start..].to_owned());
-    }
-    serde_json::from_slice(&output).map_err(message)
-}
-
-async fn read_worker_errors(
-    stderr: tokio::process::ChildStderr,
-    progress: Option<&AppHandle>,
-    background: bool,
-) -> std::io::Result<Vec<u8>> {
-    let mut stderr = BufReader::new(stderr);
-    let mut errors = Vec::new();
-    let mut line = Vec::new();
-    while stderr.read_until(b'\n', &mut line).await? != 0 {
-        if let Some(app) = progress
-            && let Some(json) = line.strip_prefix(b"KB_SCAN_PROGRESS ")
-        {
-            if let Ok(update) = serde_json::from_slice::<serde_json::Value>(json) {
-                let _ = app.emit(
-                    if background {
-                        "large-scan-progress"
-                    } else {
-                        "scan-progress"
-                    },
-                    update,
-                );
-            }
-        } else if let Some(app) = progress
-            && let Some(json) = line.strip_prefix(b"KB_LARGE_SCAN_STATUS ")
-        {
-            if let Ok(update) = serde_json::from_slice::<serde_json::Value>(json) {
-                let _ = app.emit("large-scan-status", update);
-            }
-        } else {
-            errors.extend_from_slice(&line);
-            if errors.len() > 64 * 1024 {
-                errors.drain(..errors.len() - 32 * 1024);
-            }
-        }
-        line.clear();
-    }
-    Ok(errors)
-}
-
 #[tauri::command]
 fn cancel_query(state: State<'_, Running>) -> Result<bool, String> {
     let mut active = state.0.lock().map_err(message)?;
+    if active.is_none() {
+        active = state.1.lock().map_err(message)?;
+    }
     Ok(active
         .as_mut()
         .filter(|job| job.cancellable)
@@ -1440,6 +1361,14 @@ fn main() {
         .manage(background_scan::BackgroundScan::default())
         .invoke_handler(tauri::generate_handler![
             defaults,
+            scheduler::resource_policy,
+            compute::compute_device,
+            library_ui::activity_options,
+            library_ui::library_action,
+            library_ui::open_original,
+            library_ui::explorer_menu,
+            library_ui::explorer_target,
+            resident::release_reader,
             cloud::object_storage,
             choose_folder,
             choose_file,
@@ -1449,6 +1378,7 @@ fn main() {
             cancel_enrichment,
             pair_workspace,
             agent_setup::agent_connection,
+            agent_setup::project_memory,
             mcp_server::mcp_server,
             source_watch::observe_sources,
             background_scan::scan_large_source,

@@ -325,7 +325,7 @@ pub async fn create_read_view_with_claims(
     let roots = parent.roots()?;
     let snapshot = parent.snapshot(generation)?;
     let scope = scopes(grants, &roots, &snapshot)?;
-    let mut visible = project(&snapshot, &scope, &roots)?;
+    let visible = std::sync::Arc::new(project(&snapshot, &scope, &roots)?);
     let mut builder = tempfile::Builder::new();
     builder.prefix(".kb-scope-");
     #[cfg(unix)]
@@ -358,6 +358,7 @@ pub async fn create_read_view_with_claims(
         &visible,
         include_claims,
     )?;
+    let mut visible = std::sync::Arc::unwrap_or_clone(visible);
     if let Some(model) = &mut visible.local_model {
         model.directory.clear();
     }

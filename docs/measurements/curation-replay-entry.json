@@ -1,0 +1,35 @@
+{
+  "source": {
+    "k": {
+      "file": "vecmergeinto.cpp",
+      "line": 142,
+      "needle": "void ExecVecMerge("
+    },
+    "l": {
+      "file": "vecmergeinto.cpp",
+      "line": 342,
+      "needle": "ExecVecInsert<CStoreInsert>"
+    },
+    "m": {
+      "file": "single_node_mergeinto.sql",
+      "line": 31,
+      "needle": "when not matched then insert"
+    }
+  },
+  "before": [
+    "k"
+  ],
+  "batch": {
+    "groups": 1,
+    "model_calls": 2,
+    "notes": 3,
+    "processed": 3,
+    "proposed": 1
+  },
+  "after": [
+    "k"
+  ],
+  "after_sql_edit": [
+    "k"
+  ]
+}

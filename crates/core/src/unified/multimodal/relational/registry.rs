@@ -158,7 +158,7 @@ impl Registry {
                         (
                             Dialect::Postgres,
                             None,
-                            Arc::new(Postgres(PostgresConfig::Direct(config))),
+                            Arc::new(Postgres(PostgresConfig::Direct(Box::new(config)))),
                         )
                     }
                     ("process", None, None, Some(config)) => {
@@ -399,7 +399,7 @@ impl Adapter for Sqlite {
 }
 
 enum PostgresConfig {
-    Direct(Config),
+    Direct(Box<Config>),
     Environment(String),
 }
 
@@ -431,7 +431,7 @@ impl Adapter for Postgres {
         control: Control,
     ) -> SendableRecordBatchStream {
         let config = match &self.0 {
-            PostgresConfig::Direct(config) => Ok(config.clone()),
+            PostgresConfig::Direct(config) => Ok(config.as_ref().clone()),
             PostgresConfig::Environment(env) => std::env::var(env)
                 .with_context(|| format!("PostgreSQL connection variable {env} is missing"))
                 .and_then(|dsn| parse_dsn(&dsn)),

@@ -12,9 +12,12 @@ foreach ($name in @('libssl-3-x64.dll', 'libcrypto-3-x64.dll')) {
     Copy-Item -LiteralPath (Join-Path $projectRoot ".tools/openssl/bin/$name") -Destination $package
 }
 Copy-Item -LiteralPath (Join-Path $projectRoot '.tools/openssl/licenses/LICENSE.txt') -Destination (Join-Path $package 'OpenSSL-LICENSE.txt')
-foreach ($name in @('onnxruntime.dll', 'onnxruntime_providers_shared.dll', 'pdfium.dll')) {
+foreach ($name in @('onnxruntime.dll', 'onnxruntime-dml.dll', 'DirectML.dll', 'onnxruntime_providers_shared.dll', 'pdfium.dll')) {
     $runtime = Join-Path $projectRoot "target/$profile/$name"
     if (Test-Path -LiteralPath $runtime) { Copy-Item -LiteralPath $runtime -Destination $package }
+}
+if (Test-Path -LiteralPath (Join-Path $projectRoot '.tools/onnxruntime/dml')) {
+    Copy-Item -Path (Join-Path $projectRoot '.tools/onnxruntime/dml/*.txt') -Destination $package
 }
 $onnxDistribution = Join-Path $projectRoot '.tools/onnxruntime/onnxruntime-win-x64-1.22.0'
 $pdfiumNotices = Join-Path $projectRoot '.tools/pdfium/licenses'

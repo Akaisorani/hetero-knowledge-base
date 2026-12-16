@@ -624,6 +624,10 @@ fn write_impl(
         json!({"status":"published","object_id":format!("memory:{id}"),"revision":expected+1}),
     )?;
     tx.commit()?;
+    drop(db);
+    drop(lock);
+    // A failed derived index can be reconstructed on the next authorized request.
+    let _ = topics::maintain(p);
     Ok(receipt)
 }
 
@@ -651,3 +655,6 @@ fn receipt(
     Ok(receipt)
 }
 mod preference_capture;
+pub(crate) mod topics;
+pub mod curation;
+mod semantic_batch;

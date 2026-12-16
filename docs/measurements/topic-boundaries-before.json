@@ -1,0 +1,160 @@
+{
+  "lexical": [
+    {
+      "query": "Indigo quorum",
+      "expected": [
+        "quorum",
+        "canary"
+      ],
+      "found": [
+        "quorum"
+      ],
+      "matched": 1,
+      "wrong": []
+    },
+    {
+      "query": "lease_epoch",
+      "expected": [
+        "lease-old",
+        "lease-test"
+      ],
+      "found": [
+        "lease-old",
+        "lease-test"
+      ],
+      "matched": 2,
+      "wrong": []
+    },
+    {
+      "query": "青鸟切换的批准人和演练结果",
+      "expected": [
+        "signoff",
+        "drill"
+      ],
+      "found": [],
+      "matched": 0,
+      "wrong": []
+    },
+    {
+      "query": "packet replay",
+      "expected": [
+        "packet",
+        "harness"
+      ],
+      "found": [
+        "packet"
+      ],
+      "matched": 1,
+      "wrong": []
+    },
+    {
+      "query": "Orchid exporter",
+      "expected": [
+        "orchid"
+      ],
+      "found": [
+        "orchid"
+      ],
+      "matched": 1,
+      "wrong": []
+    },
+    {
+      "query": "Nimbus shipping",
+      "expected": [],
+      "found": [],
+      "matched": 0,
+      "wrong": []
+    }
+  ],
+  "organized": [
+    {
+      "query": "Indigo quorum",
+      "expected": [
+        "quorum",
+        "canary"
+      ],
+      "found": [
+        "quorum",
+        "canary",
+        "noise2"
+      ],
+      "matched": 2,
+      "wrong": [
+        "noise2"
+      ]
+    },
+    {
+      "query": "lease_epoch",
+      "expected": [
+        "lease-old",
+        "lease-test"
+      ],
+      "found": [
+        "lease-old",
+        "lease-test"
+      ],
+      "matched": 2,
+      "wrong": []
+    },
+    {
+      "query": "青鸟切换的批准人和演练结果",
+      "expected": [
+        "signoff",
+        "drill"
+      ],
+      "found": [
+        "drill",
+        "signoff",
+        "other"
+      ],
+      "matched": 2,
+      "wrong": [
+        "other"
+      ]
+    },
+    {
+      "query": "packet replay",
+      "expected": [
+        "packet",
+        "harness"
+      ],
+      "found": [
+        "packet",
+        "harness"
+      ],
+      "matched": 2,
+      "wrong": []
+    },
+    {
+      "query": "Orchid exporter",
+      "expected": [
+        "orchid"
+      ],
+      "found": [
+        "orchid",
+        "wrong"
+      ],
+      "matched": 1,
+      "wrong": [
+        "wrong"
+      ]
+    },
+    {
+      "query": "Nimbus shipping",
+      "expected": [],
+      "found": [
+        "wrong3",
+        "wrong2"
+      ],
+      "matched": 0,
+      "wrong": [
+        "wrong2",
+        "wrong3"
+      ]
+    }
+  ],
+  "checks": [
+    "source_scope",
+    "stale_source"
+  ]
+}

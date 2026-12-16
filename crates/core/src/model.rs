@@ -10,9 +10,11 @@ pub fn hash(bytes: &[u8]) -> String {
 
 /// Stream large artifacts through ring's accelerated SHA-256 implementation.
 pub(crate) fn file_sha256(path: &std::path::Path) -> std::io::Result<String> {
+    reader_sha256(std::fs::File::open(path)?)
+}
+
+pub(crate) fn reader_sha256(mut file:impl std::io::Read)->std::io::Result<String>{
     use std::fmt::Write;
-    use std::io::Read;
-    let mut file = std::fs::File::open(path)?;
     let mut digest = ring::digest::Context::new(&ring::digest::SHA256);
     let mut buffer = [0u8; 65536];
     loop {

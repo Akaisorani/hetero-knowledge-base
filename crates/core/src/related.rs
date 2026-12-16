@@ -24,6 +24,7 @@ pub struct Options {
     pub threshold: f64,
     pub top_k: usize,
     pub page_size: usize,
+    pub direct_limit: usize,
     #[serde(skip)]
     pub cursor: Option<String>,
 }
@@ -35,6 +36,7 @@ impl Default for Options {
             threshold: 0.005,
             top_k: 20,
             page_size: 5,
+            direct_limit: 3,
             cursor: None,
         }
     }
@@ -87,7 +89,8 @@ pub async fn search(data: &Path, question: &str, options: Options) -> Result<Pag
     ensure!(
         (0.0..=1.0).contains(&options.threshold)
             && (1..=100).contains(&options.top_k)
-            && (1..=20).contains(&options.page_size),
+            && (1..=20).contains(&options.page_size)
+            && (1..=8).contains(&options.direct_limit),
         "invalid related search options"
     );
     let mut session = SearchSession::open(data).await?;
@@ -154,7 +157,7 @@ pub async fn search(data: &Path, question: &str, options: Options) -> Result<Pag
         generation: seeds.generation,
         test_embedding: seeds.test_embedding,
         matches: if offset == 0 {
-            seeds.evidence.into_iter().take(3).collect()
+            seeds.evidence.into_iter().take(options.direct_limit).collect()
         } else {
             Vec::new()
         },

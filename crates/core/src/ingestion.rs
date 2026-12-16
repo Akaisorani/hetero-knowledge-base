@@ -1,22 +1,29 @@
+mod record;
+mod relations;
+use record::parse_file;
+pub use relations::relations;
+mod pdf;
+use pdf::{parse_pdf,pdf_engine};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
     path::{Path, PathBuf},
-    sync::LazyLock,
     time::{Duration, Instant},
 };
 
 use anyhow::{Context, Result, ensure};
-use regex::Regex;
 
 use crate::model::*;
 
 #[derive(Debug, Clone)]
 pub struct ScanOptions {
+    pub exclude: String,
     /// Internal partition used by the resumable collection scanner.
     pub shard: Option<(u16, u16)>,
     #[doc(hidden)]
     pub planned_paths: Option<Vec<PathBuf>>,
+    #[doc(hidden)]
+    pub priority_file: Option<PathBuf>,
     #[doc(hidden)]
     pub managed_shard: Option<i64>,
     #[doc(hidden)]
@@ -107,6 +114,8 @@ impl Default for ScanOptions {
         Self {
             shard: None,
             planned_paths: None,
+            exclude: String::new(),
+            priority_file: None,
             managed_shard: None,
             reuse_paths: None,
             max_files: DEFAULT_MAX_FILES,
@@ -151,13 +160,21 @@ pub fn is_link(metadata: &fs::Metadata) -> bool {
     }
 }
 
-fn excluded(path: &Path) -> bool {
+pub(crate) fn check_source_root(root: &Path) -> Result<()> {
+    ensure!(
+        !crate::scan_policy::protected_root(root),
+        "Git 或其他敏感目录不能作为来源"
+    );
+    Ok(())
+}
+
+pub(crate) fn excluded(path: &Path) -> bool {
     let name = path
         .file_name()
         .unwrap_or_default()
         .to_string_lossy()
         .to_lowercase();
-    name.starts_with('.')
+    crate::scan_policy::restricted(&name,path)
         || name.ends_with(".kb-engines.json")
         || matches!(
             name.as_str(),
@@ -188,8 +205,8 @@ fn excluded(path: &Path) -> bool {
         .any(|prefix| name.starts_with(prefix))
 }
 
-fn supported(path: &Path) -> bool {
-    crate::media::format(path).is_some() || matches!(
+pub(crate) fn supported(path: &Path) -> bool {
+    crate::scan_policy::projection(path).is_some() || crate::media::format(path).is_some() || matches!(
         path.extension()
             .and_then(|e| e.to_str())
             .unwrap_or("")
@@ -230,7 +247,10 @@ fn is_engine_manifest(text: &str) -> bool {
         })
 }
 
+type VisitFile<'a> = dyn FnMut(&Path, &fs::Metadata) -> Result<()> + 'a;
+
 struct Inventory<'a> {
+    rules: crate::scan_policy::Rules,
     paths: Vec<PathBuf>,
     report: ScanReport,
     unread: BTreeSet<PathBuf>,
@@ -239,12 +259,13 @@ struct Inventory<'a> {
     max_files: usize,
     visited: usize,
     selected: usize,
-    visit: Option<&'a mut dyn FnMut(&Path, &fs::Metadata) -> Result<()>>,
+    visit: Option<&'a mut VisitFile<'a>>,
 }
 
 impl<'a> Inventory<'a> {
-    fn new(options: &'a ScanOptions) -> Self {
-        Self {
+    fn new(options: &'a ScanOptions) -> Result<Self> {
+        Ok(Self {
+            rules:crate::scan_policy::Rules::parse(&options.exclude)?,
             paths: Vec::new(),
             report: ScanReport::default(),
             unread: BTreeSet::new(),
@@ -254,7 +275,7 @@ impl<'a> Inventory<'a> {
             visited: 0,
             selected: 0,
             visit: None,
-        }
+        })
     }
 
     fn unread(&mut self, path: &Path, error: impl std::fmt::Display) {
@@ -296,6 +317,9 @@ impl<'a> Inventory<'a> {
 }
 
 fn walk(root: &Path, directory: &Path, inventory: &mut Inventory<'_>) -> Result<()> {
+    if root == directory {
+        check_source_root(root)?;
+    }
     inventory
         .progress
         .update("discover", directory, inventory.visited, None);
@@ -308,6 +332,7 @@ fn walk(root: &Path, directory: &Path, inventory: &mut Inventory<'_>) -> Result<
         Err(error) => return Err(error).with_context(|| format!("scan {}", directory.display())),
     };
     for entry in entries {
+        crate::work_budget::charge(0,1);
         let entry = match entry {
             Ok(entry) => entry,
             Err(error) => {
@@ -320,7 +345,7 @@ fn walk(root: &Path, directory: &Path, inventory: &mut Inventory<'_>) -> Result<
         inventory
             .progress
             .update("discover", &path, inventory.visited, None);
-        if excluded(&path) {
+        if excluded(&path) || inventory.rules.excludes(path.strip_prefix(root)?) {
             inventory.report.excluded += 1;
             continue;
         }
@@ -336,6 +361,10 @@ fn walk(root: &Path, directory: &Path, inventory: &mut Inventory<'_>) -> Result<
             continue;
         }
         if meta.is_dir() {
+            if crate::scan_policy::projection(&path).is_some() {
+                inventory.report.excluded += 1;
+                continue;
+            }
             match canonical(&path) {
                 Ok(resolved) => ensure!(
                     resolved.starts_with(root),
@@ -357,10 +386,10 @@ fn walk(root: &Path, directory: &Path, inventory: &mut Inventory<'_>) -> Result<
 pub(crate) fn plan_inventory<'a>(
     root: &Path,
     options: &'a ScanOptions,
-    visit: &'a mut dyn FnMut(&Path, &fs::Metadata) -> Result<()>,
+    visit: &'a mut VisitFile<'a>,
 ) -> Result<(ScanReport, BTreeSet<PathBuf>)> {
     validate_extensions(options)?;
-    let mut inventory = Inventory::new(options);
+    let mut inventory = Inventory::new(options)?;
     inventory.visit = Some(visit);
     walk(root, root, &mut inventory)?;
     Ok((inventory.report, inventory.unread))
@@ -393,6 +422,7 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<(String, String)> {
 }
 
 fn candidates<'a>(root: &Path, options: &'a ScanOptions) -> Result<Inventory<'a>> {
+    check_source_root(root)?;
     ensure!(
         options.max_files > 0
             && options.max_file_bytes > 0
@@ -402,9 +432,22 @@ fn candidates<'a>(root: &Path, options: &'a ScanOptions) -> Result<Inventory<'a>
             && options.max_total_bytes > 0,
         "invalid scan limits (text <=2 MiB, PDF/Office <=32 MiB)"
     );
-    let mut inventory = Inventory::new(options);
+    let mut inventory = Inventory::new(options)?;
     validate_extensions(options)?;
-    if let Some(planned) = &options.planned_paths {
+    if let Some(relative) = &options.priority_file {
+        ensure!(options.planned_paths.is_none() && root.is_dir() && !relative.as_os_str().is_empty(), "invalid priority source");
+        ensure!(!inventory.rules.excludes_tree(relative), "文件已被排除");
+        let mut path=root.to_owned();
+        for component in relative.components(){
+            ensure!(matches!(component,std::path::Component::Normal(_)),"invalid relative path");
+            path.push(component);
+            ensure!(!excluded(&path) && !is_link(&fs::symlink_metadata(&path)?),"excluded or linked path");
+        }
+        let info=fs::metadata(&path)?;
+        ensure!(canonical(&path)?==path && info.is_file() && info.len()<=file_limit(&path,options),"ineligible priority file");
+        inventory.file(path,&info)?;
+        ensure!(inventory.paths.len()==1,"file type outside selection");
+    } else if let Some(planned) = &options.planned_paths {
         let check_shard = options.shard;
         ensure!(
             options.managed_shard.is_some()
@@ -413,6 +456,7 @@ fn candidates<'a>(root: &Path, options: &'a ScanOptions) -> Result<Inventory<'a>
         );
         let mut seen = BTreeSet::new();
         for relative in planned {
+            crate::work_budget::charge(0,1);
             ensure!(
                 relative
                     .components()
@@ -422,6 +466,7 @@ fn candidates<'a>(root: &Path, options: &'a ScanOptions) -> Result<Inventory<'a>
                     && seen.insert(relative),
                 "invalid or duplicated planned source path"
             );
+            ensure!(!inventory.rules.excludes_tree(relative), "文件已被排除");
             let mut path = root.to_path_buf();
             let mut inaccessible = false;
             for entry in relative.components() {
@@ -465,7 +510,7 @@ fn candidates<'a>(root: &Path, options: &'a ScanOptions) -> Result<Inventory<'a>
         inventory.report.discovered = planned.len();
     } else if root.is_file() {
         ensure!(
-            options.shard.is_none() && !excluded(root),
+            options.shard.is_none() && !excluded(root) && !inventory.rules.excludes(Path::new(root.file_name().unwrap_or_default())),
             "invalid single-file source"
         );
         inventory.file(root.to_owned(), &fs::symlink_metadata(root)?)?;
@@ -524,7 +569,7 @@ pub fn partition_inventory(root: &Path, count: u16) -> Result<Vec<Vec<PathBuf>>>
     ensure!((2..=256).contains(&count), "invalid partition count");
     let root = canonical(root)?;
     let options = ScanOptions::default();
-    let mut inventory = Inventory::new(&options);
+    let mut inventory = Inventory::new(&options)?;
     walk(&root, &root, &mut inventory)?;
     ensure!(
         inventory.unread.is_empty(),
@@ -623,6 +668,7 @@ pub fn preview(root: &Path, options: &ScanOptions) -> Result<SourcePreview> {
             .unwrap_or_default()
             .to_string_lossy()
             .to_lowercase();
+        let extension=crate::scan_policy::projection(&path).map(String::from).unwrap_or(extension);
         *preview.extensions.entry(extension).or_default() += 1;
     }
     preview.failed_paths = report.failed_paths;
@@ -640,7 +686,7 @@ fn read_scan_file(path: &Path, root: &Path, limit: u64) -> Result<(Vec<u8>, fs::
     let reader = fs::File::open(path)?;
     let metadata = reader.metadata()?;
     let mut bytes = Vec::new();
-    reader.take(limit + 1).read_to_end(&mut bytes)?;
+    crate::work_budget::Paced(reader).take(limit + 1).read_to_end(&mut bytes)?;
     ensure!(bytes.len() as u64 <= limit, "source grew beyond file limit");
     ensure!(
         !is_link(&fs::symlink_metadata(path)?) && canonical(path)?.starts_with(root),
@@ -662,6 +708,10 @@ pub fn scan(
         mut progress,
         ..
     } = candidates(root, options)?;
+    if options.priority_file.is_some(){
+        // Retain all siblings as-is, including renamed/deleted paths until a full reconciliation.
+        unread.extend(previous.iter().map(|f|PathBuf::from(&f.path)));
+    }
     let single_file = paths.first().is_some_and(|path| path == root);
     let base = if single_file {
         root.parent().context("missing file parent")?
@@ -818,6 +868,7 @@ pub fn scan(
             }
         };
         let mut profile = match extension.as_str() {
+            _ if crate::scan_policy::projection(&path).is_some() => Some(format!("config-keys-v1-{}",crate::scan_policy::projection(&path).unwrap())),
             _ if is_visual => {
                 let ocr_profile=ocr.as_ref().map(crate::office::Ocr::profile).unwrap_or_default();
                 let speech_profile=speech.as_ref().map(crate::speech::Speech::identity).unwrap_or_default();
@@ -916,6 +967,13 @@ pub fn scan(
                     continue;
                 }
             };
+            if crate::scan_policy::contains_key(&text) {
+                report.excluded+=1;
+                continue;
+            }
+            let text=if let Some(kind)=crate::scan_policy::projection(&path) {
+                crate::scan_policy::project(kind,&text)
+            }else{text};
             if extension == "json" && is_engine_manifest(&text) {
                 report.excluded += 1;
                 continue;
@@ -974,10 +1032,12 @@ pub fn scan(
                 let parsed = crate::media::extract(
                     &path,
                     root,
-                    ocr.as_ref(),
                     &tracks,
-                    speech.as_ref(),
-                    checkpoints.as_ref(),
+                    crate::media::Extractors {
+                        ocr: ocr.as_ref(),
+                        speech: speech.as_ref(),
+                        checkpoints: checkpoints.as_ref(),
+                    },
                     &mut report,
                     &mut progress,
                 )
@@ -986,7 +1046,7 @@ pub fn scan(
                     ensure!(current == digest, "media changed during extraction");
                     Ok(samples)
                 });
-                let (samples, speech_error) = match parsed {
+                let crate::media::Extraction { samples, speech_error } = match parsed {
                     Ok(samples) => samples,
                     Err(error) => {
                         failed(&mut report, &path, error);
@@ -1299,245 +1359,6 @@ pub fn scan(
     Ok((files, report))
 }
 
-#[allow(clippy::too_many_arguments)]
-fn parse_file(
-    file_id: &str,
-    source_id: &str,
-    path: &str,
-    relative: &str,
-    digest: &str,
-    version: i64,
-    encoding: &str,
-    text: &str,
-    office: &[(usize, u8)],
-) -> Result<FileRecord> {
-    let title = Path::new(relative)
-        .file_name()
-        .unwrap_or_default()
-        .to_string_lossy()
-        .into_owned();
-    let source = SourceRef {
-        source_id: source_id.into(),
-        file_id: file_id.into(),
-        path: path.into(),
-        start_line: 1,
-        end_line: text.lines().count().max(1),
-        start_offset: 0,
-        end_offset: text.len(),
-        offset_basis: offset_basis(),
-        file_hash: digest.into(),
-        file_modified_utc: None,
-        version,
-        message_id: None,
-        page: None,
-        visual: None,
-    };
-    let mut objects = vec![Object {
-        id: file_id.into(),
-        kind: "file".into(),
-        title: title.clone(),
-        text: String::new(),
-        source: source.clone(),
-        symbol: None,
-        message: None,
-    }];
-    let document_id = id("doc", &[file_id]);
-    objects.push(Object {
-        id: document_id.clone(),
-        kind: "document".into(),
-        title: title.clone(),
-        text: String::new(),
-        source: source.clone(),
-        symbol: None,
-        message: None,
-    });
-    let json = crate::im_sources::normalize(text, Path::new(path))?;
-    let mut im_revisions = Default::default();
-    let mut im_heads = Default::default();
-    let mut im_conversations = Default::default();
-    if let Some(json) = json {
-        let parsed = crate::im::parse(&json, &title, &source)?;
-        objects.extend(parsed.objects);
-        im_revisions = parsed.revisions;
-        im_heads = parsed.heads;
-        im_conversations = parsed.conversations;
-    } else {
-        let mut offsets = vec![0];
-        for (index, byte) in text.bytes().enumerate() {
-            if byte == b'\n' {
-                offsets.push(index + 1);
-            }
-        }
-        if offsets.last() != Some(&text.len()) {
-            offsets.push(text.len());
-        }
-        let mut occurrences = BTreeMap::<String, usize>::new();
-        let extension = Path::new(relative)
-            .extension()
-            .and_then(|s| s.to_str())
-            .unwrap_or_default()
-            .to_ascii_lowercase();
-        for span in crate::chunking::split(text, &extension, &offsets, office) {
-            let segment_start = span.bytes.start;
-            let segment_end = span.bytes.end;
-            let content = &text[span.bytes];
-            let text_hash = hash(content.as_bytes());
-            let occurrence = occurrences.entry(text_hash.clone()).or_default();
-            let mut location = source.clone();
-            location.start_line = offsets.partition_point(|offset| *offset <= segment_start);
-            location.end_line = offsets
-                .partition_point(|offset| *offset < segment_end)
-                .max(location.start_line);
-            location.start_offset = segment_start;
-            location.end_offset = segment_end;
-            objects.push(Object {
-                id: id("chunk", &[file_id, &text_hash, &occurrence.to_string()]),
-                kind: "chunk".into(),
-                title: if span.trail.is_empty() {
-                    title.clone()
-                } else {
-                    format!("{title} › {}", span.trail)
-                },
-                text: content.into(),
-                source: location,
-                symbol: None,
-                message: None,
-            });
-            *occurrence += 1;
-        }
-        static SYMBOL: LazyLock<Regex> = LazyLock::new(|| {
-            Regex::new(r"^\s*(?:(?:pub(?:\([^)]*\))?|async|unsafe)\s+)*(fn|def|class)\s+([A-Za-z_][A-Za-z_0-9]*)").unwrap()
-        });
-        let extension = Path::new(relative)
-            .extension()
-            .and_then(|s| s.to_str())
-            .unwrap_or("");
-        if extension.eq_ignore_ascii_case("rs") || extension.eq_ignore_ascii_case("py") {
-            if extension.eq_ignore_ascii_case("py") {
-                crate::python_imports::declarations(text, &source, &mut objects);
-            }
-            let mut seen = BTreeMap::<String, usize>::new();
-            for (line, content) in text.lines().enumerate() {
-                if let Some(captures) = SYMBOL.captures(content) {
-                    let name = captures[2].to_owned();
-                    let occurrence = seen.entry(name.clone()).or_default();
-                    let mut location = source.clone();
-                    location.start_line = line + 1;
-                    location.end_line = line + 1;
-                    location.start_offset = offsets[line];
-                    location.end_offset = offsets.get(line + 1).copied().unwrap_or(text.len());
-                    objects.push(Object {
-                        id: id("symbol", &[file_id, &name, &occurrence.to_string()]),
-                        kind: "symbol".into(),
-                        title: name.clone(),
-                        text: content.into(),
-                        source: location,
-                        symbol: Some(name),
-                        message: None,
-                    });
-                    *occurrence += 1;
-                }
-            }
-        }
-    }
-    ensure!(objects.len() <= 2_000, "too many objects in a single file");
-    Ok(FileRecord {
-        id: file_id.into(),
-        source_id: source_id.into(),
-        relative_path: relative.into(),
-        path: path.into(),
-        hash: digest.into(),
-        version,
-        encoding: encoding.into(),
-        parser_profile: None,
-        objects,
-        im_revisions,
-        im_heads,
-        im_conversations,
-    })
-}
-
-pub fn relations(files: &[FileRecord]) -> Vec<Edge> {
-    let objects = files.iter().flat_map(|f| &f.objects).collect::<Vec<_>>();
-    let mut symbols = BTreeMap::<&str, Vec<&Object>>::new();
-    for object in &objects {
-        if let Some(name) = &object.symbol {
-            symbols.entry(name).or_default().push(object);
-        }
-    }
-    let mut edges = vec![];
-    for object in &objects {
-        if object.kind == "file" {
-            continue;
-        }
-        edges.push(Edge {
-            from: object.source.file_id.clone(),
-            to: object.id.clone(),
-            relation: "CONTAINS".into(),
-            evidence: object.id.clone(),
-            method: if object.kind == "symbol" {
-                "definition-regex-v1-heuristic"
-            } else {
-                "parser-structure-v1"
-            }
-            .into(),
-            confidence: if object.kind == "symbol" { 0.7 } else { 1.0 },
-        });
-        edges.push(Edge {
-            from: object.id.clone(),
-            to: object.source.file_id.clone(),
-            relation: "DEFINED_IN".into(),
-            evidence: object.id.clone(),
-            method: if object.kind == "symbol" {
-                "definition-regex-v1-heuristic"
-            } else {
-                "parser-structure-v1"
-            }
-            .into(),
-            confidence: if object.kind == "symbol" { 0.7 } else { 1.0 },
-        });
-        if !object.searchable() {
-            continue;
-        }
-        let tokens = object
-            .text
-            .split(|c: char| !c.is_alphanumeric() && c != '_')
-            .collect::<BTreeSet<_>>();
-        let mut count = 0;
-        for token in tokens {
-            let Some(candidates) = symbols.get(token) else {
-                continue;
-            };
-            // Identical short names in unrelated files cannot establish a link.
-            let mut local = candidates
-                .iter()
-                .filter(|target| target.source.file_id == object.source.file_id);
-            let target = match (local.next(), local.next(), candidates.as_slice()) {
-                (Some(target), None, _) => Some(*target),
-                (None, _, [target]) => Some(*target),
-                _ => None,
-            };
-            if let Some(symbol) = target.filter(|symbol| symbol.id != object.id) {
-                edges.push(Edge {
-                    from: object.id.clone(),
-                    to: symbol.id.clone(),
-                    relation: "MENTIONS".into(),
-                    evidence: object.id.clone(),
-                    method: "identifier-rule-v1-heuristic".into(),
-                    confidence: 0.7,
-                });
-                count += 1;
-                if count == 64 {
-                    break;
-                }
-            }
-        }
-    }
-    crate::im::links(files, &mut edges);
-    crate::python_imports::links(files, &mut edges);
-    edges
-}
-
 pub fn verify_file(file: &FileRecord, root: &Path) -> Result<()> {
     let path=Path::new(&file.path);
     verify_source_bytes(path, &file.hash, root)?;
@@ -1581,141 +1402,4 @@ pub(crate) fn verify_source_bytes(path: &Path, expected_hash: &str, root: &Path)
         "source changed since indexing"
     );
     Ok(())
-}
-
-#[allow(clippy::too_many_arguments)]
-fn parse_pdf(
-    file_id: &str,
-    source_id: &str,
-    path: &str,
-    relative: &str,
-    digest: &str,
-    version: i64,
-    bytes: &[u8],
-    ocr: Option<&crate::office::Ocr>,
-) -> Result<(FileRecord, usize, usize)> {
-    ensure!(bytes.starts_with(b"%PDF-"), "invalid PDF header");
-    use pdfium_render::prelude::*;
-    // Serialize initialization/document lifetimes as well as native calls.
-    // The pinned library has no V8/JavaScript or XFA support.
-    let guard = pdf_engine()?;
-    let pdfium = guard.as_ref().context("PDF engine initialization failed")?;
-    let doc = pdfium
-        .load_pdf_from_byte_slice(bytes, None)
-        .context("open PDF (password-protected or damaged PDFs are unsupported)")?;
-    ensure!(
-        matches!(
-            doc.permissions().security_handler_revision()?,
-            PdfSecurityHandlerRevision::Unprotected
-        ),
-        "encrypted PDF is unsupported; no password was requested"
-    );
-    let page_count = doc.pages().len() as usize;
-    ensure!(
-        page_count > 0 && page_count <= 500,
-        "PDF page budget exceeded (1..500)"
-    );
-    let mut record = parse_file(
-        file_id,
-        source_id,
-        path,
-        relative,
-        digest,
-        version,
-        "pdfium-7881-text-v1",
-        "",
-        &[],
-    )?;
-    let mut total = 0;
-    let mut empty = 0;
-    let mut ocr_pages = 0;
-    for index in 0..page_count {
-        let page = index + 1;
-        let pdf_page = doc
-            .pages()
-            .get(index as i32)
-            .with_context(|| format!("load PDF page {page}"))?;
-        let page_text = pdf_page
-            .text()
-            .with_context(|| format!("extract PDF page {page}"))?;
-        ensure!(
-            (0..=128 * 1024).contains(&page_text.len()),
-            "PDF page character budget exceeded"
-        );
-        let mut text = page_text.all();
-        let mut recognized = false;
-        if let Some(ocr) = ocr.filter(|_| text.trim().is_empty() && ocr_pages < 32) {
-            ocr_pages += 1;
-            text = ocr
-                .page(&pdf_page)
-                .with_context(|| format!("OCR failed on page {page}"))?;
-            recognized = true;
-        }
-        ensure!(text.len() <= 256 * 1024, "PDF page text exceeds 256 KiB");
-        total += text.len();
-        ensure!(total <= 8 * 1024 * 1024, "PDF extracted text exceeds 8 MiB");
-        if text.trim().is_empty() {
-            empty += 1;
-            continue;
-        }
-        let page_record = parse_file(
-            file_id,
-            source_id,
-            path,
-            relative,
-            digest,
-            version,
-            "pdfium-7881-text-v1",
-            &text,
-            &[],
-        )?;
-        for mut object in page_record.objects.into_iter().skip(2) {
-            object.id = id("pdf-chunk", &[file_id, &page.to_string(), &object.id]);
-            object.source.page = Some(page);
-            object.source.offset_basis = if recognized {
-                "tesseract-page-utf8-v1"
-            } else {
-                "pdfium-7881-page-utf8-v1"
-            }
-            .into();
-            record.objects.push(object);
-        }
-        ensure!(
-            record.objects.len() <= 2_000,
-            "PDF exceeds 2000-object budget"
-        );
-    }
-    record.objects[0].source.start_line = 0;
-    record.objects[0].source.end_line = 0;
-    record.objects[1].source.start_line = 0;
-    record.objects[1].source.end_line = 0;
-    for object in record.objects.iter_mut().take(2) {
-        object.source.offset_basis = "pdf-container".into();
-    }
-    Ok((record, page_count, empty))
-}
-
-fn pdfium_path() -> Result<PathBuf> {
-    Ok(std::env::current_exe()?
-        .parent()
-        .context("executable directory missing")?
-        .join(if cfg!(target_os = "linux") {
-            "libpdfium.so"
-        } else {
-            "pdfium.dll"
-        }))
-}
-
-fn pdf_engine() -> Result<std::sync::MutexGuard<'static, Option<pdfium_render::prelude::Pdfium>>> {
-    use pdfium_render::prelude::Pdfium;
-    static ENGINE: std::sync::Mutex<Option<Pdfium>> = std::sync::Mutex::new(None);
-    let mut guard = ENGINE
-        .lock()
-        .map_err(|_| anyhow::anyhow!("PDF parser lock poisoned; restart the process"))?;
-    if guard.is_none() {
-        let bindings = Pdfium::bind_to_library(pdfium_path()?)
-            .context("PDFium runtime missing/incompatible; run scripts/setup-pdfium.ps1 then scripts/build.ps1")?;
-        *guard = Some(Pdfium::new(bindings));
-    }
-    Ok(guard)
 }

@@ -103,6 +103,42 @@ def identity(config):
 
 def perform(req, data, kb):
     action = req["action"]
+    if action == "metadata_catalog":
+        from metadata_catalog import build
+
+        root = Path(req["root"])
+        if not root.is_absolute():
+            raise ValueError("请选择本地目录。")
+        try:
+            # One request per process. Ask Windows to give foreground I/O priority too.
+            kernel = ctypes.windll.kernel32
+            kernel.GetCurrentProcess.restype = ctypes.c_void_p
+            background = bool(
+                kernel.SetPriorityClass(
+                    ctypes.c_void_p(kernel.GetCurrentProcess()), 0x00100000
+                )
+            )
+            if req.get("git_history") is True:
+                from git_catalog import build as git_build
+                return git_build(root, data.parent / "catalogs", req["scope"], req.get("limit",50),
+                                 req.get("exclude",""), req.get("titles") is True)
+            result = build(
+                root,
+                data.parent / "catalogs",
+                req["scope"],
+                exclude=req.get("exclude",""),
+                discover=req.get("discover") is True,
+                parser_dir=data.parent / "parsers",
+                kb=kb,
+                allow_model=req.get("allow_model") is True,
+                refresh=req.get("refresh") is True,
+            )
+            result["resources"]["background_mode"] = background
+            return result
+        except OSError as exc:
+            raise ValueError(
+                "无法完整读取目录或更新清单，请检查权限与磁盘空间。"
+            ) from exc
     data.mkdir(parents=True, exist_ok=True)
     target = "HeteroKB/Storage/" + key(str(data).casefold())[:24]
     saved = read_credential(target)

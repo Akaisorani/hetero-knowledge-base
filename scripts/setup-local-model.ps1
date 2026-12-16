@@ -14,6 +14,7 @@ try {
     $distribution = Join-Path $projectRoot '.tools/onnxruntime/onnxruntime-win-x64-1.22.0'
     # The verified Microsoft archive has a single fixed distribution root.
     Expand-Archive -LiteralPath $archive -DestinationPath (Join-Path $projectRoot '.tools/onnxruntime') -Force
+    & (Join-Path $PSScriptRoot "setup-directml.ps1")
     & $Python (Join-Path $PSScriptRoot 'download-e5.py')
     if ($LASTEXITCODE -ne 0) { throw 'Pinned E5 model download/verification failed' }
     $model = Join-Path $projectRoot '.local/models/multilingual-e5-small'
@@ -25,14 +26,15 @@ try {
         foreach ($suffix in @('', 'deps')) {
             $destination = Join-Path $projectRoot "target/$profile/$suffix"
             if (Test-Path -LiteralPath $destination) {
+                Copy-Item -Path '.tools/onnxruntime/dml/*.dll' -Destination $destination -Force
                 foreach ($name in @('onnxruntime.dll', 'onnxruntime_providers_shared.dll')) {
                     Copy-Item -LiteralPath (Join-Path $distribution "lib/$name") -Destination $destination -Force
                 }
             }
         }
     }
-    @((Join-Path $model 'model.onnx'), (Join-Path $model 'tokenizer.json'), $archive,
-      (Join-Path $distribution 'lib/onnxruntime.dll')) | Get-FileHash -Algorithm SHA256 |
+    Get-FileHash -LiteralPath @((Join-Path $model 'model.onnx'), (Join-Path $model 'tokenizer.json'), $archive,
+      (Join-Path $distribution 'lib/onnxruntime.dll')) -Algorithm SHA256 |
         Select-Object Path,Hash | ConvertTo-Json | Set-Content .local/reports/local-model-provenance.json -Encoding utf8
-    Write-Host 'PASS: pinned CPU model and native runtime verified. Python is used only by this development bootstrap; kb.exe performs inference in-process without Python.'
+    Write-Host 'PASS: pinned E5 model, CPU and DirectML runtimes verified. Python is used only by this development bootstrap; kb.exe performs inference in-process without Python.'
 } finally { Pop-Location }

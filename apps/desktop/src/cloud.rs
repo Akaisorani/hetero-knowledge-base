@@ -27,15 +27,37 @@ pub(crate) async fn object_storage(
         return Err("请求过大。".into());
     }
     let (_tx, rx) = oneshot::channel();
-    let output = run_worker(
+    let parser = request["action"] == "metadata_catalog";
+    if parser {
+        let root = PathBuf::from(request["root"].as_str().ok_or("请选择目录")?).canonicalize().map_err(message)?;
+        if root.iter().any(|component| component.eq_ignore_ascii_case(".git")) {
+            return Err("不能扫描 Git 内部目录，请选择仓库工作目录。".into());
+        }
+    }
+    let operation = run_worker(
         &helper,
         vec![app_data(&app)?.join("storage").into(), kb.into()],
         Some(body),
-        None,
+        parser.then_some(WorkerOptions {
+            manifests: None,
+            progress: None,
+            background: true,
+            parser: true,
+        }),
         rx,
-    )
-    .await
-    .map_err(|_| "存储组件未能完成操作，请检查安装文件。".to_string())?;
+    );
+    let output = if parser {
+        tokio::time::timeout(std::time::Duration::from_secs(600), operation)
+            .await
+            .map_err(|_| "格式分析超时，任务已停止。请缩小目录并重试。".to_string())?
+            .map_err(|_| {
+                "格式分析进程未完成。请检查资源限额和组件，或缩小目录后重试。".to_string()
+            })?
+    } else {
+        operation
+            .await
+            .map_err(|_| "存储组件未能完成操作，请检查安装文件。".to_string())?
+    };
     if let Some(e) = output["error"].as_str() {
         return Err(e.to_string());
     }

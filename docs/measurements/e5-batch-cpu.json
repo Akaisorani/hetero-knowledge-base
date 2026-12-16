@@ -1,0 +1,98 @@
+[
+  {
+    "version": "old",
+    "elapsed_ms": 5260,
+    "encoded": 96,
+    "reused": 0,
+    "previous_index_unavailable": false
+  },
+  {
+    "version": "new",
+    "elapsed_ms": 5307,
+    "encoded": 96,
+    "reused": 0,
+    "previous_index_unavailable": false,
+    "backend": "cpu",
+    "model_open_ms": 1421,
+    "encode_ms": 2716,
+    "write_ms": 7,
+    "total_ms": 4338,
+    "calls": 96,
+    "windows": 96,
+    "max_rows": 1,
+    "tokens": 23200,
+    "padding": 0
+  },
+  {
+    "version": "new",
+    "elapsed_ms": 6348,
+    "encoded": 96,
+    "reused": 0,
+    "previous_index_unavailable": false,
+    "backend": "cpu",
+    "model_open_ms": 1397,
+    "encode_ms": 2699,
+    "write_ms": 6,
+    "total_ms": 4287,
+    "calls": 96,
+    "windows": 96,
+    "max_rows": 1,
+    "tokens": 23200,
+    "padding": 0
+  },
+  {
+    "version": "old",
+    "elapsed_ms": 5744,
+    "encoded": 96,
+    "reused": 0,
+    "previous_index_unavailable": false
+  },
+  {
+    "version": "old",
+    "elapsed_ms": 5291,
+    "encoded": 96,
+    "reused": 0,
+    "previous_index_unavailable": false
+  },
+  {
+    "version": "new",
+    "elapsed_ms": 5262,
+    "encoded": 96,
+    "reused": 0,
+    "previous_index_unavailable": false,
+    "backend": "cpu",
+    "model_open_ms": 1398,
+    "encode_ms": 2719,
+    "write_ms": 6,
+    "total_ms": 4315,
+    "calls": 96,
+    "windows": 96,
+    "max_rows": 1,
+    "tokens": 23200,
+    "padding": 0
+  },
+  {
+    "version": "new",
+    "elapsed_ms": 6334,
+    "encoded": 96,
+    "reused": 0,
+    "previous_index_unavailable": false,
+    "backend": "cpu",
+    "model_open_ms": 1404,
+    "encode_ms": 2773,
+    "write_ms": 6,
+    "total_ms": 4390,
+    "calls": 96,
+    "windows": 96,
+    "max_rows": 1,
+    "tokens": 23200,
+    "padding": 0
+  },
+  {
+    "version": "old",
+    "elapsed_ms": 5338,
+    "encoded": 96,
+    "reused": 0,
+    "previous_index_unavailable": false
+  }
+]

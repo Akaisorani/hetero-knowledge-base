@@ -45,7 +45,7 @@ $report = Join-Path $env:TEMP 'heterokb-wack.xml'
 
 ## 3. 首次提交和 Store 签名
 
-1. 在产品下创建首次提交。填写定价、市场、属性、年龄分级、商店标题和描述、支持联系方式、截图和隐私政策 URL。隐私政策应说明本地资料处理、可配置的远程 Agent 或模型调用和用户授权流程。桌面包的 `runFullTrust` 用于本地索引、读取用户选择的文件和启动本机引擎。在审核说明里写清首次导入、按需下载以及不用外部 Agent 也能体验的主流程。
+1. 在产品下创建首次提交。填写定价、市场、属性、年龄分级、商店标题和描述、支持联系方式、截图和隐私政策 URL。隐私政策应说明本地资料处理、可配置的远程 Agent 或模型调用和用户授权流程。发布含自动回答的版本前，核对已公开的隐私政策是否说明配置模型并启用自然语言查询后，桌面文本检索会默认将问题、相关原文节选、领域知识及匹配的任务方法发送给配置的模型，以及如何在「知识检索 → 回答设置」按工作区关闭。桌面包的 `runFullTrust` 用于本地索引、读取用户选择的文件和启动本机引擎。在审核说明里写清首次导入、按需下载以及不用外部 Agent 也能体验的主流程。
 2. 将生成的正式身份 x64 `.msix` 上传到 **Packages**。选择 **Private audience**，添加测试 Microsoft 账号组，在提交设置里核对发布时机，然后送审。请向测试者提供私有受众的认证链接。只设为不可搜索仍可能允许链接访问。
 3. 审核通过并发布给私有受众后，微软会重签包。用测试组账号登录 VM 的 Microsoft Store，通过专用链接安装。首次正式 Store 签名在这一环节验证。用户通过 Store 安装，无需导入测试证书。 [上传 MSIX](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/upload-app-packages) · [私有受众](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/visibility-options) · [Store 重签](https://learn.microsoft.com/en-us/windows/apps/publish/get-started)
 

@@ -55,7 +55,7 @@ async fn input(tx: mpsc::Sender<Vec<u8>>) -> Result<()> {
 }
 
 pub(super) async fn serve(_path: PathBuf, p: Profile, kb: Option<PathBuf>) -> Result<()> {
-    run(Endpoint::Local { p, kb }).await
+    run(Endpoint::Local { p: Box::new(p), kb }).await
 }
 
 pub(super) async fn desktop(path: PathBuf, kb: Option<PathBuf>) -> Result<()> {
@@ -87,7 +87,7 @@ const CONNECTION_STATUS: &str = "get_connection_status";
 
 enum Endpoint {
     Local {
-        p: Profile,
+        p: Box<Profile>,
         kb: Option<PathBuf>,
     },
     Desktop {
@@ -713,7 +713,7 @@ async fn run(endpoint: Endpoint) -> Result<()> {
 /// The caller supplies an ordinary scoped profile, rechecked on every tool call.
 pub async fn grounded_answer<F,Fut>(profile:Profile, args:&Value, learn:bool, mut sample:F)->Result<Value>
 where F:FnMut(Value)->Fut, Fut:std::future::Future<Output=Result<Value>> {
-    let endpoint = Endpoint::Local { kb:profile.kb_path.clone(), p:profile };
+    let endpoint = Endpoint::Local { kb:profile.kb_path.clone(), p:Box::new(profile) };
     let (requests,mut inputs)=mpsc::channel::<Sample>(1);
     let review=answer::run(&endpoint,args,requests,"local".to_string(),learn);
     tokio::pin!(review);

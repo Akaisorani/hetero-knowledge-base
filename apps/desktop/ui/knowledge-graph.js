@@ -1,3 +1,5 @@
+import { resultKind, resultSymbol } from "./appearance.js";
+
 export function bindKnowledgeGraph({ $, openProof, expand }) {
   const panel = $("knowledge-graph");
   const canvas = $("graph-canvas");
@@ -7,11 +9,25 @@ export function bindKnowledgeGraph({ $, openProof, expand }) {
   const edges = new Map();
   let scale = 1, x = 0, y = 0, drag = null;
   const position = (id, version) => id && Number.isInteger(version) ? id + "@" + version : null;
+  // Arrange the highest-degree record in the centre. Only actual relationships get edges.
+  let adjusted = false;
   const layout = () => {
-    const columns = Math.max(1, Math.ceil(Math.sqrt(points.size * 1.7)));
-    [...points.values()].forEach((item, i) => {
-      item.x = 42 + (i % columns) * 154;
-      item.y = 36 + Math.floor(i / columns) * 78;
+    const degree = new Map();
+    for (const edge of edges.values()) for (const key of [edge.from,edge.to]) degree.set(key,(degree.get(key)||0)+1);
+    const ordered = [...points].sort(([a],[b]) => (degree.get(b)||0)-(degree.get(a)||0));
+    const width=canvas.clientWidth, height=canvas.clientHeight;
+    const radial=ordered.length>=3 && ordered.length<=8 && degree.size;
+    const columns = Math.min(ordered.length,Math.max(2,Math.floor(width / 105)));
+    const rows=Math.ceil(ordered.length/columns);
+    ordered.forEach(([,item], i) => {
+      if(radial){
+        const angle = (i-1)*2*Math.PI/(ordered.length-1)-Math.PI/2;
+        item.x=width/2+(i ? Math.cos(angle)*(width/2-51) : 0);
+        item.y=height/2-8+(i ? Math.sin(angle)*(height/2-45) : 0);
+      }else{
+        item.x=((i%columns)+0.5)*width/columns;
+        item.y=(Math.floor(i/columns)+0.5)*Math.max(78,height/rows)-10;
+      }
     });
   };
   function paint() {
@@ -37,17 +53,46 @@ export function bindKnowledgeGraph({ $, openProof, expand }) {
     ctx.font = "12px system-ui";
     for (const [id, item] of points) {
       const selected = picker.value === id;
+      const kind = resultKind(item.name,item.git);
+      const color = {code:"#8254dc",chart:"#108671",git:"#d65435",chat:"#c57a13"}[kind] || (item.match ? "#4e6af2" : "#0e9686");
       ctx.beginPath();
-      ctx.arc(item.x, item.y, selected ? 10 : 7, 0, Math.PI * 2);
-      ctx.fillStyle = selected ? "#4338ca" : item.match ? "#574bd0" : "#158079";
+      ctx.arc(item.x,item.y,selected ? 19 : 15,0,Math.PI*2);
+      ctx.fillStyle = selected ? "#435fe6" : "white";
+      ctx.shadowBlur=selected ? 18 : 9;
+      ctx.shadowColor=selected ? "#446aff66" : "#4863bf29";
       ctx.fill();
-      ctx.fillStyle = "#22304a";
-      ctx.fillText(item.name.slice(0, 17), item.x + 13, item.y + 4);
+      ctx.shadowBlur=0;
+      ctx.strokeStyle=selected ? "#c6d3ff" : color;
+      ctx.lineWidth=selected ? 3 : 1.5;
+      ctx.stroke();
+      ctx.textAlign="center";
+      ctx.save();
+      const size = selected ? 20 : 16;
+      ctx.translate(item.x-size/2,item.y-size/2);
+      ctx.scale(size/24,size/24);
+      ctx.strokeStyle=selected ? "white" : color;
+      ctx.lineWidth=1.8;
+      ctx.lineJoin=ctx.lineCap="round";
+      ctx.stroke(resultSymbol(kind));
+      ctx.restore();
+      ctx.font="12px Microsoft YaHei UI, sans-serif";
+      ctx.fillStyle="#213755";
+      let label=item.name;
+      if(ctx.measureText(label).width>84){
+        label=label.slice(0,13);
+        while(ctx.measureText(label+"…").width>84) label=label.slice(0,-1);
+        label+="…";
+      }
+      ctx.strokeStyle="#fffffffa";
+      ctx.lineWidth=4;
+      ctx.strokeText(label,item.x,item.y+36);
+      ctx.fillText(label,item.x,item.y+36);
     }
   }
   function selected() {
     const item = points.get(picker.value);
     $("graph-open-proof").disabled = !item;
+    $("graph-open-proof").textContent = item?.showTopic ? "查看这组记忆" : "核对原文";
     $("graph-expand-node").disabled = !item || item.expanded || item.expanding || !item.canExpand;
     const labels = [...new Set([...edges.values()].filter(e => e.from === picker.value || e.to === picker.value).map(e => e.label))];
     $("graph-node-detail").textContent = item ? [
@@ -56,7 +101,7 @@ export function bindKnowledgeGraph({ $, openProof, expand }) {
     paint();
   }
   function reset() {
-    points.clear(); edges.clear();
+    adjusted=false; points.clear(); edges.clear();
     scale = 1; x = 0; y = 0;
     panel.hidden = true;
     picker.replaceChildren();
@@ -69,7 +114,11 @@ export function bindKnowledgeGraph({ $, openProof, expand }) {
       const prior = points.get(key);
       const leaf = record?.source?.path?.split(/[\\/]/).pop();
       points.set(key, {
-        ...prior, id, version, canExpand: record?.virtual ? false : prior?.canExpand || canExpand,
+        ...prior,
+        showTopic:record?.showTopic || prior?.showTopic,
+        git:record?.git || prior?.git,
+        documentPath:record?.documentPath || prior?.documentPath,
+        id, version, canExpand: record?.virtual ? false : prior?.canExpand || canExpand,
         name: record?.label || leaf || prior?.name || id.split("-")[0] + " " + id.slice(-7),
         proof: record?.proof || prior?.proof,
         location: record?.source?.visual ? (record.source.visual.type === "video_frame"
@@ -101,8 +150,19 @@ export function bindKnowledgeGraph({ $, openProof, expand }) {
       }
     }
     if (!points.size) return;
+    // Do not infer a relationship from a shared filename or a shared repository name.
+    for (const [key,{git}] of points) {
+      if (!git) continue;
+      const paths = new Set((git.paths || []).filter(p=>p.length<220 && !/^\.\.?[\\/]|[\x00-\x1f]/.test(p))
+        .map(p=>git.root+"\\"+p.replaceAll("/","\\").toLowerCase()));
+      for (const [other,item] of points) {
+        if (git.head && item.git?.root===git.root && item.git.oid===git.head) addEdge(key,other,"快照 HEAD");
+        if (paths.has(item.documentPath)) addEdge(key,other,"提交中记录的变更路径");
+      }
+    }
     // Preserve positions the reader adjusted. New vertices start below the existing view.
-    if (first) layout();
+    panel.hidden = false;
+    if (first || !adjusted) layout();
     else if (points.size > count) {
       const bottom = Math.max(...[...points.values()].filter(item => item.y != null).map(item => item.y));
       let i = 0;
@@ -112,7 +172,6 @@ export function bindKnowledgeGraph({ $, openProof, expand }) {
         item.y = bottom + 78 + Math.floor(i++ / 5) * 78;
       }
     }
-    panel.hidden = false;
     picker.replaceChildren(...[...points].map(([key, item]) => new Option(item.name + (item.location ? " · " + item.location : ""), key)));
     if (points.has(previous)) picker.value = previous;
     selected();
@@ -144,13 +203,14 @@ export function bindKnowledgeGraph({ $, openProof, expand }) {
   }
   canvas.addEventListener("pointerdown", event => {
     const px = (event.offsetX - x) / scale, py = (event.offsetY - y) / scale;
-    const found = [...points].reverse().find(([, item]) => Math.hypot(item.x - px, item.y - py) < 13);
+    const found = [...points].reverse().find(([, item]) => Math.hypot(item.x - px, item.y - py) < 20);
     drag = { startX: event.clientX, startY: event.clientY, posX: found ? found[1].x : x, posY: found ? found[1].y : y, item: found?.[1] };
     if (found) { picker.value = found[0]; selected(); }
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener("pointermove", event => {
     if (!drag) return;
+    adjusted=true;
     const dx = event.clientX - drag.startX, dy = event.clientY - drag.startY;
     if (drag.item) {
       drag.item.x = drag.posX + dx / scale; drag.item.y = drag.posY + dy / scale;
@@ -160,15 +220,34 @@ export function bindKnowledgeGraph({ $, openProof, expand }) {
     paint();
   });
   canvas.addEventListener("lostpointercapture", () => { drag = null; });
-  function zoom(factor) { scale = Math.max(0.45, Math.min(2.5, scale * factor)); paint(); }
+  function zoom(factor) {
+    adjusted=true;
+    const next=Math.max(0.35,Math.min(2.5,scale*factor));
+    x=canvas.clientWidth/2+(x-canvas.clientWidth/2)*next/scale;
+    y=canvas.clientHeight/2+(y-canvas.clientHeight/2)*next/scale;
+    scale=next;
+    paint();
+  }
   canvas.addEventListener("wheel", event => { event.preventDefault(); zoom(event.deltaY > 0 ? 0.9 : 1.1); }, { passive: false });
   $("graph-zoom-in").addEventListener("click", () => zoom(1.2));
   $("graph-zoom-out").addEventListener("click", () => zoom(1 / 1.2));
-  $("graph-reset").addEventListener("click", () => { layout(); scale = 1; x = 0; y = 0; paint(); });
-  picker.addEventListener("change", selected);
+  $("graph-reset").addEventListener("click", () => { adjusted=false; layout(); scale = 1; x = 0; y = 0; paint(); });
+  picker.addEventListener("change", () => {
+    const item=points.get(picker.value);
+    if (item) {
+      const px=item.x*scale+x,py=item.y*scale+y;
+      if(px<20 || py<20 || px>canvas.clientWidth-20 || py>canvas.clientHeight-35){
+        x=canvas.clientWidth/2-item.x*scale;
+        y=canvas.clientHeight/2-item.y*scale;
+        adjusted=true;
+      }
+    }
+    selected();
+  });
   $("graph-open-proof").addEventListener("click", () => {
     const item = points.get(picker.value);
-    if (item) openProof(item.proof || item);
+    if (item?.showTopic) item.showTopic();
+    else if (item) openProof(item.proof || item);
   });
   $("graph-expand-node").addEventListener("click", async () => {
     const key = picker.value;
@@ -187,6 +266,24 @@ export function bindKnowledgeGraph({ $, openProof, expand }) {
       selected();
     }
   });
-  new ResizeObserver(paint).observe(canvas);
-  return { reset, add, addMemories };
+  new ResizeObserver(() => { if (!adjusted && canvas.clientWidth) layout(); paint(); }).observe(canvas);
+  function addTopics(topics) {
+    if (!topics.length) return;
+    // One hub per cluster. Connect only to actual versioned citations already
+    // visible on this graph. Opening a hub focuses its expandable tree.
+    const records = topics.map((topic,index) => {
+      const id = "topic:" + index;
+      const path = [];
+      for (const memory of topic.members) {
+        for (const ref of memory.evidence || []) {
+          if (!points.has(position(ref.object_id, ref.file_version))) continue;
+          path.push({from_id:id,from_version:1,to_id:ref.object_id,to_version:ref.file_version,relation:"组内记忆引用"});
+        }
+      }
+      return { object_id:id, label:topic.label+" · "+topic.members.length+" 条记忆", source:{version:1},
+        virtual:true, showTopic:topic.show, path };
+    });
+    add(records, false);
+  }
+  return { reset, add, addMemories, addTopics };
 }

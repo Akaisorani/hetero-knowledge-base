@@ -39,7 +39,6 @@ pub(crate) fn parse(raw: &str) -> Option<Entry<'_>> {
         let subject = m
             .name("subject")?
             .as_str()
-            .trim()
             .split_whitespace()
             .collect::<Vec<_>>()
             .join(" ")

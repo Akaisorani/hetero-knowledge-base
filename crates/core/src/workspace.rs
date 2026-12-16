@@ -262,15 +262,21 @@ pub(crate) fn visible_sources(ws: &Workspace, generation: i64) -> Result<BTreeSe
 pub(crate) fn visible_snapshot(
     ws: &Workspace,
     generation: i64,
-    snapshot: &Snapshot,
-) -> Result<Snapshot> {
+    snapshot: &std::sync::Arc<Snapshot>,
+) -> Result<std::sync::Arc<Snapshot>> {
     let enabled = visible_sources(ws, generation)?;
-    let mut visible = snapshot.clone();
-    visible.files.retain(|f| enabled.contains(&f.source_id));
-    if visible.files.len() != snapshot.files.len() {
-        visible.edges = ingestion::relations(&visible.files);
+    if snapshot.files.iter().all(|f|enabled.contains(&f.source_id)){
+        return Ok(std::sync::Arc::clone(snapshot));
     }
-    Ok(visible)
+    let files: Vec<_>=snapshot.files.iter().filter(|f|enabled.contains(&f.source_id)).cloned().collect();
+    Ok(std::sync::Arc::new(Snapshot{
+        edges:ingestion::relations(&files),
+        files,
+        model:snapshot.model.clone(),
+        local_model:snapshot.local_model.clone(),
+        im_history:snapshot.im_history.clone(),
+        im_scopes:snapshot.im_scopes.clone(),
+    }))
 }
 
 pub async fn change_source(data: &Path, id: &str, enabled: Option<bool>) -> Result<i64> {
@@ -312,7 +318,7 @@ pub async fn change_source(data: &Path, id: &str, enabled: Option<bool>) -> Resu
             enabled,
         }),
     )?;
-    crate::build_generation(&ws, generation, &snapshot, false).await?;
+    crate::build_generation(&ws, generation, snapshot, false).await?;
     if enabled.is_none() && let Err(error) = crate::speech_cache::forget(&ws.root, id) {
         eprintln!("Speech checkpoint cleanup pending: {error:#}");
     }

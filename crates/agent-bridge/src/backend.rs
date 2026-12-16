@@ -64,6 +64,9 @@ fn citation(p: &Profile, row: &Value, id: &str, version: i64) -> Value {
         "offset_basis":source["offset_basis"]});
     if p.allow_excerpts {
         result["excerpt"] = row["excerpt"].clone();
+        if let Some(fields) = row.get("domain_fields") {
+            result["domain_fields"] = fields.clone();
+        }
         if let Some(path) = source["path"]
             .as_str()
             .and_then(|v| Path::new(v).file_name())
@@ -335,7 +338,7 @@ pub(super) async fn source_evidence(
     }
 }
 
-async fn verify_memory(
+pub(crate) async fn verify_memory(
     p: &Profile,
     kb: Option<&Path>,
     view: &crate::view::ReadView,
@@ -385,6 +388,9 @@ async fn recall(
     Ok((rows, truncated))
 }
 
+mod organized;
+use organized::organized;
+
 async fn semantic_recall(
     p: &Profile,
     kb: Option<&Path>,
@@ -397,6 +403,24 @@ async fn semantic_recall(
         return Err(Fault("permission_denied").into());
     }
     let (mut rows, truncated) = recall(p, kb, view, "", 100, true, kind).await?;
+    if truncated {
+        // Reserve part of the rerank pool for older query-relevant memories.
+        let (priority, _) = organized(p, kb, view, query, limit.max(16), kind).await?;
+        let mut preferred = Vec::new();
+        for row in priority {
+            if let Some(id) = row["object_id"].as_str().and_then(|s| s.strip_prefix("memory:")) {
+                let item = memory::current(p, id)?;
+                if row["file_version"] != item.revision {
+                    return Err(Fault("scope_changed").into());
+                }
+                rows.retain(|r| r["object_id"] != row["object_id"]);
+                preferred.push(item.render(p, true));
+            }
+        }
+        preferred.append(&mut rows);
+        preferred.truncate(100);
+        rows = preferred;
+    }
     if rows.is_empty() {
         return Ok((rows, truncated));
     }
@@ -607,6 +631,17 @@ pub(crate) async fn dispatch(
             Ok(v)
         }
         "search_derived_knowledge" => derived_search(p, kb, data, a).await,
+        "report_retrieval_feedback"=>{
+            if !p.allow_write || !p.allow_excerpts {return Err(Fault("permission_denied").into())}
+            if a["outcome"]!="unresolved" {
+                let id=query_text(a,"object_id",160)?;
+                let v=a["file_version"].as_i64().ok_or(Fault("invalid_arguments"))?;
+                evidence(p,kb,&view,id,v).await?;
+            }
+            view.recheck(p)?;
+            p.check_grant()?;
+            crate::feedback::record_verified(&p.data_dir,&crate::feedback::scope(p),a)
+        }
         "search_knowledge" => {
             let query = query_text(a, "query", 4096)?;
             let mode = a
@@ -655,8 +690,8 @@ pub(crate) async fn dispatch(
                 records::search(p, query, limit + 1)?
             };
             let memory_truncated = if focus.is_none() && p.allow_memory {
-                let (matches, truncated) =
-                    recall(p, kb, &view, query, limit + 1, false, None).await?;
+                let memory_limit = if p.native_read() { (limit / 3).max(1) } else { limit };
+                let (matches, truncated) = organized(p, kb, &view, query, memory_limit, None).await?;
                 rows.extend(matches);
                 truncated
             } else {
@@ -737,10 +772,29 @@ pub(crate) async fn dispatch(
                     }
                 }
             }
+            if focus.is_none() && p.allow_excerpts {
+                let votes=crate::feedback::votes(&p.data_dir,&crate::feedback::scope(p),query).unwrap_or_default();
+                crate::feedback::rank(&mut rows,&votes);
+                // Never evict evidence referenced by a compiled context.
+                if (compiled.is_none() || rows.len() < limit)
+                    && let Some(v)=votes.iter().find(|v|v.score>0 && v.missed && !rows.iter().any(|r|crate::feedback::matches(r,v)))
+                    && let Ok(mut extra)=evidence(p,kb,&view,&v.id,v.version).await
+                    && extra["excerpt"].is_string()
+                    && (extra["generation"].is_null() || extra["generation"] == generation)
+                {
+                    extra["feedback_recall"]=json!(true);
+                    rows.insert(if limit>1 && !rows.is_empty(){1}else{0},extra);
+                }
+            }
             truncated |= rows.len() > limit;
             rows.truncate(limit);
             let mut response =
                 json!({"citations":rows,"generation":generation,"truncated":truncated});
+            if focus.is_none() && p.allow_excerpts
+                && let Ok(Some(advice))=crate::feedback::advice(&p.data_dir,&crate::feedback::scope(p),query)
+            {
+                response["feedback_advice"]=json!(advice);
+            }
             if let Some(compiled) = compiled {
                 response["context"] = compiled;
             }
@@ -766,12 +820,20 @@ pub(crate) async fn dispatch(
             if kind.is_some_and(|kind| !memory::known_kind(kind)) {
                 return Err(Fault("invalid_arguments").into());
             }
-            let (citations, truncated) = match a["mode"].as_str().unwrap_or("lexical") {
+            let mode=a["mode"].as_str().unwrap_or("organized");
+            let (citations, truncated) = match mode {
+                "organized" => organized(p,kb,&view,query,limit as usize,kind).await?,
+                "handbook" if query.is_empty() && kind.is_none() && p.allow_excerpts =>
+                    memory::curation::handbook(p,kb,&view,limit as usize).await?,
                 "lexical" => recall(p, kb, &view, query, limit as usize, false, kind).await?,
                 "semantic" => semantic_recall(p, kb, &view, query, limit as usize, kind).await?,
                 _ => return Err(Fault("invalid_arguments").into()),
             };
-            Ok(json!({"project_id":p.scope_id,"citations":citations,"truncated":truncated}))
+            let mut response=json!({"project_id":p.scope_id,"citations":citations,"truncated":truncated});
+            if matches!(mode,"organized"|"handbook") && p.allow_excerpts{
+                response["topics"]=json!(memory::topics::outline(response["citations"].as_array().unwrap()));
+            }
+            Ok(response)
         }
         "memory_history" => memory::history(p, query_text(a, "record_id", 128)?),
         "get_evidence" => {

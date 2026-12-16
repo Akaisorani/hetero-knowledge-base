@@ -525,7 +525,9 @@ impl Workspace {
             "both engine jobs must succeed before publication"
         );
         tx.execute("DELETE FROM files WHERE source_id IN (SELECT source_id FROM sources WHERE kind IN ('filesystem','filesystem_file'))", [])?;
+        tx.execute_batch("CREATE INDEX IF NOT EXISTS files_by_source_path ON files(source_id,path); CREATE TABLE IF NOT EXISTS indexed_stamps(file_id TEXT PRIMARY KEY, modified TEXT); DELETE FROM indexed_stamps;")?;
         for file in &snapshot.files {
+            tx.execute("INSERT INTO indexed_stamps VALUES (?1,?2)",params![file.id,file.objects.first().and_then(|o|o.source.file_modified_utc.as_ref())])?;
             tx.execute(
                 "INSERT INTO files VALUES (?1,?2,?3,?4,?5,'ready')",
                 params![file.id, file.source_id, file.path, file.hash, file.version],

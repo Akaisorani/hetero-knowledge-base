@@ -197,6 +197,6 @@ python integrations/s3/cloud_admin.py @options --snapshot-file $pin collect --re
 
 ## 构建 Windows 连接组件
 
-在仓库根目录准备 Python 3.13 x64 隔离环境，安装 `botocore==1.44.23 pywin32==312 pyinstaller==6.22.3`，运行 `python scripts/pack-cloud-helper.py`，再运行桌面打包脚本。连接组件和许可信息从 `target/cloud-helper` 写入两个 Windows 安装包。运行 `scripts/verify-storage-desktop.py` 需要测试环境的 Moto、Playwright 和仓库根目录，默认启动 Release 桌面并使用隔离的本地模拟桶。
+在仓库根目录准备 Python 3.13 x64 隔离环境，安装 `botocore==1.44.23 pywin32==312 pyinstaller==6.22.3 h5py==3.15.1 numpy==2.3.5 wasmtime==51.0.0`，运行 `python scripts/pack-cloud-helper.py`，再运行桌面打包脚本。连接组件、[本地大文件清单工具](metadata-catalog.md)和许可信息从 `target/cloud-helper` 写入两个 Windows 安装包。运行 `scripts/verify-storage-desktop.py` 需要测试环境的 Moto、Playwright 和仓库根目录，默认启动 Release 桌面并使用隔离的本地模拟桶。
 
 运行 `python -B scripts/verify-cloud-resident.py --soak --report .local/soak.json` 复测真实 E5 的自适应选片、点名多证据、并发查询、快照切换和本地回收。此测试仅访问回环模拟服务。

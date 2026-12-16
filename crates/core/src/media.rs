@@ -165,6 +165,7 @@ pub(crate) fn hash_file(path: &Path, root: &Path, limit: u64) -> Result<(String,
         if len == 0 {
             break;
         }
+        crate::work_budget::charge(len,0);
         read += len as u64;
         hash.update(&buffer[..len]);
     }
@@ -588,16 +589,26 @@ fn render_frame(
     run(command, JPEG_BYTES)
 }
 
+pub(crate) struct Extractors<'a> {
+    pub ocr: Option<&'a Ocr>,
+    pub speech: Option<&'a crate::speech::Speech>,
+    pub checkpoints: Option<&'a crate::speech_cache::Checkpoints>,
+}
+
+pub(crate) struct Extraction {
+    pub samples: Vec<(VisualLocation, String)>,
+    pub speech_error: Option<String>,
+}
+
 pub(crate) fn extract(
     path: &Path,
     root: &Path,
-    ocr: Option<&Ocr>,
     tracks: &[Sidecar],
-    speech: Option<&crate::speech::Speech>,
-    checkpoints: Option<&crate::speech_cache::Checkpoints>,
+    tools: Extractors<'_>,
     report: &mut crate::model::ScanReport,
     progress: &mut crate::ingestion::Progress,
-) -> Result<(Vec<(VisualLocation, String)>, Option<String>)> {
+) -> Result<Extraction> {
+    let Extractors { ocr, speech, checkpoints } = tools;
     let format = format(path).context("unsupported media file")?;
     let title = path.file_name().unwrap_or(OsStr::new("")).to_string_lossy();
     let mut results = Vec::new();
@@ -678,12 +689,12 @@ pub(crate) fn extract(
         (location, text)
     }));
     if audio_only {
-        return Ok((results, speech_error));
+        return Ok(Extraction { samples: results, speech_error });
     }
     if results.is_empty() {
         return Err(error.unwrap_or_else(|| anyhow::anyhow!("no visual evidence")));
     }
-    Ok((results, speech_error))
+    Ok(Extraction { samples: results, speech_error })
 }
 
 /// Return one bounded JPEG only while the exact workspace citation is current.

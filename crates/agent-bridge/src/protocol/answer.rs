@@ -222,16 +222,21 @@ fn binding_key(evidence: &Value) -> String {
     keys.join("\n")
 }
 
+struct GapStrategy<'a> {
+    round: usize,
+    fallback_query: &'a str,
+    learned_route: Option<Direction>,
+}
+
 fn search_gap(
     payload: &mut Value,
     review: Option<&Review>,
     pool: &[Candidate],
     shown: &BTreeSet<usize>,
     state: &Recovery,
-    round: usize,
-    fallback_query: &str,
-    learned_route: Option<Direction>,
+    strategy: GapStrategy<'_>,
 ) {
+    let GapStrategy { round, fallback_query, learned_route } = strategy;
     let requested = review.and_then(|row| row.direction).or(learned_route);
     let mut direction = requested.unwrap_or(if round == 0 {
         Direction::Prepared
@@ -611,13 +616,11 @@ pub(super) async fn run(
                         &pool,
                         &shown,
                         state,
-                        round,
-                        if round == 0 {
-                            &draft.statement
-                        } else {
-                            question
+                        GapStrategy {
+                            round,
+                            fallback_query: if round == 0 { &draft.statement } else { question },
+                            learned_route: learned_route.filter(|_| round == 0),
                         },
-                        learned_route.filter(|_| round == 0),
                     );
                     missing.push(payload);
                 }

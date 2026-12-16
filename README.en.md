@@ -4,7 +4,23 @@
 
 Hetero Knowledge Base is a local-first, multi-engine knowledge base for documents, code, and chat history. You and your agents can retrieve related records across sources and verify findings against the originals.
 
+## Trace an answer to its sources
+
+Ask why Atlas indexes files in batches and how it recovers after an interruption. Numbered citations take you to the design note and the recovery test.
+
+![Search with inline citations, source excerpts and a relationship graph](docs/screenshots/search.png)
+
+## Query more than one engine in SQL
+
+The example reads user IDs from SQLite and finds shortest paths in LadybugDB. Select an operator in the plan to inspect how DataFusion passes parameters and batches work.
+
+![An executed cross-engine query and its interactive plan with GraphApplyExec selected](docs/screenshots/query-plan.png)
+
+Both screenshots show the Windows development build with synthetic data. The first uses a mock model to demonstrate citation navigation. The second shows an executed query plan.
+
 ## Features
+
+The current source includes [ten editable workspace guides](docs/domain-guides.md) for domain vocabulary and evidence fields. [Project memory](docs/memory-organization.md) uses local E5 embeddings to shortlist older notes. Once a model is configured, curation is on by default and may send titles and excerpts from your private notes to that provider. You can turn it off per workspace in LLM settings.
 
 - **Search with citations.** Index text, Markdown, code, PDFs, Office documents, and supported chat exports. Combine keyword, semantic, and graph retrieval and revisit files, pages, lines, or messages.
 - **Multimodal SQL.** Combine relational filters, vector search, and graph traversal in one query. Inspect the interactive query plan in the desktop app.
@@ -22,7 +38,7 @@ The application also supports resumable indexing for large folders, image and au
 3. Search for a topic and open a result's source. Use the query page to run SQL and inspect its execution plan.
 4. To connect an agent, open Agent Integration and follow the steps for the host plugin or copy its remote MCP configuration. A remote Codex or Claude Code instance needs the server URL and a device credential.
 
-The default workspace is under the current Windows user's AppData folder. Local search and SQL work without an LLM. Features configured to use a remote model may send authorized excerpts to that model. A host plugin can use the host's existing model to process retrieved results.
+The default workspace is under the current Windows user's AppData folder. Local search and SQL work without an LLM. Features configured to use a remote model may send authorized excerpts to that model. In development builds, desktop text searches request an answer by default when a model is configured and natural language queries are enabled. Turn this off in the workspace’s answer settings to keep ordinary searches local. A host plugin can use the host's existing model to process retrieved results.
 
 ## Build and learn more
 

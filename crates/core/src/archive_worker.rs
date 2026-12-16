@@ -20,11 +20,7 @@ pub async fn profile(path: &Path, id: &str) -> Result<Vec<Vec<f32>>> {
         model::MODEL => model::DIMENSIONS,
         _ => anyhow::bail!("unknown archive embedding model"),
     };
-    let samples = engines::previous_vectors(path, id, dim)
-        .await?
-        .into_values()
-        .take(1024)
-        .collect::<Vec<_>>();
+    let samples=engines::archive_sample(path,id,dim).await?;
     let mut centers = Vec::<Vec<f32>>::new();
     if let Some(first) = samples.first() {
         centers.push(first.clone());

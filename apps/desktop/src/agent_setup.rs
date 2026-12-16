@@ -150,7 +150,7 @@ pub async fn agent_connection(
             }
         }
         let saved = connection_profile(&profile)?;
-        let dsh=runtime.with_file_name("dsh-heterokb-0.9.9.tgz");
+        let dsh=runtime.with_file_name("dsh-heterokb-0.9.10.tgz");
         let ready=marketplace_ready(&marketplace,&profile,&bridge);
         let current = configured_for(&workspace, &saved);
         let capture_allowed = current && !paused.is_file() && can_capture(&saved);
@@ -343,4 +343,61 @@ fn package_chatgpt(marketplace: &Path, bridge: &Path, profile: &Path) -> Result<
     }
     fs::rename(staged, marketplace.join("heterokb-local.zip")).map_err(message)?;
     Ok(())
+}
+
+/// Local plugin connection only. Never accept a profile or executable from the webview.
+#[tauri::command]
+pub async fn project_memory(
+    app: AppHandle,
+    curate: Option<bool>,
+    handbook: Option<bool>,
+    workspace: PathBuf,
+    query: Option<String>,
+    object_id: Option<String>,
+    file_version: Option<i64>,
+) -> Result<Value, String> {
+    let data = app_data(&app)?;
+    let path = data.join("agent-connection.json");
+    let profile = connection_profile(&path)?;
+    let permitted = |saved: &Value| {
+        !data.join("host-access-paused").exists()
+            && configured_for(&workspace, saved)
+            && saved["allow_memory"] == true
+            && saved["allow_excerpts"] == true
+    };
+    let maintenance = query.is_none() && object_id.is_none() && !handbook.unwrap_or(false);
+    if !permitted(&profile) || !workspace.join("agent-records.sqlite3").is_file() {
+        return Ok(Value::Null);
+    }
+    let engine = worker(&app)?;
+    let input = json!({
+        "handbook":handbook.unwrap_or(false),
+        "workspace":workspace,"query":query,"maintenance":maintenance,
+        "object_id":object_id,"file_version":file_version
+    });
+    let (_sender,cancel) = tokio::sync::oneshot::channel();
+    let options = super::WorkerOptions {
+        manifests: None,
+        progress: None,
+        background: true,
+        parser: false,
+    };
+    let result = if curate.unwrap_or(false) {
+        if !maintenance || profile["allow_write"] != true {
+            return Err("整理记忆需要当前工作区的写入权限。".into());
+        }
+        super::run_worker(&engine, vec!["memory-curate".into(),
+            "--profile".into(), path.clone().into_os_string(),
+            "--data-dir".into(), workspace.clone().into_os_string(),
+            "--share-memory".into(), "yes".into()], None, Some(options), cancel).await?
+    } else {
+        let bridge = bundled_bridge(&engine)?;
+        super::run_worker(&bridge,
+            vec!["--desktop-memory".into(),path.clone().into_os_string()],
+            Some(input.to_string()),Some(options),cancel).await?
+    };
+    if !permitted(&connection_profile(&path)?) {
+        return Err("工作区连接已更改，请重新检索。".into());
+    }
+    Ok(result)
 }

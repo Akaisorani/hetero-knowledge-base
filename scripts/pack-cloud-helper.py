@@ -11,14 +11,27 @@ out = root / "target" / "cloud-helper"
 out.mkdir(exist_ok=True, parents=True)
 licenses = out / "notices"
 licenses.mkdir(exist_ok=True)
-for name in ["botocore", "pywin32", "python-dateutil", "six", "jmespath", "urllib3"]:
+for name in [
+    "botocore",
+    "pywin32",
+    "python-dateutil",
+    "six",
+    "jmespath",
+    "urllib3",
+    "h5py",
+    "numpy",
+    "wasmtime",
+]:
     package = metadata.distribution(name)
     for path in package.files:
         if name == "pywin32" and str(path) != "win32/License.txt":
             continue
         if path.name.lower() in ("license.txt", "license", "notice"):
+            filename = (
+                str(path).replace("/", "-") if name in ("h5py", "numpy") else path.name
+            )
             shutil.copyfile(
-                package.locate_file(path), licenses / f"{name}-{path.name}.txt"
+                package.locate_file(path), licenses / f"{name}-{filename}.txt"
             )
 license_path = next(
     p
@@ -36,6 +49,8 @@ subprocess.run(
         "--log-level",
         "WARN",
         "--onedir",
+        "--collect-binaries",
+        "wasmtime",
         "--additional-hooks-dir",
         str(root / "scripts" / "pyi-hooks"),
         "--name",

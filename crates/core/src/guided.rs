@@ -777,6 +777,7 @@ pub(super) fn search(
                     )
                 });
             Evidence {
+                domain_fields: Vec::new(),
                 root_id: root_id.into(),
                 root_version: root.source.version,
                 object_id: item.id,

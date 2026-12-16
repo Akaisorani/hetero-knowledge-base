@@ -13,6 +13,10 @@ const REPOSITORY: &str = "https://huggingface.co/intfloat/multilingual-e5-small/
 const RANGE_BYTES: u64 = 8 * 1024 * 1024;
 
 pub async fn run(args: &[std::ffi::OsString]) -> Result<()> {
+println!("{}", dispatch(args).await?);
+Ok(())
+}
+pub(super) async fn dispatch(args:&[std::ffi::OsString])->Result<serde_json::Value>{
     let mut workspace = None;
     let mut configured = None;
     let mut new = false;
@@ -34,8 +38,7 @@ pub async fn run(args: &[std::ffi::OsString]) -> Result<()> {
         }
     }
     let directory = prepare(workspace, configured, new).await?;
-    println!("{}", serde_json::json!({"directory": directory}));
-    Ok(())
+    Ok(serde_json::json!({"directory": directory}))
 }
 
 pub(crate) async fn prepare(
@@ -147,7 +150,7 @@ pub(crate) async fn download_artifact(
     size: u64,
 ) -> Result<()> {
     let name = relative;
-    let mut file = OpenOptions::new().create(true).append(true).open(&path)?;
+    let mut file = OpenOptions::new().create(true).append(true).open(path)?;
     let mut start = file.metadata()?.len();
     if start > size {
         file.set_len(0)?;

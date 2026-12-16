@@ -175,6 +175,10 @@ function installCapture(ctx, config) {
 export function apply(ctx) {
   const config = connection();
   installCapture(ctx, config);
+  if (config && ctx.systemPrompt?.context) ctx.systemPrompt.context({
+    name: "heterokb:feedback", order: 8210, interpolate: false,
+    text: () => "By default, use KB retrieval for evidence and write the final answer yourself in the host with versioned citations. Only request a separate synthesis if the user explicitly asks for it. When a KB search materially affected the task and the writable report_retrieval_feedback tool is available, give one outcome per decisive item after verification. Use the original KB query and a stable opaque task_id across retries. Check get_evidence for object_id and file_version. Use helpful for verified support, irrelevant for a confirmed mismatch, missed for a verified item found by a different search, or unresolved without an ID if no evidence surfaced. Never send transcripts, secrets or guesses. Skip if read-only or the user opts out.",
+  });
   let mappings;
   try { mappings = projectMapping(); } catch {
     ctx.logger.warn("HeteroKB memory is disabled because its project map could not be read.");

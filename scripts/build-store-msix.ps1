@@ -28,8 +28,8 @@ $destination = Resolve-ProjectPath $Output
 if ([IO.Path]::GetExtension($destination) -ne '.msix' -or (Test-Path -LiteralPath $destination)) {
     throw 'Choose a new .msix output file.'
 }
-$workerFiles = @('kb.exe', 'kb-agent-bridge.exe', 'dsh-heterokb-0.9.9.tgz', 'lbug_shared.dll',
-    'onnxruntime.dll', 'onnxruntime_providers_shared.dll', 'pdfium.dll', 'libssl-3-x64.dll',
+$workerFiles = @('kb.exe', 'kb-agent-bridge.exe', 'dsh-heterokb-0.9.10.tgz', 'lbug_shared.dll',
+    'onnxruntime.dll', 'onnxruntime-dml.dll', 'DirectML.dll', 'onnxruntime_providers_shared.dll', 'pdfium.dll', 'libssl-3-x64.dll',
     'libcrypto-3-x64.dll', 'msvcp140.dll', 'msvcp140_1.dll', 'vcruntime140.dll', 'vcruntime140_1.dll')
 $tools = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Windows Kits/10/bin'
 $makeAppx = Get-ChildItem -Path (Join-Path $tools '*/x64/makeappx.exe') -File |

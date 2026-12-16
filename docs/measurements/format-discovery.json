@@ -1,0 +1,320 @@
+{
+  "metric": "Exact synthetic target in top-3 hybrid excerpt, current snapshot reread, token checked against synthetic source",
+  "model": "deepseek-flash",
+  "embedding": "E5 multilingual small",
+  "hops": 0,
+  "top_k": 3,
+  "initial": {
+    "native": {
+      "index_ms": 2473,
+      "workspace_bytes": 532396,
+      "top1": 0,
+      "top3": 0,
+      "verified": 0,
+      "ranks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "metadata": {
+      "extract_ms": 13,
+      "agent": null,
+      "cards": 11,
+      "card_bytes": 2944,
+      "index_ms": 5012,
+      "workspace_bytes": 1174189,
+      "top1": 0,
+      "top3": 0,
+      "verified": 0,
+      "ranks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "local": {
+      "extract_ms": 24,
+      "agent": {
+        "sample_bytes": 3760,
+        "local": 8,
+        "extracted": 8,
+        "partial": 2,
+        "binary": 1,
+        "protected": 1
+      },
+      "cards": 10,
+      "card_bytes": 9231,
+      "index_ms": 5392,
+      "workspace_bytes": 1293421,
+      "top1": 6,
+      "top3": 6,
+      "verified": 6,
+      "ranks": [
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        0
+      ]
+    },
+    "model": {
+      "extract_ms": 2026,
+      "agent": {
+        "sample_bytes": 3760,
+        "calls": 4,
+        "generated": 4,
+        "extracted": 8,
+        "partial": 0,
+        "cached": 4,
+        "binary": 1,
+        "protected": 1
+      },
+      "cards": 10,
+      "card_bytes": 7963,
+      "programs": [
+        "fields(lines(), ';', [0,1])",
+        "fields(lines(), '=', [0,1])",
+        "fields(lines(), '|', [0,1])",
+        "lines()"
+      ],
+      "index_ms": 7299,
+      "workspace_bytes": 1195821,
+      "top1": 8,
+      "top3": 8,
+      "verified": 8,
+      "ranks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    }
+  },
+  "retest": {
+    "native": {
+      "index_ms": 3478,
+      "workspace_bytes": 532397,
+      "top1": 0,
+      "top3": 0,
+      "verified": 0,
+      "ranks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "metadata": {
+      "extract_ms": 15,
+      "agent": null,
+      "cards": 11,
+      "card_bytes": 2944,
+      "index_ms": 5775,
+      "workspace_bytes": 1174189,
+      "top1": 0,
+      "top3": 0,
+      "verified": 0,
+      "ranks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "local": {
+      "extract_ms": 29,
+      "agent": {
+        "sample_bytes": 3760,
+        "local": 8,
+        "extracted": 8,
+        "partial": 0,
+        "binary": 1,
+        "protected": 1
+      },
+      "cards": 10,
+      "card_bytes": 8366,
+      "index_ms": 5840,
+      "workspace_bytes": 1208108,
+      "top1": 8,
+      "top3": 8,
+      "verified": 8,
+      "ranks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "model": {
+      "extract_ms": 1833,
+      "agent": {
+        "sample_bytes": 3760,
+        "calls": 4,
+        "generated": 4,
+        "extracted": 8,
+        "partial": 2,
+        "cached": 4,
+        "binary": 1,
+        "protected": 1
+      },
+      "cards": 10,
+      "card_bytes": 9516,
+      "programs": [
+        "fields(lines(), ':', [0,1])",
+        "fields(lines(), ';', [0,1,2])",
+        "fields(lines(), '=', [0,1])",
+        "fields(lines(), '|', [0,1,2,3])"
+      ],
+      "index_ms": 7829,
+      "workspace_bytes": 1272940,
+      "top1": 8,
+      "top3": 8,
+      "verified": 8,
+      "ranks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    }
+  },
+  "heldout": {
+    "native": {
+      "index_ms": 2411,
+      "workspace_bytes": 532396,
+      "top1": 0,
+      "top3": 0,
+      "verified": 0,
+      "ranks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "metadata": {
+      "extract_ms": 18,
+      "agent": null,
+      "cards": 11,
+      "card_bytes": 2956,
+      "index_ms": 5372,
+      "workspace_bytes": 1149613,
+      "top1": 0,
+      "top3": 0,
+      "verified": 0,
+      "ranks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "local": {
+      "extract_ms": 60,
+      "agent": {
+        "sample_bytes": 2694,
+        "local": 8,
+        "extracted": 8,
+        "partial": 0,
+        "binary": 1,
+        "protected": 1
+      },
+      "cards": 10,
+      "card_bytes": 7679,
+      "index_ms": 5769,
+      "workspace_bytes": 1220397,
+      "top1": 8,
+      "top3": 8,
+      "verified": 8,
+      "ranks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "model": {
+      "extract_ms": 2296,
+      "agent": {
+        "sample_bytes": 2694,
+        "calls": 4,
+        "generated": 3,
+        "extracted": 8,
+        "partial": 0,
+        "rejected": 1,
+        "local": 2,
+        "cached": 3,
+        "binary": 1,
+        "protected": 1
+      },
+      "cards": 10,
+      "card_bytes": 7567,
+      "programs": [
+        "fields(lines(), '\\t', [0,2])",
+        "lines()",
+        "lines()"
+      ],
+      "index_ms": 7958,
+      "workspace_bytes": 1232685,
+      "top1": 8,
+      "top3": 8,
+      "verified": 8,
+      "ranks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    }
+  }
+}

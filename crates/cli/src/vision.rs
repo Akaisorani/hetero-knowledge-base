@@ -70,6 +70,10 @@ pub(super) async fn prepare(path: Option<PathBuf>, install: bool) -> Result<Path
 }
 
 pub async fn run(command: &str, args: &[OsString]) -> Result<()> {
+    println!("{}", dispatch(command, args).await?);
+    Ok(())
+}
+pub(super) async fn dispatch(command: &str, args: &[OsString]) -> Result<serde_json::Value> {
     let mut data = Path::new(".local/knowledge");
     let mut model = None;
     let mut source = None;
@@ -105,22 +109,15 @@ pub async fn run(command: &str, args: &[OsString]) -> Result<()> {
     if command == "vision-index" {
         let report = vision::index(data, &model, source, profile)?;
         kb_core::cross_graph::refresh(data)?;
-        println!(
-            "{}",
-            serde_json::to_string(&report)?
-        );
+        Ok(serde_json::to_value(report)?)
     } else {
-        println!(
-            "{}",
-            serde_json::to_string(&vision::search(
-                data,
-                &model,
-                query.context("expected --query")?,
-                source,
-                limit,
-                profile
-            )?)?
-        );
+        Ok(serde_json::to_value(vision::search(
+            data,
+            &model,
+            query.context("expected --query")?,
+            source,
+            limit,
+            profile,
+        )?)?)
     }
-    Ok(())
 }

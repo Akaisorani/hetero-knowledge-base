@@ -1,0 +1,280 @@
+{
+  "edges": [
+    {
+      "version": "new",
+      "total": 5355,
+      "phases": {
+        ".knowledge-workspace": 345,
+        "catalog.db": 5337,
+        "graph.lbdb": 5280,
+        "vector-build.json": 5121
+      },
+      "vector": 4315,
+      "post_vector": 234
+    },
+    {
+      "version": "old",
+      "total": 5270,
+      "phases": {
+        ".knowledge-workspace": 303,
+        "catalog.db": 5249,
+        "graph.lbdb": 5184,
+        "vector-build.json": 5063
+      },
+      "vector": null,
+      "post_vector": 207
+    },
+    {
+      "version": "old",
+      "total": 5454,
+      "phases": {
+        ".knowledge-workspace": 300,
+        "catalog.db": 5434,
+        "graph.lbdb": 5375,
+        "vector-build.json": 5249
+      },
+      "vector": null,
+      "post_vector": 205
+    },
+    {
+      "version": "new",
+      "total": 5393,
+      "phases": {
+        ".knowledge-workspace": 339,
+        "catalog.db": 5365,
+        "graph.lbdb": 5319,
+        "vector-build.json": 5189
+      },
+      "vector": 4420,
+      "post_vector": 204
+    },
+    {
+      "version": "new",
+      "total": 6407,
+      "phases": {
+        ".knowledge-workspace": 1309,
+        "catalog.db": 6387,
+        "graph.lbdb": 6339,
+        "vector-build.json": 6185
+      },
+      "vector": 4448,
+      "post_vector": 222
+    },
+    {
+      "version": "old",
+      "total": 5403,
+      "phases": {
+        ".knowledge-workspace": 298,
+        "catalog.db": 5377,
+        "graph.lbdb": 5332,
+        "vector-build.json": 5075
+      },
+      "vector": null,
+      "post_vector": 328
+    }
+  ],
+  "start": [
+    {
+      "version": "new",
+      "task": "--version",
+      "spawn_ms": 52,
+      "after_spawn_ms": 52
+    },
+    {
+      "version": "new",
+      "task": "model-prepare",
+      "spawn_ms": 1010,
+      "after_spawn_ms": 315
+    },
+    {
+      "version": "old",
+      "task": "--version",
+      "spawn_ms": 6,
+      "after_spawn_ms": 17
+    },
+    {
+      "version": "old",
+      "task": "model-prepare",
+      "spawn_ms": 6,
+      "after_spawn_ms": 296
+    },
+    {
+      "version": "old",
+      "task": "--version",
+      "spawn_ms": 4,
+      "after_spawn_ms": 16
+    },
+    {
+      "version": "old",
+      "task": "model-prepare",
+      "spawn_ms": 5,
+      "after_spawn_ms": 300
+    },
+    {
+      "version": "new",
+      "task": "--version",
+      "spawn_ms": 50,
+      "after_spawn_ms": 16
+    },
+    {
+      "version": "new",
+      "task": "model-prepare",
+      "spawn_ms": 1016,
+      "after_spawn_ms": 293
+    },
+    {
+      "version": "new",
+      "task": "--version",
+      "spawn_ms": 48,
+      "after_spawn_ms": 19
+    },
+    {
+      "version": "new",
+      "task": "model-prepare",
+      "spawn_ms": 1029,
+      "after_spawn_ms": 304
+    },
+    {
+      "version": "old",
+      "task": "--version",
+      "spawn_ms": 4,
+      "after_spawn_ms": 16
+    },
+    {
+      "version": "old",
+      "task": "model-prepare",
+      "spawn_ms": 4,
+      "after_spawn_ms": 303
+    },
+    {
+      "version": "old",
+      "task": "--version",
+      "spawn_ms": 4,
+      "after_spawn_ms": 18
+    },
+    {
+      "version": "old",
+      "task": "model-prepare",
+      "spawn_ms": 4,
+      "after_spawn_ms": 293
+    },
+    {
+      "version": "new",
+      "task": "--version",
+      "spawn_ms": 47,
+      "after_spawn_ms": 15
+    },
+    {
+      "version": "new",
+      "task": "model-prepare",
+      "spawn_ms": 1029,
+      "after_spawn_ms": 338
+    }
+  ],
+  "spawn-cpu": [
+    {
+      "version": "old",
+      "elapsed_ms": 5477,
+      "spawn_ms": 6,
+      "encoded": 96,
+      "reused": 0,
+      "previous_index_unavailable": false
+    },
+    {
+      "version": "new",
+      "elapsed_ms": 5352,
+      "spawn_ms": 50,
+      "encoded": 96,
+      "reused": 0,
+      "previous_index_unavailable": false,
+      "backend": "cpu",
+      "model_open_ms": 1462,
+      "encode_ms": 2723,
+      "write_ms": 7,
+      "total_ms": 4393,
+      "calls": 96,
+      "windows": 96,
+      "max_rows": 1,
+      "tokens": 23200,
+      "padding": 0
+    },
+    {
+      "version": "new",
+      "elapsed_ms": 6674,
+      "spawn_ms": 1023,
+      "encoded": 96,
+      "reused": 0,
+      "previous_index_unavailable": false,
+      "backend": "cpu",
+      "model_open_ms": 1419,
+      "encode_ms": 2710,
+      "write_ms": 6,
+      "total_ms": 4322,
+      "calls": 96,
+      "windows": 96,
+      "max_rows": 1,
+      "tokens": 23200,
+      "padding": 0
+    },
+    {
+      "version": "old",
+      "elapsed_ms": 5407,
+      "spawn_ms": 6,
+      "encoded": 96,
+      "reused": 0,
+      "previous_index_unavailable": false
+    },
+    {
+      "version": "old",
+      "elapsed_ms": 5500,
+      "spawn_ms": 6,
+      "encoded": 96,
+      "reused": 0,
+      "previous_index_unavailable": false
+    },
+    {
+      "version": "new",
+      "elapsed_ms": 5474,
+      "spawn_ms": 53,
+      "encoded": 96,
+      "reused": 0,
+      "previous_index_unavailable": false,
+      "backend": "cpu",
+      "model_open_ms": 1453,
+      "encode_ms": 2716,
+      "write_ms": 7,
+      "total_ms": 4388,
+      "calls": 96,
+      "windows": 96,
+      "max_rows": 1,
+      "tokens": 23200,
+      "padding": 0
+    },
+    {
+      "version": "new",
+      "elapsed_ms": 6304,
+      "spawn_ms": 1012,
+      "encoded": 96,
+      "reused": 0,
+      "previous_index_unavailable": false,
+      "backend": "cpu",
+      "model_open_ms": 1462,
+      "encode_ms": 2704,
+      "write_ms": 6,
+      "total_ms": 4379,
+      "calls": 96,
+      "windows": 96,
+      "max_rows": 1,
+      "tokens": 23200,
+      "padding": 0
+    },
+    {
+      "version": "old",
+      "elapsed_ms": 5285,
+      "spawn_ms": 6,
+      "encoded": 96,
+      "reused": 0,
+      "previous_index_unavailable": false
+    }
+  ]
+}

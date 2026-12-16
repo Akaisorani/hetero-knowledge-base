@@ -1,6 +1,6 @@
 {
   "name": "dsh-heterokb",
-  "version": "0.9.9",
+  "version": "0.9.10",
   "type": "module",
   "main": "./index.js",
   "files": ["index.js", "cordis.patch.yml", "README.md"],

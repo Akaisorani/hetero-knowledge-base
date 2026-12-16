@@ -6,15 +6,16 @@ use std::{
     time::Duration,
 };
 
+use crate::compute::ModelSession as Session;
 use anyhow::{Context, Result, ensure};
-use ort::{session::Session, value::Tensor};
+use ort::value::Tensor;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use serde::Serialize;
 use tokenizers::Tokenizer;
 
 use crate::{
     Evidence, large_source, media,
-    model::{Object, VisualLocation, file_sha256},
+    model::{Object, VisualLocation},
     store::Workspace,
 };
 
@@ -123,7 +124,7 @@ fn verify_files(dir: &Path, assets: &[(&str, &str, u64)], flat: bool) -> Result<
             "incorrect vision artifact size: {name}"
         );
         ensure!(
-            file_sha256(&path)? == hash,
+            crate::embedding::assets::matches(&path, hash)?,
             "vision artifact SHA256 mismatch: {name}"
         );
     }
@@ -135,50 +136,17 @@ pub fn asset_name(remote: &str) -> &str {
 }
 
 fn session(dir: &Path, asset: &str) -> Result<Session> {
-    let runtime = std::env::current_exe()?
-        .parent()
-        .context("missing executable directory")?
-        .join(if cfg!(target_os = "linux") {
-            "libonnxruntime.so"
+    Session::open(
+        dir.join(asset),
+        if asset.contains("text") {
+            "siglip-text"
         } else {
-            "onnxruntime.dll"
-        });
-    ensure!(
-        runtime.is_file(),
-        "ONNX Runtime library missing beside the application"
-    );
-    ort::init_from(runtime.to_string_lossy())
-        .with_name("knowledge-local-cpu")
-        .with_telemetry(false)
-        .commit()?;
-    Ok(Session::builder()?
-        .with_intra_threads(4)?
-        .with_inter_threads(1)?
-        .commit_from_file(dir.join(asset))?)
+            "siglip-image"
+        },
+    )
 }
 
-fn encode_image(session: &mut Session, object: &Object, profile: Profile) -> Result<Vec<f32>> {
-    let visual = object
-        .source
-        .visual
-        .as_ref()
-        .context("missing visual locator")?;
-    let path = Path::new(&object.source.path);
-    if profile != Profile::Fixed {
-        return encode_naflex_image(session, path, visual);
-    }
-    let rgb = media::rgb(path, visual, 224, 224)?;
-    let plane = 224 * 224;
-    let mut values = vec![0f32; 3 * plane];
-    for (i, pixel) in rgb.chunks_exact(3).enumerate() {
-        for channel in 0..3 {
-            values[channel * plane + i] = f32::from(pixel[channel]) / 127.5 - 1.0;
-        }
-    }
-    let result =
-        session.run(ort::inputs!["pixel_values" => Tensor::from_array(([1,3,224,224],values))?])?;
-    vector(&result, "pooler_output")
-}
+mod batch;
 
 fn encode_naflex_image(
     session: &mut Session,
@@ -213,16 +181,15 @@ fn encode_naflex_image(
     let mut mask = vec![1i64; rows * columns];
     mask.resize(NAFLEX_PATCH_BUDGET, 0);
     patches.resize(NAFLEX_PATCH_BUDGET * PATCH_VALUES, 0.0);
-    let output = session
+    session
         .run(ort::inputs![
             "pixel_values" => Tensor::from_array(([1,NAFLEX_PATCH_BUDGET,PATCH_VALUES],patches))?,
             "pixel_attention_mask" => Tensor::from_array(([1,NAFLEX_PATCH_BUDGET],mask))?,
             "spatial_shapes" => Tensor::from_array(([1,2],vec![rows as i64,columns as i64]))?,
-        ])
+        ],|out|vector(out,"embeddings"))
         .context(
             "NaFlex INT8 requires CPU 8-bit MatMulNBits support (tested with ONNX Runtime 1.31.0)",
-        )?;
-    vector(&output, "embeddings")
+        )
 }
 
 fn patch_grid(width: u32, height: u32) -> (usize, usize) {
@@ -265,6 +232,7 @@ fn encode_query(dir: &Path, query: &str, profile: Profile) -> Result<Vec<f32>> {
     let mut session = session(dir, profile.text())?;
     let mut inputs = ort::inputs!["input_ids" => Tensor::from_array(([1,64],tokens))?];
     if session
+        .inner
         .inputs
         .iter()
         .any(|input| input.name == "attention_mask")
@@ -278,13 +246,14 @@ fn encode_query(dir: &Path, query: &str, profile: Profile) -> Result<Vec<f32>> {
         Profile::NaFlexInt8 => "embeddings",
         Profile::Fixed => "pooler_output",
     };
-    let output = session.run(inputs).with_context(|| match profile {
-        Profile::Fixed => "encode SigLIP visual query",
-        Profile::NaFlexInt8 => {
-            "encode NaFlex INT8 query with a compatible ONNX Runtime (tested with 1.31.0)"
-        }
-    })?;
-    vector(&output, name)
+    session
+        .run(inputs, |out| vector(out, name))
+        .with_context(|| match profile {
+            Profile::Fixed => "encode SigLIP visual query",
+            Profile::NaFlexInt8 => {
+                "encode NaFlex INT8 query with a compatible ONNX Runtime (tested with 1.31.0)"
+            }
+        })
 }
 
 fn vector(output: &ort::session::SessionOutputs<'_>, name: &str) -> Result<Vec<f32>> {
@@ -296,6 +265,9 @@ fn vector(output: &ort::session::SessionOutputs<'_>, name: &str) -> Result<Vec<f
         shape.as_ref() == [1, DIMS as i64],
         "invalid SigLIP output shape"
     );
+    normalize(data)
+}
+fn normalize(data: &[f32]) -> Result<Vec<f32>> {
     let norm = data.iter().map(|v| v * v).sum::<f32>().sqrt();
     ensure!(norm.is_finite() && norm > 0.0, "invalid visual vector");
     Ok(data.iter().map(|v| v / norm).collect())
@@ -350,10 +322,22 @@ pub(crate) fn has_index(parent: &Workspace, scope: Option<&str>, profile: Profil
 
 #[derive(Default, Serialize)]
 pub struct IndexReport {
+    pub session_reused: bool,
+    pub batches: usize,
+    pub max_batch: usize,
+    pub batch_retries: usize,
+    pub backend: String,
     pub indexed: usize,
     pub reused: usize,
     pub failed: usize,
     pub errors: Vec<String>,
+}
+
+type CachedImageEncoder = std::sync::Mutex<Option<(PathBuf, Session)>>;
+static WARM_IMAGE: std::sync::OnceLock<CachedImageEncoder> = std::sync::OnceLock::new();
+
+pub(crate) fn enable_model_reuse() {
+    WARM_IMAGE.get_or_init(Default::default);
 }
 
 pub fn index(
@@ -366,6 +350,7 @@ pub fn index(
     let parent = Workspace::open(data, None, false)?;
     let _parent_lease = parent.reader()?;
     let mut report = IndexReport::default();
+    let key = model.join(profile.vision());
     let mut encoder = None;
     for (target, scope) in targets(&parent, scope)? {
         let ws = Workspace::open(&target, None, false)?;
@@ -420,30 +405,32 @@ pub fn index(
                 continue;
             }
             if encoder.is_none() {
-                encoder = Some(session(model, profile.vision())?);
+                encoder = WARM_IMAGE
+                    .get()
+                    .and_then(|slot| slot.lock().ok()?.take())
+                    .filter(|(previous, _)| previous == &key)
+                    .map(|(_, session)| session);
+                report.session_reused = encoder.is_some();
+                if encoder.is_none() {
+                    encoder = Some(session(model, profile.vision())?);
+                }
             }
-            if let Some(last) = pending
-                .first()
-                .filter(|last| last.source.file_id != source.file_id)
+            let session = encoder.as_mut().expect("encoder ready");
+            if pending.len() >= batch::size(profile, &report)
+                && pending
+                    .last()
+                    .is_some_and(|last| last.source.file_id != source.file_id)
             {
-                index_file(
-                    &tx,
-                    &ws,
-                    &roots[&last.source.source_id],
-                    encoder.as_mut().expect("encoder ready"),
-                    &pending,
-                    &mut report,
-                    profile,
-                )?;
+                batch::index(&tx, &ws, &roots, session, &pending, &mut report, profile)?;
                 pending.clear();
             }
             pending.push(object);
         }
-        if let Some(last) = pending.first() {
-            index_file(
+        if !pending.is_empty() {
+            batch::index(
                 &tx,
                 &ws,
-                &roots[&last.source.source_id],
+                &roots,
                 encoder.as_mut().expect("encoder ready"),
                 &pending,
                 &mut report,
@@ -457,62 +444,13 @@ pub fn index(
         );
         tx.commit()?;
     }
-    Ok(report)
-}
-
-fn index_file(
-    tx: &rusqlite::Transaction<'_>,
-    ws: &Workspace,
-    root: &Path,
-    encoder: &mut Session,
-    objects: &[Object],
-    report: &mut IndexReport,
-    profile: Profile,
-) -> Result<()> {
-    let source = &objects[0].source;
-    let result = (|| -> Result<_> {
-        ws.verify_source(source, root)?;
-        let encoded = objects
-            .iter()
-            .map(|object| encode_image(encoder, object, profile))
-            .collect::<Vec<_>>();
-        ws.verify_source(source, root)?;
-        Ok(encoded)
-    })();
-    let mut failure = |message: &str, count: usize| {
-        report.failed += count;
-        if report.errors.len() < 12 {
-            report.errors.push(format!("{}: {message}", source.path));
-        }
-    };
-    match result {
-        Ok(encoded) => {
-            for (object, vector) in objects.iter().zip(encoded) {
-                match vector {
-                    Ok(vector) => {
-                        let bytes = vector
-                            .into_iter()
-                            .flat_map(f32::to_le_bytes)
-                            .collect::<Vec<_>>();
-                        tx.execute(
-                            "INSERT OR REPLACE INTO vectors VALUES (?1,?2,?3,?4,?5)",
-                            params![
-                                object.id,
-                                source.source_id,
-                                source.version,
-                                source.file_hash,
-                                bytes
-                            ],
-                        )?;
-                        report.indexed += 1;
-                    }
-                    Err(error) => failure(&format!("{error:#}"), 1),
-                }
-            }
-        }
-        Err(error) => failure(&format!("{error:#}"), objects.len()),
+    if let Some(session) = encoder
+        && let Some(slot) = WARM_IMAGE.get()
+        && let Ok(mut cache) = slot.lock()
+    {
+        *cache = Some((key, session));
     }
-    Ok(())
+    Ok(report)
 }
 
 #[derive(Serialize)]
@@ -636,6 +574,7 @@ pub(crate) fn search_kind(
             .take(500)
             .collect::<String>();
         evidence.push(Evidence {
+            domain_fields: Vec::new(),
             root_id: id.clone(),
             root_version: version,
             object_id: id.clone(),

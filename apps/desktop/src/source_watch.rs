@@ -10,7 +10,12 @@ use serde::{Deserialize, Serialize};
 use tauri::State;
 
 const QUIET: Duration = Duration::from_millis(1100);
-const MAX_DELAY: Duration = Duration::from_secs(5);
+const EDIT_QUIET: Duration = Duration::from_secs(12);
+const MAX_DELAY: Duration = Duration::from_secs(300);
+fn due(p: &Pending, now: Instant) -> bool {
+    now.duration_since(p.last) >= if p.edit { EDIT_QUIET } else { QUIET }
+        || now.duration_since(p.first) >= MAX_DELAY
+}
 
 #[derive(Default)]
 pub struct SourceWatches(Mutex<BTreeMap<String, SourceWatch>>);
@@ -26,6 +31,7 @@ pub struct WatchTarget {
 #[derive(Serialize)]
 pub struct WatchUpdate {
     changed: Vec<String>,
+    edits: BTreeMap<String, (PathBuf, bool)>,
     unavailable: Vec<String>,
     warnings: Vec<String>,
 }
@@ -34,6 +40,9 @@ struct Pending {
     first: Instant,
     last: Instant,
     rearm: bool,
+    edit: bool,
+    preferred: Option<PathBuf>,
+    reconcile: bool,
 }
 
 struct SourceWatch {
@@ -80,6 +89,9 @@ fn is_available(path: &Path, file: bool) -> bool {
 }
 
 fn observe(event: notify::Result<Event>, root: &Path, pending: &Mutex<Option<Pending>>) {
+    let mut edit = false;
+    let mut preferred = None;
+    let mut reconcile = true;
     let rearm = match event {
         Err(_) => true,
         Ok(event) if event.need_rescan() => true,
@@ -91,8 +103,62 @@ fn observe(event: notify::Result<Event>, root: &Path, pending: &Mutex<Option<Pen
                 || matches!(event.kind, EventKind::Modify(ModifyKind::Name(_)));
             let mut inside = false;
             let mut exact_root_change = false;
+            reconcile = lifecycle || event.paths.len() != 1;
             for path in &event.paths {
+                let original = path;
                 let path = path_key(path);
+                if root.file_name().is_some_and(|s| s == ".git") {
+                    // Explicit Git sources need ref changes only. Ignore object and index churn.
+                    if let Ok(rel) = path.strip_prefix(root)
+                        && (matches!(rel.to_str(), Some("head" | "packed-refs" | "config"))
+                            || rel.starts_with("refs/heads")
+                                && rel.extension().is_none_or(|s| s != "lock"))
+                    {
+                        inside = true;
+                    }
+                    continue;
+                }
+                if path.iter().any(|part| part == ".git") {
+                    continue;
+                }
+                let code = path.starts_with(root)
+                    && matches!(
+                        path.extension().and_then(|s| s.to_str()),
+                        Some(
+                            "rs" | "c"
+                                | "h"
+                                | "cpp"
+                                | "hpp"
+                                | "cc"
+                                | "js"
+                                | "jsx"
+                                | "ts"
+                                | "tsx"
+                                | "go"
+                                | "java"
+                                | "py"
+                                | "sql"
+                                | "sh"
+                                | "cs"
+                                | "kt"
+                                | "swift"
+                                | "json"
+                                | "toml"
+                                | "yaml"
+                                | "yml"
+                        )
+                    );
+                if code && path != root {
+                    edit = true;
+                    // Keep the original spelling of the last saved file. The catalog is case-sensitive.
+                    if let Ok(relative) = path.strip_prefix(root) {
+                        let n = original
+                            .components()
+                            .count()
+                            .saturating_sub(relative.components().count());
+                        preferred = Some(original.components().skip(n).collect::<PathBuf>());
+                    }
+                }
                 inside |= path.starts_with(root);
                 exact_root_change |= lifecycle && path == root;
             }
@@ -108,7 +174,17 @@ fn observe(event: notify::Result<Event>, root: &Path, pending: &Mutex<Option<Pen
             first: now,
             last: now,
             rearm: false,
+            edit: false,
+            preferred: None,
+            reconcile: false,
         });
+        batch.reconcile |= reconcile
+            || preferred.is_none()
+            || batch.preferred.is_some() && batch.preferred != preferred;
+        if preferred.is_some() {
+            batch.preferred = preferred;
+        }
+        batch.edit |= edit;
         batch.last = now;
         batch.rearm |= rearm;
     }
@@ -125,6 +201,9 @@ impl SourceWatch {
                 first: now,
                 last: now,
                 rearm: false,
+                edit: false,
+                preferred: None,
+                reconcile: true,
             }))),
             watcher: None,
             available: false,
@@ -172,22 +251,20 @@ impl SourceWatch {
             };
     }
 
-    fn take_change(&mut self) -> Result<bool, String> {
+    fn take_change(&mut self) -> Result<Option<Pending>, String> {
         let due = {
             let mut pending = self.pending.lock().map_err(crate::message)?;
-            let ready = pending
-                .as_ref()
-                .is_some_and(|x| x.last.elapsed() >= QUIET || x.first.elapsed() >= MAX_DELAY);
+            let ready = pending.as_ref().is_some_and(|x| due(x, Instant::now()));
             if ready { pending.take() } else { None }
         };
         let Some(event) = due else {
-            return Ok(false);
+            return Ok(None);
         };
         let available = is_available(&self.root, self.file);
         if event.rearm || available != self.available {
             self.arm();
         }
-        Ok(self.available)
+        Ok(self.available.then_some(event))
     }
 }
 
@@ -215,11 +292,15 @@ pub fn observe_sources(
     }
     let mut update = WatchUpdate {
         changed: Vec::new(),
+        edits: BTreeMap::new(),
         unavailable: Vec::new(),
         warnings: Vec::new(),
     };
     for (id, watch) in watches.iter_mut() {
-        if take_changes && watch.take_change()? {
+        if take_changes && let Some(event) = watch.take_change()? {
+            if let Some(path) = event.preferred {
+                update.edits.insert(id.clone(), (path, !event.reconcile));
+            }
             update.changed.push(id.clone());
         }
         if !watch.available {
@@ -230,4 +311,102 @@ pub fn observe_sources(
         }
     }
     Ok(update)
+}
+
+#[test]
+fn autosaves_coalesce_until_quiet() {
+    let start = Instant::now();
+    let mut p = Pending {
+        first: start,
+        last: start,
+        edit: true,
+        preferred: None,
+        reconcile: false,
+        rearm: false,
+    };
+    for i in 1..100 {
+        let now = start + Duration::from_secs(i);
+        assert!(!due(&p, now));
+        p.last = now;
+    }
+    assert!(due(&p, p.last + EDIT_QUIET));
+    p.last = start + MAX_DELAY;
+    assert!(due(&p, p.last));
+}
+
+#[test]
+fn repeated_edits_can_hint_a_single_path_without_skipping_renames() {
+    let root = Path::new(r"C:\synthetic");
+    let pending = Mutex::new(None);
+    for _ in 0..100 {
+        observe(
+            Ok(Event::new(EventKind::Modify(ModifyKind::Any)).add_path(root.join("Main.rs"))),
+            &path_key(root),
+            &pending,
+        );
+    }
+    {
+        let guard = pending.lock().unwrap();
+        let batch = guard.as_ref().unwrap();
+        assert_eq!(batch.preferred.as_deref(), Some(Path::new("Main.rs")));
+        assert!(!batch.reconcile && batch.edit);
+    }
+    observe(
+        Ok(Event::new(EventKind::Modify(ModifyKind::Any)).add_path(root.join("Next.rs"))),
+        &path_key(root),
+        &pending,
+    );
+    assert!(pending.lock().unwrap().as_ref().unwrap().reconcile);
+}
+
+#[test]
+fn ignore_git_churn_but_keep_worktree_events() {
+    let root = Path::new(r"c:\synthetic");
+    let pending = Mutex::new(None);
+    for item in [
+        ".git/index.lock",
+        "nested/.GIT/objects/ab/hash",
+        ".git/refs/heads/main",
+    ] {
+        observe(
+            Ok(Event::new(EventKind::Modify(ModifyKind::Any)).add_path(root.join(item))),
+            root,
+            &pending,
+        );
+    }
+    assert!(pending.lock().unwrap().is_none());
+    observe(
+        Ok(Event::new(EventKind::Modify(ModifyKind::Any)).add_path(root.join("src/Main.rs"))),
+        root,
+        &pending,
+    );
+    assert!(pending.lock().unwrap().as_ref().unwrap().edit);
+}
+
+#[test]
+fn git_source_responds_only_to_refs_and_configuration() {
+    let root = Path::new(r"c:\synthetic\.git");
+    for item in [
+        "objects/ab/hash",
+        "refs/heads/main.lock",
+        "index",
+        "logs/HEAD",
+        "index.lock",
+        "HEAD",
+        "refs/heads/team/main",
+        "packed-refs",
+        "config",
+    ] {
+        let pending = Mutex::new(None);
+        observe(
+            Ok(Event::new(EventKind::Modify(ModifyKind::Any)).add_path(root.join(item))),
+            root,
+            &pending,
+        );
+        let expected = matches!(
+            item,
+            "HEAD" | "refs/heads/team/main" | "packed-refs" | "config"
+        );
+        assert_eq!(pending.lock().unwrap().is_some(), expected, "{item}");
+    }
 }

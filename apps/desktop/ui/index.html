@@ -5,35 +5,47 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Hetero KB</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="clarity.css">
+  <link rel="stylesheet" href="memory-topics.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
-  <header class="appbar">
-    <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span> Hetero <strong>KB</strong></div>
-    <span class="appbar-divider"></span>
-    <span class="appbar-caption">本地知识工作台</span>
-    <div class="appbar-right"><span class="live-dot"></span> 桌面工作台 <span class="version" id="app-version"></span></div>
-  </header>
   <div class="shell">
     <aside class="sidebar">
+      <div class="brand">Hetero KB</div>
+      <button id="scope-home" type="button" class="secondary" popovertarget="scope-list">我的知识库</button>
+      <div popover="auto" id="scope-list" aria-label="切换搜索范围"></div>
       <nav aria-label="工作区">
-
+        <div class="rail-heading">探索</div>
         <button type="button" class="nav-item" data-page="search"><span aria-hidden="true">⌕</span> 知识检索</button>
-
-        <button type="button" class="nav-item" data-page="sources"><span aria-hidden="true">▱</span> 数据源</button>
-        <button type="button" class="nav-item" data-page="plugins"><span aria-hidden="true">⎋</span> Agent 接入</button>
         <button type="button" class="nav-item" data-page="sql"><span aria-hidden="true">◇</span> 统一 SQL</button>
-        <button type="button" class="nav-item" data-page="market"><span aria-hidden="true">□</span> 插件市场</button>
-        <button type="button" class="nav-item" data-page="remote"><span aria-hidden="true">⇄</span> 跨设备连接</button>
+        <div class="rail-heading">工作区</div>
+        <button type="button" class="nav-item" data-page="sources"><span aria-hidden="true">▱</span> 数据源</button>
         <button type="button" class="nav-item active" data-page="library"><span aria-hidden="true">▤</span> 知识库管理</button>
+        <button type="button" class="nav-item" data-page="plugins"><span aria-hidden="true">⎋</span> Agent 接入</button>
+        <button type="button" class="nav-item" data-page="remote"><span aria-hidden="true">⇄</span> 跨设备连接</button>
+        <div class="rail-heading">扩展与设置</div>
+        <button type="button" class="nav-item" data-page="market"><span aria-hidden="true">□</span> 插件市场</button>
         <button type="button" class="nav-item" data-page="llm"><span aria-hidden="true">⚙</span> LLM 配置</button>
+
       </nav>
+      <div class="rail-heading project-label">常用项目<button type="button" aria-label="创建项目" title="创建项目" id="rail-add"></button></div>
+      <div id="rail-projects"></div>
       <div class="sidebar-end">
         <span class="caption">数据位置</span>
         <button type="button" class="text-button sidebar-path" id="workspace-short" aria-label="在资源管理器打开知识库工作区"></button>
       </div>
     </aside>
     <main class="main">
+      <header class="appbar">
+        <button type="button" id="crumb-home">我的知识库</button>
+        <span id="crumb-page"></span>
+        <div class="appbar-right">
+          <button type="button" id="quick-search" title="聚焦知识检索">检索 <kbd>Ctrl K</kbd></button>
+          <button class="secondary" id="quick-add" type="button">添加资料</button>
+          <span class="version" id="app-version"></span>
+        </div>
+      </header>
       <div id="notice" class="notice" role="status" hidden></div>
       <section id="sql-page" hidden>
         <div class="page-head">
@@ -93,13 +105,38 @@
         </section>
       </section>
       <section id="search-page" hidden>
-        <div class="page-head"><div><h1>知识检索</h1><p>搜索资料，核对原文，或沿图查看相关内容。</p></div></div>
+        <div class="page-head"><h1>知识检索</h1><div class="actions"><span class="subtle" id="coverage-note"></span><button type="button" id="coverage-jump" class="text-button">查看覆盖范围</button><button type="button" class="text-button" id="fix-search" hidden>纠正漏召</button></div></div>
+        <p id="fix-note" class="subtle" role="status" hidden></p>
         <form id="search-form" class="card search-form">
           <label class="sr-only" for="question">搜索内容</label><input id="question" type="search" required maxlength="4096" placeholder="输入关键词、文件名或问题">
-          <label for="search-source">搜索范围</label><select id="search-source"><option value="">全部已启用来源</option></select>
+          <label class="sr-only" for="search-source">搜索范围</label><div id="scope-control">
+            <span id="scope-caption" aria-hidden="true">全部来源</span>
+            <select id="search-source"><option value="">全部已启用来源</option></select>
+          </div>
           <button type="submit" class="primary">检索</button>
           <button id="search-repair" type="button" class="secondary" hidden>补建关键词索引并重试</button>
-          <details id="search-options"><summary>高级搜索</summary><div class="actions">
+        </form>
+        <div id="search-tools">
+        <button id="answer-go" type="button" aria-describedby="answer-disclosure" title="使用已配置的模型综合回答，会发送问题和相关资料节选">综合回答<span id="auto-badge" hidden>自动</span></button>
+        <details class="card project-panel" id="answer-panel">
+          <summary>回答设置</summary>
+          <label class="check"><input type="checkbox" id="answer-auto"> 在此工作区检索后自动生成综合回答</label>
+          <p class="subtle" id="auto-hint" hidden>配置模型并启用自然语言查询后，此功能默认开启。</p>
+          <p class="subtle" id="answer-disclosure">生成回答会将问题、当前范围内的原文节选、领域知识和匹配的方法发给配置的模型。仅对桌面文本检索生效。</p>
+          <div class="actions">
+            <label>任务方法 <select id="answer-method">
+              <option value="learn">复用并学习已核实的方法</option>
+              <option value="reuse">仅复用</option>
+              <option value="off">不使用</option>
+            </select></label>
+            <button id="method-list" type="button" class="secondary">查看已学方法</button>
+            <button type="button" class="text-button" data-page="llm">配置模型</button>
+          </div>
+          <small>仅学习有多份原件支持、通过复核的方法，保存在当前工作区，按来源组合隔离。原件失效时停用。模型判断仍可能出错。</small>
+          <p id="answer-learning" class="subtle" hidden></p>
+          <div id="method-output" aria-live="polite"></div>
+        </details>
+<details id="search-options"><summary>高级搜索</summary><div class="actions">
           <label for="retrieval-mode">检索方式</label><select id="retrieval-mode"><option value="hybrid" selected>文本混合</option><option value="multimodal">多模态</option><option value="vector">向量</option><option value="lexical">关键词</option><option value="prepared">会话证据</option><option value="vision">按画面找图</option></select>
           <div class="field-row search-range"><label for="search-range">搜索范围</label><select id="search-range"><option value="small">小</option><option value="medium" selected>中</option><option value="large">大</option></select></div>
           <div class="field-row search-range" id="multimodal-options" hidden>
@@ -112,22 +149,6 @@
             </select>
           </div>
           </div></details>
-        </form>
-        <details class="card project-panel" id="answer-panel">
-          <summary>根据资料回答 · 使用已配置的模型</summary>
-          <p class="subtle" id="answer-disclosure">将上方问题、搜索范围内的相关原文节选、已配置的领域知识及匹配的方法发给模型。按结论核对引文，缺少依据时会尝试补搜。普通检索无需模型。</p>
-          <div class="actions">
-            <label>任务方法 <select id="answer-method">
-              <option value="learn">复用并学习已核实的方法</option>
-              <option value="reuse">仅复用</option>
-              <option value="off">不使用</option>
-            </select></label>
-            <button id="method-list" type="button" class="secondary">查看已学方法</button>
-            <button id="answer-go" type="button" class="primary">根据资料回答</button>
-          </div>
-          <small>仅学习有多份原件支持、通过复核的方法，保存在当前工作区，按来源组合隔离。原件失效时停用。模型判断仍可能出错。</small>
-          <div id="answer-output" aria-live="polite"></div>
-        </details>
         <details class="card project-panel" id="project-panel">
           <summary>项目与收藏<span id="project-status"></span></summary>
           <p class="subtle">把多个来源放在一起搜索。项目和收藏保存在本机。可在下方邀请团队使用指定来源，停用来源会暂停整个项目的远程访问。切换项目请用上方搜索范围。</p>
@@ -181,21 +202,44 @@
             <div id="project-citations"></div>
           </div>
         </details>
-        <section class="card search-results">
-          <div class="section-head"><div><h2>搜索结果</h2><small id="evidence-generation" class="subtle"></small></div><div class="actions"><button id="multi-visual-open" type="button" class="secondary" hidden>用多张图提问</button><button id="copy-context" type="button" class="secondary" disabled>复制选中内容与出处</button></div></div>
+        </div>
+        <div id="result-layout">
+        <div class="result-stream">
+        <section id="synthesis" aria-labelledby="answer-title" hidden>
+          <div class="section-head"><h2 id="answer-title">综合回答</h2><span id="answer-count"></span></div>
+          <div id="answer-output" aria-live="polite"></div>
+          <div id="answer-actions" hidden>
+            <button type="button" id="answer-copy">复制回答与引用</button>
+            <button type="button" id="answer-sources" aria-expanded="false" aria-controls="answer-quotes">展开引文</button>
+          </div>
+        </section>
+        <div id="result-switch" hidden>
+          <button type="button" id="show-citations" aria-pressed="true" aria-controls="answer-quotes">引用来源 <span id="quote-count"></span></button>
+          <button type="button" id="show-hits" aria-pressed="false" aria-controls="all-hits">全部结果 <span id="result-count"></span></button>
+        </div>
+        <div id="answer-quotes" hidden></div>
+        <section class="card search-results" id="all-hits">
+          <div class="section-head"><div><h2>搜索结果<span id="hit-count"></span></h2><small id="evidence-generation" class="subtle"></small></div><div class="actions"><button id="multi-visual-open" type="button" class="secondary" hidden>用多张图提问</button><button id="copy-context" type="button" class="secondary" disabled>复制所选引用</button></div></div>
           <p id="match-status" class="subtle" role="status" hidden></p><div id="evidence"><p class="empty">输入问题，搜索当前工作区。</p></div>
           <button type="button" class="secondary" id="more-related" hidden>加载更多相关实体</button>
+        </section>
+        <section class="card search-results" id="memory-topics" hidden>
+          <div class="section-head"><h2>项目记忆</h2><span id="memory-count" class="subtle"></span></div>
+          <div id="memory-tree"></div>
+          <p class="subtle" id="memory-hint">按共同引用或关键词归组。展开查看每条记忆和原始出处。</p>
         </section>
         <section class="card search-results" id="proactive-results" hidden>
           <h2>派生记忆与待核对事实</h2>
           <div id="proactive-items"></div>
         </section>
+        </div>
         <section class="card graph-card" id="knowledge-graph" hidden>
-          <div class="section-head"><h2>关系图</h2><div class="actions"><button type="button" id="graph-zoom-out" class="secondary" aria-label="缩小关系图">−</button><button type="button" id="graph-zoom-in" class="secondary" aria-label="放大关系图">＋</button><button type="button" id="graph-reset" class="secondary">重置视图</button></div></div>
+          <div class="section-head"><h2>关联图谱</h2><div class="actions"><button type="button" id="graph-zoom-out" class="secondary" aria-label="缩小关系图">−</button><button type="button" id="graph-zoom-in" class="secondary" aria-label="放大关系图">＋</button><button type="button" id="graph-reset" class="secondary">重置视图</button><button class="secondary" id="graph-full" type="button" aria-label="扩大图谱" aria-pressed="false"></button></div></div>
           <canvas id="graph-canvas" aria-label="知识检索结果关系图。下方列表可用键盘选择节点。"></canvas>
           <div class="graph-controls"><label for="graph-node-picker">选择节点</label><select id="graph-node-picker"></select><button type="button" class="secondary" id="graph-open-proof">核对原文</button><button type="button" class="secondary" id="graph-expand-node">展开此节点</button></div>
           <p id="graph-node-detail" class="subtle" role="status"></p>
         </section>
+        </div>
       </section>
       <section id="library-page">
         <div class="page-head"><div><h1>知识库管理</h1><p>查看索引状态、管理存储位置和备份。</p></div><button id="refresh" type="button" class="secondary">刷新状态</button></div>
@@ -205,10 +249,27 @@
           <button class="text-button" type="button" data-page="sources">前往数据源 →</button>
           <label class="sr-only" for="workspace-field">当前工作区</label><div class="field-row"><input id="workspace-field" autocomplete="off"><button type="button" class="secondary" data-folder="workspace-field">选择目录</button></div>
           <div class="actions"><button id="save-settings" type="button" class="secondary">保存设置</button><button id="start-workspace-move" type="button" class="secondary">迁移当前工作区</button><button id="workspace-size" type="button" class="secondary">查看占用</button></div>
+          <label for="resource-mode">后台资源使用</label>
+          <select id="resource-mode">
+            <option value="eco">节能</option>
+            <option value="balanced" selected>均衡（推荐）</option>
+            <option value="performance">高性能</option>
+          </select>
+          <div class="actions">
+            <label><input id="idle-boost" type="checkbox" checked> 接电空闲时加快均衡模式</label>
+            <label><input id="manual-quiet" type="checkbox"> 会议降速（本次运行）</label>
+            <label><input id="explorer-enable" type="checkbox"> 在资源管理器右键查看索引状态</label>
+          </div><p class="subtle" id="activity-hint"></p>
+          <p class="subtle" id="resource-hint"></p>
+          <output class="subtle" id="resource-status" aria-live="polite"></output>
+          <button type="button" class="text-button" id="release-reader" hidden>释放模型缓存</button>
           <output id="workspace-size-output" class="subtle" aria-live="polite"></output>
         </section>
             <section class="card settings">
               <h2>本地模型</h2>
+              <label for="compute-device">本地推理设备</label>
+              <select id="compute-device" disabled><option>正在检测显卡…</option></select>
+              <p class="subtle" id="compute-hint" aria-live="polite"></p>
               <label for="model-field">E5 模型所在目录（可选）</label><div class="field-row"><input id="model-field" autocomplete="off" placeholder="留空时自动准备本地 E5"><button type="button" class="secondary" data-folder="model-field">选择</button></div>
               <label class="check"><input type="checkbox" id="test-model"> 使用测试向量</label>
               <div class="actions settings-actions"><button id="reembed" type="button" class="secondary">应用模型并重建</button></div>
@@ -272,10 +333,11 @@
       </section>
       <section id="sources-page" hidden>
         <div class="page-head"><div><h1>数据源</h1><p>选择已有资料，原文件保留在原处。</p></div>
-          <div class="actions"><button class="primary" id="add-folder">添加目录</button><button class="secondary" id="add-chat">导入聊天</button><button class="secondary" id="add-db">添加数据库</button></div>
+          <div class="actions"><button class="primary" id="add-folder">添加目录</button><button class="secondary" id="add-git">添加 Git</button><button class="secondary" id="add-chat">导入聊天</button><button class="secondary" id="add-db">添加数据库</button></div>
         </div>
           <section class="card settings" id="registered-sources">
             <h2>数据源管理</h2>
+            <details><summary>最近活动</summary><ol id="local-activity"></ol></details>
             <div id="source-list" aria-live="polite"></div>
             <label class="check"><input type="checkbox" id="watch-field" checked> 打开应用期间自动维护已启用来源</label>
             <div id="watch-options" class="maintenance-options" hidden>
@@ -288,7 +350,12 @@
           <section class="card settings">
             <h2>添加目录</h2>
             <label for="source-field">目录路径</label><div class="field-row"><input id="source-field" autocomplete="off" placeholder="选择需要索引的目录"><button type="button" class="secondary" data-folder="source-field">选择目录</button></div>
-            <details id="source-options"><summary>文件类型、分批与媒体设置</summary><label for="ext-field">导入文件类型</label><input id="ext-field" placeholder="例如 pdf,docx,png,mp4,wav,mp3"><small>留空扫描常用文档。媒体需填写扩展名并安装 FFmpeg。同目录同名的 SRT / VTT 会随视频导入。</small>
+            <details id="source-options"><summary>扫描设置 · 类型、排除规则、分批与媒体</summary>
+            <label for="exclude-field">额外排除规则</label>
+            <textarea id="exclude-field" spellcheck="false" maxlength="8192" rows="4" placeholder="每行一条，例如&#10;archive/&#10;**/generated/*.ts&#10;*.draft.md"></textarea>
+            <small>相对于来源目录。支持 *、?、**，开头 / 限定根目录，# 表示注释。只支持排除，不支持 ! 反选。更改后请重新扫描。</small>
+            <details id="rules-help"><summary>默认跳过哪些内容？</summary><p>跳过 .git、.venv、node_modules、__pycache__、target、build、dist、常用缓存、私钥和认证文件。其他隐藏目录会参与普通扫描。</p>
+            <p>普通扫描只收录 .env 的变量名和 .ssh/config、.ssh/ssh_config 的主机别名。Codex 说明和技能文档可检索，认证文件和会话缓存排除。敏感内容也可能写在普通文档里，建议先预览并排除私人资料。</p></details><label for="ext-field">导入文件类型</label><input id="ext-field" placeholder="例如 pdf,docx,png,mp4,wav,mp3"><small>留空扫描常用文档。媒体需填写扩展名并安装 FFmpeg。同目录同名的 SRT / VTT 会随视频导入。</small>
             <label class="check"><input type="checkbox" id="large-directory"> 分批建索引（适用于大目录，支持断点续扫）</label>
             <div class="actions"><button id="vision-index" type="button" class="secondary">更新视觉索引</button></div>
             <small>扫描图片或视频后更新视觉索引，即可按画面内容搜索。首次使用约下载 412 MB 的本地模型。</small>
@@ -297,8 +364,26 @@
             <small>用于录音和无字幕视频，首次下载约 64 MB。准备后扫描来源。</small>
             <p id="speech-status" role="status"></p>
             </details>
+            <label class="check"><input type="checkbox" id="discover-formats" checked> 自动分析未知格式</label>
+            <small>添加目录且文件类型留空时生效。另建「格式发现」来源，索引可读片段或元数据。开启主动维护且已配置模型时，只向模型提供脱敏结构。片段可被检索、分享和发布。已有来源单独管理。</small>
             <div class="actions settings-actions"><button id="preview-source" type="button" class="secondary">预览文件</button><button id="ingest" type="button" class="primary">扫描并索引</button></div>
+            <details><summary>大数据文件 · 仅索引元数据</summary>
+              <p class="subtle">适用于可信的科研目录。只登记相对路径、类型和大小，读取 H5AD / H5 的结构与字段名。NPZ、FASTQ 等按文件夹和格式汇总。普通文档也只登记文件信息。</p>
+              <p class="subtle">请留空扩展名并关闭分批。引用指向本地清单快照，无法证明原始数值。发布工作区会包含清单，不会通过此来源上传原始数据。普通扫描和已登记的其他来源不受影响。</p>
+              <button id="metadata-index" type="button" class="secondary">仅索引元数据</button>
+            </details>
             <div id="source-preview" aria-live="polite"></div>
+          </section>
+          <section class="card settings" id="git-card">
+            <h2>添加 Git 仓库</h2>
+            <p class="subtle">收录当前分支、远端名称、提交记录和变更路径。只读取本地历史，代码正文可另外作为目录添加。</p>
+            <label for="git-root">本地仓库</label><div class="field-row"><input id="git-root" placeholder="选择有 .git 目录的仓库根目录"><button class="secondary" type="button" data-folder="git-root">选择仓库</button></div>
+            <div class="actions"><label for="git-limit">最近提交</label><select id="git-limit"><option value="25">25 条</option><option selected value="50">50 条</option><option value="100">100 条</option><option value="250">250 条</option></select>
+            <label class="check"><input id="git-titles" type="checkbox" checked>包含提交标题</label></div>
+            <details><summary>额外排除变更路径</summary><p class="subtle">这里单独管理历史文件名，目录的规则不会自动应用。隐藏部分路径会同时隐藏该提交标题，所有路径都排除时跳过该提交。</p><textarea id="git-exclude" aria-label="Git 排除规则" rows="3" placeholder="每行一条，和目录排除语法相同" maxlength="8192"></textarea></details>
+            <small>不收录作者邮箱、远端地址、补丁或提交正文。标题和文件名可能包含内部信息，快照可被已授权的 Agent 检索。需要 Git for Windows。</small>
+            <div class="actions settings-actions"><button class="primary" id="git-add" type="button">建立 Git 索引</button></div>
+            <p id="git-status" role="status" class="subtle"></p>
           </section>
           <section class="card settings">
             <h2>添加聊天记录</h2>
@@ -470,9 +555,16 @@
         <div class="page-head"><div><h1>LLM 配置</h1><p>为自然语言查询和主动维护配置同一个模型服务。</p></div><span class="summary" id="llm-state">正在读取配置…</span></div>
         <section class="card settings lifecycle-card">
           <label class="check"><input type="checkbox" id="agent-query" checked> 自然语言查询</label>
+          <p class="subtle">配置模型后，桌面文本检索默认把问题和相关节选交给模型生成回答。可在「知识检索 → 回答设置」中关闭。</p>
           <label class="check"><input type="checkbox" id="agent-maintain" checked> 主动维护知识库</label>
           <p class="subtle">配置模型后，主动维护从少量原文节选中提炼决策、偏好和已发生事件，并关联原文引用。节选发往下方配置的模型地址。</p>
           <p id="agent-maintain-status" class="subtle" role="status"></p>
+          <label class="check"><input type="checkbox" id="memory-curate" checked> 用模型整理此工作区的项目记忆</label>
+          <p class="subtle">默认开启，可随时关闭。已配置模型且开启主动维护时，每 30 分钟在空闲时检查。每批最多 20 条本人记忆，向已保存的模型服务发送标题和正文节选，分组与复核最多各请求一次，可能包含私密内容并产生费用。仅保存关联和原句位置，不改动原始记忆。</p>
+          <div class="actions"><button type="button" id="memory-curate-now" disabled>立即整理一批</button>
+          <button type="button" id="memory-handbook">查看项目手册</button></div>
+          <p id="memory-curate-status" class="subtle" role="status"></p>
+          <div id="memory-digest" hidden></div>
         </section>
         <form id="llm-form" class="card settings llm-card">
           <label for="llm-protocol">接口协议</label>
@@ -493,8 +585,13 @@
           <label for="domain-text">领域知识</label>
           <div>
             <p class="subtle" id="domain-workspace"></p>
+            <div class="actions" id="guide-tools">
+              <select id="domain-guide" aria-label="使用场景" disabled><option value="">选择常用场景…</option></select>
+              <button type="button" class="secondary" id="guide-add" disabled>追加到领域知识</button>
+            </div>
+            <p class="subtle" id="guide-preview" aria-live="polite"></p>
             <textarea id="domain-text" rows="6" maxlength="8192" disabled aria-describedby="domain-note" placeholder="例如，CRE 指客户回放环境。评审纪要里的「同意发布」表示已批准。"></textarea>
-            <p class="subtle" id="domain-note">可填写术语、别名和分类规则。当前工作区的内置 Agent 会把这段文字发给配置的模型服务。请勿填写密钥。清空并保存即可停用。</p>
+            <p class="subtle" id="domain-note">可组合多个场景。字段和同义词帮助本地检索，不需要重建索引。当前工作区的内置 Agent 会把这段文字发给配置的模型服务。请勿填写密钥。清空并保存即可停用。</p>
           </div>
           <div class="actions settings-actions"><button id="domain-save" type="submit" class="secondary" disabled>保存领域知识</button></div>
           <p id="domain-status" class="subtle llm-field-note" role="status"></p>
@@ -514,7 +611,7 @@
       <button id="send-visual" class="secondary">发送此图给配置的模型</button>
       <p id="visual-answer" role="status"></p>
     </form>
-    <form method="dialog" class="actions"><button type="button" id="locate-evidence" class="text-button">在文件夹中定位</button><button autofocus class="secondary">关闭</button></form>
+    <form method="dialog" class="actions"><button type="button" id="open-original" class="secondary">打开原件</button><button type="button" id="locate-evidence" class="text-button">在文件夹中定位</button><button autofocus class="secondary">关闭</button></form>
   </dialog>
   <dialog id="multi-visual-dialog" aria-labelledby="multi-visual-title">
     <h2 id="multi-visual-title">用多张图提问</h2>
@@ -533,7 +630,7 @@
     <div class="section-head"><h2 id="scan-title">扫描数据源</h2><button type="button" id="scan-close" class="secondary">收起</button></div>
     <p id="scan-root" class="subtle"></p>
     <p id="scan-stage" role="status"></p>
-    <progress id="scan-meter" aria-label="当前扫描阶段进度"></progress>
+    <p id="scan-estimate" class="subtle"></p><progress id="scan-meter" value="0" max="100" aria-label="预计总体进度"></progress>
     <p id="scan-current" class="subtle"></p>
     <div id="scan-result"></div>
   </dialog>
@@ -541,7 +638,7 @@
     <div class="section-head"><h2 id="large-scan-title">分批扫描目录</h2><button type="button" id="large-scan-background" class="secondary">转到后台</button></div>
     <p id="large-scan-root" class="subtle"></p>
     <p id="large-scan-stage" role="status"></p>
-    <progress id="large-scan-meter" aria-label="分批扫描进度"></progress>
+    <button type="button" id="large-pause" class="text-button" hidden>暂停</button><progress value="0" id="large-scan-meter" aria-label="分批扫描进度"></progress>
     <div id="large-scan-result"></div>
   </dialog>
   <dialog id="mcp-cleanup-dialog" aria-labelledby="mcp-cleanup-title">
@@ -558,6 +655,20 @@
       <button value="cancel" class="secondary" autofocus>取消</button>
       <button value="accept" class="primary" id="project-confirm-accept"></button>
     </form>
+  </dialog>
+<dialog id="coverage-dialog" aria-labelledby="coverage-title" style="width:min(820px,93vw);max-height:85vh;overflow:auto">
+    <form method="dialog" class="actions"><h2 id="coverage-title">文件索引状态</h2><button class="secondary">关闭</button></form>
+    <p id="coverage-dir" style="overflow-wrap:anywhere"></p>
+    <form class="actions" id="coverage-filter">
+      <button type="button" class="text-button" id="coverage-up">上一级</button>
+      <input id="coverage-term" type="search" placeholder="当前文件夹内查找" aria-label="文件名">
+      <select id="coverage-state" aria-label="索引状态"><option value="">全部状态</option><option value="changed">原件有变化</option><option value="new">未索引</option><option value="pending">待处理</option><option value="indexed">已索引</option><option value="other">不在扫描范围</option></select>
+      <button class="secondary">筛选</button>
+    </form>
+    <p class="subtle" id="coverage-count"></p>
+    <p id="coverage-message" role="status"></p>
+    <div id="coverage-rows"></div>
+    <div class="actions"><button id="coverage-prev" class="text-button">上一页</button><button id="coverage-next" class="text-button">下一页</button></div>
   </dialog>
 </body>
 </html>

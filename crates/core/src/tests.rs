@@ -629,7 +629,7 @@ async fn failed_embedding_build_preserves_published_generation() -> Result<()> {
     snapshot.model = "unknown-embedding-profile".into();
     let pending = workspace.stage(&snapshot)?;
     assert!(
-        build_generation(&workspace, pending, &snapshot, false)
+        build_generation(&workspace, pending, snapshot, false)
             .await
             .is_err()
     );
@@ -717,14 +717,38 @@ fn sources() -> Result<(tempfile::TempDir, PathBuf, PathBuf)> {
 #[tokio::test]
 async fn incremental_move_update_delete_and_source_preservation() -> Result<()> {
     let (_temporary, root, data) = sources()?;
-    fs::write(root.join(".env"), "SECRET_DO_NOT_INDEX")?;
+    fs::write(
+        root.join(".env"),
+        "ATLAS_HOME=SECRET_DO_NOT_INDEX\n# PRIVATE_COMMENT",
+    )?;
+    fs::write(root.join("id_ed25519"), "PRIVATE_FIXTURE")?;
     let before = fs::read(root.join("design.md"))?;
     let first = ingest(&data, &root, ScanOptions::default()).await?;
-    assert_eq!(first.scan.indexed, 3);
+    assert_eq!(first.scan.indexed, 4);
     assert!(first.scan.excluded >= 1);
     assert_eq!(before, fs::read(root.join("design.md"))?);
     let workspace = Workspace::open(&data, None, false)?;
     let initial = workspace.snapshot(first.generation.unwrap())?;
+    let serialized = serde_json::to_string(&initial)?;
+    for secret in [
+        "SECRET_DO_NOT_INDEX",
+        "PRIVATE_COMMENT",
+        "PRIVATE_FIXTURE",
+        "id_ed25519",
+    ] {
+        assert!(!serialized.contains(secret));
+    }
+    let config = initial
+        .files
+        .iter()
+        .find(|f| f.relative_path == ".env")
+        .unwrap();
+    assert!(
+        config
+            .objects
+            .iter()
+            .any(|o| o.searchable() && o.text.contains("ATLAS_HOME"))
+    );
     let design = initial
         .files
         .iter()
@@ -886,7 +910,7 @@ async fn interrupted_generation_is_invisible_and_repairable() -> Result<()> {
     workspace.job(pending, "lance", "running", None)?;
     engines::write_vectors(
         &workspace.generation_dir(pending).join("vectors"),
-        &snapshot,
+        &std::sync::Arc::new(snapshot),
         None,
     )
     .await?;
@@ -1022,5 +1046,191 @@ async fn binary_disguised_as_markdown_and_explicit_type_selection() -> Result<()
             .iter()
             .all(|e| !e.source.path.ends_with(".rs"))
     );
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires pinned local E5 and a staged ONNX runtime"]
+fn e5_batch_preserves_order_mask_and_overlapping_windows() -> Result<()> {
+    let dir =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.local/models/multilingual-e5-small");
+    let model = embedding::LocalModel::from_directory(&dir)?;
+    let snapshot = Snapshot {
+        model: model.id.clone(),
+        local_model: Some(model),
+        ..Snapshot::empty()
+    };
+    let mut provider = embedding::Provider::open(&snapshot)?;
+    let long = "检索模型测试 and long windows. ".repeat(177);
+    let short = [
+        "",
+        "中英混合",
+        "hello world",
+        "A much longer message with a different mask",
+        "hello world",
+        &long,
+    ];
+    let singles = short
+        .iter()
+        .map(|s| provider.embed(s, false))
+        .collect::<Result<Vec<_>>>()?;
+    let inputs = (0..140)
+        .map(|n| short[n % 5])
+        .chain([long.as_str()])
+        .collect::<Vec<_>>();
+    provider.take_stats();
+    let output = provider.passages(&inputs)?;
+    assert_eq!(output.len(), inputs.len());
+    let stats = provider.take_stats();
+    assert!(stats.calls < stats.windows && stats.max_rows > 1 && stats.max_rows <= 64);
+    assert!(stats.windows > inputs.len());
+    assert!(stats.padded > 0);
+    for (i, v) in output.iter().enumerate() {
+        let expected = &singles[if i == 140 { 5 } else { i % 5 }];
+        let cosine: f32 = v.iter().zip(expected).map(|(a, b)| a * b).sum();
+        assert!(cosine > 0.9999, "row {i}, cosine {cosine}");
+    }
+    println!("{} {stats:?}", provider.backend());
+    Ok(())
+}
+
+#[test]
+fn legacy_vector_build_stats_remain_readable() -> Result<()> {
+    let report: engines::VectorBuild =
+        serde_json::from_str(r#"{"encoded":2,"reused":5,"previous_index_unavailable":false}"#)?;
+    assert_eq!((report.encoded, report.reused, report.calls), (2, 5, 0));
+    Ok(())
+}
+
+#[tokio::test]
+async fn lance_delta_updates_duplicate_deletes_and_compacts() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let root = tmp.path().join("source");
+    let data = tmp.path().join("workspace");
+    fs::create_dir(&root)?;
+    for i in 0..64 {
+        fs::write(root.join(format!("{i}.md")), format!("unique-sample-{i}"))?;
+    }
+    ingest(&data, &root, ScanOptions::default()).await?;
+    let workspace = Workspace::open(&data, None, false)?;
+    let metrics = || -> Result<engines::VectorBuild> {
+        Ok(serde_json::from_slice(&fs::read(
+            workspace
+                .generation_dir(workspace.active()?.unwrap())
+                .join("vector-build.json"),
+        )?)?)
+    };
+    assert!(!metrics()?.incremental);
+    fs::write(root.join("3.md"), "delta-nebula")?;
+    ingest(&data, &root, ScanOptions::default()).await?;
+    let m = metrics()?;
+    assert!(
+        m.incremental && m.linked_bytes > 0,
+        "{}",
+        serde_json::to_string(&m)?
+    );
+    assert_eq!((m.encoded, m.cached_vectors, m.rows_written), (1, 0, 1));
+    fs::write(root.join("copy.md"), "delta-nebula")?;
+    ingest(&data, &root, ScanOptions::default()).await?;
+    let m = metrics()?;
+    assert_eq!((m.encoded, m.cached_vectors, m.rows_written), (0, 1, 1));
+    fs::remove_file(root.join("3.md"))?;
+    ingest(&data, &root, ScanOptions::default()).await?;
+    let m = metrics()?;
+    assert!(m.incremental);
+    assert_eq!((m.encoded, m.cached_vectors, m.rows_written), (0, 0, 0));
+    let hits = search(&data, "delta-nebula", SearchOptions::default()).await?;
+    assert!(
+        hits.evidence
+            .iter()
+            .any(|e| e.source.path.ends_with("copy.md"))
+    );
+    assert!(hits.missing_objects.is_empty());
+    for i in 10..40 {
+        fs::remove_file(root.join(format!("{i}.md")))?;
+    }
+    ingest(&data, &root, ScanOptions::default()).await?;
+    assert!(!metrics()?.incremental);
+    Ok(())
+}
+
+#[tokio::test]
+async fn unpublished_delta_preserves_active_rows_and_scope_changes_rebuild() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let data = tmp.path().join("data");
+    let first = tmp.path().join("first");
+    let second = tmp.path().join("second");
+    fs::create_dir(&first)?;
+    fs::create_dir(&second)?;
+    for i in 0..48 {
+        fs::write(first.join(format!("{i}.md")), format!("fixture-topic-{i}"))?;
+    }
+    fs::write(second.join("special.md"), "isolation witness")?;
+    ingest(&data, &first, ScanOptions::default()).await?;
+    let report = ingest(&data, &second, ScanOptions::default()).await?;
+    let ws = Workspace::open(&data, None, false)?;
+    let active = report.generation.unwrap();
+    let old = ws.generation_dir(active).join("vectors");
+    let original = ws.snapshot(active)?;
+    let before = engines::archive_sample(&old, &original.model, original.dimensions()).await?;
+    let mut modified = original.clone();
+    modified.files.retain(|f| f.relative_path != "4.md");
+    let staging = tmp.path().join("stage");
+    fs::create_dir(&staging)?;
+    let fresh = staging.join("vectors");
+    let build =
+        engines::write_vectors_using(&fresh, &std::sync::Arc::new(modified), Some(&old), None)
+            .await?;
+    assert!(build.incremental);
+    let changed = engines::archive_sample(&fresh, &original.model, original.dimensions()).await?;
+    assert_eq!(before.len(), changed.len() + 1);
+    assert_eq!(ws.active()?, Some(active));
+    assert_eq!(
+        engines::archive_sample(&old, &original.model, original.dimensions()).await?,
+        before
+    );
+    // Simulate discarding an unpublished branch after a graph job fails.
+    fs::remove_dir_all(staging)?;
+    assert_eq!(
+        engines::archive_sample(&old, &original.model, original.dimensions()).await?,
+        before
+    );
+    let next = workspace::change_source(&data, &report.source_id, Some(false)).await?;
+    let stats: engines::VectorBuild = serde_json::from_slice(&fs::read(
+        ws.generation_dir(next).join("vector-build.json"),
+    )?)?;
+    assert!(!stats.incremental);
+    let hits = search(&data, "isolation witness", SearchOptions::default()).await?;
+    assert!(
+        hits.evidence
+            .iter()
+            .all(|h| h.source.source_id != report.source_id)
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn symbol_links_prefer_unique_local_definitions_and_skip_ambiguous_names() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let data = tmp.path().join("data");
+    let root = tmp.path().join("root");
+    fs::create_dir(&root)?;
+    for name in ["a", "b"] {
+        fs::write(
+            root.join(format!("{name}.rs")),
+            "fn shared() {}\nfn local() { shared(); }",
+        )?;
+    }
+    fs::write(root.join("ambiguous.md"), "shared local")?;
+    let report = ingest(&data, &root, ScanOptions::default()).await?;
+    let snapshot = Workspace::open(&data, None, false)?.snapshot(report.generation.unwrap())?;
+    let mut linked = BTreeSet::new();
+    for edge in snapshot.edges.iter().filter(|e| e.relation == "MENTIONS") {
+        let from = snapshot.objects().find(|o| o.id == edge.from).unwrap();
+        let to = snapshot.objects().find(|o| o.id == edge.to).unwrap();
+        assert_eq!(from.source.file_id, to.source.file_id);
+        linked.insert(from.source.file_id.clone());
+    }
+    assert_eq!(linked.len(), 2);
     Ok(())
 }

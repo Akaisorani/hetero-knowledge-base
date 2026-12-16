@@ -8,8 +8,10 @@ use anyhow::{Context, Result, bail, ensure};
 
 mod agent;
 mod answer;
+mod curate;
 mod collection;
 mod dossier;
+mod format_agent;
 mod large_source;
 mod llm;
 mod vision;
@@ -20,6 +22,9 @@ mod multimodal_search;
 mod plugins;
 mod proactive;
 mod related;
+mod desktop_read;
+mod desktop_index;
+mod library_action;
 mod sql;
 
 fn extensions(selection: Option<&str>) -> Result<Option<BTreeSet<String>>> {
@@ -77,6 +82,7 @@ fn emit_scan_progress(progress: kb_core::ingestion::ScanProgress<'_>) {
 fn main() -> Result<()> {
     let args = std::env::args_os().skip(1).collect::<Vec<_>>();
     let command = args.first().and_then(|a| a.to_str()).unwrap_or("--help");
+    if matches!(command, "ingest"|"large-source"|"reembed"|"vision-index"|"vision-search"|"model-prepare") { kb_core::embedding::assets::enable(); }
     let runtime = tokio::runtime::Runtime::new()?;
     let result = runtime.block_on(run(command, &args));
     if matches!(command, "sql" | "ask" | "index-agent" | "__maintain-facts") && result.is_err() {
@@ -89,6 +95,10 @@ fn main() -> Result<()> {
 
 async fn run(command: &str, args: &[std::ffi::OsString]) -> Result<()> {
     match command {
+        "__library-action" if args.len()==1 => library_action::run().await?,
+        "__desktop-read" if args.len()==1 => desktop_read::serve(false).await?,
+        "__desktop-index" if args.len()==1 => desktop_read::serve(true).await?,
+        "__format-plan" if args.len() == 1 => format_agent::run().await?,
         "__archive-profile" if args.len() == 3 => {
             let profile = kb_core::archive_worker::profile(
                 Path::new(&args[1]), args[2].to_str().context("invalid model")?,
@@ -96,6 +106,7 @@ async fn run(command: &str, args: &[std::ffi::OsString]) -> Result<()> {
             println!("{}", serde_json::to_string(&profile)?);
         }
         "__archive-worker" if args.len() == 1 => kb_core::archive_worker::serve().await?,
+        "memory-curate" => curate::run(&args[1..]).await?,
         "answer" | "methods" => answer::run(command, &args[1..]).await?,
         "dossier" => dossier::run(&args[1..]).await?,
         "vision-index" | "vision-search" => vision::run(command, &args[1..]).await?,
@@ -197,7 +208,7 @@ async fn run(command: &str, args: &[std::ffi::OsString]) -> Result<()> {
             );
             println!("{}", sql::HELP);
             println!(
-                "kb answer --question TEXT --data-dir PATH [--source ID ...] [--learn]\nkb methods --data-dir DIR [--source ID ...] [--withdraw RECORD --revision N]\nkb dossier --data-dir DIR --source ID --query TERM [--git ROOT] [--markdown]\nkb evidence --object-id ID [--file-version N] [--data-dir PATH]\nkb preview --root DIR [--extensions CSV]\nkb sources [--data-dir PATH]\nkb source-set --source-id ID --enabled yes|no [--data-dir PATH]\nkb source-remove --source-id ID [--data-dir PATH]\nkb backup --data-dir WORKSPACE --backup-dir NEW_DIR\nkb restore --backup-dir BACKUP --data-dir NEW_DIR"
+                "kb answer --question TEXT --data-dir PATH [--source ID ...] [--learn]\nkb memory-curate --profile PATH --data-dir DIR --share-memory yes\nkb methods --data-dir DIR [--source ID ...] [--withdraw RECORD --revision N]\nkb dossier --data-dir DIR --source ID --query TERM [--git ROOT] [--markdown]\nkb evidence --object-id ID [--file-version N] [--data-dir PATH]\nkb preview --root DIR [--extensions CSV]\nkb sources [--data-dir PATH]\nkb source-set --source-id ID --enabled yes|no [--data-dir PATH]\nkb source-remove --source-id ID [--data-dir PATH]\nkb backup --data-dir WORKSPACE --backup-dir NEW_DIR\nkb restore --backup-dir BACKUP --data-dir NEW_DIR"
             );
             println!(
                 "kb mcp --profile PATH   Run the local MCP server with an explicit connection profile."
@@ -281,7 +292,8 @@ async fn run(command: &str, args: &[std::ffi::OsString]) -> Result<()> {
                 println!("{}", serde_json::to_string_pretty(&report)?);
             }
         }
-        "ingest" | "search" | "status" | "repair" | "reembed" => {
+        "ingest" => println!("{}",serde_json::to_string_pretty(&desktop_index::ingest(&args[1..]).await?)?),
+        "search" | "status" | "repair" | "reembed" => {
             let mut values = std::collections::BTreeMap::new();
             let mut baseline = false;
             let mut position = 1;
@@ -304,17 +316,6 @@ async fn run(command: &str, args: &[std::ffi::OsString]) -> Result<()> {
                     continue;
                 }
                 let allowed = key == "--data-dir"
-                    || command == "ingest"
-                        && matches!(
-                            key,
-                            "--root"
-                                | "--max-files"
-                                | "--extensions"
-                                | "--model-dir"
-                                | "--embedding"
-                                | "--im-conversations"
-                                | "--expected-source-id"
-                        )
                     || command == "reembed" && key == "--model-dir"
                     || command == "search"
                         && matches!(
@@ -350,67 +351,6 @@ async fn run(command: &str, args: &[std::ffi::OsString]) -> Result<()> {
                     .unwrap_or(Ok(default))
             };
             match command {
-                "ingest" => {
-                    let root =
-                        PathBuf::from(values.get("--root").context(
-                            "ingest requires an explicit --root directory or chat export",
-                        )?);
-                    let options = kb_core::ingestion::ScanOptions {
-                        im_conversations: values
-                            .get("--im-conversations")
-                            .map(|v| -> Result<_> {
-                                let ids: BTreeSet<_> = v
-                                    .to_str()
-                                    .context("invalid conversation list")?
-                                    .split(',')
-                                    .map(|s| s.trim().to_owned())
-                                    .collect();
-                                ensure!(
-                                    ids.len() <= 128
-                                        && ids
-                                            .iter()
-                                            .all(|s| s.starts_with("im-conversation-")
-                                                && s.len() == 80),
-                                    "use comma-separated selection_id values from im-preview"
-                                );
-                                Ok(ids)
-                            })
-                            .transpose()?,
-                        max_files: number("--max-files", kb_core::ingestion::DEFAULT_MAX_FILES)?,
-                        progress: (std::env::var_os("KB_SCAN_PROGRESS").as_deref()
-                            == Some(std::ffi::OsStr::new("1")))
-                        .then_some(emit_scan_progress),
-                        expected_source_id: values
-                            .get("--expected-source-id")
-                            .map(|value| {
-                                value
-                                    .to_str()
-                                    .context("invalid expected source ID")
-                                    .map(str::to_owned)
-                            })
-                            .transpose()?,
-                        extensions: extensions(
-                            values
-                                .get("--extensions")
-                                .map(|value| value.to_str().context("invalid extensions"))
-                                .transpose()?,
-                        )?,
-                        ..Default::default()
-                    };
-                    ensure!(
-                        values.get("--embedding").is_none_or(|v| v == "test"),
-                        "only explicit --embedding test is supported; local models use --model-dir"
-                    );
-                    let selected = ingest_model(
-                        &data,
-                        values.get("--model-dir").map(Path::new),
-                        values.contains_key("--embedding"),
-                    )
-                    .await?;
-                    let report =
-                        kb_core::ingest_with_model(&data, &root, options, selected).await?;
-                    println!("{}", serde_json::to_string_pretty(&report)?);
-                }
                 "search" => {
                     let source_id = values
                         .get("--source-id")

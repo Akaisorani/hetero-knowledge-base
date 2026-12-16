@@ -279,9 +279,9 @@ fn partition_entry(name: &str) -> bool {
     let ["partitioned-sources", source, tail @ ..] = parts.as_slice() else {
         return false;
     };
-    if !source
+    if source
         .strip_prefix("source-")
-        .is_some_and(|s| uuid::Uuid::parse_str(s).is_ok())
+        .is_none_or(|s| uuid::Uuid::parse_str(s).is_err())
     {
         return false;
     }

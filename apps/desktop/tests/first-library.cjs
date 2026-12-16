@@ -157,12 +157,51 @@ async function main() {
     env.HETEROKB_E5_TEST_ORIGIN = "http://127.0.0.1:" + modelServer.address().port;
   }
   const answers = process.argv.includes("--answers");
-  if (answers) {
+  const formats = process.argv.includes("--format-only");
+  const formatSketches = [], replyPackets=[];
+  const proofTexts=["Atlas 每批最多索引 512 个文件，让首批结果尽早可查，也减少中断后需要重复的工作。","Atlas 逐批保存检查点。重启后只需继续未完成的批次，已提交的资料仍然可以检索。"];
+  let replyMode="ok";
+  if (answers || formats || process.argv.includes("--memory-topics")) {
     delete env.KB_ENTERPRISE_MODEL_CONFIG;
     modelServer = http.createServer(async (request, response) => {
       let body = "";
       for await (const part of request) body += part.toString();
       const packet = JSON.parse(JSON.parse(body).messages[1].content);
+      if (packet.review && process.argv.includes("--memory-topics")) {
+        replyPackets.push(packet);
+        const keep = packet.review.flatMap(group => group.map(note => note.n));
+        response.writeHead(200,{"Content-Type":"application/json"});
+        response.end(JSON.stringify({choices:[{finish_reason:"stop",message:{content:JSON.stringify({keep})}}]}));
+        return;
+      }
+      if (packet.notes && process.argv.includes("--memory-topics")) {
+        replyPackets.push(packet);
+        const picks = packet.notes.map(({n,text}) => ({n,group:1,quote:text}));
+        response.writeHead(200,{"Content-Type":"application/json"});
+        response.end(JSON.stringify({choices:[{finish_reason:"stop",message:{content:JSON.stringify({picks})}}]}));
+        return;
+      }
+      if (process.argv.includes("--synthesis-trial")) {
+        replyPackets.push(packet);
+        if (replyMode==="slow") await new Promise(resolve=>setTimeout(resolve,3500));
+        const claims=proofTexts.map((statement,i)=>({id:"c"+(i+1),statement}));
+        const reviews=claims.map(({id,statement})=>{
+          const hit=packet.sources?.find(s=>s.excerpt.includes(statement));
+          return {id,evidence:hit?[{source:hit.source,quote:statement}]:[],need:null};
+        });
+        const value=packet.task==="draft_claims"?{claims}:packet.task==="review_claims"?{reviews}:
+          {supported_ids:replyMode==="reject"?[]:["c1","c2"]};
+        response.writeHead(replyMode==="error"?400:200,{"Content-Type":"application/json"});
+        response.end(JSON.stringify({choices:[{finish_reason:"stop",message:{content:JSON.stringify(value)}}]}));
+        return;
+      }
+      if (formats) {
+        if (packet.layout) formatSketches.push(packet);
+        const code = "fields(lines(), '|', [0,1])";
+        response.writeHead(200,{"Content-Type":"application/json"});
+        response.end(JSON.stringify({choices:[{finish_reason:"stop",message:{content:JSON.stringify({code})}}]}));
+        return;
+      }
       const text = "budget permits three attempts.";
       const proof = packet.sources?.find(s => s.excerpt.includes(text));
       const output = packet.task === "draft_claims" ? {claims:[{id:"c1", statement:originalText}]} :
@@ -229,7 +268,7 @@ async function main() {
     page.on("pageerror", error => errors.push(String(error)));
     page.setDefaultTimeout(90000);
     // Observe the clipboard payload without overwriting the user's system clipboard.
-    await context.addInitScript(() => {
+    const installTestClipboard = () => {
       document.addEventListener("DOMContentLoaded", () => {
         for (const id of ["search-options", "source-options"]) {
           const details = document.getElementById(id);
@@ -239,7 +278,12 @@ async function main() {
       Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
         writeText: async value => { window.testClipboard = value; },
       } });
-    });
+    };
+    await context.addInitScript(installTestClipboard);
+    // CDP may attach after the startup document has already loaded.
+    if (upgrade==="prepare") await page.waitForSelector('.nav-item[data-page="library"]');
+    else await page.waitForSelector('body[data-ready="true"]');
+    await page.evaluate(installTestClipboard);
   };
   const waitIdle = () => page.waitForFunction(() => !document.getElementById("save-settings").disabled);
   const clickNav = name => page.locator('.nav-item[data-page="' + name + '"]').click();
@@ -255,7 +299,11 @@ async function main() {
     }
     await waitIdle();
   };
+  const manualOnly = async () => page.locator("#answer-auto").evaluate(el=>{
+    if (el.checked) {el.checked=false;el.dispatchEvent(new Event("change"));}
+  });
   const search = async query => {
+    if (!process.argv.includes("--synthesis-trial")) await manualOnly();
     await page.locator("#question").fill(query);
     await page.locator("#search-form [type=submit]").click();
     await waitIdle();
@@ -313,6 +361,541 @@ async function main() {
     for (const option of ["source-options", "search-options"]) {
       await page.locator("#" + option).evaluate(el => el.open = true);
     }
+    if (process.argv.includes("--device-trial")) {
+      const source=path.join(scratch,"local-model");
+      await fs.mkdir(source);
+      await fs.writeFile(path.join(source,"atlas.md"),proofTexts[0]);
+      await fs.writeFile(path.join(source,"recovery.md"),proofTexts[1]);
+      assert.equal(await page.locator("#answer-auto").isChecked(),false);
+      assert.equal(await page.locator("#answer-auto").isDisabled(),true);
+      await clickNav("library");
+      const select=page.locator("#compute-device");
+      await page.waitForFunction(()=>!document.getElementById("compute-device").disabled);
+      assert.equal(await select.inputValue(),"auto");
+      await page.locator("#workspace-field").fill(workspace);
+      await page.locator("#model-field").fill(path.join(repo,".local","models","multilingual-e5-small"));
+      await page.locator("#test-model").uncheck();
+      await page.locator("#save-settings").click();
+      await waitIdle();
+      await clickNav("sources");
+      await page.locator("#watch-field").uncheck();
+      await page.locator("#source-field").fill(source);
+      await page.locator("#ext-field").fill("md");
+      await page.locator("#ingest").click();
+      await finishScan("sources");
+      const dir=path.join(env.LOCALAPPDATA,"com.heterokb.desktop","compute");
+      const gpu=(await fs.readdir(dir)).find(n=>n.startsWith("gpu-"));
+      assert.ok(gpu,"This trial requires a DirectML GPU");
+      const status=path.join(dir,gpu,"e5");
+      const index=gpu.split("-").pop();
+      const policy=()=>page.evaluate(()=>window.__TAURI__.core.invoke("resource_policy",{mode:null}));
+      assert.equal((await policy()).index_worker,true,"index worker must be reusable");
+      await fs.writeFile(path.join(source,"extra.md"),"A new project record after the first scan.");
+      await page.locator("#source-field").fill(source);
+      await page.locator("#ingest").click();
+      await finishScan();
+      assert.equal((await policy()).index_worker,true);
+      assert.equal(await fs.readFile(status,"utf8"),"dml:"+index);
+      const query=async()=>{
+        await page.locator("#retrieval-mode").selectOption("vector");
+        await search("Atlas 每批索引多少个文件");
+        assert.match(await page.locator(".evidence-item").first().innerText(),/512/);
+        assert.equal(await page.locator("#synthesis").isVisible(),false);
+      };
+      await query();
+      assert.equal((await policy()).model_worker,true);
+      await page.evaluate(()=>window.__TAURI__.core.invoke("release_reader"));
+      const released=await policy();
+      assert.equal(released.index_worker,false);
+      assert.equal(released.model_worker,false);
+      for (const value of [gpu.slice(4,gpu.lastIndexOf("-")),"cpu"]) {
+        await clickNav("library");
+        await select.selectOption(value);
+        await page.waitForFunction(()=>!document.getElementById("compute-device").disabled);
+        assert.equal(await select.inputValue(),value);
+        await fs.writeFile(status,"pending");
+        await clickNav("search");
+        await query();
+        assert.equal(await fs.readFile(status,"utf8"),value==="cpu"?"pending":"dml:"+index);
+      }
+      assert.deepEqual(errors,[]);
+      console.log("PASS desktop automatic GPU ingest, warm reader switch, CPU-only, no LLM");
+      return;
+    }
+    if (formats) {
+      const source=path.join(scratch,"自定义格式");
+      await fs.mkdir(source);
+      await fs.writeFile(path.join(source,"report.datx"),"name|region|noise\neast|MAGNOLIA|1919\n");
+      await fs.writeFile(path.join(source,"other.datx"),"name|region|noise\nwest|JUNIPER|2020\n");
+      await clickNav("library");
+      await page.locator("#workspace-field").fill(workspace);
+      await page.locator("#model-field").fill("");
+      await page.locator("#test-model").check();
+      await page.locator("#save-settings").click();
+      await waitIdle();
+      await clickNav("sources");
+      await page.locator("#watch-field").uncheck();
+      if (process.argv.includes("--synthesis-trial")) {
+        const folder=path.join(scratch,"Atlas 项目设计与开发评审 · 历史版本和回归测试资料库");
+        await fs.mkdir(folder);
+        for (const [i,filename] of ["目录扫描设计.md","断点恢复测试.md"].entries()) {
+          await fs.writeFile(path.join(folder,filename),proofTexts[i]);
+        }
+        await fs.writeFile(path.join(folder,"任务调度.rs"),"// Atlas 索引任务在后台执行，前台检索优先。");
+        await page.locator("#source-field").fill(folder);
+        await page.locator("#ext-field").fill("md,rs");
+        await page.locator("#ingest").click();
+        await finishScan();
+        await page.locator("#search-options").evaluate(el=>el.open=false);
+        const q="Atlas 大目录为什么分批索引？中断后怎么恢复？";
+        const modelCalls=()=>replyPackets.filter(p=>p.task==="draft_claims").length;
+        const out=path.join(repo,".local","synthesis");
+        await fs.mkdir(out,{recursive:true});
+        const shot=async(key,width=1440,height=900)=>{
+          await page.setViewportSize({width,height});
+          await page.evaluate(()=>window.scrollTo(0,0));
+          await page.waitForTimeout(280);
+          await page.screenshot({path:path.join(out,key+".png")});
+          const sizes=await page.evaluate(()=>{
+            const rect=id=>document.getElementById(id).getBoundingClientRect();
+            return [document.documentElement.scrollWidth<=innerWidth+1,rect("scope-control").width,
+              Math.abs(rect("question").top-rect("scope-control").top),rect("question").width];
+          });
+          assert.ok(sizes[0] && sizes[1]<260 && sizes[2]<5 && sizes[3]>240,JSON.stringify(sizes));
+        };
+        await page.setViewportSize({width:1440,height:900});
+        assert.ok(await page.locator("#answer-auto").isChecked());
+        await search(q);
+        await page.locator("#answer-output .cite-chip").first().waitFor({timeout:20000});
+        await waitIdle();
+        assert.equal(modelCalls(),1);
+        if (process.argv.includes("--readme")) {
+          const gallery=path.join(repo,"docs","screenshots");
+          await fs.mkdir(gallery,{recursive:true});
+          await page.waitForTimeout(550);
+          await page.screenshot({path:path.join(gallery,"search.png")});
+          const fraud = path.join(scratch, "fraud");
+          execFileSync(path.join(packagedRuntime, "kb.exe"), ["fraud-init", "--fraud-dir", fraud, "--users", "256"],
+            {cwd:scratch,env,windowsHide:true,timeout:90000});
+          await page.evaluate(dir=>{
+            const key="hetero-kb.settings.v03";
+            localStorage.setItem(key,JSON.stringify({...JSON.parse(localStorage.getItem(key)),fraud:dir}));
+          },fraud);
+          await page.reload();
+          await page.waitForSelector('body[data-ready="true"]');
+          await waitIdle();
+          await clickNav("sql");
+          await page.locator("#assistant-panel summary").click();
+          await page.setViewportSize({width:1440,height:1080});
+          const sql = [
+            "SELECT u.user_id, g.hops",
+            "FROM fraud.user_behavior AS u",
+            "CROSS JOIN LATERAL GRAPH_TABLE (fraud.social",
+            "  MATCH p = ANY SHORTEST (a:Person)-[:Knows]->{1,3}(b:Person)",
+            "  WHERE a.id = u.user_id AND b.id = 73",
+            "  COLUMNS (PATH_LENGTH(p) AS hops)",
+            ") AS g LIMIT 12"
+          ].join("\n");
+          await page.locator("#sql").fill(sql);
+          await page.locator("#run-button").click();
+          await waitIdle();
+          await page.locator("#results tbody tr").first().waitFor({state:"attached",timeout:12000});
+          await page.locator('[data-output="plan"]').click();
+          await page.locator("#tree .node-select").filter({hasText:"GraphApplyExec"}).first().click({timeout:6000});
+          await page.evaluate(()=>window.scrollTo(0,0));
+          await page.waitForTimeout(450);
+          await page.screenshot({path:path.join(gallery,"query-plan.png")});
+          assert.deepEqual(errors,[]);
+          console.log("PASS README search citations and executed graph plan");
+          return;
+        }
+        replyPackets.length=0;
+        await clickNav("library");
+        const device=page.locator("#compute-device");
+        await device.selectOption("cpu");
+        await page.locator("#compute-hint").filter({hasText:"使用 CPU 运行本地模型"}).waitFor({timeout:6000});
+        await page.reload();
+        await page.waitForSelector('body[data-ready="true"]');
+        await page.waitForFunction(()=>document.getElementById("compute-device").value==="cpu");
+        if (await device.locator("option").count()>2) {
+          await device.selectOption({index:2});
+          await page.locator("#compute-hint").filter({hasText:/优先使用 GPU|缺少显卡运行库/}).waitFor({timeout:6000});
+        }
+        await device.selectOption("auto");
+        await page.waitForFunction(()=>!document.getElementById("compute-device").disabled);
+        await clickNav("search");
+        await page.locator("#answer-panel summary").click();
+        await page.locator("#answer-auto").uncheck();
+        await page.reload();
+        await page.waitForSelector('body[data-ready="true"]');
+        await clickNav("search");
+        await page.locator("#search-options").evaluate(el=>el.open=false);
+        assert.equal(await page.locator("#answer-auto").isChecked(),false);
+        await search(q);
+        assert.ok(await page.locator(".evidence-item").count()>0,await page.locator("#notice").innerText());
+        assert.equal(modelCalls(),0);
+        await page.locator("#answer-go").click();
+        await waitIdle();
+        assert.doesNotMatch(await page.locator("#answer-learning").textContent(),/置信度不足|未自动保存/);
+        await shot("desktop");
+        const answer=page.locator("#answer-output");
+        assert.equal(await answer.locator(".cite-chip").count(),2,JSON.stringify([await answer.innerText(),await page.locator("#notice").innerText(),replyPackets.map(p=>[p.task,p.sources?.length])]));
+        await shot("compact",1024,720);
+        await shot("wide",1680,960);
+        await page.setViewportSize({width:1440,height:900});
+        await answer.locator(".cite-chip").first().click();
+        await page.locator("#evidence-dialog[open]").waitFor({timeout:5000});
+        assert.ok((await page.locator("#evidence-text").textContent()).includes("512"));
+        await page.keyboard.press("Escape");
+        await page.locator("#answer-sources").click();
+        assert.equal(await page.locator("#answer-quotes .quote-row").count(),2);
+        await page.locator("#show-hits").click();
+        assert.ok(await page.locator(".evidence-item").first().isVisible());
+        await page.locator("#show-citations").click();
+        assert.ok(await page.locator(".quote-row").first().isVisible());
+        await page.locator("#answer-copy").click();
+        await waitIdle();
+        assert.match(await page.evaluate(()=>window.testClipboard),/512[\s\S]+目录扫描设计.md[\s\S]+断点恢复测试.md/);
+        await page.locator("#answer-panel summary").click();
+        await page.locator("#answer-auto").check();
+        await page.locator("#answer-panel summary").click();
+        await page.locator("#search-source").selectOption({index:1});
+        assert.equal(await page.locator("#synthesis").isVisible(),false);
+        await search(q);
+        await answer.locator(".cite-chip").first().waitFor({timeout:20000});
+        await waitIdle();
+        assert.equal(modelCalls(),2);
+        await shot("scope",1024,720);
+        assert.deepEqual(await page.locator("#answer-quotes strong").allTextContents(),["目录扫描设计.md","断点恢复测试.md"]);
+        await page.locator("#question").fill("另一条问题");
+        assert.equal(await page.locator("#synthesis").isVisible(),false);
+        await page.reload();
+        await page.waitForSelector('body[data-ready="true"]');
+        await clickNav("search");
+        assert.ok(await page.locator("#answer-auto").isChecked());
+        await page.locator("#search-options").evaluate(el=>el.open=false);
+        replyMode="slow";
+        await page.locator("#question").fill(q);
+        await page.locator("#search-form [type=submit]").click();
+        await page.getByRole("button",{name:"停止生成"}).waitFor({timeout:12000});
+        await page.waitForTimeout(300);
+        await page.getByRole("button",{name:"停止生成"}).click();
+        await waitIdle();
+        assert.match(await answer.textContent(),/停止生成/);
+        assert.ok(await page.locator(".evidence-item").count()>0);
+        replyMode="reject";
+        await search(q);
+        await answer.getByText(/不足以支持/).waitFor({timeout:20000});
+        assert.equal(await answer.locator(".cite-chip").count(),0);
+        replyMode="error";
+        await search(q);
+        await answer.getByText("重试",{exact:true}).waitFor({timeout:20000});
+        assert.ok(await page.locator(".evidence-item").count()>0);
+        replyMode="ok";
+        await answer.getByText("重试",{exact:true}).click();
+        await waitIdle();
+        assert.equal(await answer.locator(".cite-chip").count(),2);
+        await fs.writeFile(path.join(folder,"目录扫描设计.md"),"Atlas 内容已变更。");
+        await page.evaluate(()=>window.testClipboard="unchanged");
+        await page.locator("#answer-copy").click();
+        await waitIdle();
+        assert.equal(await page.evaluate(()=>window.testClipboard),"unchanged");
+        await clickNav("library");
+        await manualOnly();
+        await page.locator("#workspace-field").fill(path.join(scratch,"independent"));
+        await page.locator("#save-settings").click();
+        await waitIdle();
+        assert.equal(await page.locator("#answer-auto").isChecked(),true);
+        await clickNav("llm");
+        await page.locator("#agent-query").uncheck();
+        assert.equal(await page.locator("#answer-auto").isChecked(),false);
+        await page.locator("#agent-query").check();
+        assert.equal(await page.locator("#answer-auto").isChecked(),true);
+        assert.equal(await page.locator("#answer-output").textContent(),"");
+        assert.deepEqual(errors,[]);
+        console.log("PASS manual + automated desktop answers, citations, reload, scope, uncertainty, failure, retry, stale copy, three widths");
+        return;
+      }
+      if (process.argv.includes("--design-trial")) {
+        const folder=path.join(scratch,"Atlas");
+        await fs.mkdir(path.join(folder,".notes"),{recursive:true});
+        const git=(...args)=>execFileSync("git",["-c","user.name=Fixture","-c","user.email=test@example.invalid",
+          "-c","commit.gpgsign=false",...args],{cwd:folder,windowsHide:true,stdio:"pipe"});
+        git("init","-b","main");
+        await fs.writeFile(path.join(folder,".notes","分片设计.md"),"Atlas 搜索引擎 · 大目录扫描分批写入，每批最多处理 512 个文件。");
+        await fs.writeFile(path.join(folder,"恢复测试.md"),"Atlas 搜索引擎 · 恢复后仅处理未完成的批次，已提交的两批可继续检索。");
+        await fs.writeFile(path.join(folder,"private.md"),"PRIVATEGUARD");
+        git("add",".notes","恢复测试.md");git("commit","-m","Atlas · 保存批次检查点");
+        git("remote","add","origin","https://name:PRIVATEGUARD@example.invalid/atlas");
+        const out=path.join(repo,".local","clarity");
+        await fs.mkdir(out,{recursive:true});
+        const capture=async key=>{
+          await page.evaluate(()=>window.scrollTo(0,0));
+          await page.waitForTimeout(300);
+          await page.screenshot({path:path.join(out,key+".png")});
+          assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1),key+" horizontal overflow");
+        };
+        await page.setViewportSize({width:1440,height:900});
+        await page.locator("#add-git").click();
+        await page.locator("#git-root").fill(folder);
+        await page.locator("#git-add").click();
+        await waitIdle();
+        const status=()=>page.locator("#git-status").textContent();
+        assert.match(await status(),/main.*1 条提交.*origin/,await page.locator("#notice").textContent());
+        await fs.writeFile(path.join(folder,"计划.md"),"Atlas 搜索引擎 · 支持文档关联检索与引用核对。");
+        git("add","计划.md");git("commit","-m","Atlas · 增加计划");
+        await page.locator("#git-add").click();
+        await waitIdle();
+        assert.match(await status(),/2 条提交.*1 条复用/);
+        assert.equal(await page.locator(".source-row").filter({hasText:"Git 历史"}).count(),1);
+        await page.locator("#source-field").fill(folder);
+        await page.locator("#exclude-field").fill("private.md");
+        await page.locator("#ingest").click();
+        await finishScan("sources");
+        await page.locator("#source-options").evaluate(el=>el.open=false);
+        for(const key of ["sources","plugins","market","remote","library","llm","sql","search"]){
+          await clickNav(key);
+          await page.locator("#"+key+"-page").waitFor();
+          await waitIdle();
+          await capture(key);
+        }
+        await page.locator("#retrieval-mode").selectOption("lexical");
+        await search("PRIVATEGUARD");
+        assert.equal(await page.locator(".evidence-item").count(),0);
+        await page.locator("#search-options").evaluate(el=>el.open=false);
+        await search("Atlas");
+        await page.locator(".evidence-item strong").filter({hasText:"分片设计.md"}).first().waitFor({timeout:4000});
+        await page.locator(".evidence-item").filter({hasText:"Git 版本快照"}).first().waitFor({timeout:8000});
+        const searchLocation=page.locator(".evidence-item").filter({hasText:"Git 版本快照"}).first().locator(".evidence-path");
+        assert.match(await searchLocation.textContent(),/Git (提交 [a-f0-9]{12}|仓库概览)/);
+        await page.locator("#graph-node-picker").selectOption({label:(await page.locator("#graph-node-picker option").filter({hasText:"Git 仓库"}).first().textContent())});
+        assert.match(await page.locator("#graph-node-detail").textContent(),/快照 HEAD/);
+        await page.locator("#graph-node-picker").selectOption({label:(await page.locator("#graph-node-picker option").filter({hasText:"分片设计.md"}).first().textContent({timeout:5000}))});
+        assert.match(await page.locator("#graph-node-detail").textContent(),/提交中记录的变更路径/);
+        await capture("results");
+        await page.locator("#graph-full").click();
+        await page.keyboard.press("Escape");
+        assert.equal(await page.locator("#graph-full").getAttribute("aria-pressed"),"false");
+        await page.setViewportSize({width:1024,height:720});
+        await capture("compact");
+        for(const key of ["sql","llm","remote","plugins","market","library","sources"]) {
+          await clickNav(key); await waitIdle();
+          await capture("compact-"+key);
+        }
+        await page.locator("#quick-search").click();
+        await openPreview("Atlas","Git 版本快照","保存批次检查点");
+        await openPreview("Atlas","分片设计.md","每批最多处理 512 个文件");
+        await page.locator("#scope-home").click();
+        await page.locator("#scope-list").getByText("管理知识库",{exact:true}).click({timeout:5000});
+        await page.locator("#library-page").waitFor({timeout:5000});
+        await page.reload();
+        await page.waitForSelector('body[data-ready="true"]');
+        await clickNav("sources");
+        await page.locator("#source-list").getByText("排除规则",{exact:true}).click();
+        assert.equal(await page.locator("#exclude-field").inputValue(),"private.md");
+        await page.locator("#source-list").getByText("Git 设置",{exact:true}).click();
+        assert.equal(await page.locator("#git-root").inputValue(),folder);
+        await page.locator("#git-titles").uncheck();
+        await page.locator("#git-add").click();
+        await waitIdle();
+        assert.match(await status(),/2 条提交/);
+        await clickNav("search");
+        await page.locator("#retrieval-mode").selectOption("lexical");
+        await search("Atlas");
+        const items=await page.locator(".evidence-item").allTextContents();
+        assert.ok(items.length>0 && !items.join("").includes("保存批次检查点"));
+        await clickNav("sources");
+        await page.locator("#watch-field").check();
+        await page.locator("#watch-status").filter({hasText:"监控 2 个来源"}).waitFor({timeout:12000});
+        git("switch","-c","topic/preview");
+        await page.locator("#source-list").getByText(/Git · topic\/preview/).first().waitFor({timeout:35000});
+        await waitIdle();
+        await page.locator("#watch-field").uncheck();
+        await clickNav("search");
+        await openPreview("preview","Git 仓库","topic/preview");
+        assert.deepEqual(errors,[]);
+        console.log("PASS eight pages at both widths, Git ingest + reuse, hidden documents, exclusions, provenance, graph and shortcuts");
+        return;
+      }
+      if (process.argv.includes("--coverage-trial")) {
+        const docs=path.join(scratch,"coverage");
+        await fs.mkdir(docs);
+        await fs.writeFile(path.join(docs,"archive.txt"),"rareorchid transcript");
+        await fs.writeFile(path.join(docs,"guide.txt"),"earlyspindle original");
+        await fs.writeFile(path.join(docs,"Editor.rs"),"// originaldraft");
+        await page.locator("#ext-field").fill("txt,rs");
+        await page.locator("#source-field").fill(docs);
+        await page.locator("#ingest").click();
+        await finishScan("sources");
+        assert.equal(await page.locator("#scan-meter").evaluate(e=>e.value),100);
+        await fs.writeFile(path.join(docs,"guide.txt"),"freshtelescope changed");
+        await page.locator("#source-list").getByText("文件状态",{exact:true}).first().click();
+        const panel=page.locator("#coverage-rows");
+        await panel.getByText("原件有变化",{exact:true}).waitFor({timeout:8000});
+        await panel.getByText("优先索引",{exact:true}).click();
+        await page.locator("#coverage-message").filter({hasText:"已完成"}).waitFor({timeout:15000});
+        assert.equal(await panel.getByText("已索引",{exact:true}).count(),3);
+        await page.locator("#coverage-dialog").getByText("关闭",{exact:true}).click();
+        await clickNav("search");
+        await page.locator("#retrieval-mode").selectOption("lexical");
+        await openPreview("rareorchid","archive.txt","rareorchid");
+        assert.equal(await page.locator("#open-original").evaluate(el=>el.hidden),false);
+        const missing=await page.evaluate(async workspace=>{
+          try{
+            await window.__TAURI__.core.invoke("open_original",{workspace,objectId:"does-not-exist",version:1});
+            return "unexpected success";
+          }catch(error){return String(error);}
+        },workspace);
+        assert.match(missing,/引用已变化|not found|invalid|object|不可用/i);
+        await clickNav("sources");
+        await page.locator("#source-list").getByText("移除索引",{exact:true}).first().click();
+        await page.locator("#remove-dialog").getByRole("button",{name:"取消"}).click();
+        await clickNav("search");
+        for (let i=0;i<2;i++){
+          await search("notinthelibrary");
+          assert.equal(await page.locator(".evidence-item").count(),0);
+          await page.locator("#fix-search").click();
+          await search("freshtelescope");
+          await page.getByText("这条被漏掉了",{exact:true}).first().click();
+          await page.locator("#fix-note").waitFor({state:"hidden",timeout:7000});
+        }
+        await openPreview("notinthelibrary","guide.txt","freshtelescope");
+        await page.locator(".evidence-item").first().getByText("有用",{exact:true}).click();
+        await page.getByText("有用 ✓",{exact:true}).first().waitFor({timeout:6000});
+        await clickNav("sources");
+        await page.locator("#watch-field").check();
+        await page.locator("#watch-status").filter({hasText:"监控 1 个来源"}).waitFor({timeout:12000});
+        await page.locator("#watch-status").filter({hasText:"索引无变化"}).waitFor({timeout:22000});
+        const generation=async()=>JSON.parse(execFileSync(path.join(path.dirname(desktop),"runtime","kb.exe"),
+          ["search","rareorchid","--data-dir",workspace,"--retrieval-mode","lexical"],{encoding:"utf8",windowsHide:true})).generation;
+        const first=await generation();
+        for(let i=0;i<24;i++){
+          await fs.writeFile(path.join(docs,"Editor.rs"),"// savedversion"+i);
+          await page.waitForTimeout(130);
+        }
+        await page.waitForTimeout(3000);
+        assert.equal(await generation(),first);
+        await page.locator("#watch-status").filter({hasText:/第 .* 代/}).waitFor({timeout:25000});
+        assert.equal(await generation(),first+1);
+        await clickNav("search");
+        await openPreview("savedversion23","Editor.rs","savedversion23");
+        console.log("PASS editor: 24 saves, one generation, final version verified");
+        await clickNav("library");
+        await page.locator("#manual-quiet").check();
+        await page.locator("#activity-hint").filter({hasText:"降速"}).waitFor({timeout:5000});
+        assert.deepEqual(errors,[]);
+        console.log("PASS desktop coverage, priority, feedback, query replay and activity controls");
+        return;
+      }
+      await page.locator("#source-field").fill(source);
+      await page.locator("#ingest").click();
+      await finishScan("sources");
+      const entry=page.locator(".source-row").filter({hasText:"自定义格式（格式发现）"});
+      assert.match(await page.locator("#source-list").innerText(),/新生成程序 1 · 复用程序 1/,await page.locator("#scan-result").textContent());
+      assert.equal(formatSketches.length,1);
+      assert.deepEqual(formatSketches[0].layout,["A|A|A","A|A|N"]);
+      await entry.getByRole("button",{name:"扫描",exact:true}).click();
+      await finishScan("sources");
+      assert.match(await entry.innerText(),/复用记录 2/);
+      assert.match(await entry.innerText(),/受控读写量 .*只读映射 0 个 .*进程组峰值 [1-9]\d* MiB/);
+      assert.equal(formatSketches.length,1);
+      await clickNav("search");
+      await page.locator("#retrieval-mode").selectOption("lexical");
+      await openPreview("MAGNOLIA","report.datx","MAGNOLIA");
+      await search("1919");
+      assert.equal(await page.locator(".evidence-item").count(),0);
+      await clickNav("sources");
+      if (process.argv.includes("--publish-trial")) {
+        await require("./priority.cjs").publishTrial({page,scratch,workspace});
+        assert.deepEqual(errors,[]);
+        return;
+      }
+      if (process.argv.includes("--resource-trial")) {
+        await require("./priority.cjs")({page,clickNav,waitIdle,scratch,workspace,source,entry,pid:child.pid});
+        assert.deepEqual(errors,[]);
+        return;
+      }
+      if (process.env.KB_WASM_PYTHON) {
+        assert.equal(env.LOCALAPPDATA, path.join(scratch, "isolated-appdata"));
+        const registry = path.join(env.LOCALAPPDATA, "com.heterokb.desktop", "parsers");
+        const moduleBytes = execFileSync(process.env.KB_WASM_PYTHON, ["-I", "-B", "-c",
+          "import sys,wasmtime,pathlib;sys.stdout.buffer.write(wasmtime.wat2wasm(pathlib.Path(sys.argv[1]).read_text()))",
+          path.join(repo, "examples", "parsers", "label.wat")], {windowsHide:true});
+        const sha = createHash("sha256").update(moduleBytes).digest("hex");
+        await fs.mkdir(registry, { recursive:true });
+        await fs.writeFile(path.join(registry, sha + ".wasm"), moduleBytes);
+        await fs.writeFile(path.join(registry, "registry.json"), JSON.stringify({kblabel:sha}));
+        const sample = Buffer.alloc(131072);
+        sample.write("KBL1\x05\x00ORBIT\xff", "latin1");
+        const file = path.join(source, "demo.kblabel");
+        await fs.writeFile(file, sample);
+        await entry.getByRole("button",{name:"扫描",exact:true}).click();
+        await finishScan("sources");
+        const summary = await entry.innerText();
+        assert.match(summary,/扩展解析 1 · 扩展失败 0/);
+        assert.match(summary,/只读映射 1 个/);
+        console.log(summary.match(/进程组峰值 \d+ MiB/)[0]);
+        assert.equal(formatSketches.length,1);
+        assert.deepEqual(await fs.readFile(file), sample);
+        await clickNav("search");
+        await openPreview("ORBIT","demo.kblabel","ORBIT");
+        await clickNav("sources");
+      }
+      const added=path.join(scratch,"后续增加");
+      await fs.mkdir(added);
+      await fs.writeFile(path.join(added,"guide.md"),"Ordinary text");
+      await page.locator("#source-field").fill(added);
+      await page.locator("#ingest").click();
+      await finishScan("sources");
+      await page.locator("#watch-field").check();
+      await page.locator("#watch-status").filter({hasText:"监控 3 个来源"}).waitFor({timeout:15000});
+      await fs.writeFile(path.join(added,"late.latefmt"),"item|state|cost\nSecond|HARBOR|42\n");
+      await page.locator(".source-row").filter({hasText:"后续增加（格式发现）"}).waitFor({timeout:30000});
+      await clickNav("search");
+      await openPreview("HARBOR","late.latefmt","HARBOR");
+      assert.deepEqual(errors,[]);
+      console.log("PASS: desktop format discovery, masked model request, execution, reuse and evidence");
+      return;
+    }
+    if (process.argv.includes("--metadata-only")) {
+      const source=path.join(scratch,"元数据测试");
+      await fs.mkdir(source);
+      const raw=path.join(source,"REPORT_CANARY.h5ad");
+      await fs.copyFile(process.env.KB_TEST_HDF,raw);
+      await fs.writeFile(path.join(source,"group1.npz"),"NO_PAYLOAD");
+      await fs.writeFile(path.join(source,"group2.npz"),"NO_PAYLOAD");
+      await clickNav("library");
+      await page.locator("#workspace-field").fill(workspace);
+      await page.locator("#model-field").fill("");
+      await page.locator("#test-model").check();
+      await page.locator("#save-settings").click();
+      await waitIdle();
+      await clickNav("sources");
+      await page.locator("#watch-field").uncheck();
+      await page.locator("#source-field").fill(source);
+      await page.locator("#metadata-index").evaluate(el=>el.closest("details").open=true);
+      await page.locator("#metadata-index").click();
+      await waitIdle();
+      assert.match(await page.locator("#source-preview").innerText(),/3 个文件 → 2 条元数据.*已解析结构 1/,await page.locator("#notice").innerText());
+      const entry=page.locator(".source-row").filter({hasText:"元数据测试（仅元数据）"});
+      await entry.getByRole("button",{name:"扫描",exact:true}).click();
+      await finishScan("sources");
+      assert.match(await entry.innerText(),/复用 2/);
+      await clickNav("search");
+      await page.locator("#retrieval-mode").selectOption("lexical");
+      await openPreview("REPORT_CANARY","REPORT_CANARY","矩阵维度");
+      await search("NO_PAYLOAD");
+      assert.equal(await page.locator(".evidence-item").count(),0);
+      await clickNav("sources");
+      await page.locator("#watch-field").check();
+      await fs.rename(raw,path.join(source,"RENAMED_CANARY.h5ad"));
+      await entry.filter({hasText:"复用 1"}).waitFor({timeout:30000});
+      await clickNav("search");
+      await openPreview("RENAMED_CANARY","RENAMED_CANARY","矩阵维度");
+      assert.deepEqual(errors,[]);
+      console.log("PASS: metadata-only indexing, reuse, evidence, payload isolation and source watching");
+      return;
+    }
     if (process.argv.includes("--storage-only")) {
       const endpoint=process.env.KB_TEST_MOTO;
       assert.match(endpoint,/^http:\/\/127\.0\.0\.1:\d+$/);
@@ -358,8 +941,11 @@ async function main() {
         await f("save").click();await check("连接已保存");
         await f("test").click();await check("连接成功");
         const publish=async()=>{
+          const previous=await f("pin").inputValue();
           await f("publish").click();
           await page.locator("#project-confirm-accept").click();
+          await page.waitForFunction(pin=>document.querySelector("#cloud-pin").value!==pin ||
+            document.querySelector("#cloud-message").classList.contains("error"),previous,{timeout:30000});
           await check("发布完成");
           return f("pin").inputValue();
         };
@@ -553,7 +1139,7 @@ async function main() {
       console.log(JSON.stringify({status:"PASS", domain_context: true, workspace_isolation: true}));
       return;
     }
-    if (process.argv.includes("--capture-settings")) {
+    if (process.argv.includes("--capture-settings") || process.argv.includes("--memory-topics")) {
       await clickNav("library");
       await page.locator("#workspace-field").fill(workspace);
       await page.locator("#model-field").fill("");
@@ -568,6 +1154,67 @@ async function main() {
       await page.locator("#host-capture-status").filter({ hasText: "启用后保存" }).waitFor();
       const profile = path.join(env.LOCALAPPDATA, "com.heterokb.desktop", "agent-connection.json");
       const readProfile = async () => JSON.parse(await fs.readFile(profile, "utf8"));
+      if (process.argv.includes("--memory-topics")) {
+        const fixture=[
+          "import runpy,sys,pathlib",
+          "session=runpy.run_path('scripts/evaluate-memory-topics.py')['Session'](pathlib.Path(sys.argv[1]))",
+          "session.put('atlas-dec','Atlas decision','Adopt immutable segments.','decision')",
+          "session.put('atlas-rpt','Atlas verification','Confirmed by three restarts.','verification')",
+          "session.close()"
+        ].join("\n");
+        execFileSync(process.env.KB_TEST_PYTHON || "python",["-B","-c",fixture,profile],{cwd:repo, windowsHide:true, timeout:30000});
+        await clickNav("llm");
+        const vocabulary = page.locator("#domain-text");
+        await vocabulary.fill("Atlas 代表跨端索引项目。");
+        assert.equal(await page.locator("#domain-guide option").count(),11);
+        await page.locator("#domain-guide").selectOption({label:"项目管理"});
+        await page.locator("#guide-add").click();
+        await page.locator("#guide-add").click();
+        assert.equal((await vocabulary.inputValue()).split("【项目管理】").length,2);
+        assert.ok((await vocabulary.inputValue()).startsWith("Atlas"));
+        await page.locator("#domain-save").click();
+        await waitIdle();
+        assert.equal(await page.locator("#memory-curate").isChecked(),true);
+        await page.locator("#memory-curate").uncheck();
+        assert.equal(await page.locator("#memory-curate-now").isDisabled(),true);
+        await page.locator("#memory-curate").check();
+        await page.locator("#memory-curate-now").click({timeout:8000});
+        await page.locator("#memory-curate-status").filter({hasText:"新增 1 组"}).waitFor({timeout:18000});
+        await page.locator("#memory-handbook").click();
+        const digest = page.locator("#memory-digest details");
+        await digest.locator("summary").click({timeout:6000});
+        await digest.locator("button").first().click();
+        await digest.getByText("已核对 · v1").waitFor({timeout:6000});
+        await page.locator("#memory-curate-now").click();
+        await page.locator("#memory-curate-status").filter({hasText:"未调用模型"}).waitFor({timeout:9000});
+        assert.equal(replyPackets.length,2);
+        await page.locator("#memory-curate").uncheck();
+        await page.reload();
+        await page.waitForSelector('body[data-ready="true"]');
+        await clickNav("llm");
+        await page.waitForFunction(()=>document.getElementById("domain-text").value.includes("【项目管理】"));
+        assert.equal(await page.locator("#memory-curate").isChecked(),false);
+        await clickNav("search");
+        await page.locator("#retrieval-mode").selectOption("lexical");
+        await search("Atlas");
+        const branch=page.locator("#memory-tree details");
+        await branch.waitFor({timeout:12000});
+        assert.equal(await branch.count(),1);
+        assert.match(await branch.locator("summary").textContent(), /模型关联/);
+        assert.equal(await branch.locator(".memory-entry").count(),2);
+        assert.equal(await branch.evaluate(e=>e.open),false);
+        const topic=page.locator("#graph-node-picker option").filter({hasText:"2 条记忆"});
+        await page.locator("#graph-node-picker").selectOption(await topic.getAttribute("value"));
+        await page.locator("#graph-open-proof").click();
+        assert.equal(await branch.evaluate(e=>e.open),true);
+        await branch.locator("button").first().click();
+        await branch.getByText("已核对 · v1").waitFor({timeout:8000});
+        await search("no_matching_topic_here");
+        assert.equal(await page.locator("#memory-topics").isVisible(),false);
+        assert.deepEqual(errors,[]);
+        console.log("PASS topic tree, graph navigation, version readback and query reset");
+        return;
+      }
       assert.equal((await readProfile()).auto_capture_root, undefined);
       await page.locator("#host-capture-root").fill(alpha);
       await page.locator("#host-capture-enable").click();
@@ -595,6 +1242,7 @@ async function main() {
       await page.locator("#notice").filter({ hasText: "项目已有 Codex 钩子" }).waitFor();
       assert.equal(await fs.readFile(hooks, "utf8"), external);
       await page.locator("#host-revoke").click();
+      await page.locator("#project-confirm-accept").click();
       await page.locator("#host-state").filter({ hasText: "已暂停" }).waitFor();
       await assert.rejects(fs.stat(profile), { code: "ENOENT" });
       await page.locator("#host-resume").click();
@@ -869,6 +1517,12 @@ async function main() {
       await page.locator("#ingest").click();
       await page.locator("#large-scan-dialog[open]").waitFor();
       await page.locator("#large-scan-stage").filter({ hasText: /已发布 [1-9]\d* 批/ }).waitFor();
+      assert.ok(await page.locator("#large-scan-meter").evaluate(m=>m.value>0 && m.value<m.max));
+      await page.locator("#large-pause").click();
+      await page.locator("#large-scan-stage").filter({hasText:"已暂停"}).waitFor({timeout:25000});
+      await page.locator("#large-scan-background").filter({hasText:"关闭"}).waitFor({timeout:25000});
+      await page.locator("#large-pause").click();
+      await page.locator("#large-scan-stage").filter({hasText:"正在建索引"}).waitFor({timeout:25000});
       await page.locator("#large-scan-background").click();
       await clickNav("search");
       await page.locator("#retrieval-mode").selectOption("lexical");
@@ -912,7 +1566,9 @@ async function main() {
       assert.match(await openPreview("NEWBULK", path.basename(file(500)), "exact incremental update"), /版本 2/);
       await clickNav("sources");
       await page.locator("#watch-field").check();
-      await page.locator("#watch-status").filter({ hasText: "监控 2 个来源" }).waitFor({timeout:15000});
+      // skip.xyz creates a separately watched format snapshot alongside alpha and the large source.
+      assert.equal(kb("sources","--data-dir",workspace).sources.filter(s=>s.enabled).length,3);
+      await page.locator("#watch-status").filter({ hasText: "监控 3 个来源" }).waitFor({timeout:15000});
       await fs.writeFile(file(502),"WATCHEDBULK changed by the source directory watcher.");
       await row(large).getByRole("button", {name:"扫描进度"}).click();
       await page.locator("#large-scan-result").getByText(/本轮读取 1 个变化文件/).waitFor({timeout:30000});
@@ -1017,7 +1673,7 @@ async function main() {
       const repaired = await readProfile();
       assert.equal(repaired.allow_sql, false);
       assert.equal(repaired.kb_path, path.join(path.dirname(manifest.mcpServers.heterokb.command), "kb.exe"));
-      await page.locator("#host-revoke").click(); await result("已暂停"); await waitIdle();
+      await page.locator("#host-revoke").click(); await page.locator("#project-confirm-accept").click(); await result("已暂停"); await waitIdle();
       await assert.rejects(fs.stat(profileFile), { code: "ENOENT" });
       await page.reload(); await page.waitForSelector('body[data-ready="true"]');
       await page.locator("#host-state").filter({hasText:"已暂停"}).waitFor();
@@ -1155,7 +1811,14 @@ async function main() {
       await page.locator("#plan-button").click();
       const graph = page.locator("#tree .node-select").filter({ hasText: "GraphApplyExec" });
       await graph.nth(1).waitFor();
+      await page.locator("#collapse").click();
+      assert.equal(await page.locator("#tree .node-select").count(),1);
+      await page.locator("#expand").click();
+      await graph.nth(1).waitFor();
+      await graph.first().evaluate(el => { window.previousOperator = el; });
       await graph.first().click();
+      assert.ok(await graph.first().evaluate(el => window.previousOperator===el));
+      assert.equal(await page.locator("#tree .node-select[aria-pressed=true]").count(),1);
       assert.equal(await page.locator(".operator-metrics").count(), 0);
       await page.locator("#run-button").click();
       await page.locator("#results tbody tr").first().waitFor();
@@ -1204,7 +1867,7 @@ async function main() {
     assert.equal(await page.locator("#watch-field").isChecked(), true);
     assert.equal(await page.locator("#watch-mode").inputValue(), "events");
     assert.deepEqual(await page.locator("#sources-page > section > h2").allTextContents(),
-      ["数据源管理", "添加目录", "添加聊天记录", "添加数据库"]);
+      ["数据源管理", "添加目录", "添加 Git 仓库", "添加聊天记录", "添加数据库"]);
     const watchBounds = await page.locator("label.check").filter({ has: page.locator("#watch-field") }).boundingBox();
     const managerBounds = await page.locator("#source-list").boundingBox();
     assert.ok(watchBounds.width < managerBounds.width - 100, "checkbox label must not span its card");
@@ -1240,7 +1903,7 @@ async function main() {
     assert.equal(await page.locator(".evidence-item input:checked").count(), 1);
     await page.locator("#project-panel > summary").click();
     await page.locator("#project-name").fill("Project Echo");
-    await page.locator("#project-members input").first().check();
+    await page.locator("#project-members").getByText(alpha,{exact:true}).locator("input").check();
     await page.locator("#project-save").click();
     assert.match(await page.locator("#search-source").inputValue(), /^project:/);
     await search("ALPHA_DOCUMENT");
@@ -1485,6 +2148,7 @@ async function main() {
     await row(analyticsManifest).getByRole("button", { name: "启用" }).click();
     await row(analyticsManifest).getByText("数据库清单 · 已启用").waitFor();
     await row(analyticsManifest).getByRole("button", { name: "移除", exact: true }).click();
+    await page.locator("#project-confirm-accept").click();
     await row(analyticsManifest).waitFor({ state: "detached" });
     assert.ok(await fs.stat(analyticsManifest));
     const backup = path.join(scratch, "backup");

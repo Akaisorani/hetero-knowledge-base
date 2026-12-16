@@ -243,6 +243,7 @@ fn read_network(path: &Path) -> Result<Network, String> {
 async fn start(executable: &Path, store: &Path, network: &Network) -> Result<Running, String> {
     let address = format!("127.0.0.1:{}", network.port);
     let mut command = Command::new(executable);
+    super::compute::configure(&mut command, "remote");
     command
         .args(["remote", "serve", "--state"])
         .arg(store)

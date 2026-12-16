@@ -1,3 +1,10 @@
+import { bindGuides } from "./domain-guides.js";
+import { bindMemoryTopics } from "./memory-topics.js";
+import { createHostConnection } from "./host-connection.js";
+import { bindQueryPlan } from "./query-plan.js";
+import { bindComputeSettings } from "./compute-settings.js";
+import { bindSynthesis } from "./synthesis.js";
+import { initAppearance, showPageTitle, renderShortcuts, decorateResult } from "./appearance.js";
 import { bindStorage } from "./storage.js";
 import { bindTeam } from "./team.js";
 import { bindKnowledgeGraph } from "./knowledge-graph.js";
@@ -10,10 +17,8 @@ const storage = "hetero-kb.settings.v03";
 const visiblePath = (value) => typeof value === "string" ? value.replace(/^\\\\\?\\UNC\\/i, "\\\\").replace(/^\\\\\?\\(?=[a-z]:\\)/i, "") : value;
 const pathKey = (value) => visiblePath(value).replaceAll("/", "\\").replace(/[\\]+$/, "").toLowerCase();
 const sourceKey = (workspace, root) => `${pathKey(workspace)}|${pathKey(root)}`;
-const planRoot = $("tree");
 const app = {
   settings: {}, defaults: null, page: "library", output: "plan", busy: false, sources: [], imChoices: new Map(), libraryStatus: null,
-  plan: null, selected: null, folded: new Set(),
   example: "demo",
   result: null, resultPage: 0, evidence: [], checked: new Set(), searchGeneration: null, searchContext: null,
   relatedSearch: null, graphView: null, searchQuery: "",
@@ -48,6 +53,8 @@ function notify(message, error = false) {
 function choosePage(page) {
   if (app.page !== page && !app.busy) notify("");
   app.page = page;
+  showPageTitle(page);
+  if (page === "library") void app.refreshComputeDevice?.();
   if (page === "llm" && app.domainWorkspace !== app.settings.workspace) void loadDomainContext();
   if (page === "plugins" && app.settings.workspace) void refreshHostConnection(true);
   if (page === "plugins") void app.refreshMcpServer?.();
@@ -70,15 +77,16 @@ function chooseOutput(output) {
   });
 }
 function setBusy(value, cancellable = false) {
+  value = !!(value || app.maintaining || app.reading);
   app.busy = value;
   for (const control of $("team-actions").querySelectorAll("input,button,textarea")) control.disabled = value;
   document.querySelector("main").setAttribute("aria-busy", String(value));
   $("cancel").hidden = !(value && cancellable === true);
   $("sql").readOnly = value;
-  for (const id of ["plan-button", "run-button", "demo-create", "refresh", "save-settings", "repair", "reembed", "ingest", "preview-source", "example", "use-workspace", "ask-button", "copy-catalog", "sql-params", "search-source", "retrieval-mode", "start-workspace-move", "workspace-size", "watch-field", "watch-mode", "watch-interval", "manifest-add", "manifest-select", "engine-template", "im-ingest"]) {
+  for (const id of ["plan-button", "run-button", "demo-create", "refresh", "save-settings", "repair", "reembed", "ingest", "discover-formats", "metadata-index", "preview-source", "example", "use-workspace", "ask-button", "copy-catalog", "sql-params", "search-source", "retrieval-mode", "start-workspace-move", "workspace-size", "watch-field", "watch-mode", "watch-interval", "git-add","git-titles","git-limit","manifest-add", "manifest-select", "engine-template", "im-ingest"]) {
     $(id).disabled = value;
   }
-  for (const id of ["workspace-field", "source-field", "ext-field", "im-file", "manifest-field"]) $(id).readOnly = value;
+  for (const id of ["workspace-field", "source-field", "ext-field", "im-file", "manifest-field","exclude-field","git-root","git-exclude"]) $(id).readOnly = value;
   document.querySelectorAll('[data-folder="workspace-field"], [data-folder="source-field"]').forEach(item => { item.disabled = value; });
   document.querySelectorAll("[data-source-action]").forEach(item => { item.disabled = value; });
   hostButtons();
@@ -100,12 +108,27 @@ function setBusy(value, cancellable = false) {
     for (const field of $(id).elements) field.disabled = value;
   }
   $("remote-reconnect").disabled = value || !$("remote-credential").value.trim();
+  if (app.maintaining && !app.reading) {
+    for (const id of ["plan-button","run-button","search-source","retrieval-mode","sql-params","answer-go"]) $(id).disabled=false;
+    $("sql").readOnly=false;
+    $("ask-button").disabled=!app.settings.agentQuery;
+    $("search-form").querySelector("button[type=submit]").disabled=false;
+  }
 }
 async function perform(request, options = {}) {
   const manifests = ["sql", "ask", "catalog"].includes(request.action) ?
     options.manifests ?? databaseSources().filter(entry => entry.enabled).map(entry => entry.path) : null;
   try {
-    return await api.invoke("perform", { request, manifests, desktopProjects: request.action === "workspace_copy" && !request.restore ? projects() : null, scanProgress: options.scanProgress ?? false });
+    const useDraft=request.root && pathKey(request.root)===pathKey($("source-field").value.trim()) &&
+      (request.action==="preview" || request.action==="large_register" || options.scanProgress && !request.expected_source_id);
+    const scanExclude=useDraft ? $("exclude-field").value.trim() : request.root ? sourceRules(request.root) : "";
+    const result=await api.invoke("perform", { request, manifests, scanExclude, desktopProjects: request.action === "workspace_copy" && !request.restore ? projects() : null, scanProgress: options.scanProgress ?? false });
+    if(useDraft && ["ingest","large_register"].includes(request.action)){
+      app.settings.scanRules ||= {};
+      app.settings.scanRules[sourceKey(app.settings.workspace,request.root)]=scanExclude;
+      localStorage.setItem(storage,JSON.stringify(app.settings));
+    }
+    return result;
   } catch (error) {
     const detail = String(error);
     if (request.action === "remote" || request.action === "remote_push") {
@@ -134,8 +157,12 @@ async function perform(request, options = {}) {
     throw error;
   }
 }
-async function task(label, callable, cancellable = false) {
-  if (app.busy) return;
+const readTask = (label, callback, cancellable=false) => task(label,callback,cancellable,"read");
+const scanTask = (label, callback) => task(label,callback,false,"maintenance");
+async function task(label, callable, cancellable = false, kind="exclusive") {
+  if (app.busy && !(kind==="read" && app.maintaining && !app.reading)) return;
+  if (kind==="maintenance") app.maintaining=true;
+  if (kind==="read") app.reading=true;
   setBusy(true, cancellable);
   notify(label);
   try {
@@ -146,155 +173,24 @@ async function task(label, callable, cancellable = false) {
       "当前知识库还没有可查询的索引。请在「数据源」添加目录或聊天记录，或从 SQL 编辑器载入预置示例。" :
       text, true);
   } finally {
-    setBusy(false);
+    if (kind==="maintenance") app.maintaining=false;
+    if (kind==="read") {
+      app.reading=false;
+      const preview=app.pendingPreview;
+      app.pendingPreview=null;
+      if (preview && preview.page===app.page && preview.generation===app.searchGeneration)
+        queueMicrotask(preview.open);
+    }
+    if (!(kind==="maintenance" && app.reading)) setBusy(false);
   }
 }
 const hideEmpty = (parent, text) => parent.replaceChildren(node("p", text, "empty"));
 
-function engineTag(name, action) {
-  const tag = action ? button(name, action, "engine") : node("span", name, "engine");
-  tag.dataset.engine = name;
-  return tag;
-}
-function traverse(root, visit, ancestors = []) {
-  visit(root, ancestors);
-  for (const child of root.children) traverse(child, visit, [...ancestors, root.id]);
-}
-function findNode(id) {
-  let found;
-  if (app.plan) traverse(app.plan.root, (item) => { if (item.id === id) found = item; });
-  return found;
-}
-function focusEngine(engine) {
-  let target;
-  traverse(app.plan.root, (item, ancestors) => {
-    if (!target && item.engines.includes(engine)) target = { item, ancestors };
-  });
-  if (!target) return;
-  target.ancestors.forEach((id) => app.folded.delete(id));
-  app.selected = target.item.id;
-  renderTree();
-  const selected = planRoot.querySelector(".node-row.selected .node-select");
-  if (selected) {
-    selected.focus({ preventScroll: true });
-    const viewport = planRoot.getBoundingClientRect();
-    const targetBox = selected.getBoundingClientRect();
-    planRoot.scrollBy({
-      top: targetBox.bottom > viewport.bottom - 10 ? targetBox.bottom - viewport.bottom + 12 :
-        Math.min(0, targetBox.top - viewport.top - 10),
-      left: targetBox.right > viewport.right - 10 ? targetBox.right - viewport.right + 12 :
-        Math.min(0, targetBox.left - viewport.left - 10),
-    });
-  }
-}
-function renderInspector(item) {
-  const inspector = $("inspector");
-  if (!item) {
-    inspector.replaceChildren(node("div", "算子详情", "caption"), node("p", "选择计划节点", "empty"));
-    return;
-  }
-  const engines = node("div", undefined, "engines");
-  item.engines.forEach((engine) => engines.append(engineTag(engine)));
-  const schema = node("ul", undefined, "columns");
-  for (const column of item.columns) {
-    const row = node("li");
-    row.append(node("strong", column.name), node("span", column.data_type + (column.nullable ? " · NULL" : "")));
-    schema.append(row);
-  }
-  const stats = app.result?.operator_metrics?.[item.id];
-  const metrics = node("dl", undefined, "operator-metrics");
-  if (stats && stats.operator === item.operator && stats.detail === item.detail) {
-    metrics.dataset.nodeId = item.id;
-    for (const [key, label] of [["batches", "输出批次数"], ["input_rows", "输入行数"], ["parameter_sets", "参数组数"], ["output_rows", "输出行数"]]) {
-      if (stats[key] == null) continue;
-      metrics.append(node("dt", label));
-      const value = node("dd", String(stats[key]));
-      value.dataset.counter = key;
-      metrics.append(value);
-    }
-  }
-  inspector.replaceChildren(
-    node("div", "算子详情", "caption"),
-    node("h3", item.operator),
-    engines,
-    node("div", `节点 ${item.id} · ${item.partitions} 个分区 · ${item.children.length} 个输入`, "subtle"),
-    node("div", "执行参数与输入来源", "detail-label"),
-    node("pre", item.detail, "detail-box"),
-    ...(metrics.childElementCount ? [node("div", "本次执行统计", "detail-label"), metrics] : []),
-    node("div", `输出字段（${item.columns.length}）`, "detail-label"),
-    schema,
-  );
-}
-function renderTree() {
-  $("expand").disabled = !app.plan;
-  $("collapse").disabled = !app.plan;
-  $("copy-explain").disabled = !app.plan;
-  const summary = $("plan-summary");
-  if (!app.plan) {
-    summary.textContent = "尚未生成";
-    hideEmpty(planRoot, "点击「生成计划」查看执行路径。");
-    $("engines").replaceChildren();
-    $("explain-text").textContent = "";
-    renderInspector();
-    return;
-  }
-  const engineNames = new Set();
-  traverse(app.plan.root, (item) => item.engines.forEach((engine) => engineNames.add(engine)));
-  summary.textContent = `${app.plan.node_count} 个算子 · ${engineNames.size} 个引擎`;
-  $("engines").replaceChildren(...Array.from(engineNames).map((engine) => engineTag(engine, () => focusEngine(engine))));
-  $("explain-text").textContent = app.plan[$("raw-kind").value];
-  const tree = node("ul", undefined, "tree");
-  const selected = findNode(app.selected);
-  const branch = (item) => {
-    const li = node("li", undefined, "branch");
-    const row = node("div", undefined, "node-row" + (item.id === app.selected ? " selected" : ""));
-    const isOpen = !app.folded.has(item.id);
-    const childrenId = `children-${item.id.replaceAll(".", "-")}`;
-    if (item.children.length) {
-      const toggle = button(isOpen ? "▾" : "▸", () => {
-        if (isOpen) app.folded.add(item.id);
-        else app.folded.delete(item.id);
-        renderTree();
-        document.getElementById(`toggle-${childrenId}`)?.focus();
-      }, "node-toggle");
-      toggle.id = `toggle-${childrenId}`;
-      toggle.setAttribute("aria-expanded", String(isOpen));
-      toggle.setAttribute("aria-label", `${isOpen ? "折叠" : "展开"} ${item.operator}`);
-      toggle.setAttribute("aria-controls", childrenId);
-      row.append(toggle);
-    } else {
-      row.append(node("span", "", "node-spacer"));
-    }
-    const select = button("", () => {
-      app.selected = item.id;
-      renderTree();
-      document.getElementById(`select-${childrenId}`)?.focus();
-    }, "node-select");
-    select.id = `select-${childrenId}`;
-    select.setAttribute("aria-pressed", String(item.id === app.selected));
-    select.append(node("strong", item.operator));
-    item.engines.forEach((engine) => select.append(engineTag(engine)));
-    row.append(select);
-    li.append(row);
-    if (item.children.length) {
-      const children = node("ul");
-      children.id = childrenId;
-      children.hidden = !isOpen;
-      if (isOpen) children.append(...item.children.map(branch));
-      li.append(children);
-    }
-    return li;
-  };
-  tree.append(branch(app.plan.root));
-  planRoot.replaceChildren(tree);
-  renderInspector(selected);
-}
-function installPlan(plan) {
-  app.plan = plan;
-  app.folded.clear();
-  app.selected = plan.root.id;
-  renderTree();
-}
+const installPlan = bindQueryPlan({
+  $, node, button, hideEmpty, clipboard,
+  metricsFor: id => app.result?.operator_metrics?.[id],
+});
+
 function sampleSql(kind) {
   return {
     demo: app.defaults.demo_sql,
@@ -316,9 +212,8 @@ function selectExample(kind) {
   showQueryTarget();
 }
 function clearQueryOutput() {
-  app.plan = null;
   app.result = null;
-  renderTree();
+  installPlan(null);
   renderResults();
 }
 function showQueryTarget() {
@@ -359,7 +254,7 @@ function sqlRequest(sql, plan, params) {
 function planQuery() {
   const sql = $("sql").value.trim();
   if (!sql) return notify("请先输入 SQL。", true);
-  return task("正在生成物理计划…", async () => {
+  return readTask("正在生成物理计划…", async () => {
     clearQueryOutput();
     const params = sqlParams();
     installPlan(await perform(sqlRequest(sql, true, params)));
@@ -370,7 +265,7 @@ function planQuery() {
 function runQuery() {
   const sql = $("sql").value.trim();
   if (!sql) return notify("请先输入 SQL。", true);
-  return task("正在运行查询…", async () => {
+  return readTask("正在运行查询…", async () => {
     clearQueryOutput();
     const params = sqlParams();
     if (usesExampleKnowledge() || (app.example === "demo" && sql === sampleSql("demo"))) {
@@ -400,7 +295,7 @@ function askQuery(event) {
     notify("请先在这里填写或导入 API Key，然后保存配置。", true);
     return;
   }
-  task("正在生成并校验查询…", async () => {
+  readTask("正在生成并校验查询…", async () => {
     clearQueryOutput();
     if (app.example) {
       setBusy(true);
@@ -510,6 +405,8 @@ function updateLlmForm() {
 
 function showLlmConfig(profile) {
   app.llm = profile;
+  app.memoryTopics?.refresh();
+  app.synthesis?.showPreference();
   app.llmKeyFile = null;
   $("llm-protocol").value = profile.protocol;
   $("llm-url").value = profile.api_url;
@@ -552,6 +449,7 @@ async function loadDomainContext() {
   app.domainLoad = load;
   app.domainWorkspace = null;
   $("domain-workspace").textContent = visiblePath(workspace);
+  app.resetGuides?.();
   $("domain-text").value = "";
   $("domain-text").setCustomValidity("");
   $("domain-status").textContent = "正在读取领域知识…";
@@ -578,6 +476,7 @@ function showSettings() {
     else input.value = app.settings[key] || "";
   }
   app.sourceWorkspace = pathKey(app.settings.workspace);
+  $("exclude-field").value = sourceRules($("source-field").value.trim());
   showMonitoringSettings();
   $("workspace-short").textContent = app.settings.workspace.replace(/[\\/]$/, "").split(/[\\/]/).pop() || app.settings.workspace;
   $("workspace-short").title = app.settings.workspace;
@@ -596,6 +495,9 @@ function discardForeignSource() {
   const workspace = pathKey($("workspace-field").value.trim());
   if (workspace === app.sourceWorkspace) return;
   $("source-field").value = "";
+  $("exclude-field").value = "";
+  $("git-root").value = "";
+  loadGitOptions();
   $("ext-field").value = "";
   $("source-preview").replaceChildren();
   $("manifest-field").value = "";
@@ -611,9 +513,14 @@ function saveSettings() {
     next[key] = input.type === "checkbox" ? input.checked : input.value.trim();
   }
   next.model = visiblePath(next.model);
+  next.resourceMode = app.settings.resourceMode;
+  next.idleBoost = app.settings.idleBoost;
   next.agentQuery = app.settings.agentQuery;
   next.agentMaintain = app.settings.agentMaintain;
   next.sourceProfiles = app.settings.sourceProfiles || {};
+  next.scanRules = app.settings.scanRules || {};
+  next.metadataSources = app.settings.metadataSources || {};
+  next.formatRoots = app.settings.formatRoots || {};
   next.databaseSources = app.settings.databaseSources || [];
   if (!next.workspace) throw new Error("请填写知识库工作区。");
   if (next.model && next.testModel) throw new Error("请选择本地 E5 或测试向量中的一种。");
@@ -639,7 +546,7 @@ function saveSettings() {
   localStorage.setItem(storage, JSON.stringify(next));
   showSettings();
   showQueryTarget();
-  if (workspaceChanged) { void refreshHostConnection(); scheduleEnrichment(); }
+  if (workspaceChanged) { app.memoryTopics?.refresh(); void refreshHostConnection(); scheduleEnrichment(); }
   if (scheduleChanged) {
     app.lastMaintenance = "";
     scheduleMaintenance();
@@ -716,7 +623,10 @@ async function previewSource() {
   const types = Object.entries(data.extensions).map(([key, value]) => key + " " + value).join(" · ");
   const panel = $("source-preview");
   panel.replaceChildren(node("strong", `可导入 ${data.selected_files} 个文件 · ${data.selected_bytes.toLocaleString()} 字节`));
+  panel.append(node("p", importEstimate(data), "subtle"));
   if (types) panel.append(node("p", types));
+  if (data.unsupported && !extensions && $("discover-formats").checked)
+    panel.append(node("p","仅预览原生格式。「扫描并索引」时会另外检查未知格式，忽略受保护文件。"));
   if (skipSummary(data)) panel.append(node("p", skipSummary(data), "subtle"));
   if (data.over_byte_budget) {
     const message = `可导入文件总大小超过普通扫描预算 ${data.max_total_bytes / (1024 * 1024)} MiB。可以勾选「分批建索引」。`;
@@ -793,10 +703,13 @@ function renderSources(sources) {
   const list = $("source-list");
   list.replaceChildren();
   for (const source of sources) {
-    if (source.enabled) scope.add(new Option(source.root, source.source_id));
+    const meta = metadataSource(source.root);
+    const title = sourceLabel(source);
+    if (source.enabled) scope.add(new Option(title, source.source_id));
     const row = node("div", undefined, "source-row");
+    row.dataset.kind = meta?.git ? "git" : source.file ? "chat" : meta ? "file" : "folder";
     const details = node("div");
-    details.append(node("strong", source.root), node("p", `${source.sharded ? "分批目录" : source.file ? "聊天记录" : "目录"} · ${source.enabled ? "已启用" : "已停用"}`, "subtle"));
+    details.append(node("strong", title), node("p", `${meta ? meta.summary : source.sharded ? "分批目录" : source.file ? "聊天记录" : "目录"} · ${source.enabled ? "已启用" : "已停用"}`, "subtle"));
     const large = app.largeSources.get(source.source_id);
     if (large) {
       details.append(node("p", largeScanSummary(large), "subtle"));
@@ -804,16 +717,27 @@ function renderSources(sources) {
     } else if (source.scan_state) {
       const states = { idle: "尚无扫描记录", scanning: "扫描中", building: "索引构建中", interrupted: "扫描中断", failed: "扫描失败", succeeded: "扫描完成" };
       const entries = [states[source.scan_state] || source.scan_state,
-        source.last_success_utc && "最近成功 " + source.last_success_utc, source.pending_jobs > 0 && "待处理 " + source.pending_jobs,
+        source.last_success_utc && "最近成功 " + localTime(source.last_success_utc), source.pending_jobs > 0 && "待处理 " + source.pending_jobs,
         source.retryable_failures > 0 && "可重试 " + source.retryable_failures];
       details.append(node("p", entries.filter(Boolean).join(" · "), "subtle"));
       if (source.last_error) details.append(node("p", source.last_error, "subtle"));
     }
     const actions = node("div", undefined, "actions");
+    if (source.enabled && !source.file && !meta) {
+      actions.append(button("文件状态", () => openCoverage(source)));
+      actions.append(sourceAction("排除规则",()=>{
+        selectSourceForScan(source.root);
+        $("large-directory").checked=!!source.sharded;
+        $("source-options").open=true;
+        $("exclude-field").focus();
+      }));
+    }
+    if(source.enabled && meta?.git) actions.append(sourceAction("Git 设置",()=>{ $("git-root").value=meta.root; loadGitOptions(); $("git-root").focus(); }));
+    if (source.enabled && large && (large.paused || large.phase !== "idle")) actions.append(button(large.paused ? "继续" : "暂停", () => toggleBatch(source,large)));
     if (source.enabled && (large?.published || source.last_success_generation != null)) {
       actions.append(sourceAction("搜索", () => searchSource(source.source_id)));
     }
-    if (source.enabled) actions.append(sourceAction("扫描", () => {
+    if (source.enabled && !large?.paused) actions.append(sourceAction("扫描", () => {
       if (source.sharded) {
         enqueueLargeScan(app.settings.workspace, source.source_id, source.root, true);
         return;
@@ -821,6 +745,11 @@ function renderSources(sources) {
       const extensions = app.settings.sourceProfiles?.[sourceKey(app.settings.workspace, source.root)];
       scanWithDialog(source.root, extensions, null, source);
     }));
+    if (source.enabled && meta?.discover) actions.append(sourceAction("重新分析", () => scanTask("正在重新分析文件格式…", async () => {
+      const data = await prepareCatalog(meta,true);
+      const result = await indexSource(source.root,"txt",null,source,false,data);
+      notify(result.summary);
+    })));
     const report = app.scanReports.get(sourceKey(app.settings.workspace, source.root));
     if (large) actions.append(button("扫描进度", () => showLargeDialog(large.id, large.root)));
     if (report) actions.append(button("扫描报告", () => showPreviousScan(source.root, report)));
@@ -847,7 +776,9 @@ function renderSources(sources) {
       await changeDatabase(entry.path, !entry.enabled);
       notify(entry.enabled ? "已停用数据库来源。" : "已启用数据库来源。");
     })), sourceAction("移除", () => task("正在移除数据库来源…", async () => {
+      if(!await confirmProject("移除数据库登记","将从本工作区移除连接，保留外部数据库中的数据。")) return notify("");
       await changeDatabase(entry.path, null);
+      activity("移除数据库登记",entry.path);
       notify("已移除数据库登记，清单和数据库中的数据仍保留。");
     })));
     row.append(details, actions);
@@ -894,6 +825,7 @@ function descriptor(p) {
 }
 function renderProject() {
   const p = currentProject();
+  renderShortcuts(projects(),p);
   app.renderTeam?.(p);
   $("project-name").value = p?.name || "";
   $("project-save").textContent = p ? "保存项目" : "创建项目";
@@ -909,7 +841,7 @@ function renderProject() {
     mark.value = s.source_id;
     mark.checked = p ? p.members.includes(s.source_id) : $("search-source").value === s.source_id;
     mark.disabled = !s.enabled && !mark.checked;
-    label.append(mark, document.createTextNode(" " + s.root + (s.enabled ? "" : "（已停用）")));
+    label.append(mark, document.createTextNode(" " + sourceLabel(s) + (s.enabled ? "" : "（已停用）")));
     members.append(label);
   }
   const list = $("project-citations");
@@ -918,7 +850,7 @@ function renderProject() {
   const repo = $("dossier-repo");
   const selected = repo.value;
   repo.replaceChildren(new Option("不核对 Git",""));
-  for (const source of active.filter(s => !s.file)) repo.add(new Option(source.root,source.source_id));
+  for (const source of active.filter(s => !s.file && !metadataSource(s.root))) repo.add(new Option(source.root,source.source_id));
   if (active.some(s => s.source_id === selected)) repo.value = selected;
   $("dossier-version").hidden = !repo.value;
   $("project-export").disabled = !p.refs.length;
@@ -952,11 +884,10 @@ function pinEvidence(item) {
 }
 function bindAnswer() {
   const policy = $("answer-method");
-  const output = $("answer-output");
+  const output = $("method-output");
   const key = storage + ".answer-policy";
   if (["reuse","off"].includes(localStorage.getItem(key))) policy.value = localStorage.getItem(key);
   policy.onchange = () => localStorage.setItem(key,policy.value);
-  $("question").addEventListener("input", () => output.replaceChildren());
   $("search-source").addEventListener("change", () => output.replaceChildren());
   $("method-list").onclick = () => task("正在核对方法的原始依据…", async () => {
     const workspace = app.settings.workspace;
@@ -989,45 +920,8 @@ function bindAnswer() {
     if (!result.citations.length) output.append(node("p","此范围内还没有可复用的方法。","subtle"));
     notify(result.truncated ? "仅显示最近 30 条方法。" : "已核对可用方法。");
   });
-  $("answer-go").onclick = () => {
-    const question = $("question").value.trim();
-    if (!question) { $("question").focus(); return notify("请先在上方输入问题。",true); }
-    if (!app.settings.agentQuery || (app.llm && !app.llm.has_key && app.llm.key_source !== "enterprise")) {
-      choosePage("llm");
-      return notify("请启用自然语言查询并配置可用的模型。",true);
-    }
-    const workspace = app.settings.workspace;
-    const scope = $("search-source").value;
-    const project = currentProject();
-    const members = project ? activeMembers(project) : app.sources.filter(s => s.enabled && (!scope || s.source_id === scope));
-    if (!members.length) return notify("此范围没有可用来源。",true);
-    if (members.some(s => s.sharded)) return notify("分批目录暂不支持逐条回答。请选择普通来源或使用上方检索。",true);
-    const sources = scope ? members.map(s => s.source_id) : [];
-    output.replaceChildren();
-    return task("正在核对证据并补搜缺失内容…", async () => {
-      const result = await perform({action:"grounded_answer", question, workspace, sources,
-        learn:policy.value === "learn", use_procedures:policy.value !== "off"});
-      if (workspace !== app.settings.workspace || scope !== $("search-source").value || question !== $("question").value.trim()) return;
-      const learning = {learned:"已学习新方法",updated:"已更新方法",current:"已有适用方法",stopped:"已停用该方法",
-        review_required:"未自动保存方法，证据或置信度不足",deferred:"来源变化，本次未保存方法"};
-      const used = result.procedures_consulted || [];
-      output.append(node("p", ["补搜 " + result.follow_up_searches + " 次",
-        ...used.map(p => "参考方法“" + p.title + "”"), learning[result.learning?.status]].filter(Boolean).join(" · "), "subtle"));
-      for (const claim of result.claims) {
-        if (claim.status !== "supported") {
-          output.append(node("p", "未找到充分依据，暂不能确定。", "subtle"));
-          continue;
-        }
-        output.append(node("p",claim.statement));
-        for (const ref of claim.evidence) {
-          output.append(node("blockquote", ref.quote),
-            button((ref.file_name || "原件") + " · v" + ref.file_version + " · 核对原文",
-              () => previewEvidence(workspace,ref.object_id,ref.file_version,ref.quote)));
-        }
-      }
-      notify(result.status === "answered" ? "已逐条核对引文。" : "部分问题没有充分依据。");
-    },true);
-  };
+  app.synthesis = bindSynthesis({$, app, storage, pathKey, node, button, choosePage, currentProject, activeMembers,
+    notify, perform, readTask, searchEvidence, previewEvidence, verifyEvidence, citation, clipboard, api});
 }
 function bindDossier() {
   const output = $("dossier-output");
@@ -1053,7 +947,7 @@ function bindDossier() {
     const revision = $("dossier-ref").value.trim() || "HEAD";
     const root = members.find(s => s.source_id === repo.value)?.root;
     reset();
-    return task("正在追踪本地原件并核对版本…", async () => {
+    return readTask("正在追踪本地原件并核对版本…", async () => {
       const response = await perform({ action:"dossier",workspace,query,sources:members.map(s => s.source_id),
         repo:root || null,revision:root ? revision : null });
       if (workspace !== app.settings.workspace || currentProject()?.id !== p.id ||
@@ -1062,6 +956,11 @@ function bindDossier() {
       const git = { matches_revision:"与目标提交内容一致",working_copy_differs:"与目标提交内容有差异",not_in_revision:"目标提交不含此文件" };
       const ci = { reported_pass:"回执记录通过",reported_failure:"回执记录失败",different_or_missing_revision:"回执与目标提交不符或缺少提交号",
         revision_unknown:"未核对提交",missing_suite:"回执缺少测试名称",unverified:"回执待核对" };
+      if (response.checkout) {
+        const {branch,head,remotes,committed_at}=response.checkout;
+        output.append(node("p",[branch || "分离的 HEAD",head.slice(0,12),committed_at,
+          remotes.length ? "远端 "+remotes.join(" / ") : ""].filter(Boolean).join(" · "),"subtle"));
+      }
       if (response.revision) output.append(node("p","目标提交 " + response.revision));
       for (const note of response.notices) output.append(node("p", "待核对 · 本地资料提到" +
         (note.relation === "retracts" ? "撤回 " : "修订 ") + note.target));
@@ -1167,21 +1066,29 @@ async function searchProject(p, query, mode) {
   notify("已搜索项目中的 " + members.length + "/" + p.members.length + " 个来源。");
 }
 function updateSearchScope() {
+  app.synthesis?.refresh();
+  updateCoverage();
   renderProject();
   const scoped = Boolean($("search-source").value);
   $("search-range").disabled = scoped;
   $("search-range").title = scoped ? "按单一来源仅检索直接命中。" : "";
 }
 function clearWorkspaceOutput() {
+  app.feedbackTask=app.correction=null;
+  showCorrection();
+  activity();
+  if ($("coverage-dialog").open) $("coverage-dialog").close();
   app.renderTeam?.(null);
-  $("answer-output").replaceChildren();
+  app.synthesis?.reset();
+  $("method-output").replaceChildren();
   $("dossier-output").replaceChildren();
   $("project-citations").replaceChildren();
   app.evidence = [];
   app.searchContext = null;
   app.checked.clear();
   setRelatedSearch();
-  app.graphView?.reset();
+  app.graphView?.reset(); app.memoryTopics?.reset();
+  $("hit-count").textContent="";
   $("evidence-generation").textContent = "";
   $("match-status").hidden = true;
   $("copy-context").disabled = true;
@@ -1195,10 +1102,18 @@ function changeSource(source, remove) {
     if (source.enabled) await api.invoke("cancel_enrichment");
     const request = remove ? { action: "source_remove" } : { action: "source_set", enabled: !source.enabled };
     await perform({ ...request, workspace, source_id: source.source_id });
+    activity(remove ? "移除索引" : source.enabled ? "停用来源" : "启用来源", source.root);
     if (remove) {
       const key = sourceKey(workspace, source.root);
       app.scanReports.delete(key);
       if (app.settings.sourceProfiles) delete app.settings.sourceProfiles[key];
+      if (app.settings.scanRules) delete app.settings.scanRules[key];
+      const companion = metadataSource(source.root);
+      if (app.settings.formatRoots) {
+        delete app.settings.formatRoots[key];
+        if (companion?.discover) delete app.settings.formatRoots[sourceKey(workspace,companion.root)];
+      }
+      if (app.settings.metadataSources) delete app.settings.metadataSources[key];
       if (pathKey(app.settings.source) === pathKey(source.root)) {
         app.settings.source = "";
         app.settings.extensions = "";
@@ -1217,10 +1132,16 @@ function showScanProgress(update) {
   if (!app.activeScan) return;
   const meter = $("scan-meter");
   const position = update.completed ?? 0;
-  if (update.total > 0) { meter.max = update.total; meter.value = position; }
-  else meter.removeAttribute("value");
+  if(app.progressStage!==update.stage){app.progressStage=update.stage;app.progressStart=performance.now();}
+  const eta=position>1 && update.total>position && performance.now()-app.progressStart>1000 ?
+    " · 当前阶段约剩 "+Math.ceil((performance.now()-app.progressStart)*(update.total-position)/position/1000)+" 秒":"";
+  const bounds = {read:[0,25],parse:[25,85],transcribe:[25,80],publish:[85,99],complete:[99,99]}[update.stage];
+  if (bounds && (update.total > 0 || bounds[0])) {
+    meter.hidden=false; meter.max=100;
+    meter.value=Math.max(meter.value,Math.floor(bounds[0]+(bounds[1]-bounds[0])*Math.min(1,position/(update.total || Infinity))));
+  }
   const count = update.total ? ` · ${position.toLocaleString()} / ${update.total.toLocaleString()}` : position ? ` · ${position.toLocaleString()} 项` : "";
-  $("scan-stage").textContent = (scanStages[update.stage] || update.stage) + count;
+  $("scan-stage").textContent = (scanStages[update.stage] || update.stage) + count + eta + (meter.hidden ? "" : " · 总体约 " + meter.value + "%");
   $("scan-current").textContent = visiblePath(update.path || "");
 }
 function searchSource(id) {
@@ -1234,7 +1155,9 @@ function searchSource(id) {
   $("question").select();
 }
 function setScanDialogResult(summary, scan, error = false) {
-  $("scan-meter").hidden = true;
+  $("scan-meter").hidden = error;
+  $("scan-meter").max=100; $("scan-meter").value=100;
+  $("scan-estimate").textContent="";
   $("scan-current").textContent = "";
   $("scan-stage").textContent = error ? "扫描失败" : scan?.failed_paths ? "扫描完成，有路径被跳过" : "扫描完成";
   $("scan-close").textContent = "关闭";
@@ -1254,25 +1177,32 @@ function showPreviousScan(root, report) {
   if (!$("scan-dialog").open) $("scan-dialog").show();
 }
 function scanWithDialog(root, extensions = "", conversations = null, source = null) {
-  return task("正在扫描数据源…", async () => {
+  return scanTask("正在扫描数据源…", async () => {
     if (!root) throw new Error("请选择要扫描的目录或聊天记录文件。");
     $("scan-close").textContent = "收起";
     $("scan-root").textContent = root;
     $("scan-result").replaceChildren();
-    $("scan-meter").hidden = false;
+    $("scan-meter").hidden = true; $("scan-meter").value=0;
+    $("scan-estimate").textContent="正在盘点文件，数量确定后显示进度。";
     app.activeScan = true;
     if (!$("scan-dialog").open) $("scan-dialog").show();
     try {
       if (!source && !conversations && !app.sources.some(entry => pathKey(entry.root) === pathKey(root))) {
         const preview = await perform({ action: "preview", root, extensions: extensions || null });
+        app.lastEstimate=importEstimate(preview);
+        $("scan-estimate").textContent=importEstimate(preview);
         if (preview.over_byte_budget || preview.selected_files > 2000 || preview.selected_bytes > 128 * 1024 * 1024) {
           const workspace = app.settings.workspace;
           const result = await perform({ action: "large_register", workspace, root, extensions: extensions || null,
             model: app.settings.testModel ? null : app.settings.model || null, test_model: app.settings.testModel });
           await refreshStatus();
+          if (preview.unsupported && !extensions && $("discover-formats").checked) {
+            $("scan-stage").textContent = "正在分析未知格式…";
+            $("source-preview").textContent = await discoverUnknown(root);
+          }
           const foreground = $("scan-dialog").open;
           $("scan-dialog").close();
-          enqueueLargeScan(workspace,result.source_id,root,foreground);
+          enqueueLargeScan(workspace,result.source_id,root,foreground,true,app.lastEstimate);
           notify("目录较大，已自动分批。可在数据源中查看进度。");
           return;
         }
@@ -1296,7 +1226,7 @@ const largeJobsKey = storage + ".large-scans";
 function largeScanSummary(status) {
   const phase = { queued: "等待扫描", planning: "正在盘点文件", building: "正在建索引", idle: "扫描完成" }[status.phase] || status.phase;
   const warning = status.free_bytes != null && status.free_bytes < 2 ** 31 ? " · 剩余空间不足 2 GiB，请及时清理" : "";
-  return `${phase} · 已发布 ${status.published} 批 · 剩余 ${status.remaining} 批 · ${status.files} 个文件${warning}`;
+  return `${status.paused ? "已暂停" : phase} · 已发布 ${status.published} 批 · 剩余 ${status.remaining} 批 · ${status.files} 个文件${warning}`;
 }
 function drawLargeScan() {
   const dialog = app.largeDialog;
@@ -1304,19 +1234,26 @@ function drawLargeScan() {
   const status = app.largeWorker?.id === dialog.id ? app.largeWorker.status : app.largeSources.get(dialog.id);
   const update = app.largeWorker?.id === dialog.id ? app.largeWorker.progress : null;
   const meter = $("large-scan-meter");
-  const total = app.largeWorker?.id === dialog.id ? app.largeWorker.batchTotal : 0;
+  const running = app.largeWorker?.id===dialog.id ? app.largeWorker : null;
+  const total = status?.phase==="planning" ? 0 : (app.largeWorker?.id === dialog.id && app.largeWorker.batchTotal || status?.total_parts || 0);
+  meter.hidden=!total && status?.phase!=="idle";
+  const control=$("large-pause");
+  control.hidden=!status || (!status.paused && status.phase==="idle");
+  control.textContent=status?.paused?"继续":"本批结束后暂停";
+  control.onclick=()=>toggleBatch({source_id:dialog.id,root:dialog.root},status);
   if (total > 0) { meter.max = total; meter.value = Math.max(0,total - status.remaining); }
   else if (status?.phase === "idle") { meter.max = 1; meter.value = 1; }
-  else meter.removeAttribute("value");
+  else meter.value=0;
   const stage = update && update.stage !== "complete" ? scanStages[update.stage] || update.stage : "";
   $("large-scan-root").textContent = dialog.root;
-  $("large-scan-stage").textContent = [status ? largeScanSummary(status) : "正在准备本地索引", stage, update?.path].filter(Boolean).join(" · ");
+  $("large-scan-stage").textContent = [status ? largeScanSummary(status) : "正在准备本地索引", total ? "批次进度 "+Math.round(100*meter.value/total)+"%" : "", stage, update?.path,
+    running && meter.value>0 && status?.remaining && !status.paused ? "按已完成批次估计剩余约 "+Math.ceil((performance.now()-running.since)*status.remaining/meter.value/60000)+" 分钟" : "", running?.estimate].filter(Boolean).join(" · ");
   const panel = $("large-scan-result");
   if (panel.dataset.report !== String(status?.phase) + String(status?.report?.failed_paths) + String(status?.report?.read_files) + String(status?.error)) {
     panel.dataset.report = String(status?.phase) + String(status?.report?.failed_paths) + String(status?.report?.read_files) + String(status?.error);
     panel.replaceChildren();
     if (status?.error) panel.append(node("p", status.error, "scan-error"));
-    if (status?.phase === "idle") {
+    if (status?.phase === "idle" && status.report) {
       if (status.published) panel.append(button("搜索这批资料", () => searchSource(status.id), "primary"));
       panel.append(node("p", `本轮读取 ${status.report.read_files} 个变化文件 · 新增 ${status.report.added} · 更新 ${status.report.updated} · 删除 ${status.report.deleted}`));
       const speech = speechScanSummary(status.report);
@@ -1337,8 +1274,9 @@ function persistLargeJobs() {
   if (app.largeWorker) jobs.unshift(app.largeWorker);
   localStorage.setItem(largeJobsKey,JSON.stringify(jobs.map(({ workspace,id,root,refresh }) => ({ workspace,id,root,refresh }))));
 }
-function enqueueLargeScan(workspace, id, root, foreground = false, refresh = true) {
-  if (app.largeWorker?.id !== id && !app.largeQueue.has(id)) app.largeQueue.set(id,{ workspace,id,root,refresh });
+function enqueueLargeScan(workspace, id, root, foreground = false, refresh = true,estimate = "") {
+  if (workspace===app.settings.workspace && app.largeSources.get(id)?.paused) return;
+  if (app.largeWorker?.id !== id && !app.largeQueue.has(id)) app.largeQueue.set(id,{ workspace,id,root,refresh,estimate });
   if (foreground) showLargeDialog(id,root);
   persistLargeJobs();
   void pumpLargeScans();
@@ -1348,11 +1286,13 @@ async function pumpLargeScans() {
   const job = app.largeQueue.values().next().value;
   app.largeQueue.delete(job.id);
   app.largeWorker = job;
+  job.since=performance.now();
   persistLargeJobs();
   drawLargeScan();
   try {
     const status = await api.invoke("scan_large_source",{ workspace:job.workspace,sourceId:job.id,refresh:job.refresh });
     if (job.workspace === app.settings.workspace) app.largeSources.set(job.id,status);
+    if (job.workspace===app.settings.workspace && status.phase==="idle" && !status.paused) activity("分批扫描完成",job.root);
     job.status = status;
     job.progress = null;
   } catch (error) {
@@ -1373,15 +1313,83 @@ async function pumpLargeScans() {
 function resumeLargeScans() {
   try {
     for (const job of JSON.parse(localStorage.getItem(largeJobsKey) || "[]")) {
-      if (job.workspace && job.id && job.root) enqueueLargeScan(job.workspace,job.id,job.root,false,false);
+      if (job.workspace===app.settings.workspace && job.id && job.root) enqueueLargeScan(job.workspace,job.id,job.root,false,false);
     }
   } catch { localStorage.removeItem(largeJobsKey); }
   for (const status of app.largeSources.values()) {
-    if (status.enabled && status.phase !== "idle") enqueueLargeScan(app.settings.workspace,status.id,status.root,false,false);
+    if (status.enabled && !status.paused && status.phase !== "idle") enqueueLargeScan(app.settings.workspace,status.id,status.root,false,false);
   }
 }
-async function indexSource(root, extensions, conversations = null, source = null, showProgress = false) {
+function sourceRules(root) {
+  return app.settings.scanRules?.[sourceKey(app.settings.workspace,root)] || "";
+}
+function metadataSource(root) {
+  return app.settings.metadataSources?.[sourceKey(app.settings.workspace,root)];
+}
+
+function sourceLabel(source) {
+  const meta = metadataSource(source.root);
+  return meta ? meta.root + (meta.git ? "（Git 历史）" : meta.discover ? "（格式发现）" : "（仅元数据）") : source.root;
+}
+
+function formatCompanion(root) {
+  return app.sources.find(s => {
+    const m = metadataSource(s.root);
+    return m?.discover && pathKey(m.root) === pathKey(root);
+  });
+}
+async function discoverUnknown(root) {
+  const workspace = app.settings.workspace;
+  const prior = formatCompanion(root);
+  if (prior && !prior.enabled) return "格式发现来源已停用。";
+  const meta = prior ? metadataSource(prior.root) : { root, scope:pathKey(workspace), discover:true };
+  try {
+    const data = await prepareCatalog(meta);
+    const source = app.sources.find(s => pathKey(s.root) === pathKey(data.directory));
+    if (!source && !data.cards) return "";
+    if (source && !source.enabled) return "格式发现来源已停用。";
+    app.settings.metadataSources ||= {};
+    app.settings.metadataSources[sourceKey(workspace,data.directory)] = meta;
+    await indexSource(data.directory,"txt",null,source,false,data);
+    return data.summary;
+  } catch (error) {
+    return "格式发现未完成，原生扫描结果保留。"+String(error);
+  }
+}
+
+async function prepareCatalog(meta, refresh = false) {
+  const data = await api.invoke("object_storage", {request:{
+    action:"metadata_catalog", root:meta.root, scope:meta.scope, discover:!!meta.discover, refresh,
+    exclude:meta.discover ? sourceRules(meta.root) : meta.exclude || "",git_history:!!meta.git,limit:meta.limit,titles:meta.titles,
+    allow_model:!!(meta.discover && app.settings.agentMaintain && app.llm?.has_key),
+  }});
+  if(meta.git){
+    const summary = ["Git",data.branch,data.head.slice(0,12),data.commits+" 条提交",data.reused+" 条复用",
+      data.remotes.length?"远端 "+data.remotes.join(" / "):"",data.truncated?"部分变更路径已截断":""].filter(Boolean).join(" · ");
+    return {directory:data.directory,summary,cards:data.commits+1};
+  }
+  const usage = data.resources;
+  const peak = usage?.peak_job_bytes ? ` · 进程组峰值 ${Math.ceil(usage.peak_job_bytes/1048576)} MiB` : "";
+  const cost = usage ? ` · 受控读写量 ${Math.ceil(usage.paced_bytes/1024)} KiB · 只读映射 ${usage.mapped_files} 个 · 限速等待 ${(usage.waited_ms/1000).toFixed(1)} 秒${peak}` : "";
+  if (meta.discover) {
+    const a = data.agent;
+    const summary = `格式发现 · ${data.files} 个文件 → ${data.cards} 条记录 · 原文节选 ${a.extracted||0} · 只含元数据 ${data.cards-(a.extracted||0)} · 结构解析 ${data.structures} · 复用记录 ${data.reused} · 新生成程序 ${a.generated||0} · 复用程序 ${a.cached||0} · 本地规则 ${a.local||0} · 拒绝或失败 ${a.rejected||0} · 截断 ${a.partial||0} · 读取预算不足 ${a.budget||0}`;
+    const extra = a.wasm || a.wasm_failed ? ` · 扩展解析 ${a.wasm||0} · 扩展失败 ${a.wasm_failed||0}` : "";
+    return {directory:data.directory,summary:summary+extra+cost+(a.learned||a.transferred ? ' · 学会格式 '+(a.learned||0)+' · 迁移复用 '+(a.transferred||0) : '')+(usage?.yielded ? ' · 已自动降速' : ''),cards:data.cards};
+  }
+  const summary = `${data.files} 个文件 → ${data.cards} 条元数据 · 复用 ${data.reused} · 已解析结构 ${data.structures} · 仅读属性 ${data.fallbacks} 个容器 · 跳过 ${data.skipped} 项 · 清单正文 ${Math.ceil(data.card_bytes/1024)} KiB`;
+  return {directory:data.directory, summary:summary+cost};
+}
+
+async function indexSource(root, extensions, conversations = null, source = null, showProgress = false, prepared = null) {
   const config = app.settings;
+  const meta = metadataSource(root);
+  if (meta) {
+    const data = prepared || await prepareCatalog(meta);
+    if (pathKey(data.directory) !== pathKey(root)) throw new Error("清单位置已改变，请重新添加元数据来源。");
+    meta.summary = data.summary;
+    extensions = "txt";
+  }
   // Rescans use the model already published in this workspace.
   const reusingModel = Boolean(source?.last_success_generation != null || (source && app.publishedWorkspace));
   if (showProgress) showScanProgress({ stage: reusingModel ? "正在打开现有索引" : "正在准备语义索引模型，首次使用可能需要下载 E5", path: root });
@@ -1392,7 +1400,7 @@ async function indexSource(root, extensions, conversations = null, source = null
     im_conversations: conversations, expected_source_id: source?.source_id ?? null,
   }, { scanProgress: showProgress });
   const { added, updated, moved, deleted, unchanged } = report.scan;
-  const summary = [`新增 ${added} · 更新 ${updated} · 移动 ${moved} · 删除 ${deleted} · 未变化 ${unchanged}`, speechScanSummary(report.scan), skipSummary(report.scan)].filter(Boolean).join("\n");
+  const summary = [meta?.summary,`新增 ${added} · 更新 ${updated} · 移动 ${moved} · 删除 ${deleted} · 未变化 ${unchanged}`, speechScanSummary(report.scan), skipSummary(report.scan)].filter(Boolean).join("\n");
   const result = { summary, scan: report.scan, generation: report.generation, reused: report.reused_generation };
   await refreshStatus();
   const registered = app.sources.find(source => source.source_id === report.source_id);
@@ -1400,17 +1408,37 @@ async function indexSource(root, extensions, conversations = null, source = null
   const key = sourceKey(config.workspace, registeredPath);
   app.scanReports.set(key, result);
   if (!report.reused_generation) enqueueEnrichment(config.workspace, registeredPath);
+  if (showProgress || !report.reused_generation) activity("扫描完成 · 新增 "+added+" · 更新 "+updated,registeredPath);
   if (showProgress) void refreshHostConnection(true);
   app.settings.sourceProfiles ||= {};
   app.settings.sourceProfiles[key] = extensions || "";
+  app.settings.formatRoots ||= {};
+  if (!meta && !source && !conversations && showProgress) {
+    if (!extensions && $("discover-formats").checked) app.settings.formatRoots[key] = true;
+    else delete app.settings.formatRoots[key];
+  }
   localStorage.setItem(storage, JSON.stringify(app.settings));
   renderSources(app.sources);
-  if (showProgress) notify(`已扫描 ${registeredPath}\n${summary}${report.scan.failed_paths ? `\n跳过 ${report.scan.failed_paths} 个路径，详见扫描报告。` : ""}`);
+  const companion = !meta && formatCompanion(root);
+  if (!meta && !conversations && (showProgress && companion || !extensions && report.scan.unsupported && app.settings.formatRoots[key])) {
+    // Once registered the companion watches the original directory itself.
+    if (showProgress || !companion) {
+      if (showProgress) $("scan-stage").textContent = "正在分析未知格式…";
+      const detail = await discoverUnknown(root);
+      if (detail) result.summary += "\n"+detail;
+      if (detail && !companion) applyMonitoringSettings();
+    }
+  }
+  if (showProgress && !app.reading) notify(`已扫描 ${registeredPath}\n${summary}${report.scan.failed_paths ? `\n跳过 ${report.scan.failed_paths} 个路径，详见扫描报告。` : ""}`);
   return result;
 }
 
 async function prepareModel(workspace, model, forIndex = false) {
+  const key=JSON.stringify([workspace,model]);
+  if (!forIndex && app.prepared?.key===key && performance.now()<app.prepared.until
+      && (await api.invoke("resource_policy",{mode:null})).model_worker) return app.prepared.directory;
   const result = await perform({ action: "model_prepare", workspace, model: model || null, for_index: forIndex });
+  app.prepared=!forIndex && result.directory ? {key,directory:result.directory,until:performance.now()+60000} : null;
   return result.directory;
 }
 
@@ -1419,7 +1447,7 @@ function saveEnrichment() {
   localStorage.setItem(enrichmentKey, JSON.stringify(app.enrichQueue));
 }
 function enqueueEnrichment(workspace, root) {
-  if (!app.settings.agentMaintain) return;
+  if (!app.settings.agentMaintain || metadataSource(root)) return;
   app.enrichQueue = app.enrichQueue.filter(job => pathKey(job.workspace) !== pathKey(workspace) || pathKey(job.root) !== pathKey(root));
   app.enrichQueue.push({ workspace, root });
   saveEnrichment();
@@ -1488,7 +1516,7 @@ function scheduleMaintenance() {
     if (app.busy) {
       app.lastMaintenance = "本轮已有任务运行，维护顺延";
     } else {
-      await task("正在定时维护来源…", async () => {
+      await scanTask("正在定时维护来源…", async () => {
         const workspace = app.settings.workspace;
         const profiles = app.settings.sourceProfiles || {};
         const sources = app.sources.filter(source => source.enabled && (source.sharded || Object.hasOwn(profiles, sourceKey(workspace, source.root))));
@@ -1516,7 +1544,10 @@ async function watchSourceChanges(epoch) {
   const profiles = app.settings.sourceProfiles || {};
   const enabled = app.sources.filter(s => s.enabled);
   const ready = enabled.filter(s => s.sharded || Object.hasOwn(profiles, sourceKey(workspace, s.root)));
-  const sources = ready.map(s => ({ id: s.source_id, root: s.root, file: s.file }));
+  const sources=ready.map(s=>{
+    const meta=metadataSource(s.root);
+    return {id:s.source_id,root:meta?.git?meta.root+"/.git":meta?.root || s.root,file:s.file};
+  });
   const paths = new Map(ready.map(s => [s.source_id, s.root]));
   try {
     const changes = await api.invoke("observe_sources", { sources, takeChanges: !app.busy });
@@ -1532,10 +1563,28 @@ async function watchSourceChanges(epoch) {
     if (id && !app.busy) {
       app.pendingSources.delete(id);
       const root = paths.get(id);
-      if (ready.find(source => source.source_id === id)?.sharded) {
+      const target=ready.find(s=>s.source_id===id);
+      // Prefer the last saved path only after the watcher's quiet period. Ambiguous
+      // operations (renames, deletes, several paths) require full reconciliation.
+      const edit=changes.edits?.[id];
+      if (edit && target && !target.file && !metadataSource(root) && (target.sharded || edit[1])) {
+        try {
+          const result=await libraryRequest("priority",target,{relative:edit[0]});
+          if (workspace!==app.settings.workspace || epoch!==app.maintenanceEpoch) return;
+          if(result.done){
+            app.lastMaintenance="已合并保存并优先更新 "+edit[0]+" · 第 "+result.generation+" 代";
+            activity("合并保存并更新",edit[0]);
+            await refreshStatus();
+            status.textContent=app.lastMaintenance;
+            return;
+          }
+        } catch { /* fall through to a normal incremental pass */ }
+      }
+      if (target?.sharded) {
         enqueueLargeScan(workspace,id,root,false);
         return;
       }
+      app.maintaining=true;
       setBusy(true);
       status.textContent = `正在增量扫描 ${root}`;
       try {
@@ -1543,7 +1592,7 @@ async function watchSourceChanges(epoch) {
         app.lastMaintenance = `${new Date().toLocaleTimeString()} ${reused ? "索引无变化" : `已发布第 ${generation} 代`} · ${summary.replaceAll("\n", " · ")}${scan.failed_paths ? ` · 跳过 ${scan.failed_paths} 个路径` : ""}`;
       } catch (error) {
         app.lastMaintenance = `更新 ${root} 失败 · ${String(error)}`;
-      } finally { setBusy(false); }
+      } finally { app.maintaining=false; if(!app.reading) setBusy(false); }
     }
     if (app.pendingSources.size) notices.push(`${app.pendingSources.size} 个来源待更新`);
     if (epoch === app.maintenanceEpoch) status.textContent = [...notices, app.lastMaintenance].filter(Boolean).join(" · ");
@@ -1566,96 +1615,41 @@ function applyMonitoringSettings() {
   scheduleMaintenance();
 }
 
-const quotePs = path => "'" + path.replaceAll("'", "''") + "'";
-function hostInstall(connection = app.hostConnection) {
-  if (!connection) return {};
-  if (app.hostTab === "dsh") return {
-    path: connection.dsh,
-    command: connection.dsh ? `dsh plugin add ${quotePs(connection.dsh)}` : "",
-    detail: "在 DSH 桌面「添加插件」中选择本机 .tgz 文件。仅使用桌面版时，可直接打开文件位置。"
-  };
-  return {
-    path: connection.zip,
-    command: connection.marketplace ? `codex plugin marketplace add ${quotePs(connection.marketplace)}` : "",
-    detail: "压缩包用于本机备份和检查。含本机桥的私有插件通过本地市场登记；之后在 ChatGPT 插件页安装 heterokb。"
-  };
+const { hostButtons, refreshHostConnection, bindHostConnection } = createHostConnection({
+  $, api, app, task, notify, visiblePath, confirmProject, clipboard,
+});
+
+function catalogForCitation(source) {
+  const directory = source.path.replace(/[\\/][^\\/]+$/, "");
+  return metadataSource(directory);
 }
-function hostButtons() {
-  const connection = app.hostConnection;
-  const install = hostInstall(connection);
-  $("host-revoke").hidden = !connection?.workspace;
-  $("host-resume").hidden = !connection?.paused;
-  $("host-revoke").disabled = app.busy;
-  $("host-resume").disabled = app.busy;
-  $("host-copy").disabled = app.busy || !connection?.current || !install.command;
-  $("plugin-open").disabled = app.busy || !install.path;
-  $("plugin-prompt").disabled = app.busy || !connection?.current || !install.command;
-  const writable = !app.busy && connection?.capture_allowed;
-  $("host-capture-root").disabled = !writable;
-  document.querySelector('[data-folder="host-capture-root"]').disabled = !writable;
-  $("host-capture-enable").disabled = !writable;
-  $("host-capture-disable").disabled = app.busy || !connection?.capture_root;
-  $("host-capture-codex").disabled = !writable || !connection?.capture_hooks;
-  $("host-capture-copy").disabled = !writable || !connection?.capture_hooks;
+function localTime(s) {
+  const d = new Date(s);
+  if (Number.isNaN(d.getTime())) return s;
+  const pad = n => String(n).padStart(2,"0");
+  return (d.getFullYear()!==new Date().getFullYear() ? d.getFullYear()+"/" : "") +
+    (d.getMonth()+1)+"/"+d.getDate()+" "+pad(d.getHours())+":"+pad(d.getMinutes());
 }
-function showHostConnection(connection) {
-  const previous = app.hostConnection;
-  app.hostConnection = connection;
-  const access = connection.allow_write ? "读写" : "只读";
-  $("host-state").textContent = connection.paused ? "插件访问已暂停。" :
-    connection.current ? `已开启${access}访问 · ${connection.workspace}` : connection.workspace ?
-      `插件仍连接 ${connection.workspace}（${access}）。当前工作区完成索引后自动切换。` : "首次索引完成后自动启用本机插件访问。";
-  for (const name of ["dsh", "chatgpt"]) $("plugin-" + name).setAttribute("aria-pressed", String(app.hostTab === name));
-  const install = hostInstall(connection);
-  const aliasHelp = connection.store_package && !connection.store_aliases ?
-    "可在 Windows 的「应用执行别名」中启用 Hetero KB 的桥接程序和查询引擎，以便后续商店升级后沿用插件连接。" : "";
-  $("host-package").textContent = [install.detail, aliasHelp].filter(Boolean).join(" ");
-  $("plugin-command").textContent = install.command || "插件包准备完成后显示命令。";
-  if (previous?.workspace !== connection.workspace || previous?.capture_root !== connection.capture_root) {
-    $("host-capture-root").value = connection.capture_root ? visiblePath(connection.capture_root) : "";
-    $("host-capture-result").textContent = "";
+// The graph joins only visible results within this query. It never loads adjacent sources.
+function gitHit(item) {
+  const meta = catalogForCitation(item.source);
+  if (!meta?.git) return null;
+  const lines = (item.excerpt || "").trimEnd().split(/\r?\n/);
+  const root = pathKey(meta.root);
+  const name = item.source.path.split(/[\\/]/).pop();
+  if (name === "repository.txt") {
+    const head = lines.find(line=>/^HEAD [a-f0-9]{40,64}$/.test(line))?.slice(5);
+    return {title:lines[0], root, head, summary:lines.slice(1).map(l=>l.startsWith("HEAD ") ? l.slice(0,17) : l).join("  ·  ")};
   }
-  $("host-capture-enable").textContent = connection.capture_root ? "更新项目目录" : "启用";
-  $("host-capture-status").textContent = connection.capture_root && connection.capture_allowed
-    ? `已启用 · ${visiblePath(connection.capture_root)} 及其子目录`
-    : connection.capture_allowed ? "启用后保存项目会话中明确表达的偏好和可核验的测试结果。" : "启用需要当前工作区的本机读写连接。";
-  hostButtons();
+  const oid = name.replace(/\.txt$/,"");
+  const paths = lines.slice(5).filter(Boolean);
+  const date = lines[3]?.replace(/^提交时间 /,"");
+  const title = lines[1] && lines[1]!=="未收录提交标题" ? lines[1] : "提交 "+oid.slice(0,12);
+  return {title,root,oid,paths,summary:[date && localTime(date),paths.length && "变更 "+paths.slice(0,4).join("、")+(paths.length>4 ? " 等" : "")].filter(Boolean).join("  ·  ")};
 }
-let hostRefresh = Promise.resolve();
-function refreshHostConnection(ensure = false) {
-  const workspace = app.settings.workspace;
-  hostRefresh = hostRefresh.then(async () => {
-    if (workspace !== app.settings.workspace) return;
-    try {
-      const connection = await api.invoke("agent_connection", {
-        workspace, action: ensure && app.publishedWorkspace === workspace ? "ensure" : "show"
-      });
-      if (workspace === app.settings.workspace) showHostConnection(connection);
-    } catch (error) {
-      if (workspace === app.settings.workspace) $("host-state").textContent = `无法准备插件 · ${String(error)}`;
-    }
-  });
-  return hostRefresh;
-}
-function changeHostConnection(action) {
-  return task("正在更新插件连接…", async () => {
-    await hostRefresh;
-    const reply = await api.invoke("agent_connection", { workspace: app.settings.workspace, action });
-    showHostConnection(reply);
-    $("host-result").textContent = action === "revoke" ? "已暂停 DSH 和 ChatGPT 的工作区访问。" : "已恢复访问。请开启新的宿主会话。";
-    notify("");
-  });
-}
-function changeHostCapture(action, captureRoot = null) {
-  return task("正在更新自动沉淀设置…", async () => {
-    await hostRefresh;
-    const reply = await api.invoke("agent_connection", { workspace: app.settings.workspace, action, captureRoot });
-    showHostConnection(reply);
-    $("host-capture-result").textContent = reply.hooks_installed
-      ? `已配置 ${visiblePath(reply.hooks_installed)}。在 Codex 中通过 /hooks 检查并信任。`
-      : captureRoot ? "已启用。首次使用请重新启动 DSH，或安装并信任 Codex 钩子。" : "已关闭自动沉淀。";
-    notify("");
-  });
+function graphHit(item) {
+  const git = gitHit(item);
+  return git ? {...item,label:git.title,git} : {...item,documentPath:pathKey(item.source.path)};
 }
 function citation(source) {
   const visual = source.visual;
@@ -1677,6 +1671,12 @@ function citation(source) {
     ? `第 ${source.start_line}${source.end_line !== source.start_line ? `–${source.end_line}` : ""} 行`
     : "";
   const location = [media, source.page ? `第 ${source.page} ${source.offset_basis === "office-pptx-slide-utf8-v1" ? "张幻灯片" : "页"}` : null, lines, source.message_id ? `消息 ${source.message_id}` : null].filter(Boolean).join(" · ");
+  const meta = catalogForCitation(source);
+  if (meta?.git) {
+    const file = source.path.split(/[\\/]/).pop();
+    return [meta.root, file==="repository.txt" ? "Git 仓库概览" : "Git 提交 "+file.slice(0,12), lines, "快照版本 "+source.version].filter(Boolean).join(" · ");
+  }
+  if (meta) return [meta.root, (meta.discover ? "格式发现快照 " : "元数据清单 ") + source.path.slice(-68, -56), lines, "清单版本 " + source.version].filter(Boolean).join(" · ");
   return `${source.path}${location ? " · " + location : ""} · 版本 ${source.version}`;
 }
 const citationStatus = {
@@ -1694,11 +1694,19 @@ async function verifyEvidence(workspace, id, version) {
   return record;
 }
 function previewEvidence(workspace, id, version, quote = null) {
-  return task("正在核对原件与引用版本…", async () => {
+  // Search matches can paint before the supplementary memory query returns.
+  if (app.reading) {
+    app.pendingPreview={page:app.page,generation:app.searchGeneration,
+      open:()=>{if (!$("evidence-dialog").open) void previewEvidence(workspace,id,version,quote);}};
+    notify("正在完成当前检索，随后核对原文…");
+    return;
+  }
+  return readTask("正在核对原件与引用版本…", async () => {
     const record = await verifyEvidence(workspace, id, version);
     const text = record.text ?? record.excerpt ?? "";
     if (quote && !text.includes(quote)) throw new Error("当前对象中未能核对这段引句，请重新扫描。");
-    $("evidence-location").textContent = citation(record.source);
+    $("evidence-location").textContent = citation(record.source) +
+      (catalogForCitation(record.source) ? " · 仅验证扫描时的快照，未校验原始文件" : "");
     const info = $("message-info");
     info.replaceChildren();
     info.hidden = !record.message;
@@ -1745,7 +1753,12 @@ function previewEvidence(workspace, id, version, quote = null) {
       };
       const submit = form.onsubmit;
     }
-    $("locate-evidence").onclick = () => task("正在验证原件位置…", async () => {
+    $("open-original").hidden=!!catalogForCitation(record.source);
+    $("open-original").onclick=async()=>{
+      try { notify(await api.invoke("open_original",{workspace,objectId:id,version})); }
+      catch(error){$("evidence-dialog").close();notify(String(error),true);}
+    };
+    $("locate-evidence").onclick = () => readTask("正在验证原件位置…", async () => {
       try {
         const current = await verifyEvidence(workspace, id, version);
         await api.invoke("locate_file", { path: current.source.path });
@@ -1762,11 +1775,11 @@ function previewEvidence(workspace, id, version, quote = null) {
 function renderEvidence(data, append = false) {
   if (!append) {
     app.searchContext = data.context || null;
-    app.graphView?.reset();
+    app.graphView?.reset(); app.memoryTopics?.reset();
     $("proactive-results").hidden = true;
     $("proactive-items").replaceChildren();
   }
-  if ($("retrieval-mode").value !== "vision") app.graphView?.add(data.evidence || [], !$("search-source").value);
+  if ($("retrieval-mode").value !== "vision") app.graphView?.add((data.evidence || []).map(graphHit), !$("search-source").value);
   const offset = append ? app.evidence.length : 0;
   app.evidence = append ? app.evidence.concat(data.evidence) : data.evidence;
   $("multi-visual-open").hidden = !app.evidence.some(item => item.source.visual && !item.source.visual.audio_only);
@@ -1792,6 +1805,7 @@ function renderEvidence(data, append = false) {
       : "以下是可能相关的资料，请核对原文后选择要引用的内容。";
   }
   app.searchGeneration = data.generation;
+  $("hit-count").textContent = $("result-count").textContent = app.evidence.length || "";
   const stale = data.stale_sources?.length;
   const decision = app.searchContext?.citations.find(item => item.decision)?.decision;
   const states = { confirmed: "已确认", withdrawn: "已撤回，后续待确认", conflict: "同日记录冲突", pending: "证据待核对" };
@@ -1799,7 +1813,7 @@ function renderEvidence(data, append = false) {
   $("evidence-generation").textContent = data.generation == null ? "" : `检索快照 · 第 ${data.generation} 代${stale ? " · " + stale + " 处原件已变更" : ""}${temporal}`;
   $("copy-context").disabled = !app.checked.size;
   const holder = $("evidence");
-  if (!app.evidence.length) return hideEmpty(holder, data.stale_sources?.length ? "原件已变更，请重新扫描来源后检索。" : "没有找到证据。");
+  if (!app.evidence.length) return hideEmpty(holder, data.stale_sources?.length ? "原件已变更，请重新扫描来源后检索。" : emptySearchHint());
   const records = (append ? data.evidence : app.evidence).map((item, pageIndex) => {
     const index = offset + pageIndex;
     const row = node("article", undefined, "evidence-item");
@@ -1816,11 +1830,24 @@ function renderEvidence(data, append = false) {
     const details = node("div");
     const mediaRelation = { REFERENCES_MEDIA: "引用媒体", REFERENCED_BY: "被原文引用",
       ALIGNED_MEDIA: "同一视频时间段", ADJACENT_TRANSCRIPT: "相邻语音片段", TARGET_MATCH: "定向检索命中" };
-    const title = item.source.path.split(/[\\/]/).pop();
-    const origin = containsQuery(item) ? "原文匹配" : mediaRelation[item.relation] || (item.depth ? "关联资料" : "相关资料");
-    details.append(node("strong", title + " · " + origin),
-      node("p", citation(item.source), "evidence-path"));
-    if (item.excerpt) details.append(node("p", item.excerpt));
+    const catalog = catalogForCitation(item.source);
+    const git = gitHit(item);
+    const title = git ? git.title || "Git 快照" : catalog ? (/^(仅元数据|格式解析)快照 · /.test(item.excerpt) ? item.excerpt.split("\n")[0] : catalog.discover ? "格式发现快照" : "元数据快照") : item.source.path.split(/[\\/]/).pop();
+    const origin = catalog?.git ? "Git 版本快照" : item.feedback_recall ? "按漏召反馈补回" : catalog ? "仅核对快照" : containsQuery(item) ? "原文匹配" : mediaRelation[item.relation] || (item.depth ? "关联资料" : "相关资料");
+    decorateResult(row, title, catalog?.git);
+    const location = citation(item.source);
+    const rawPath = catalog?.root || item.source.path;
+    const pathLabel = rawPath.split(/[\\/]/).filter(Boolean).slice(-2).join(" / ");
+    const pathNote = node("p",location.replace(rawPath,pathLabel),"evidence-path");
+    pathNote.title = location;
+    details.append(node("strong", title), node("span",origin,"result-type"),pathNote);
+    if (item.excerpt) details.append(node("p",git?.summary || item.excerpt,"excerpt"));
+    if (item.domain_fields?.length) {
+      const fields = node("details", undefined, "domain-fields");
+      fields.append(node("summary", "原文字段 · " + item.domain_fields.length));
+      for (const field of item.domain_fields) fields.append(node("p", field.quote, "subtle"));
+      details.append(fields);
+    }
     if (item.path?.length) {
       const trace = node("details");
       trace.append(node("summary", "查看关联依据"));
@@ -1836,6 +1863,7 @@ function renderEvidence(data, append = false) {
     actions.append(button("核对原文", () => previewEvidence(app.settings.workspace, item.object_id, item.source.version), "secondary"));
     if (item.excerpt?.trim()) actions.append(button("复制引用", () => copyContext([index])));
     if (currentProject() && item.excerpt?.trim()) actions.append(button("收藏到项目", () => pinEvidence(item)));
+    if (app.feedbackTask && !$("search-source").value && !catalog) feedbackButtons(actions,item,app.feedbackTask);
     row.append(include, details, actions);
     return row;
   });
@@ -1868,8 +1896,8 @@ function renderRelated(result, request, append = false) {
 }
 function loadRelated() {
   const page = app.relatedSearch;
-  if (!page || app.busy || page.request.workspace !== app.settings.workspace) return;
-  return task("正在加载更多相关实体…", async () => {
+  if (!page || (app.busy && !app.maintaining) || page.request.workspace !== app.settings.workspace) return;
+  return readTask("正在加载更多相关实体…", async () => {
     const result = await perform({ ...page.request, cursor: page.cursor });
     if (app.relatedSearch !== page) return;
     renderRelated(result, page.request, true);
@@ -1883,10 +1911,14 @@ function searchEvidence(repair = false) {
   const source = $("search-source").value || null;
   const partitioned = source ? app.largeSources.has(source) : [...app.largeSources.values()].some(entry => entry.enabled && entry.published > 0);
   app.searchQuery = query;
+  const canLearn=!source && ["lexical","hybrid","vector"].includes($("retrieval-mode").value);
+  app.feedbackTask=canLearn ? {query,workspace:app.settings.workspace,task_id:crypto.randomUUID()} : null;
+  if (!canLearn) app.correction=null;
+  showCorrection();
   const mode = $("retrieval-mode").value;
   const project = currentProject();
-  if (project) return task("正在按来源搜索项目…", () => searchProject(project,query,mode));
-  if (mode === "multimodal") return task("正在合并文字、画面和已验证的关系…", async () => {
+  if (project) return readTask("正在按来源搜索项目…", () => searchProject(project,query,mode));
+  if (mode === "multimodal") return readTask("正在合并文字、画面和已验证的关系…", async () => {
     $("search-repair").hidden = true;
     const range = $("search-range").value;
     const result = await perform({
@@ -1902,7 +1934,7 @@ function searchEvidence(repair = false) {
     if (result.stats.rerank_status === "text_fallback") notes.push("带图重排未完成，已用文字节选重排。");
     notify(notes.join("\n"));
   });
-  if (mode === "vision") return task("正在本机匹配画面…", async () => {
+  if (mode === "vision") return readTask("正在本机匹配画面…", async () => {
     $("search-repair").hidden = true;
     const result = await perform({ action: "vision", query, workspace: app.settings.workspace, source_id: source });
     renderEvidence(result);
@@ -1916,7 +1948,7 @@ function searchEvidence(repair = false) {
     : { action: "search", query, workspace: app.settings.workspace, top_k: 8,
         hops: (!source && mode === "prepared") || partitioned ? { small: 0, medium: 1, large: 2 }[range] : 0,
         retrieval_mode: mode, source_id: source };
-  return task(repair ? "正在补建本地索引，完成后重新检索…" : "正在检索证据…", async () => {
+  return (repair ? task : readTask)(repair ? "正在补建本地索引，完成后重新检索…" : "正在检索证据…", async () => {
     if (repair) {
       if (!app.settings.testModel) await prepareModel(request.workspace, app.settings.model);
       await perform({ action: "repair", workspace: request.workspace });
@@ -1934,6 +1966,7 @@ function searchEvidence(repair = false) {
       if (request.action === "related") renderRelated(result, request);
       else renderEvidence(result);
       if (!source && (!partitioned || app.publishedWorkspace)) {
+        void app.memoryTopics.search(request.workspace, query);
         try {
           const derived = await perform({ action: "proactive", workspace: request.workspace, query,
             graph: $("search-range").value !== "small", limit: searchRange[$("search-range").value].page_size });
@@ -1991,7 +2024,7 @@ async function clipboard(text, done) {
 }
 function copyContext(single = null) {
   const indices = single || Array.from(app.checked).sort((a, b) => a - b);
-  return task("正在逐条核对所选证据与关联依据…", async () => {
+  return readTask("正在逐条核对所选证据与关联依据…", async () => {
     const selected = [];
     const chosen = new Set(indices.map(index => app.evidence[index].object_id));
     const compiled = app.searchContext;
@@ -2061,7 +2094,10 @@ function copyContext(single = null) {
   });
 }
 function bind() {
-  for (const [id, field] of [["add-folder","source-field"], ["add-chat","im-file"], ["add-db","manifest-field"]]) {
+  initAppearance({choosePage, selectProject, projects, busy:() => app.busy});
+  bindLibraryTools();
+  bindSourcePolicies();
+  for (const [id, field] of [["add-folder","source-field"], ["add-git","git-root"], ["add-chat","im-file"], ["add-db","manifest-field"]]) {
     $(id).onclick = () => {
       $(field).closest("section").scrollIntoView({block:"start"});
       $(field).focus();
@@ -2078,12 +2114,14 @@ function bind() {
   bindStorage({ $, api, app, node, button, clipboard, confirmProject });
   bindRemote({ $, api, node, button, task, perform, notify, storage, clipboard });
   app.refreshMcpServer = bindMcpServer({ $, api, node, button, clipboard, visiblePath, teamProjects: () => projects().map(descriptor), currentWorkspace: () => app.settings.workspace });
+  app.resetGuides = bindGuides($);
+  app.memoryTopics = bindMemoryTopics({ $, app, api, node, button, previewEvidence });
   app.graphView = bindKnowledgeGraph({
     $,
     openProof: item => previewEvidence(app.settings.workspace, item.id, item.version),
     expand: async item => {
       let records;
-      await task("正在展开此节点…", async () => {
+      await readTask("正在展开此节点…", async () => {
         const partitioned = [...app.largeSources.values()].some(source => source.enabled && source.published);
         if (partitioned) await verifyEvidence(app.settings.workspace, item.id, item.version);
         else if (!app.settings.testModel) await prepareModel(app.settings.workspace, app.settings.model);
@@ -2110,7 +2148,7 @@ function bind() {
       throw error;
     }
   }));
-  $("vision-index").addEventListener("click", () => task("正在准备本地视觉模型并更新索引…", async () => {
+  $("vision-index").addEventListener("click", () => scanTask("正在准备本地视觉模型并更新索引…", async () => {
     const status = $("vision-index-status");
     status.textContent = "正在处理。首次需要下载模型，后续复用已计算的向量。";
     try {
@@ -2178,7 +2216,7 @@ function bind() {
     $("multi-visual-send").disabled = false;
     $("multi-visual-result").replaceChildren();
   });
-  $("search-form").addEventListener("input", () => setRelatedSearch());
+  for (const field of ["search-form","search-options"]) $(field).addEventListener("input", () => setRelatedSearch());
   document.querySelectorAll("[data-page]").forEach((item) => item.addEventListener("click", () => choosePage(item.dataset.page)));
   app.refreshMarket = bindMarket({ perform, task, afterPreviousTask,
     workspace: () => app.settings.workspace, locateCatalog: () => api.invoke("choose_file"), notify, pathKey });
@@ -2217,6 +2255,8 @@ function bind() {
   for (const [id, key] of [["agent-query", "agentQuery"], ["agent-maintain", "agentMaintain"]]) {
     $(id).addEventListener("change", () => {
       app.settings[key] = $(id).checked;
+      app.memoryTopics?.refresh();
+      app.synthesis?.showPreference();
       localStorage.setItem(storage, JSON.stringify(app.settings));
       $("ask-button").disabled = !app.settings.agentQuery;
       $("agent-question").disabled = !app.settings.agentQuery;
@@ -2295,15 +2335,6 @@ function bind() {
     if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); runQuery(); }
   });
   for (const id of ["sql", "sql-params"]) $(id).addEventListener("input", clearQueryOutput);
-  $("expand").addEventListener("click", () => { app.folded.clear(); renderTree(); });
-  $("collapse").addEventListener("click", () => {
-    if (!app.plan) return;
-    traverse(app.plan.root, (item) => { if (item.children.length) app.folded.add(item.id); });
-    app.selected = app.plan.root.id;
-    renderTree();
-  });
-  $("raw-kind").addEventListener("change", () => { if (app.plan) $("explain-text").textContent = app.plan[$("raw-kind").value]; });
-  $("copy-explain").addEventListener("click", () => clipboard($("explain-text").textContent, "已复制计划文本。"));
   $("example").addEventListener("change", ({ target }) => {
     if (sampleSql(target.value)) {
       selectExample(target.value);
@@ -2326,39 +2357,7 @@ function bind() {
     notify("设置已保存。");
   }));
   $("preview-source").addEventListener("click", () => task("正在本地预览目录…", previewSource));
-  $("host-revoke").addEventListener("click", () => changeHostConnection("revoke"));
-  $("host-resume").addEventListener("click", () => changeHostConnection("resume"));
-  $("host-capture-form").addEventListener("submit", event => {
-    event.preventDefault();
-    return changeHostCapture("configure_capture", $("host-capture-root").value.trim());
-  });
-  $("host-capture-disable").addEventListener("click", () => changeHostCapture("configure_capture"));
-  $("host-capture-codex").addEventListener("click", () => changeHostCapture("install_capture_hooks"));
-  $("host-capture-copy").addEventListener("click", () => {
-    if (app.hostConnection?.capture_hooks) {
-      void clipboard(JSON.stringify(app.hostConnection.capture_hooks, null, 2), "已复制 Codex 配置。");
-    }
-  });
-  for (const name of ["dsh", "chatgpt"]) $("plugin-" + name).addEventListener("click", () => {
-    app.hostTab = name;
-    if (app.hostConnection) showHostConnection(app.hostConnection);
-  });
-  $("host-copy").addEventListener("click", () => {
-    const { command } = hostInstall();
-    if (command) void clipboard(command, "已复制安装命令。");
-  });
-  $("plugin-open").addEventListener("click", () => {
-    const { path } = hostInstall();
-    if (path) void api.invoke("locate_file", { path }).catch(error => notify(String(error), true));
-  });
-  $("plugin-prompt").addEventListener("click", () => {
-    const { command } = hostInstall();
-    if (!command) return;
-    const steps = app.hostTab === "dsh"
-      ? "请用本机插件包安装 Hetero KB。DSH 有多个配置时，安装到当前桌面会话使用的配置。完成后确认插件可见。"
-      : "请将本机 Hetero KB 市场登记到 Codex。完成后告诉我如何在 ChatGPT 桌面插件目录安装 heterokb。";
-    void clipboard(`${steps} 安装命令如下：\n${command}`, "已复制。可粘贴到对应 Agent 的会话中。");
-  });
+  bindHostConnection();
   const restoring = () => $("workspace-copy-mode").value === "restore";
   const moving = () => $("workspace-copy-mode").value === "move";
   $("workspace-copy-mode").addEventListener("change", () => {
@@ -2407,7 +2406,14 @@ function bind() {
         const prefix = `${pathKey(workspace)}|`;
         const profiles = app.settings.sourceProfiles || {};
         for (const [key, value] of Object.entries(profiles)) {
-          if (key.startsWith(prefix)) profiles[`${pathKey(backup)}|${key.slice(prefix.length)}`] = value;
+          if (key.startsWith(prefix)) {
+            const movedKey = `${pathKey(backup)}|${key.slice(prefix.length)}`;
+            profiles[movedKey] = value;
+            if (app.settings.scanRules?.[key]) app.settings.scanRules[movedKey]=app.settings.scanRules[key];
+            if (app.settings.formatRoots?.[key]) app.settings.formatRoots[movedKey] = true;
+            const meta = app.settings.metadataSources?.[key];
+            if (meta) app.settings.metadataSources[movedKey] = meta;
+          }
         }
         app.settings.databaseSources.push(...databaseSources(workspace).map(entry => ({ ...entry, workspace: backup })));
         localStorage.setItem(storage + ".projects." + pathKey(backup), JSON.stringify(projects()));
@@ -2449,18 +2455,38 @@ function bind() {
   for (const id of ["source-field", "ext-field", "workspace-field"]) {
     $(id).addEventListener("input", () => $("source-preview").replaceChildren());
   }
+  $("metadata-index").addEventListener("click", () => scanTask("正在读取本地文件属性和结构…", async () => {
+    const root = $("source-field").value.trim();
+    if (!root) throw new Error("请选择原始目录。");
+    if ($("ext-field").value.trim() || $("large-directory").checked) throw new Error("元数据使用独立的类型清单，请清空扩展名并取消分批选项。");
+    const workspace = app.settings.workspace;
+    const prior = app.sources.find(s => !metadataSource(s.root)?.git && !metadataSource(s.root)?.discover && pathKey(metadataSource(s.root)?.root || "") === pathKey(root));
+    if (prior && !prior.enabled) throw new Error("请先启用此元数据来源。");
+    const meta = {...(prior ? metadataSource(prior.root) : {root,scope:pathKey(workspace)}),exclude:$("exclude-field").value.trim()};
+    const data = await prepareCatalog(meta);
+    const source = app.sources.find(s => pathKey(s.root) === pathKey(data.directory));
+    if (source && !source.enabled) throw new Error("请先启用此元数据来源。");
+    app.settings.metadataSources ||= {};
+    app.settings.metadataSources[sourceKey(workspace,data.directory)] = meta;
+    const result = await indexSource(data.directory,"txt",null,source,false,data);
+    $("source-preview").textContent = result.summary;
+    notify("元数据已索引。回读的是清单快照。");
+    applyMonitoringSettings();
+  }));
   $("ingest").addEventListener("click", () => {
     const root = $("source-field").value.trim();
     const extensions = $("ext-field").value.trim();
     const exists = app.sources.find(source => pathKey(source.root) === pathKey(root));
-    if (exists?.sharded) return enqueueLargeScan(app.settings.workspace,exists.source_id,exists.root,true);
+    if (exists?.sharded && sourceRules(root)===$("exclude-field").value.trim()) return enqueueLargeScan(app.settings.workspace,exists.source_id,exists.root,true);
+    if(exists?.sharded) $("large-directory").checked=true;
     if (!$("large-directory").checked) return scanWithDialog(root,extensions);
-    return task("正在登记分批目录…", async () => {
+    return scanTask("正在登记分批目录…", async () => {
       if (!root) throw new Error("请选择要扫描的目录。");
       const workspace = app.settings.workspace;
       const { source_id } = await perform({ action:"large_register", workspace, root, extensions:extensions || null,
         model:app.settings.testModel ? null : app.settings.model || null, test_model:app.settings.testModel });
       await refreshStatus();
+      if (formatCompanion(root) || !extensions && $("discover-formats").checked) $("source-preview").textContent = await discoverUnknown(root);
       enqueueLargeScan(workspace,source_id,root,true);
       notify("");
     });
@@ -2477,7 +2503,7 @@ function bind() {
     await refreshStatus();
     notify("索引修复完成。");
   }));
-  $("reembed").addEventListener("click", () => task("正在重建向量索引…", async () => {
+  $("reembed").addEventListener("click", () => scanTask("正在重建向量索引…", async () => {
     saveSettings();
     const model = await prepareModel(null, app.settings.model, true);
     await perform({ action: "reembed", workspace: app.settings.workspace, model });
@@ -2487,11 +2513,6 @@ function bind() {
   bindAnswer();
   bindDossier();
   bindProjects();
-  $("search-form").addEventListener("submit", (event) => {
-    event.preventDefault();
-    searchEvidence();
-  });
-  $("search-repair").addEventListener("click", () => searchEvidence(true));
   $("retrieval-mode").addEventListener("change", () => {
     $("multimodal-options").hidden = $("retrieval-mode").value !== "multimodal";
   });
@@ -2560,6 +2581,7 @@ async function start() {
     if (!Array.isArray(app.enrichQueue)) app.enrichQueue = [];
   } catch { app.enrichQueue = []; }
   app.settings.model = visiblePath(app.settings.model);
+  app.refreshComputeDevice = await bindComputeSettings({ $, app, api, storage, notify });
   showSettings();
   bind();
   setBusy(true);
@@ -2594,7 +2616,250 @@ async function start() {
   } finally {
     setBusy(false);
     document.body.dataset.ready = "true";
+    void startLibraryTools().catch(e=>notify(String(e),true));
     resumeLargeScans();
   }
 }
 start().catch((error) => notify(String(error), true));
+
+function importEstimate(data) {
+  const mb=data.selected_bytes/1048576;
+  const heavy=Object.keys(data.extensions).some(k=>!/^(md|txt|rs|py|java|c|cpp|h|ts|js|sql|json|log|csv)$/i.test(k));
+  const size=mb<1?"不足 1":Math.ceil(mb).toLocaleString();
+  const counts=data.selected_files;
+  const basis="候选 "+counts.toLocaleString()+" 个文件，原件共 "+size+" MiB（不复制原件）。"+
+    (!app.publishedWorkspace && !app.settings.testModel?"本机未缓存时还需准备 E5 模型。":"");
+  if (!counts) return "没有可直接导入的文件。";
+  if (heavy) return basis+"含复杂格式，解析耗时和索引大小取决于提取内容。";
+  return basis+"按纯文本每 MiB 约 1,000 个片段、每片段 384 维浮点向量，粗估原始向量约 "+
+    Math.max(1,Math.ceil(Math.max(counts,mb*1000)*384*4/1048576))+" MiB，另需正文、关系和临时空间。";
+}
+function activity(label,path="") {
+  const key=projectStorage()+".activity";
+  let entries=[];
+  try{entries=JSON.parse(localStorage.getItem(key)||"[]");}catch{entries=[];}
+  if(!Array.isArray(entries)) entries=[];
+  if (label) {
+    entries.unshift([Date.now(),label,path.split(/[\\/]/).pop()]);
+    try{localStorage.setItem(key,JSON.stringify(entries.slice(0,30)));}catch{ /* A successful scan must not fail on local history quota. */ }
+  }
+  $("local-activity").replaceChildren(...entries.slice(0,30).map(([at,label,name])=>
+    node("li",new Date(at).toLocaleString()+" · "+label+(name?" · "+name:""))));
+  if (!entries.length) $("local-activity").append(node("li","暂无本机活动。"));
+}
+function updateCoverage(){
+  const scope=$("search-source").value, project=currentProject();
+  const sources=(app.sources||[]).filter(s=>s.enabled && (!scope || (project?project.members.includes(s.source_id):s.source_id===scope)));
+  let ready=0, snapshots=0, updating=0;
+  const times=[];
+  for(const s of sources){
+    const part=app.largeSources.get(s.source_id);
+    if (s.last_success_generation!=null || part?.published) ready++;
+    if(metadataSource(s.root)) snapshots++;
+    if(s.pending_jobs || ["scanning","building"].includes(s.scan_state) || part && part.phase!=="idle") updating++;
+    if(s.last_success_utc) times.push(s.last_success_utc);
+  }
+  const coverage=$("coverage-note");
+  coverage.textContent=(ready===sources.length ? ready+" 个来源" : ready+" / "+sources.length+" 个来源已索引")+
+    (updating ? " · "+updating+" 个更新中" : "");
+  coverage.title=[snapshots && "含 "+snapshots+" 个快照", times.length && "最近成功 "+localTime(times.sort().at(-1))].filter(Boolean).join(" · ");
+}
+function libraryRequest(action,source,fields={}){
+  const workspace=app.settings.workspace;
+  return api.invoke("library_action",{request:{workspace,action,source_id:source?.source_id,
+    exclude:source ? sourceRules(source.root) : "",extensions:source && app.settings.sourceProfiles?.[sourceKey(workspace,source.root)] || "",...fields}});
+}
+async function toggleBatch(source,status){
+  const workspace=app.settings.workspace;
+  const resume=status.paused;
+  try{
+    await libraryRequest(resume?"resume":"pause",source);
+    if(workspace!==app.settings.workspace) return;
+    status.paused=!resume;
+    if(resume) enqueueLargeScan(workspace,source.source_id,source.root,false,false);
+    activity(resume?"继续分批扫描":"请求在批次结束后暂停",source.root);
+    renderSources(app.sources);drawLargeScan();
+    notify(resume?"已继续扫描。":"正在处理的批次会先完成，随后暂停。");
+  }catch(e){notify(String(e),true);}
+}
+function openCoverage(source,dir="",term=""){
+  app.coverage={workspace:app.settings.workspace,source,dir,offset:0};
+  $("coverage-term").value=term;
+  $("coverage-state").value="";
+  $("coverage-message").textContent="";
+  if(!$("coverage-dialog").open) $("coverage-dialog").showModal();
+  void loadCoverage();
+}
+async function loadCoverage(){
+  const c=app.coverage;
+  if (!c || c.workspace!==app.settings.workspace) return;
+  const {source,dir,offset}=c;
+  const token=c.token=Symbol();
+  const panel=$("coverage-rows");
+  panel.replaceChildren();
+  $("coverage-count").textContent="正在核对文件状态…";
+  $("coverage-dir").textContent=visiblePath(source.root)+(dir?"\\"+dir:"");
+  $("coverage-up").disabled=!dir;
+  $("coverage-prev").disabled=$("coverage-next").disabled=true;
+  try{
+    const result=await libraryRequest("browse",source,{relative:dir,offset,term:$("coverage-term").value,filter:$("coverage-state").value});
+    if(app.coverage!==c || c.token!==token || c.workspace!==app.settings.workspace) return;
+    const names={folder:"文件夹",new:"未索引",changed:"原件有变化",indexed:"已索引",unverified:"旧索引待核对",pending:"待处理",other:"不在扫描范围"};
+    $("coverage-count").textContent="本层 · "+Object.entries(result.counts).map(([k,n])=>names[k]+" "+n).join(" · ")+
+      (result.skipped?" · 跳过 "+result.skipped:"")+" · 匹配 "+result.matched+" 项";
+    $("coverage-up").onclick=()=>openCoverage(source,result.parent || "");
+    $("coverage-prev").disabled=!offset;
+    $("coverage-next").disabled=offset+result.rows.length>=result.matched;
+    for(const entry of result.rows){
+      const row=node("div",undefined,"source-row");
+      row.append(entry.state==="folder"?button(entry.name,()=>openCoverage(source,entry.relative)):node("span",entry.name),node("span",names[entry.state],"subtle"));
+      if(entry.eligible && entry.state!=="indexed"){
+        const control=button(source.sharded?"优先处理这批":"优先索引",async()=>{
+          control.disabled=true;
+          const out=$("coverage-message");
+          out.textContent="正在提交 "+entry.name;
+          try{
+            const response=await libraryRequest("priority",source,{relative:entry.relative});
+            if(c.workspace!==app.settings.workspace) return;
+            activity("优先索引",entry.name);
+            if(response.done){
+              await refreshStatus();
+              if(app.coverage===c){await loadCoverage();out.textContent="已完成，请重新检索以使用新版本。";}
+            }else{
+              const status=app.largeSources.get(source.source_id);
+              if(!status?.paused) enqueueLargeScan(c.workspace,source.source_id,source.root,false,true);
+              out.textContent=status?.paused?"已排到前面，继续扫描后处理。":"已安排优先批次。盘点后新增的文件将在下次增量扫描时处理。";
+            }
+          }catch(error){control.disabled=false;out.textContent=String(error);}
+        });
+        row.append(control);
+      }
+      panel.append(row);
+    }
+    if(!result.rows.length) panel.append(node("p","本层没有匹配项，请调整筛选或返回上一级。"));
+  }catch(error){$("coverage-count").textContent=String(error);}
+}
+function showCorrection(){
+  $("fix-search").hidden=!app.feedbackTask;
+  $("fix-search").textContent=app.correction?"取消纠正":"纠正漏召";
+  $("fix-note").hidden=!app.correction;
+  $("fix-note").textContent=app.correction?"原问题「"+app.correction.query+"」。换关键词搜索并核对原文，再点「这条被漏掉了」。找不到文件时先查看覆盖范围。":"";
+}
+function feedbackButtons(container,item,taskInfo){
+  function submit(label,outcome,reason,job){
+    const btn=button(label,async()=>{
+      if (job.workspace!==app.settings.workspace || $("search-source").value || app.feedbackTask!==taskInfo) return;
+      if(outcome==="missed" && job!==app.correction) return notify("这次纠正已结束，请重新检索。");
+      btn.disabled=true;
+      try{
+        const r=await libraryRequest("feedback",null,{query:job.query,task_id:job.task_id,outcome,reason,
+          object_id:item.object_id,file_version:item.source.version});
+        activity("检索反馈 · "+label);
+        if(outcome==="missed"){app.correction=null;showCorrection();$("question").value=job.query;}
+        notify(!r.changed?"这条反馈已记录。":"已记录。相同问题至少两次独立反馈一致时才调整，原件变化后失效。");
+        for(const sibling of container.querySelectorAll("button")) {
+          if (sibling.textContent.endsWith(" ✓")) {sibling.disabled=false;sibling.textContent=sibling.textContent.slice(0,-2);}
+        }
+        btn.textContent=label+" ✓";
+      }catch(error){notify(String(error),true);btn.disabled=false;}
+    });
+    container.append(btn);
+  }
+  if(app.correction && app.correction.query!==taskInfo.query) submit("这条被漏掉了","missed","missing",app.correction);
+  else {submit("有用","helpful","verified",taskInfo);submit("无关","irrelevant","wrong_topic",taskInfo);}
+}
+function bindLibraryTools(){
+  $("coverage-filter").onsubmit=e=>{e.preventDefault();app.coverage.offset=0;void loadCoverage();};
+  for (const [id,delta] of [["coverage-prev",-80],["coverage-next",80]])
+    $(id).onclick=()=>{app.coverage.offset=Math.max(0,app.coverage.offset+delta);void loadCoverage();};
+  $("coverage-jump").onclick=()=>{choosePage("sources");$("source-list").scrollIntoView();};
+  $("search-source").addEventListener("change",()=>{updateCoverage();app.feedbackTask=app.correction=null;showCorrection();});
+  $("fix-search").onclick=()=>{
+    app.correction=app.correction?null:app.feedbackTask;
+    showCorrection();$("question").select();
+  };
+}
+async function startLibraryTools(){
+  activity();updateCoverage();
+  $("idle-boost").checked=app.settings.idleBoost!==false;
+  async function activityOptions(){
+    const state=await api.invoke("activity_options",{boost:$("idle-boost").checked,quiet:$("manual-quiet").checked});
+    $("activity-hint").textContent=state.low?"电池供电、演示或会议模式，后台已降速。":state.away && app.settings.resourceMode==="balanced"?"已接电且空闲，负载允许时加快索引。":"前台检索优先。电池供电或系统演示时自动降速。";
+  }
+  $("manual-quiet").onchange=activityOptions;
+  $("idle-boost").onchange=()=>{
+    app.settings.idleBoost=$("idle-boost").checked;
+    localStorage.setItem(storage,JSON.stringify(app.settings));
+    void activityOptions();
+  };
+  await activityOptions();
+  setInterval(activityOptions,15000);
+  const menu=$("explorer-enable");
+  menu.checked=await api.invoke("explorer_menu",{enable:null});
+  menu.onchange=async()=>{
+    try{menu.checked=await api.invoke("explorer_menu",{enable:menu.checked});}
+    catch(error){menu.checked=!menu.checked;notify(String(error),true);}
+  };
+  const target=await api.invoke("explorer_target");
+  if(target){
+    const source=app.sources.find(s=>s.enabled && !s.file && !metadataSource(s.root) && pathKey(target).startsWith(pathKey(s.root)+"\\"));
+    choosePage("sources");
+    if(!source) return notify("此文件不属于当前工作区已启用的目录，未自动添加。");
+    const pieces=visiblePath(target).slice(pathKey(source.root).length+1).split("\\");
+    const term=pieces.pop();
+    openCoverage(source,pieces.join("\\"),term);
+  }
+}
+
+function emptySearchHint(){
+  const scope=$("search-source").value;
+  const project=currentProject();
+  const sources=app.sources.filter(s=>s.enabled && (!scope || (project?project.members.includes(s.source_id):s.source_id===scope)));
+  if(!sources.length) return "当前范围没有启用的数据源。请先添加或启用来源。";
+  if (sources.every(s=>metadataSource(s.root))) return "这里仅有快照。原件正文未必在索引中，请搜索文件名或已提取字段。";
+  if(sources.some(s=>{const l=app.largeSources.get(s.source_id);return l && (l.paused||l.remaining || l.phase!=="idle") || s.pending_jobs || s.scan_state==="scanning";}))
+    return "已发布的索引中没有命中，部分来源仍待处理。可以在文件状态中优先索引目标文件。";
+  if(sources.some(s=>s.retryable_failures || s.scan_state==="failed" || s.last_error)) return "没有命中，部分资料未能处理。请先检查数据源的扫描报告。";
+  return "没有找到证据。可在「查看覆盖范围」核对文件状态，或用「纠正漏召」换关键词找到正确的原文。";
+}
+
+function gitSource(root) {
+  return app.sources.find(s => {
+    const meta = metadataSource(s.root);
+    return meta?.git && pathKey(meta.root) === pathKey(root);
+  });
+}
+function loadGitOptions() {
+  const source = gitSource($("git-root").value.trim());
+  const meta = source && metadataSource(source.root);
+  $("git-limit").value = String(meta?.limit ?? 50);
+  $("git-titles").checked = meta?.titles !== false;
+  $("git-exclude").value = meta?.exclude || "";
+  $("git-status").textContent = meta?.summary || "";
+  $("git-add").textContent = source ? "更新 Git 索引" : "建立 Git 索引";
+}
+function bindSourcePolicies() {
+  $("source-field").addEventListener("input", () => {
+    const root = $("source-field").value.trim();
+    $("exclude-field").value = sourceRules(root);
+  });
+  $("git-root").addEventListener("input", loadGitOptions);
+  $("git-add").onclick = () => scanTask("正在读取本地提交记录…", async () => {
+    const root = $("git-root").value.trim();
+    if (!root) throw new Error("请先选择本地仓库。");
+    const workspace = app.settings.workspace;
+    const prior = gitSource(root);
+    if (prior && !prior.enabled) throw new Error("请先启用 Git 来源。");
+    const meta = {git:true, root, scope:prior ? metadataSource(prior.root).scope : pathKey(workspace),
+      limit:Number($("git-limit").value), titles:$("git-titles").checked, exclude:$("git-exclude").value.trim()};
+    const data = await prepareCatalog(meta);
+    const source = app.sources.find(s => pathKey(s.root) === pathKey(data.directory));
+    if (source && !source.enabled) throw new Error("请先启用 Git 来源。");
+    app.settings.metadataSources ||= {};
+    app.settings.metadataSources[sourceKey(workspace,data.directory)] = meta;
+    await indexSource(data.directory, "txt", null, source, false, data);
+    loadGitOptions();
+    notify("Git 历史已索引，可按提交号和变更路径检索。");
+    applyMonitoringSettings();
+  });
+}

@@ -1,0 +1,17 @@
+#memory-tree { display:grid; gap:8px; margin-top:12px }
+.memory-branch { border:1px solid #dfe5f1; background:#fafbfe; border-radius:12px; padding:12px 16px }
+.memory-branch summary { cursor:pointer; color:#354c9a; overflow-wrap:anywhere }
+.memory-branch summary span { margin-left:12px; font-size:12px }
+.memory-entry { padding:10px 0; min-width:0; overflow-wrap:anywhere }
+.memory-branch .memory-entry { border-left:2px solid #dbe4ff; margin:12px 0 0 5px; padding:0 0 0 16px }
+.memory-meta { display:flex; gap:8px; align-items:baseline; font-size:13px }
+.memory-meta strong { flex:none; font-size:12px; color:#346b60 }
+.memory-entry p { white-space:pre-wrap; margin:5px 0; line-height:1.6 }
+.memory-entry .actions, #memory-hint { font-size:12px; margin:6px 0 0 }
+
+#guide-tools { display:flex; gap:10px; flex-wrap:wrap; margin-block:10px }
+#guide-tools select { flex:1 1 195px; width:auto; min-width:0 }
+#guide-preview:not(:empty) { margin:6px 0 12px; line-height:1.7 }
+.domain-fields summary { color:var(--accent,#365baf); font-size:13px; cursor:pointer }
+.domain-fields p { margin:4px 0; overflow-wrap:anywhere }
+#memory-digest details { margin-block:6px }

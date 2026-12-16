@@ -1,0 +1,184 @@
+{
+  "files": 384,
+  "kind": "bulk",
+  "median_ms": {
+    "cpu": 16315.0,
+    "gpu-1": 13645.5,
+    "old-cpu": 14440.5,
+    "old-gpu": 13157.0,
+    "gpu-auto": 6058.0
+  },
+  "runs": {
+    "cpu": [
+      {
+        "elapsed_ms": 17539,
+        "encoded": 384,
+        "reused": 0,
+        "previous_index_unavailable": false,
+        "backend": "cpu",
+        "model_open_ms": 1672,
+        "encode_ms": 13028,
+        "write_ms": 9,
+        "total_ms": 14918,
+        "calls": 384,
+        "windows": 384,
+        "max_rows": 1,
+        "tokens": 92913,
+        "padding": 0
+      },
+      {
+        "elapsed_ms": 15091,
+        "encoded": 384,
+        "reused": 0,
+        "previous_index_unavailable": false,
+        "backend": "cpu",
+        "model_open_ms": 1392,
+        "encode_ms": 11344,
+        "write_ms": 18,
+        "total_ms": 12965,
+        "calls": 384,
+        "windows": 384,
+        "max_rows": 1,
+        "tokens": 92913,
+        "padding": 0
+      }
+    ],
+    "gpu-1": [
+      {
+        "elapsed_ms": 15530,
+        "encoded": 384,
+        "reused": 0,
+        "previous_index_unavailable": false,
+        "backend": "dml:0",
+        "model_open_ms": 1841,
+        "encode_ms": 11252,
+        "write_ms": 9,
+        "total_ms": 13352,
+        "calls": 384,
+        "windows": 384,
+        "max_rows": 1,
+        "tokens": 92913,
+        "padding": 0
+      },
+      {
+        "elapsed_ms": 11761,
+        "encoded": 384,
+        "reused": 0,
+        "previous_index_unavailable": false,
+        "backend": "dml:0",
+        "model_open_ms": 1706,
+        "encode_ms": 8622,
+        "write_ms": 16,
+        "total_ms": 10600,
+        "calls": 384,
+        "windows": 384,
+        "max_rows": 1,
+        "tokens": 92913,
+        "padding": 0
+      }
+    ],
+    "old-cpu": [
+      {
+        "elapsed_ms": 14696,
+        "encoded": 384,
+        "reused": 0,
+        "previous_index_unavailable": false
+      },
+      {
+        "elapsed_ms": 14185,
+        "encoded": 384,
+        "reused": 0,
+        "previous_index_unavailable": false
+      }
+    ],
+    "old-gpu": [
+      {
+        "elapsed_ms": 12018,
+        "encoded": 384,
+        "reused": 0,
+        "previous_index_unavailable": false
+      },
+      {
+        "elapsed_ms": 14296,
+        "encoded": 384,
+        "reused": 0,
+        "previous_index_unavailable": false
+      }
+    ],
+    "gpu-auto": [
+      {
+        "elapsed_ms": 5600,
+        "encoded": 384,
+        "reused": 0,
+        "previous_index_unavailable": false,
+        "backend": "dml:0",
+        "model_open_ms": 1776,
+        "encode_ms": 2374,
+        "write_ms": 17,
+        "total_ms": 4418,
+        "calls": 15,
+        "windows": 384,
+        "max_rows": 32,
+        "tokens": 92913,
+        "padding": 1552
+      },
+      {
+        "elapsed_ms": 6516,
+        "encoded": 384,
+        "reused": 0,
+        "previous_index_unavailable": false,
+        "backend": "dml:0",
+        "model_open_ms": 1782,
+        "encode_ms": 2332,
+        "write_ms": 17,
+        "total_ms": 4377,
+        "calls": 15,
+        "windows": 384,
+        "max_rows": 32,
+        "tokens": 92913,
+        "padding": 1584
+      }
+    ]
+  },
+  "checks": {
+    "top5": [
+      "record-45.md",
+      "record-15.md",
+      "record-150.md",
+      "record-225.md",
+      "record-156.md"
+    ],
+    "duplicate": {
+      "elapsed_ms": 1094,
+      "encoded": 0,
+      "reused": 385,
+      "previous_index_unavailable": false,
+      "backend": "",
+      "model_open_ms": 0,
+      "encode_ms": 0,
+      "write_ms": 5,
+      "total_ms": 11,
+      "calls": 0,
+      "windows": 0,
+      "max_rows": 0,
+      "tokens": 0,
+      "padding": 0
+    },
+    "delta": {
+      "elapsed_ms": 4255,
+      "encoded": 1,
+      "reused": 384,
+      "previous_index_unavailable": false,
+      "backend": "dml:0",
+      "model_open_ms": 1740,
+      "encode_ms": 135,
+      "write_ms": 7,
+      "total_ms": 2139,
+      "calls": 1,
+      "windows": 1,
+      "max_rows": 1,
+      "tokens": 15,
+      "padding": 0
+    }
+  }
+}

@@ -8,9 +8,11 @@ use std::{
 };
 
 mod backend;
+pub mod feedback;
 mod capture;
 mod claims;
 mod memory;
+pub use memory::curation::curate;
 mod native_index;
 mod protocol;
 pub use protocol::grounded_answer;
@@ -172,7 +174,7 @@ pub fn list_tools(p: &Profile) -> Vec<Value> {
                    required: &[&str]| {
         tools.push(
             json!({"name":name,"description":description,"inputSchema":shape(properties,required),
-            "annotations":{"readOnlyHint":!matches!(name,"apply_knowledge_change"|"push_source_delta"|"push_binary_chunk"|"resume_source_index"|"publish_host_facts")}}),
+            "annotations":{"readOnlyHint":!matches!(name,"report_retrieval_feedback"|"apply_knowledge_change"|"push_source_delta"|"push_binary_chunk"|"resume_source_index"|"publish_host_facts")}}),
         );
     };
     add(
@@ -200,6 +202,11 @@ pub fn list_tools(p: &Profile) -> Vec<Value> {
         &[("object_id", "string"), ("file_version", "integer")],
         &["object_id", "file_version"],
     );
+    if p.allow_write && p.allow_excerpts {
+        add("report_retrieval_feedback","After task verification, report helpful, irrelevant, missed (a verified replacement found on a different search) or unresolved. Use original query and stable task_id; supply object_id and file_version from get_evidence except for unresolved. Optional reason: verified, wrong_topic, stale, weak_support, duplicate or missing. Never include secrets or private transcripts.",
+            &[("query","string"),("task_id","string"),("outcome","string"),("reason","string"),("object_id","string"),("file_version","integer")],
+            &["query","task_id","outcome"]);
+    }
     if p.allow_excerpts {
         add(
             "check_claim_citations",
@@ -264,7 +271,7 @@ pub fn list_tools(p: &Profile) -> Vec<Value> {
     if p.allow_memory {
         add(
             "recall_memories",
-            "Recall current versioned project memories. Provide a query, or omit it to list recent memories. The project must match the authorized connection scope. Verify original citations before reuse.",
+            "Recall current versioned project memories. Default organized mode groups related evidence by shared terms or references. topics.members are zero-based citation positions, not facts. Use handbook for the latest grouped project highlights without a query. Model links are suggestions only. Use lexical for strict matches or semantic for vector ranking. Omit query for recent memories. The project must match the authorized connection scope. Verify original citations before reuse.",
             &[
                 ("query", "string"),
                 ("project_id", "string"),
@@ -445,6 +452,31 @@ pub async fn stdio(args: &[OsString], kb: Option<PathBuf>) -> Result<()> {
         .context("open MCP profile")?;
     let p = Profile::load(&path)?;
     protocol::serve(path, p, kb).await
+}
+
+/// Desktop requests always use the existing local plugin grant and live revisions.
+pub async fn desktop_memory(path: &Path, request: &Value) -> Result<Value> {
+    let p = Profile::load(path)?;
+    ensure!(
+        p.workspace_id == "desktop" && p.scope_id == "desktop"
+            && p.principal_id == "local-user" && p.allow_memory && p.allow_excerpts
+            && p.whole_workspace && request["workspace"].as_str().is_some_and(|s| Path::new(s).canonicalize().is_ok_and(|dir|dir==p.data_dir)),
+        "desktop connection changed"
+    );
+    if request["handbook"] == true {
+        return call(&p,None,"recall_memories",&json!({"limit":30,"mode":"handbook"})).await
+    }
+    if request["maintenance"] == true {
+        memory::topics::maintain(&p)?;
+        return Ok(json!({"status":"ok"}));
+    }
+    if let Some(id) = request["object_id"].as_str() {
+        ensure!(id.starts_with("memory:"), "expected memory id");
+        return call(&p, None, "get_evidence", &json!({"object_id":id,"file_version":request["file_version"]})).await;
+    }
+    let query = request["query"].as_str().unwrap_or_default();
+    ensure!(!query.trim().is_empty(), "missing query");
+    call(&p,None,"recall_memories",&json!({"query":query,"limit":8,"mode":"organized"})).await
 }
 
 /// Make a scoped call through a saved remote device credential.

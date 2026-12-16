@@ -171,7 +171,11 @@ fn directory_import_and_queries_survive_process_restart() {
     let document = "# Design\nUse group_by_root for parameter batches.\n";
     fs::write(root.join("design.md"), document).unwrap();
     fs::write(root.join("planner.rs"), "pub fn group_by_root() {}\n").unwrap();
-    fs::write(root.join(".env"), "NEVER_INDEX_THIS_SECRET").unwrap();
+    fs::write(
+        root.join(".env"),
+        "ATLAS_PORT=NEVER_INDEX_THIS_SECRET\n# PRIVATE_COMMENT",
+    )
+    .unwrap();
     let data = temp.path().join("索引 workspace");
     let imported = run(
         &[
@@ -183,7 +187,42 @@ fn directory_import_and_queries_survive_process_restart() {
         ],
         &data,
     );
-    assert_eq!(imported["scan"]["indexed"], 2);
+    // Hidden configuration contributes only the projected variable names.
+    assert_eq!(imported["scan"]["indexed"], 3);
+    let chunks = run(
+        &[
+            "sql",
+            "--query",
+            "SELECT object_id, excerpt FROM knowledge.current_objects WHERE kind='chunk'",
+        ],
+        &data,
+    );
+    let config = chunks["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| {
+            r["excerpt"]
+                .as_str()
+                .is_some_and(|s| s.contains("ATLAS_PORT"))
+        })
+        .expect("environment variable name is searchable");
+    let read = run(
+        &[
+            "evidence",
+            "--object-id",
+            config["object_id"].as_str().unwrap(),
+            "--file-version",
+            "1",
+        ],
+        &data,
+    );
+    assert_eq!(read["status"], "current");
+    assert!(read["text"].as_str().unwrap().contains("ATLAS_PORT"));
+    for response in [&chunks, &read] {
+        assert!(!response.to_string().contains("NEVER_INDEX_THIS_SECRET"));
+        assert!(!response.to_string().contains("PRIVATE_COMMENT"));
+    }
     let search = run(&["search", "group_by_root", "--top-k", "2"], &data);
     assert!(
         search["evidence"]
@@ -202,7 +241,7 @@ fn directory_import_and_queries_survive_process_restart() {
     let unchanged = run(&["ingest", "--root", root.to_str().unwrap()], &data);
     assert_eq!(unchanged["reused_generation"], true);
     assert_eq!(imported["generation"], unchanged["generation"]);
-    assert_eq!(run(&["status"], &data)["files"], 2);
+    assert_eq!(run(&["status"], &data)["files"], 3);
     assert_eq!(
         fs::read_to_string(root.join("design.md")).unwrap(),
         document

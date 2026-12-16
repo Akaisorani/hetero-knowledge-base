@@ -1,0 +1,238 @@
+{
+  "lexical": {
+    "cases": [
+      {
+        "question": "Tundra cutover",
+        "expected": [
+          "s1",
+          "s2",
+          "s3"
+        ],
+        "actual": [
+          "s1"
+        ],
+        "missed": [
+          "s2",
+          "s3"
+        ],
+        "extra": []
+      },
+      {
+        "question": "who checked Tundra checksums",
+        "expected": [
+          "s1",
+          "s2",
+          "s3"
+        ],
+        "actual": [],
+        "missed": [
+          "s1",
+          "s2",
+          "s3"
+        ],
+        "extra": []
+      },
+      {
+        "question": "route_gate_v2",
+        "expected": [
+          "r1",
+          "r2"
+        ],
+        "actual": [
+          "r1",
+          "r2"
+        ],
+        "missed": [],
+        "extra": []
+      },
+      {
+        "question": "灯塔推送",
+        "expected": [
+          "x1",
+          "x2"
+        ],
+        "actual": [
+          "x1"
+        ],
+        "missed": [
+          "x2"
+        ],
+        "extra": []
+      },
+      {
+        "question": "灯塔的通知偏好",
+        "expected": [
+          "x1",
+          "x2"
+        ],
+        "actual": [],
+        "missed": [
+          "x1",
+          "x2"
+        ],
+        "extra": []
+      },
+      {
+        "question": "山谷预算与复核",
+        "expected": [
+          "p1",
+          "p2"
+        ],
+        "actual": [],
+        "missed": [
+          "p1",
+          "p2"
+        ],
+        "extra": []
+      },
+      {
+        "question": "Pebble upload cursor",
+        "expected": [
+          "a1",
+          "a2"
+        ],
+        "actual": [
+          "a1",
+          "a2"
+        ],
+        "missed": [],
+        "extra": []
+      },
+      {
+        "question": "Winter export",
+        "expected": [],
+        "actual": [],
+        "missed": [],
+        "extra": []
+      },
+      {
+        "question": "Northwind routing",
+        "expected": [],
+        "actual": [],
+        "missed": [],
+        "extra": []
+      }
+    ],
+    "matched": 6,
+    "required": 16,
+    "wrong": 0,
+    "complete": 4
+  },
+  "organized": {
+    "cases": [
+      {
+        "question": "Tundra cutover",
+        "expected": [
+          "s1",
+          "s2",
+          "s3"
+        ],
+        "actual": [
+          "s1",
+          "s2",
+          "s3"
+        ],
+        "missed": [],
+        "extra": []
+      },
+      {
+        "question": "who checked Tundra checksums",
+        "expected": [
+          "s1",
+          "s2",
+          "s3"
+        ],
+        "actual": [
+          "s2",
+          "s3",
+          "s1"
+        ],
+        "missed": [],
+        "extra": []
+      },
+      {
+        "question": "route_gate_v2",
+        "expected": [
+          "r1",
+          "r2"
+        ],
+        "actual": [
+          "r1",
+          "r2"
+        ],
+        "missed": [],
+        "extra": []
+      },
+      {
+        "question": "灯塔推送",
+        "expected": [
+          "x1",
+          "x2"
+        ],
+        "actual": [
+          "x1",
+          "x2"
+        ],
+        "missed": [],
+        "extra": []
+      },
+      {
+        "question": "灯塔的通知偏好",
+        "expected": [
+          "x1",
+          "x2"
+        ],
+        "actual": [
+          "x1",
+          "x2"
+        ],
+        "missed": [],
+        "extra": []
+      },
+      {
+        "question": "山谷预算与复核",
+        "expected": [
+          "p1",
+          "p2"
+        ],
+        "actual": [
+          "p1",
+          "p2"
+        ],
+        "missed": [],
+        "extra": []
+      },
+      {
+        "question": "Pebble upload cursor",
+        "expected": [
+          "a1",
+          "a2"
+        ],
+        "actual": [
+          "a1",
+          "a2"
+        ],
+        "missed": [],
+        "extra": []
+      },
+      {
+        "question": "Winter export",
+        "expected": [],
+        "actual": [],
+        "missed": [],
+        "extra": []
+      },
+      {
+        "question": "Northwind routing",
+        "expected": [],
+        "actual": [],
+        "missed": [],
+        "extra": []
+      }
+    ],
+    "matched": 16,
+    "required": 16,
+    "wrong": 0,
+    "complete": 9
+  }
+}

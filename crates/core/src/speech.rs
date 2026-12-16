@@ -228,9 +228,7 @@ fn duration(path: &Path, format: Format) -> Result<Option<u64>> {
         32 * 1024,
         Duration::from_secs(15),
     )?)?;
-    if !json["streams"]
-        .as_array()
-        .is_some_and(|streams| !streams.is_empty())
+    if json["streams"].as_array().is_none_or(Vec::is_empty)
     {
         return Ok(None);
     }

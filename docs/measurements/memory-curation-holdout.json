@@ -1,0 +1,243 @@
+{
+  "rules": {
+    "found": 9,
+    "expected": 14,
+    "wrong": 0,
+    "complete": 5,
+    "cases": [
+      {
+        "query": "限流窗口",
+        "target": "ab",
+        "returned": [
+          "a"
+        ],
+        "matched": 1,
+        "extra": [],
+        "missed": [
+          "b"
+        ]
+      },
+      {
+        "query": "访客登录",
+        "target": "c",
+        "returned": [
+          "c"
+        ],
+        "matched": 1,
+        "extra": [],
+        "missed": []
+      },
+      {
+        "query": "无纸化",
+        "target": "de",
+        "returned": [
+          "d"
+        ],
+        "matched": 1,
+        "extra": [],
+        "missed": [
+          "e"
+        ]
+      },
+      {
+        "query": "去重键",
+        "target": "fg",
+        "returned": [
+          "f"
+        ],
+        "matched": 1,
+        "extra": [],
+        "missed": [
+          "g"
+        ]
+      },
+      {
+        "query": "重复购买",
+        "target": "h",
+        "returned": [
+          "h"
+        ],
+        "matched": 1,
+        "extra": [],
+        "missed": []
+      },
+      {
+        "query": "阅读习惯",
+        "target": "ij",
+        "returned": [
+          "i"
+        ],
+        "matched": 1,
+        "extra": [],
+        "missed": [
+          "j"
+        ]
+      },
+      {
+        "query": "课表",
+        "target": "k",
+        "returned": [
+          "k"
+        ],
+        "matched": 1,
+        "extra": [],
+        "missed": []
+      },
+      {
+        "query": "回读路径",
+        "target": "lm",
+        "returned": [
+          "l"
+        ],
+        "matched": 1,
+        "extra": [],
+        "missed": [
+          "m"
+        ]
+      },
+      {
+        "query": "项目评审",
+        "target": "n",
+        "returned": [
+          "n"
+        ],
+        "matched": 1,
+        "extra": [],
+        "missed": []
+      },
+      {
+        "query": "水库调度",
+        "target": "",
+        "returned": [],
+        "matched": 0,
+        "extra": [],
+        "missed": []
+      }
+    ]
+  },
+  "curation": {
+    "groups": 4,
+    "model_calls": 2,
+    "notes": 14,
+    "processed": 14,
+    "proposed": 5,
+    "seconds": 1.79
+  },
+  "llm": {
+    "found": 13,
+    "expected": 14,
+    "wrong": 0,
+    "complete": 9,
+    "cases": [
+      {
+        "query": "限流窗口",
+        "target": "ab",
+        "returned": [
+          "a",
+          "b"
+        ],
+        "matched": 2,
+        "extra": [],
+        "missed": []
+      },
+      {
+        "query": "访客登录",
+        "target": "c",
+        "returned": [
+          "c"
+        ],
+        "matched": 1,
+        "extra": [],
+        "missed": []
+      },
+      {
+        "query": "无纸化",
+        "target": "de",
+        "returned": [
+          "d",
+          "e"
+        ],
+        "matched": 2,
+        "extra": [],
+        "missed": []
+      },
+      {
+        "query": "去重键",
+        "target": "fg",
+        "returned": [
+          "f",
+          "g"
+        ],
+        "matched": 2,
+        "extra": [],
+        "missed": []
+      },
+      {
+        "query": "重复购买",
+        "target": "h",
+        "returned": [
+          "h"
+        ],
+        "matched": 1,
+        "extra": [],
+        "missed": []
+      },
+      {
+        "query": "阅读习惯",
+        "target": "ij",
+        "returned": [
+          "i"
+        ],
+        "matched": 1,
+        "extra": [],
+        "missed": [
+          "j"
+        ]
+      },
+      {
+        "query": "课表",
+        "target": "k",
+        "returned": [
+          "k"
+        ],
+        "matched": 1,
+        "extra": [],
+        "missed": []
+      },
+      {
+        "query": "回读路径",
+        "target": "lm",
+        "returned": [
+          "l",
+          "m"
+        ],
+        "matched": 2,
+        "extra": [],
+        "missed": []
+      },
+      {
+        "query": "项目评审",
+        "target": "n",
+        "returned": [
+          "n"
+        ],
+        "matched": 1,
+        "extra": [],
+        "missed": []
+      },
+      {
+        "query": "水库调度",
+        "target": "",
+        "returned": [],
+        "matched": 0,
+        "extra": [],
+        "missed": []
+      }
+    ]
+  },
+  "handbook": {
+    "groups": 4,
+    "notes": 8,
+    "excerpt_chars": 441
+  }
+}

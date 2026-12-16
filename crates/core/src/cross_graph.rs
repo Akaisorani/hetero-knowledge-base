@@ -435,6 +435,7 @@ fn evidence(
     let id = target.id.clone();
     let excerpt = target.text.chars().take(500).collect::<String>();
     Evidence {
+        domain_fields: Vec::new(),
         root_id: root.into(),
         root_version: version,
         object_id: id.clone(),

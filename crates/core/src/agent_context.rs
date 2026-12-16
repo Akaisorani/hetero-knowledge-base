@@ -31,7 +31,11 @@ pub fn read(data: &Path) -> Result<Option<String>> {
         return Ok(None);
     }
     let workspace = Workspace::open_parent(data)?;
-    let file = workspace.root.join(FILE);
+    read_root(&workspace.root)
+}
+
+pub(crate) fn read_root(root:&Path) -> Result<Option<String>> {
+    let file = root.join(FILE);
     if !context_exists(&file)? {
         return Ok(None);
     }

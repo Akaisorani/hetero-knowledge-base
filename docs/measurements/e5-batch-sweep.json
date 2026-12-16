@@ -1,0 +1,677 @@
+{
+  "note": "Warm E5 pilot before padding split and automatic limits. Each case uses 96 synthetic texts.",
+  "samples": [
+    {
+      "device": "gpu",
+      "kind": "bulk",
+      "row_cap": 1,
+      "timings_ms": [
+        2441,
+        2442,
+        2445
+      ],
+      "min_dot": 0.99999964,
+      "calls": 96,
+      "windows": 96,
+      "tokens": 23200,
+      "padded": 0,
+      "max_rows": 1
+    },
+    {
+      "device": "gpu",
+      "kind": "bulk",
+      "row_cap": 2,
+      "timings_ms": [
+        1831,
+        1840,
+        1861
+      ],
+      "min_dot": 0.99999964,
+      "calls": 48,
+      "windows": 96,
+      "tokens": 23200,
+      "padded": 0,
+      "max_rows": 2
+    },
+    {
+      "device": "gpu",
+      "kind": "bulk",
+      "row_cap": 4,
+      "timings_ms": [
+        1139,
+        1121,
+        1117
+      ],
+      "min_dot": 0.99999964,
+      "calls": 24,
+      "windows": 96,
+      "tokens": 23200,
+      "padded": 0,
+      "max_rows": 4
+    },
+    {
+      "device": "gpu",
+      "kind": "bulk",
+      "row_cap": 8,
+      "timings_ms": [
+        752,
+        743,
+        746
+      ],
+      "min_dot": 0.99999964,
+      "calls": 12,
+      "windows": 96,
+      "tokens": 23200,
+      "padded": 0,
+      "max_rows": 8
+    },
+    {
+      "device": "gpu",
+      "kind": "bulk",
+      "row_cap": 16,
+      "timings_ms": [
+        626,
+        618,
+        619
+      ],
+      "min_dot": 0.99999964,
+      "calls": 6,
+      "windows": 96,
+      "tokens": 23200,
+      "padded": 0,
+      "max_rows": 16
+    },
+    {
+      "device": "gpu",
+      "kind": "bulk",
+      "row_cap": 32,
+      "timings_ms": [
+        594,
+        587,
+        585
+      ],
+      "min_dot": 0.99999964,
+      "calls": 4,
+      "windows": 96,
+      "tokens": 23200,
+      "padded": 780,
+      "max_rows": 32
+    },
+    {
+      "device": "gpu",
+      "kind": "bulk",
+      "row_cap": 64,
+      "timings_ms": [
+        558,
+        555,
+        556
+      ],
+      "min_dot": 0.99999964,
+      "calls": 3,
+      "windows": 96,
+      "tokens": 23200,
+      "padded": 780,
+      "max_rows": 34
+    },
+    {
+      "device": "gpu",
+      "kind": "mixed",
+      "row_cap": 1,
+      "timings_ms": [
+        3980,
+        3977,
+        4095
+      ],
+      "min_dot": 0.9999993,
+      "calls": 116,
+      "windows": 116,
+      "tokens": 27940,
+      "padded": 0,
+      "max_rows": 1
+    },
+    {
+      "device": "gpu",
+      "kind": "mixed",
+      "row_cap": 2,
+      "timings_ms": [
+        2265,
+        2264,
+        2239
+      ],
+      "min_dot": 0.9999993,
+      "calls": 58,
+      "windows": 116,
+      "tokens": 27940,
+      "padded": 0,
+      "max_rows": 2
+    },
+    {
+      "device": "gpu",
+      "kind": "mixed",
+      "row_cap": 4,
+      "timings_ms": [
+        1460,
+        1474,
+        1464
+      ],
+      "min_dot": 0.9999993,
+      "calls": 29,
+      "windows": 116,
+      "tokens": 27940,
+      "padded": 0,
+      "max_rows": 4
+    },
+    {
+      "device": "gpu",
+      "kind": "mixed",
+      "row_cap": 8,
+      "timings_ms": [
+        1104,
+        1094,
+        1096
+      ],
+      "min_dot": 0.9999993,
+      "calls": 15,
+      "windows": 116,
+      "tokens": 27940,
+      "padded": 888,
+      "max_rows": 8
+    },
+    {
+      "device": "gpu",
+      "kind": "mixed",
+      "row_cap": 16,
+      "timings_ms": [
+        1001,
+        1001,
+        1003
+      ],
+      "min_dot": 0.9999993,
+      "calls": 10,
+      "windows": 116,
+      "tokens": 27940,
+      "padded": 3064,
+      "max_rows": 16
+    },
+    {
+      "device": "gpu",
+      "kind": "mixed",
+      "row_cap": 32,
+      "timings_ms": [
+        982,
+        984,
+        981
+      ],
+      "min_dot": 0.9999993,
+      "calls": 8,
+      "windows": 116,
+      "tokens": 27940,
+      "padded": 4752,
+      "max_rows": 32
+    },
+    {
+      "device": "gpu",
+      "kind": "mixed",
+      "row_cap": 64,
+      "timings_ms": [
+        979,
+        987,
+        985
+      ],
+      "min_dot": 0.9999993,
+      "calls": 7,
+      "windows": 116,
+      "tokens": 27940,
+      "padded": 6372,
+      "max_rows": 50
+    },
+    {
+      "device": "gpu",
+      "kind": "short",
+      "row_cap": 1,
+      "timings_ms": [
+        2865,
+        2840,
+        2867
+      ],
+      "min_dot": 0.9999997,
+      "calls": 96,
+      "windows": 96,
+      "tokens": 1696,
+      "padded": 0,
+      "max_rows": 1
+    },
+    {
+      "device": "gpu",
+      "kind": "short",
+      "row_cap": 2,
+      "timings_ms": [
+        1442,
+        1432,
+        1473
+      ],
+      "min_dot": 0.9999997,
+      "calls": 48,
+      "windows": 96,
+      "tokens": 1696,
+      "padded": 0,
+      "max_rows": 2
+    },
+    {
+      "device": "gpu",
+      "kind": "short",
+      "row_cap": 4,
+      "timings_ms": [
+        738,
+        748,
+        776
+      ],
+      "min_dot": 0.9999997,
+      "calls": 24,
+      "windows": 96,
+      "tokens": 1696,
+      "padded": 0,
+      "max_rows": 4
+    },
+    {
+      "device": "gpu",
+      "kind": "short",
+      "row_cap": 8,
+      "timings_ms": [
+        372,
+        373,
+        381
+      ],
+      "min_dot": 0.9999997,
+      "calls": 12,
+      "windows": 96,
+      "tokens": 1696,
+      "padded": 0,
+      "max_rows": 8
+    },
+    {
+      "device": "gpu",
+      "kind": "short",
+      "row_cap": 16,
+      "timings_ms": [
+        193,
+        195,
+        197
+      ],
+      "min_dot": 0.9999997,
+      "calls": 6,
+      "windows": 96,
+      "tokens": 1696,
+      "padded": 0,
+      "max_rows": 16
+    },
+    {
+      "device": "gpu",
+      "kind": "short",
+      "row_cap": 32,
+      "timings_ms": [
+        111,
+        111,
+        113
+      ],
+      "min_dot": 0.9999997,
+      "calls": 3,
+      "windows": 96,
+      "tokens": 1696,
+      "padded": 0,
+      "max_rows": 32
+    },
+    {
+      "device": "gpu",
+      "kind": "short",
+      "row_cap": 64,
+      "timings_ms": [
+        79,
+        81,
+        77
+      ],
+      "min_dot": 0.9999997,
+      "calls": 2,
+      "windows": 96,
+      "tokens": 1696,
+      "padded": 64,
+      "max_rows": 64
+    },
+    {
+      "device": "cpu",
+      "kind": "bulk",
+      "row_cap": 1,
+      "timings_ms": [
+        2987,
+        3008,
+        2998
+      ],
+      "min_dot": 0.9999997,
+      "calls": 96,
+      "windows": 96,
+      "tokens": 23200,
+      "padded": 0,
+      "max_rows": 1
+    },
+    {
+      "device": "cpu",
+      "kind": "bulk",
+      "row_cap": 2,
+      "timings_ms": [
+        2942,
+        2840,
+        2932
+      ],
+      "min_dot": 0.9999997,
+      "calls": 48,
+      "windows": 96,
+      "tokens": 23200,
+      "padded": 0,
+      "max_rows": 2
+    },
+    {
+      "device": "cpu",
+      "kind": "bulk",
+      "row_cap": 4,
+      "timings_ms": [
+        3084,
+        2988,
+        2983
+      ],
+      "min_dot": 0.9999997,
+      "calls": 24,
+      "windows": 96,
+      "tokens": 23200,
+      "padded": 0,
+      "max_rows": 4
+    },
+    {
+      "device": "cpu",
+      "kind": "bulk",
+      "row_cap": 8,
+      "timings_ms": [
+        3110,
+        3095,
+        3165
+      ],
+      "min_dot": 0.9999997,
+      "calls": 12,
+      "windows": 96,
+      "tokens": 23200,
+      "padded": 0,
+      "max_rows": 8
+    },
+    {
+      "device": "cpu",
+      "kind": "bulk",
+      "row_cap": 16,
+      "timings_ms": [
+        3521,
+        3593,
+        3608
+      ],
+      "min_dot": 0.9999997,
+      "calls": 6,
+      "windows": 96,
+      "tokens": 23200,
+      "padded": 0,
+      "max_rows": 16
+    },
+    {
+      "device": "cpu",
+      "kind": "bulk",
+      "row_cap": 32,
+      "timings_ms": [
+        3797,
+        3814,
+        3720
+      ],
+      "min_dot": 0.9999997,
+      "calls": 4,
+      "windows": 96,
+      "tokens": 23200,
+      "padded": 780,
+      "max_rows": 32
+    },
+    {
+      "device": "cpu",
+      "kind": "bulk",
+      "row_cap": 64,
+      "timings_ms": [
+        3769,
+        3521,
+        3482
+      ],
+      "min_dot": 0.9999997,
+      "calls": 3,
+      "windows": 96,
+      "tokens": 23200,
+      "padded": 780,
+      "max_rows": 34
+    },
+    {
+      "device": "cpu",
+      "kind": "mixed",
+      "row_cap": 1,
+      "timings_ms": [
+        3881,
+        3877,
+        3894
+      ],
+      "min_dot": 0.9999992,
+      "calls": 116,
+      "windows": 116,
+      "tokens": 27940,
+      "padded": 0,
+      "max_rows": 1
+    },
+    {
+      "device": "cpu",
+      "kind": "mixed",
+      "row_cap": 2,
+      "timings_ms": [
+        4011,
+        3940,
+        3940
+      ],
+      "min_dot": 0.9999992,
+      "calls": 58,
+      "windows": 116,
+      "tokens": 27940,
+      "padded": 0,
+      "max_rows": 2
+    },
+    {
+      "device": "cpu",
+      "kind": "mixed",
+      "row_cap": 4,
+      "timings_ms": [
+        4211,
+        4098,
+        4198
+      ],
+      "min_dot": 0.9999992,
+      "calls": 29,
+      "windows": 116,
+      "tokens": 27940,
+      "padded": 0,
+      "max_rows": 4
+    },
+    {
+      "device": "cpu",
+      "kind": "mixed",
+      "row_cap": 8,
+      "timings_ms": [
+        4391,
+        4267,
+        4221
+      ],
+      "min_dot": 0.9999992,
+      "calls": 15,
+      "windows": 116,
+      "tokens": 27940,
+      "padded": 888,
+      "max_rows": 8
+    },
+    {
+      "device": "cpu",
+      "kind": "mixed",
+      "row_cap": 16,
+      "timings_ms": [
+        4616,
+        4619,
+        4631
+      ],
+      "min_dot": 0.9999992,
+      "calls": 10,
+      "windows": 116,
+      "tokens": 27940,
+      "padded": 3064,
+      "max_rows": 16
+    },
+    {
+      "device": "cpu",
+      "kind": "mixed",
+      "row_cap": 32,
+      "timings_ms": [
+        4934,
+        5089,
+        5204
+      ],
+      "min_dot": 0.9999992,
+      "calls": 8,
+      "windows": 116,
+      "tokens": 27940,
+      "padded": 4752,
+      "max_rows": 32
+    },
+    {
+      "device": "cpu",
+      "kind": "mixed",
+      "row_cap": 64,
+      "timings_ms": [
+        5540,
+        5565,
+        5555
+      ],
+      "min_dot": 0.9999992,
+      "calls": 7,
+      "windows": 116,
+      "tokens": 27940,
+      "padded": 6372,
+      "max_rows": 50
+    },
+    {
+      "device": "cpu",
+      "kind": "short",
+      "row_cap": 1,
+      "timings_ms": [
+        411,
+        409,
+        408
+      ],
+      "min_dot": 0.99999976,
+      "calls": 96,
+      "windows": 96,
+      "tokens": 1696,
+      "padded": 0,
+      "max_rows": 1
+    },
+    {
+      "device": "cpu",
+      "kind": "short",
+      "row_cap": 2,
+      "timings_ms": [
+        314,
+        319,
+        332
+      ],
+      "min_dot": 0.99999976,
+      "calls": 48,
+      "windows": 96,
+      "tokens": 1696,
+      "padded": 0,
+      "max_rows": 2
+    },
+    {
+      "device": "cpu",
+      "kind": "short",
+      "row_cap": 4,
+      "timings_ms": [
+        260,
+        260,
+        256
+      ],
+      "min_dot": 0.99999976,
+      "calls": 24,
+      "windows": 96,
+      "tokens": 1696,
+      "padded": 0,
+      "max_rows": 4
+    },
+    {
+      "device": "cpu",
+      "kind": "short",
+      "row_cap": 8,
+      "timings_ms": [
+        232,
+        230,
+        231
+      ],
+      "min_dot": 0.99999976,
+      "calls": 12,
+      "windows": 96,
+      "tokens": 1696,
+      "padded": 0,
+      "max_rows": 8
+    },
+    {
+      "device": "cpu",
+      "kind": "short",
+      "row_cap": 16,
+      "timings_ms": [
+        200,
+        208,
+        200
+      ],
+      "min_dot": 0.99999976,
+      "calls": 6,
+      "windows": 96,
+      "tokens": 1696,
+      "padded": 0,
+      "max_rows": 16
+    },
+    {
+      "device": "cpu",
+      "kind": "short",
+      "row_cap": 32,
+      "timings_ms": [
+        189,
+        187,
+        195
+      ],
+      "min_dot": 0.99999976,
+      "calls": 3,
+      "windows": 96,
+      "tokens": 1696,
+      "padded": 0,
+      "max_rows": 32
+    },
+    {
+      "device": "cpu",
+      "kind": "short",
+      "row_cap": 64,
+      "timings_ms": [
+        202,
+        198,
+        192
+      ],
+      "min_dot": 0.99999976,
+      "calls": 2,
+      "windows": 96,
+      "tokens": 1696,
+      "padded": 64,
+      "max_rows": 64
+    }
+  ]
+}

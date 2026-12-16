@@ -2,6 +2,10 @@ use anyhow::{Context, Result, bail, ensure};
 use std::{ffi::OsString, path::PathBuf};
 
 pub(crate) async fn run(args: &[OsString]) -> Result<()> {
+    println!("{}", query(args).await?);
+    Ok(())
+}
+pub(crate) async fn query(args: &[OsString]) -> Result<serde_json::Value> {
     let question = args
         .first()
         .and_then(|arg| arg.to_str())
@@ -20,6 +24,7 @@ pub(crate) async fn run(args: &[OsString]) -> Result<()> {
             "--retrieval-mode" => options.retrieval_mode = value.parse()?,
             "--threshold" => options.threshold = value.parse()?,
             "--top-k" => options.top_k = value.parse()?,
+            "--direct-limit" => options.direct_limit = value.parse()?,
             "--page-size" => options.page_size = value.parse()?,
             "--cursor" => options.cursor = Some(value.into()),
             _ => bail!("unknown related option {key}"),
@@ -30,11 +35,10 @@ pub(crate) async fn run(args: &[OsString]) -> Result<()> {
         "related option requires a value"
     );
     match kb_core::related::search(&data, question, options).await {
-        Ok(page) => println!("{}", serde_json::to_string(&page)?),
+        Ok(page) => Ok(serde_json::to_value(page)?),
         Err(e) if e.is::<kb_core::related::CursorExpired>() => {
-            println!("{}", serde_json::json!({"status":"cursor_expired"}))
+            Ok(serde_json::json!({"status":"cursor_expired"}))
         }
-        Err(e) => return Err(e),
+        Err(e) => Err(e),
     }
-    Ok(())
 }

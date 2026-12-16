@@ -241,6 +241,7 @@ fn requires_write(name: &str) -> bool {
     matches!(
         name,
         "apply_knowledge_change"
+            | "report_retrieval_feedback"
             | "get_job"
             | "push_source_delta"
             | "push_binary_chunk"
@@ -341,6 +342,7 @@ async fn invoke_tool(host: &Host, a: &Access, name: &str, args: &Value) -> Resul
 async fn query(State(host): State<Host>, h: HeaderMap, Json(req): Json<Query>) -> Reply {
     let name = match req.mode.as_str() {
         "catalog" => "get_catalog",
+        "feedback" => "report_retrieval_feedback",
         "search" => "search_knowledge",
         "derived" => "search_derived_knowledge",
         "related" => "search_related",
@@ -364,7 +366,7 @@ async fn query(State(host): State<Host>, h: HeaderMap, Json(req): Json<Query>) -
         return Err(ApiError(StatusCode::BAD_REQUEST, "duplicate_workspace"));
     }
     obj.insert("workspace_id".into(), json!(req.workspace_id));
-    invoke(&host, &h, name, args, false).await
+    invoke(&host, &h, name, args, requires_write(name)).await
 }
 async fn changes(State(host): State<Host>, h: HeaderMap, Json(req): Json<Value>) -> Reply {
     if !req["workspace_id"].is_string() {

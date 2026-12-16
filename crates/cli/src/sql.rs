@@ -26,7 +26,7 @@ pub async fn run(command: &str, args: &[OsString]) -> Result<()> {
         "evidence" => &["--data-dir", "--object-id", "--file-version"],
         "visual-evidence" | "audio-evidence" => &["--data-dir", "--object-id", "--file-version"],
         "visual-answer" => &["--data-dir", "--object-id", "--file-version", "--question", "--share-visual", "--references"],
-        "preview" => &["--root", "--extensions"],
+        "preview" => &["--root", "--extensions", "--exclude"],
         "sources" => &["--data-dir"],
         "source-set" => &["--data-dir", "--source-id", "--enabled"],
         "source-remove" => &["--data-dir", "--source-id"],
@@ -144,6 +144,7 @@ pub async fn run(command: &str, args: &[OsString]) -> Result<()> {
         "preview" => {
             let root = PathBuf::from(options.get("--root").context("preview requires --root")?);
             let scan = kb_core::ingestion::ScanOptions {
+                exclude:string("--exclude")?.unwrap_or_default().to_owned(),
                 extensions: crate::extensions(string("--extensions")?)?,
                 ..Default::default()
             };

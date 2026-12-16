@@ -1,0 +1,244 @@
+{
+  "files": 96,
+  "kind": "bulk",
+  "median_ms": {
+    "cpu": 6161,
+    "gpu-1": 6057,
+    "old-cpu": 5382,
+    "old-gpu": 4864,
+    "gpu-auto": 3710
+  },
+  "runs": {
+    "cpu": [
+      {
+        "elapsed_ms": 6161,
+        "encoded": 96,
+        "reused": 0,
+        "previous_index_unavailable": false,
+        "backend": "cpu",
+        "model_open_ms": 1454,
+        "encode_ms": 2757,
+        "write_ms": 8,
+        "total_ms": 4417,
+        "calls": 96,
+        "windows": 96,
+        "max_rows": 1,
+        "tokens": 23200,
+        "padding": 0
+      },
+      {
+        "elapsed_ms": 6600,
+        "encoded": 96,
+        "reused": 0,
+        "previous_index_unavailable": false,
+        "backend": "cpu",
+        "model_open_ms": 1539,
+        "encode_ms": 2768,
+        "write_ms": 6,
+        "total_ms": 4515,
+        "calls": 96,
+        "windows": 96,
+        "max_rows": 1,
+        "tokens": 23200,
+        "padding": 0
+      },
+      {
+        "elapsed_ms": 5658,
+        "encoded": 96,
+        "reused": 0,
+        "previous_index_unavailable": false,
+        "backend": "cpu",
+        "model_open_ms": 1454,
+        "encode_ms": 2726,
+        "write_ms": 6,
+        "total_ms": 4378,
+        "calls": 96,
+        "windows": 96,
+        "max_rows": 1,
+        "tokens": 23200,
+        "padding": 0
+      }
+    ],
+    "gpu-1": [
+      {
+        "elapsed_ms": 6711,
+        "encoded": 96,
+        "reused": 0,
+        "previous_index_unavailable": false,
+        "backend": "dml:0",
+        "model_open_ms": 1873,
+        "encode_ms": 2599,
+        "write_ms": 6,
+        "total_ms": 4721,
+        "calls": 96,
+        "windows": 96,
+        "max_rows": 1,
+        "tokens": 23200,
+        "padding": 0
+      },
+      {
+        "elapsed_ms": 5712,
+        "encoded": 96,
+        "reused": 0,
+        "previous_index_unavailable": false,
+        "backend": "dml:0",
+        "model_open_ms": 1780,
+        "encode_ms": 2628,
+        "write_ms": 6,
+        "total_ms": 4655,
+        "calls": 96,
+        "windows": 96,
+        "max_rows": 1,
+        "tokens": 23200,
+        "padding": 0
+      },
+      {
+        "elapsed_ms": 6057,
+        "encoded": 96,
+        "reused": 0,
+        "previous_index_unavailable": false,
+        "backend": "dml:0",
+        "model_open_ms": 1790,
+        "encode_ms": 1752,
+        "write_ms": 6,
+        "total_ms": 3795,
+        "calls": 96,
+        "windows": 96,
+        "max_rows": 1,
+        "tokens": 23200,
+        "padding": 0
+      }
+    ],
+    "old-cpu": [
+      {
+        "elapsed_ms": 5755,
+        "encoded": 96,
+        "reused": 0,
+        "previous_index_unavailable": false
+      },
+      {
+        "elapsed_ms": 5378,
+        "encoded": 96,
+        "reused": 0,
+        "previous_index_unavailable": false
+      },
+      {
+        "elapsed_ms": 5382,
+        "encoded": 96,
+        "reused": 0,
+        "previous_index_unavailable": false
+      }
+    ],
+    "old-gpu": [
+      {
+        "elapsed_ms": 4864,
+        "encoded": 96,
+        "reused": 0,
+        "previous_index_unavailable": false
+      },
+      {
+        "elapsed_ms": 5701,
+        "encoded": 96,
+        "reused": 0,
+        "previous_index_unavailable": false
+      },
+      {
+        "elapsed_ms": 4813,
+        "encoded": 96,
+        "reused": 0,
+        "previous_index_unavailable": false
+      }
+    ],
+    "gpu-auto": [
+      {
+        "elapsed_ms": 3643,
+        "encoded": 96,
+        "reused": 0,
+        "previous_index_unavailable": false,
+        "backend": "dml:0",
+        "model_open_ms": 1728,
+        "encode_ms": 706,
+        "write_ms": 7,
+        "total_ms": 2679,
+        "calls": 4,
+        "windows": 96,
+        "max_rows": 32,
+        "tokens": 23200,
+        "padding": 780
+      },
+      {
+        "elapsed_ms": 4755,
+        "encoded": 96,
+        "reused": 0,
+        "previous_index_unavailable": false,
+        "backend": "dml:0",
+        "model_open_ms": 1807,
+        "encode_ms": 703,
+        "write_ms": 7,
+        "total_ms": 2771,
+        "calls": 4,
+        "windows": 96,
+        "max_rows": 32,
+        "tokens": 23200,
+        "padding": 780
+      },
+      {
+        "elapsed_ms": 3710,
+        "encoded": 96,
+        "reused": 0,
+        "previous_index_unavailable": false,
+        "backend": "dml:0",
+        "model_open_ms": 1780,
+        "encode_ms": 708,
+        "write_ms": 6,
+        "total_ms": 2744,
+        "calls": 4,
+        "windows": 96,
+        "max_rows": 32,
+        "tokens": 23200,
+        "padding": 780
+      }
+    ]
+  },
+  "checks": {
+    "top5": [
+      "record-45.md",
+      "record-15.md",
+      "record-42.md",
+      "record-24.md",
+      "record-51.md"
+    ],
+    "duplicate": {
+      "elapsed_ms": 1881,
+      "encoded": 0,
+      "reused": 97,
+      "previous_index_unavailable": false,
+      "backend": "",
+      "model_open_ms": 0,
+      "encode_ms": 0,
+      "write_ms": 5,
+      "total_ms": 10,
+      "calls": 0,
+      "windows": 0,
+      "max_rows": 0,
+      "tokens": 0,
+      "padding": 0
+    },
+    "delta": {
+      "elapsed_ms": 3672,
+      "encoded": 1,
+      "reused": 96,
+      "previous_index_unavailable": false,
+      "backend": "dml:0",
+      "model_open_ms": 2298,
+      "encode_ms": 167,
+      "write_ms": 5,
+      "total_ms": 2743,
+      "calls": 1,
+      "windows": 1,
+      "max_rows": 1,
+      "tokens": 15,
+      "padding": 0
+    }
+  }
+}

@@ -240,6 +240,7 @@ impl Client {
             }
             _ => {
                 let mode = match name {
+                    "report_retrieval_feedback" => "feedback",
                     "search_knowledge" => "search",
                     "search_derived_knowledge" => "derived",
                     "search_related" => "related",

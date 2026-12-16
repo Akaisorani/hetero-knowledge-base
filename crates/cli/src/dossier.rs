@@ -17,7 +17,13 @@ struct Revision {
     commit: String,
 }
 fn git(root: &Path, args: &[&str]) -> Result<String> {
-    let out = Command::new("git")
+    let mut command = Command::new("git");
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x08000000);
+    }
+    let out = command
         .arg("-C")
         .arg(root)
         .args([
@@ -63,6 +69,24 @@ fn resolve(root: &Path, name: &str) -> Result<Revision> {
     );
     Ok(Revision { root, commit })
 }
+// Show the current checkout separately from the chosen evidence revision.
+fn checkout(root: &Path) -> Result<Value> {
+    let head = resolve(root, "HEAD")?.commit;
+    let branch = git(root, &["symbolic-ref", "-q", "--short", "HEAD"]).ok();
+    let remote_names = git(root, &["remote"]).unwrap_or_default();
+    let remotes = remote_names
+        .lines()
+        .filter(|s| s.len() <= 80 && s.chars().all(|c| c.is_alphanumeric() || "._-".contains(c)))
+        .take(12)
+        .collect::<Vec<_>>();
+    let date = git(
+        root,
+        &["show", "-s", "--no-show-signature", "--format=%cI", &head],
+    )
+    .ok();
+    Ok(json!({"branch":branch,"head":head,"committed_at":date,"remotes":remotes}))
+}
+
 impl Revision {
     fn check(&self, path: &Path) -> Result<Value> {
         let path = path.canonicalize()?;
@@ -137,11 +161,12 @@ fn contains_term(text: &str, term: &str) -> bool {
     let token = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
     text.match_indices(&term).any(|(at, _)| {
         let next = &text[at + term.len()..];
-        !text[..at].chars().next_back().is_some_and(token)
-            && !next.chars().next().is_some_and(token)
-            && !(term.contains('.')
-                && next.starts_with('.')
-                && next.chars().nth(1).is_some_and(token))
+        let inside_token = text[..at].chars().next_back().is_some_and(token)
+            || next.chars().next().is_some_and(token);
+        let qualified_prefix = term.contains('.')
+            && next.starts_with('.')
+            && next.chars().nth(1).is_some_and(token);
+        !(inside_token || qualified_prefix)
     })
 }
 
@@ -187,6 +212,20 @@ pub async fn run(args: &[OsString]) -> Result<()> {
     let revision = root
         .map(|root| resolve(root, reference.unwrap_or("HEAD")))
         .transpose()?;
+    let checkout = if let Some(rev) = &revision {
+        let registered = kb_core::workspace::sources(data)?;
+        registered
+            .into_iter()
+            .any(|s| {
+                s.enabled
+                    && sources.contains(&s.source_id)
+                    && s.root.canonicalize().ok().as_ref() == Some(&rev.root)
+            })
+            .then(|| checkout(&rev.root).ok())
+            .flatten()
+    } else {
+        None
+    };
     let mut rows = Vec::new();
     let mut seen = BTreeSet::new();
     let mut gaps = Vec::new();
@@ -307,6 +346,9 @@ pub async fn run(args: &[OsString]) -> Result<()> {
     }
     if markdown {
         println!("# Evidence\n");
+        if let Some(info) = &checkout {
+            println!("Git checkout `{info}`\n");
+        }
         for note in &notices {
             println!("- Review local notice: {note}");
         }
@@ -343,7 +385,7 @@ pub async fn run(args: &[OsString]) -> Result<()> {
         println!(
             "{}",
             json!({"queries":pending,"evidence":rows,"unmatched":gaps,"notices":notices,"truncated":truncated,
-            "revision":revision.map(|rev|rev.commit)})
+            "checkout":checkout,"revision":revision.map(|rev|rev.commit)})
         );
     }
     Ok(())

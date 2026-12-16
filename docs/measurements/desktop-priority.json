@@ -1,0 +1,175 @@
+{
+  "firstModelSearch": {
+    "rank": 1,
+    "ms": 1257
+  },
+  "idle": {
+    "synthetic": {
+      "ranks": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "search_ms": [
+        17,
+        16,
+        16,
+        18,
+        16
+      ],
+      "median_ms": 16
+    },
+    "research": {
+      "ranks": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "search_ms": [
+        26,
+        24,
+        25,
+        26,
+        28
+      ],
+      "median_ms": 26
+    },
+    "background_loops": 0,
+    "job_yields": 0,
+    "io_yields": 0,
+    "peak_commit": 0
+  },
+  "balanced": {
+    "synthetic": {
+      "ranks": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "search_ms": [
+        21,
+        21,
+        19,
+        18,
+        17
+      ],
+      "median_ms": 19
+    },
+    "research": {
+      "ranks": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "search_ms": [
+        28,
+        26,
+        26,
+        24,
+        25
+      ],
+      "median_ms": 26
+    },
+    "standalone_ms": 2712,
+    "background_loops": 1,
+    "job_yields": 20,
+    "io_yields": 1,
+    "peak_commit": 35377152
+  },
+  "eco": {
+    "synthetic": {
+      "ranks": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "search_ms": [
+        18,
+        18,
+        18,
+        19,
+        18
+      ],
+      "median_ms": 18
+    },
+    "research": {
+      "ranks": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "search_ms": [
+        27,
+        23,
+        23,
+        25,
+        25
+      ],
+      "median_ms": 25
+    },
+    "standalone_ms": 4574,
+    "background_loops": 1,
+    "job_yields": 20,
+    "io_yields": 1,
+    "peak_commit": 35364864
+  },
+  "performance": {
+    "synthetic": {
+      "ranks": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "search_ms": [
+        19,
+        17,
+        17,
+        18,
+        17
+      ],
+      "median_ms": 17
+    },
+    "research": {
+      "ranks": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "search_ms": [
+        27,
+        25,
+        24,
+        24,
+        26
+      ],
+      "median_ms": 25
+    },
+    "standalone_ms": 1369,
+    "background_loops": 1,
+    "job_yields": 20,
+    "io_yields": 1,
+    "peak_commit": 35540992
+  },
+  "reader_working_set": 917762048,
+  "checks": {
+    "permission_refresh": true,
+    "stale_blocked": true,
+    "eco_idle_exit": true
+  }
+}
