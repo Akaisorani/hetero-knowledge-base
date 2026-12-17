@@ -1,0 +1,217 @@
+"""Desktop sidecar and native stdio MCP for installed and portable clients."""
+import argparse
+import agent_settings as panel
+import shutil
+import asyncio
+import json
+import os
+from pathlib import Path
+import sys
+
+from hub import Hub, Problem, encode
+
+
+def schema(name, description, fields, required):
+    return dict(name=name, description=description,
+                annotations={"readOnlyHint":name not in ("save_private_memory","open_settings"),"destructiveHint":False},
+                inputSchema=dict(type="object", properties={
+        k:dict(type=v) for k,v in fields.items()},required=required,additionalProperties=False))
+
+
+TOOLS = {
+    "open_settings": ("open_settings",schema("open_settings","Only at the user's explicit request, open the local HeteroKB settings window. Never ask for credentials in chat.",{},[])),
+    "list_libraries": ("libraries", schema("list_libraries","List available knowledge libraries. Only enabled libraries are searched.",{},[])),
+    "search_knowledge": ("search",schema("search_knowledge",
+        "Search enabled libraries or one library. Only send user-approved query terms. Never send private details from one library to another. Retain library, object_id, file_version for citations.",
+        dict(query="string",library="string",limit="integer",mode="string",scope="string"),["query"])),
+    "get_evidence": ("evidence",schema("get_evidence","Read the original in the cited library.",
+        dict(library="string", object_id="string",file_version="integer"),["library","object_id","file_version"])),
+    "save_private_memory": ("private",schema("save_private_memory",
+        "Save a requested private note. Pass library for your personal library on a specific server. Use a stable UUID request_id for retries. Never publishes to a team.",
+        dict(library="string",title="string",text="string",request_id="string"),["title","text","request_id"]))
+}
+
+
+def respond(hub, msg):
+    method = msg.get("method")
+    graphical=hub.agent in ("claude","codex")
+    caps={"tools":{}}
+    if graphical:
+        caps["resources"]={}
+    if hub.agent=="codex":
+        caps["extensions"]=caps["experimental"]=panel.EXTENSION
+    if method=="server/discover":
+        return dict(capabilities=caps,_meta={"io.modelcontextprotocol/serverInfo":dict(name="HeteroKB",version="1.3.0")})
+    if method=="resources/list" and graphical:
+        return dict(resources=[panel.RESOURCE])
+    if method=="resources/templates/list" and graphical:
+        return dict(resourceTemplates=[])
+    if method=="resources/read" and graphical and msg["params"]["uri"]==panel.URI:
+        return dict(contents=[dict(panel.RESOURCE,text=panel.PANEL)])
+    if method=="initialize":
+        version=msg["params"].get("protocolVersion")
+        if version not in ("2024-11-05","2025-03-26","2025-06-18","2025-11-25"):
+            version="2025-11-25"
+        return dict(protocolVersion=version,capabilities=caps,serverInfo=dict(name="HeteroKB",version="1.3.0"))
+    if method=="ping":
+        return {}
+    if method=="tools/list":
+        return dict(tools=[v[1] for k,v in TOOLS.items() if k!="save_private_memory" or hub.allow_notes and any(i=="local" or v.get("personal") for i,v in hub.enabled().items())]+panel.tools(hub))
+    if method=="tools/call":
+        params=msg["params"]
+        name=params["name"]
+        args=params.get("arguments",{})
+        if name in ("read_settings","configure_retrieval") or (name=="knowledge_settings" and graphical):
+            if not isinstance(args,dict) or set(args)!=({"set"} if name=="configure_retrieval" else set()):
+                raise Problem("请先读取当前宿主的设置")
+            result=panel.update(hub,args["set"]) if name=="configure_retrieval" else panel.read(hub)
+            return dict(content=[dict(type="text",text=encode(result).decode())],structuredContent=result)
+        op,spec=TOOLS[name]
+        if not set(args) <= set(spec["inputSchema"]["properties"]):
+            raise Problem("参数超出允许范围")
+        if op=="open_settings":
+            from settings import launch
+            result=launch(hub)
+        else:
+            result=hub.dispatch(dict(args,action=op))
+        return dict(content=[dict(type="text", text=encode(result).decode())],structuredContent=result)
+    raise KeyError()
+
+
+def rpc(root,runtime,agent):
+    for raw in sys.stdin.buffer:
+        msg={}
+        try:
+            msg=json.loads(raw)
+            if not isinstance(msg,dict):
+                msg={}
+                continue
+            if "id" not in msg:
+                continue
+            reply=dict(result=respond(Hub(root,runtime,agent),msg))
+        except Exception as exc:
+            reply=dict(error={"code":-32602,"message":str(exc) if isinstance(exc,Problem) else "Request failed"})
+        sys.stdout.buffer.write(encode(dict(reply,jsonrpc="2.0",id=msg.get("id")))+b"\n")
+        sys.stdout.buffer.flush()
+
+
+def main():
+    base=Path(os.getenv("LOCALAPPDATA", str(Path.home()/".local/share")))/"com.heterokb.desktop"
+    parser=argparse.ArgumentParser()
+    parser.add_argument("command",choices=["configure","install","desktop","mcp","tunnel","setup","serve","join","catalog","create","share","invite","devices","unshare","revoke","select"])
+    for flag in ("name","id"):
+        parser.add_argument("--"+flag)
+    for flag in ("write","managed","no-lan"):
+        parser.add_argument("--"+flag,action="store_true")
+    parser.add_argument("--home",type=Path,default=base)
+    parser.add_argument("--runtime",type=Path,default=Path(sys.executable).parent.parent if os.name=="nt" and getattr(sys,"frozen",False) else Path(shutil.which("kb") or sys.executable).parent)
+    parser.add_argument("--directory",type=Path)
+    parser.add_argument("--gateway")
+    parser.add_argument("--agent",choices=["codex","claude","dsh"])
+    parser.add_argument("--no-browser",action="store_true")
+    parser.add_argument("--terminal",action="store_true")
+    parser.add_argument("--profile",default="headless")
+    parser.add_argument("--clients",type=int,default=1)
+    parser.add_argument("--port",type=int,default=28783)
+    parser.add_argument("--relay-only", action="store_true")
+    parser.add_argument("--stun")
+    parser.add_argument("--ice-timeout", type=float, default=5)
+    if getattr(sys,"frozen",False) and len(sys.argv)==1:
+        from portable import connect
+        try:
+            connect(parser.parse_args(["desktop"]))
+            choice=input("保存身份密钥后，可输入 codex、claude 或 dsh 安装连接，回车退出 > ").strip().lower()
+            if choice in ("codex","claude","dsh"):
+                from install import install
+                profile=(input("DSH 配置名，默认 headless > ").strip() or "headless") if choice=="dsh" else "headless"
+                install(choice,base,profile)
+                input("按回车退出 > ")
+        except Exception as exc:
+            print(str(exc) if isinstance(exc,Problem) else "连接或安装未完成，请检查服务器和本机 Agent 状态。")
+            input("按回车退出 > ")
+        return
+    args=parser.parse_args()
+    if args.command=="configure":
+        from settings import configure
+        configure(args)
+    elif args.command=="install":
+        if not args.agent:
+            parser.error("install requires --agent codex, claude or dsh")
+        from install import install
+        install(args.agent,args.home,args.profile)
+    elif args.command=="serve":
+        import network
+        asyncio.run(network.service(args.home,args.runtime,args.gateway or network.DEFAULT,
+            args.port if "--port" in sys.argv else 38763,args.managed,not args.no_lan))
+    elif args.command=="join":
+        from portable import connect
+        connect(args)
+    elif args.command in ("catalog","create","share","invite","devices","revoke","unshare","select"):
+        from network import service_state
+        hub=Hub(args.home,args.runtime,args.agent)
+        if args.command=="invite":
+            status=service_state(args.home)
+            if not (status.get("online") or status.get("lan")):
+                raise Problem("请先启动共享服务并等待网络连接")
+            invitation=hub.admin("join-code",{})
+            result=dict(server_id=invitation.get("alias",status["server_id"]),join_code=invitation["join_code"],expires=invitation["expires"])
+            if not status.get("online") or status["gateway"]!="akaisora.tech:38763":
+                result["gateway"]=status["gateway"] if status.get("online") else status["lan"]
+        elif args.command=="select":
+            ids=set((args.id or "").split(","))
+            items=hub.dispatch(dict(action="libraries"),True)["libraries"]
+            if not ids.issubset({item["id"] for item in items}):
+                raise Problem("检索范围未修改，请用 catalog 核对知识库 ID")
+            if args.agent:
+                hub.preferences(list(ids),hub.allow_notes,hub.recall,hub.prefs.get("mode","hybrid"),hub.prefs.get("limit",10))
+                items=[]
+            for item in items:
+                hub.dispatch(dict(action="toggle",library=item["id"],enabled=item["id"] in ids),True)
+            result=hub.dispatch(dict(action="libraries"))
+        else:
+            action={"catalog":"libraries","create":"register" if args.directory else "new"}.get(args.command,args.command)
+            result=hub.dispatch(dict(action=action,name=args.name or "",path=str(args.directory),
+                library=args.id,workspace_id=args.id,device_id=args.id,write=args.write),True)
+        print(json.dumps(result,ensure_ascii=False,indent=2))
+    elif args.command=="desktop":
+        try:
+            data=json.load(sys.stdin.buffer)
+            if data["action"]=="agent-settings":
+                from settings import launch
+                result=launch(Hub(args.home,args.runtime,data["agent"]))
+            elif data["action"]=="dsh-settings":
+                from settings import configure_request
+                result=configure_request(Hub(args.home,args.runtime,"dsh"),data["payload"])
+            elif data["action"]=="status":
+                from network import service_state
+                result=service_state(args.home)
+            else:
+                result=Hub(args.home,args.runtime).dispatch(data, trusted=True)
+            sys.stdout.buffer.write(encode(result))
+        except Exception as exc:
+            sys.stderr.buffer.write((str(exc) if isinstance(exc,Problem) else "无法连接，请检查地址、凭据和服务运行状态").encode())
+            sys.exit(1)
+    elif args.command=="setup":
+        from setup_link import create
+        create(args.directory,args.gateway,38763 if "--port" not in sys.argv else args.port,args.clients,args.stun)
+    elif args.command=="tunnel":
+        from link import run
+        asyncio.run(run(args))
+    else:
+        rpc(args.home,args.runtime,args.agent or "codex")
+
+
+def entry():
+    import multiprocessing
+    multiprocessing.freeze_support()
+    try:
+        main()
+    except Problem as exc:
+        sys.exit(str(exc))
+    finally:
+        if "network" in sys.modules:
+            sys.modules["network"].shutdown()
+
+
+if __name__=="__main__":
+    entry()

@@ -1,3 +1,4 @@
+import { tr } from "./language.js";
 // Static line art shared across the desktop workspace.
 const $=s=>document.getElementById(s);
 const icons={
@@ -18,6 +19,7 @@ function focusSearch() {
 function openProjects(reset) {
   if (actions.busy()) return;
   actions.choosePage("search");
+  if ($("link-scope").value) { $("link-scope").value=""; $("link-scope").dispatchEvent(new Event("change")); }
   if (reset) actions.selectProject("");
   $("project-panel").open = true;
   $(reset ? "project-name" : "project-panel").scrollIntoView({block:"center"});
@@ -26,7 +28,7 @@ function openProjects(reset) {
 function enlarge(value) {
   const button = $("graph-full");
   button.setAttribute("aria-pressed", String(value));
-  button.title = value ? "还原图谱 (Esc)" : "扩大图谱";
+  button.title = value ? tr("还原图谱 (Esc)") : tr("扩大图谱");
   button.setAttribute("aria-label",button.title);
   button.innerHTML = icon(value ? "close" : "expand",16);
   $("knowledge-graph").classList.toggle("wide",value);
@@ -37,7 +39,7 @@ function enlarge(value) {
 export function initAppearance(options) {
   actions = options;
   document.querySelector(".brand").insertAdjacentHTML("afterbegin",logo);
-  const symbols = {search:"search",sources:"folder",plugins:"plug",market:"panel",llm:"settings",library:"layers",remote:"db",sql:"code"};
+  const symbols = {search:"search",sources:"folder",plugins:"plug",market:"panel",llm:"settings",library:"layers",general:"settings",remote:"db",sql:"code"};
   for(const item of document.querySelectorAll(".nav-item")) {
     item.querySelector("span").innerHTML = icon(symbols[item.dataset.page]);
   }
@@ -61,14 +63,10 @@ export function initAppearance(options) {
       option.onclick=()=>{list.hidePopover(); action();};
       list.append(option);
     }
-    const select=$("search-source");
-    const switchTo=id=>{if (select.value!==id) actions.selectProject(id); focusSearch();};
-    add("全部已启用来源",()=>switchTo(""),"layers",!select.value);
-    for(const p of actions.projects()) add(p.name,()=>switchTo(p.id),"folder",p.id===select.value);
-    add("管理项目与收藏",()=>openProjects(false),"bookmark");
-    add("管理知识库",()=>actions.choosePage("library"),"settings");
+    for(const lib of actions.locals())add(lib.name,lib.switchTo,"layers",lib.current);
+    add(tr("管理本机知识库"),()=>actions.choosePage("library"),"settings");
   });
-  $("scope-home").title = "选择搜索项目或管理收藏";
+  $("scope-home").title = tr("切换本机知识库");
   prefix($("crumb-home"),"folder");
   $("crumb-home").insertAdjacentHTML("beforeend",icon("right",14));
   $("crumb-home").onclick = () => actions.choosePage("library");
@@ -123,7 +121,7 @@ export function renderShortcuts(items, project) {
   }));
   if(!items.length){
     const add=document.createElement("button");
-    add.textContent="组织项目与收藏";
+    add.textContent=tr("组织项目与收藏");
     add.onclick=()=>openProjects(false);
     $("rail-projects").append(add);
   }

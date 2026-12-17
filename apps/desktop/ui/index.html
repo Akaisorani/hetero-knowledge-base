@@ -7,19 +7,20 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="clarity.css">
   <link rel="stylesheet" href="memory-topics.css">
+  <link rel="stylesheet" href="links.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
   <div class="shell">
     <aside class="sidebar">
       <div class="brand">Hetero KB</div>
-      <button id="scope-home" type="button" class="secondary" popovertarget="scope-list">我的知识库</button>
+      <button id="scope-home" type="button" class="secondary" popovertarget="scope-list"><span id="library-current">我的知识库</span></button>
       <div popover="auto" id="scope-list" aria-label="切换搜索范围"></div>
-      <nav aria-label="工作区">
+      <nav aria-label="知识库">
         <div class="rail-heading">探索</div>
         <button type="button" class="nav-item" data-page="search"><span aria-hidden="true">⌕</span> 知识检索</button>
         <button type="button" class="nav-item" data-page="sql"><span aria-hidden="true">◇</span> 统一 SQL</button>
-        <div class="rail-heading">工作区</div>
+        <div class="rail-heading">管理</div>
         <button type="button" class="nav-item" data-page="sources"><span aria-hidden="true">▱</span> 数据源</button>
         <button type="button" class="nav-item active" data-page="library"><span aria-hidden="true">▤</span> 知识库管理</button>
         <button type="button" class="nav-item" data-page="plugins"><span aria-hidden="true">⎋</span> Agent 接入</button>
@@ -28,12 +29,13 @@
         <button type="button" class="nav-item" data-page="market"><span aria-hidden="true">□</span> 插件市场</button>
         <button type="button" class="nav-item" data-page="llm"><span aria-hidden="true">⚙</span> LLM 配置</button>
 
+        <button type="button" class="nav-item" data-page="general"><span aria-hidden="true"></span> 通用设置</button>
       </nav>
       <div class="rail-heading project-label">常用项目<button type="button" aria-label="创建项目" title="创建项目" id="rail-add"></button></div>
       <div id="rail-projects"></div>
       <div class="sidebar-end">
         <span class="caption">数据位置</span>
-        <button type="button" class="text-button sidebar-path" id="workspace-short" aria-label="在资源管理器打开知识库工作区"></button>
+        <button type="button" class="text-button sidebar-path" id="workspace-short" aria-label="在资源管理器打开知识库"></button>
       </div>
     </aside>
     <main class="main">
@@ -42,11 +44,18 @@
         <span id="crumb-page"></span>
         <div class="appbar-right">
           <button type="button" id="quick-search" title="聚焦知识检索">检索 <kbd>Ctrl K</kbd></button>
-          <button class="secondary" id="quick-add" type="button">添加资料</button>
+          <button class="secondary" id="quick-add" type="button">添加数据源</button>
           <span class="version" id="app-version"></span>
         </div>
       </header>
       <div id="notice" class="notice" role="status" hidden></div>
+      <section id="general-page" hidden>
+        <div class="page-head"><h1>通用设置</h1></div>
+        <section class="card settings"><label for="language">界面语言 / Language</label>
+          <select id="language"><option value="zh-CN">简体中文</option><option value="en">English</option></select>
+          <small id="language-status" role="status">切换语言将刷新窗口，请先保存未提交的修改。</small>
+        </section>
+      </section>
       <section id="sql-page" hidden>
         <div class="page-head">
           <div><h1>查询工作台</h1><p>编辑 SQL，追踪关系、向量与图引擎的执行路径。</p></div>
@@ -69,7 +78,7 @@
           <label class="sr-only" for="sql">SQL</label>
           <textarea id="sql" rows="8" spellcheck="false" aria-describedby="sql-hint" placeholder="SELECT …"></textarea>
           <div class="editor-footer">
-            <span class="subtle" id="sql-hint"><span id="query-target"></span><button type="button" id="use-workspace" class="text-button" hidden>使用我的工作区</button><span class="hint-divider">·</span> <kbd>Ctrl</kbd> + <kbd>Enter</kbd> 运行</span>
+            <span class="subtle" id="sql-hint"><span id="query-target"></span><button type="button" id="use-workspace" class="text-button" hidden>使用我的知识库</button><span class="hint-divider">·</span> <kbd>Ctrl</kbd> + <kbd>Enter</kbd> 运行</span>
             <div class="actions"><button type="button" id="cancel" class="secondary" hidden>取消查询</button><button type="button" id="plan-button" class="secondary">生成计划</button><button type="button" id="run-button" class="primary"><span aria-hidden="true">▸</span> 运行查询</button></div>
           </div>
           <details class="query-assistant" id="sql-advanced">
@@ -107,20 +116,28 @@
       <section id="search-page" hidden>
         <div class="page-head"><h1>知识检索</h1><div class="actions"><span class="subtle" id="coverage-note"></span><button type="button" id="coverage-jump" class="text-button">查看覆盖范围</button><button type="button" class="text-button" id="fix-search" hidden>纠正漏召</button></div></div>
         <p id="fix-note" class="subtle" role="status" hidden></p>
+        <div class="link-bar"><label>知识库范围 <select id="link-scope"><option value="">当前知识库</option></select></label><button id="link-manage" type="button" class="text-button">设置检索范围</button></div>
+        <section id="link-range" class="card settings lifecycle-card" hidden>
+          <h2>桌面联合检索范围</h2>
+          <p class="subtle">选择桌面端联合检索时使用的知识库。各 Agent 可在自己的插件设置中单独选择。</p>
+          <div id="link-list"></div>
+          <div class="actions"><button id="link-connect" class="text-button">＋ 加入服务器</button><button id="link-local" class="text-button">管理本机知识库</button></div>
+        </section>
         <form id="search-form" class="card search-form">
           <label class="sr-only" for="question">搜索内容</label><input id="question" type="search" required maxlength="4096" placeholder="输入关键词、文件名或问题">
           <label class="sr-only" for="search-source">搜索范围</label><div id="scope-control">
-            <span id="scope-caption" aria-hidden="true">全部来源</span>
-            <select id="search-source"><option value="">全部已启用来源</option></select>
+            <span id="scope-caption" aria-hidden="true">全部数据源</span>
+            <select id="search-source"><option value="">全部已启用数据源</option></select>
           </div>
           <button type="submit" class="primary">检索</button>
           <button id="search-repair" type="button" class="secondary" hidden>补建关键词索引并重试</button>
         </form>
+        <section class="card settings" hidden id="link-results"><h2>跨库结果</h2><p class="subtle" role="status" id="link-summary"></p><div id="link-hits"></div></section>
         <div id="search-tools">
         <button id="answer-go" type="button" aria-describedby="answer-disclosure" title="使用已配置的模型综合回答，会发送问题和相关资料节选">综合回答<span id="auto-badge" hidden>自动</span></button>
         <details class="card project-panel" id="answer-panel">
           <summary>回答设置</summary>
-          <label class="check"><input type="checkbox" id="answer-auto"> 在此工作区检索后自动生成综合回答</label>
+          <label class="check"><input type="checkbox" id="answer-auto"> 在此知识库检索后自动生成综合回答</label>
           <p class="subtle" id="auto-hint" hidden>配置模型并启用自然语言查询后，此功能默认开启。</p>
           <p class="subtle" id="answer-disclosure">生成回答会将问题、当前范围内的原文节选、领域知识和匹配的方法发给配置的模型。仅对桌面文本检索生效。</p>
           <div class="actions">
@@ -132,7 +149,7 @@
             <button id="method-list" type="button" class="secondary">查看已学方法</button>
             <button type="button" class="text-button" data-page="llm">配置模型</button>
           </div>
-          <small>仅学习有多份原件支持、通过复核的方法，保存在当前工作区，按来源组合隔离。原件失效时停用。模型判断仍可能出错。</small>
+          <small>仅学习有多份原件支持、通过复核的方法，保存在当前知识库，按来源组合隔离。原件失效时停用。模型判断仍可能出错。</small>
           <p id="answer-learning" class="subtle" hidden></p>
           <div id="method-output" aria-live="polite"></div>
         </details>
@@ -151,7 +168,7 @@
           </div></details>
         <details class="card project-panel" id="project-panel">
           <summary>项目与收藏<span id="project-status"></span></summary>
-          <p class="subtle">把多个来源放在一起搜索。项目和收藏保存在本机。可在下方邀请团队使用指定来源，停用来源会暂停整个项目的远程访问。切换项目请用上方搜索范围。</p>
+          <p class="subtle">把多个来源放在一起搜索。项目和收藏保存在本机。共享以整个知识库为单位，选择项目不会限制共享范围。切换项目请用上方搜索范围。</p>
           <form id="project-editor">
             <div class="actions"><label>项目名 <input id="project-name" maxlength="60" required placeholder="如季度复盘"></label>
             <button class="primary" type="submit" id="project-save">创建项目</button>
@@ -165,7 +182,7 @@
               <p class="subtle" id="team-intro"></p>
               <div id="team-actions">
                 <div class="actions">
-                  <button type="button" class="secondary" id="team-invite">邀请成员</button>
+                  <button type="button" class="secondary" id="team-invite">共享整个知识库</button>
                   <button type="button" class="secondary" id="team-load">刷新动态</button>
                 </div>
                 <form id="team-compose">
@@ -220,7 +237,7 @@
         <div id="answer-quotes" hidden></div>
         <section class="card search-results" id="all-hits">
           <div class="section-head"><div><h2>搜索结果<span id="hit-count"></span></h2><small id="evidence-generation" class="subtle"></small></div><div class="actions"><button id="multi-visual-open" type="button" class="secondary" hidden>用多张图提问</button><button id="copy-context" type="button" class="secondary" disabled>复制所选引用</button></div></div>
-          <p id="match-status" class="subtle" role="status" hidden></p><div id="evidence"><p class="empty">输入问题，搜索当前工作区。</p></div>
+          <p id="match-status" class="subtle" role="status" hidden></p><div id="evidence"><p class="empty">输入问题，搜索当前知识库。</p></div>
           <button type="button" class="secondary" id="more-related" hidden>加载更多相关实体</button>
         </section>
         <section class="card search-results" id="memory-topics" hidden>
@@ -244,11 +261,17 @@
       <section id="library-page">
         <div class="page-head"><div><h1>知识库管理</h1><p>查看索引状态、管理存储位置和备份。</p></div><button id="refresh" type="button" class="secondary">刷新状态</button></div>
         <section class="card settings lifecycle-card">
-          <h2>知识库工作区</h2>
-          <p class="subtle">这里保存索引和知识记录。一个工作区可以登记多个原件目录。</p>
+          <h2>本机知识库</h2>
+          <div id="link-libraries"></div>
+          <div class="actions"><button class="primary" id="link-new">＋ 新建知识库</button><button class="secondary" id="link-register">打开已有知识库</button></div>
+          <p role="status" id="link-library-status"></p>
+        </section>
+        <section class="card settings lifecycle-card">
+          <h2>存储与性能</h2>
+          <p class="subtle">这里保存索引和知识记录。一个知识库可以登记多个原件目录。</p>
           <button class="text-button" type="button" data-page="sources">前往数据源 →</button>
-          <label class="sr-only" for="workspace-field">当前工作区</label><div class="field-row"><input id="workspace-field" autocomplete="off"><button type="button" class="secondary" data-folder="workspace-field">选择目录</button></div>
-          <div class="actions"><button id="save-settings" type="button" class="secondary">保存设置</button><button id="start-workspace-move" type="button" class="secondary">迁移当前工作区</button><button id="workspace-size" type="button" class="secondary">查看占用</button></div>
+          <label for="workspace-field">当前知识库的存储位置</label><div class="field-row"><input id="workspace-field" autocomplete="off"><button type="button" class="secondary" data-folder="workspace-field">选择目录</button></div>
+          <div class="actions"><button id="save-settings" type="button" class="secondary">保存设置</button><button id="start-workspace-move" type="button" class="secondary">迁移当前知识库</button><button id="workspace-size" type="button" class="secondary">查看占用</button></div>
           <label for="resource-mode">后台资源使用</label>
           <select id="resource-mode">
             <option value="eco">节能</option>
@@ -274,10 +297,10 @@
               <label class="check"><input type="checkbox" id="test-model"> 使用测试向量</label>
               <div class="actions settings-actions"><button id="reembed" type="button" class="secondary">应用模型并重建</button></div>
             </section>
-            <section class="card settings"><div class="section-head"><h2>索引状态</h2><button id="repair" type="button" class="secondary">重试 / 修复</button></div><div id="index-status"><p class="empty">新工作区需先选择来源目录并扫描。已有工作区可点击「刷新状态」。</p></div></section>
+            <section class="card settings"><div class="section-head"><h2>索引状态</h2><button id="repair" type="button" class="secondary">重试 / 修复</button></div><div id="index-status"><p class="empty">新知识库需先选择数据源目录并扫描。已有知识库可点击「刷新状态」。</p></div></section>
         <details class="card settings lifecycle-card" id="storage-panel">
           <summary>对象存储 <span class="subtle">可选 · 阿里云 OSS / 兼容 S3</span></summary>
-          <p class="subtle">将资料和索引发布到私有桶，其他计算节点按需读取。仅保存配置不会上传文件。每个工作区建议使用独立前缀。</p>
+          <p class="subtle">将资料和索引发布到私有桶，其他计算节点按需读取。仅保存配置不会上传文件。每个知识库建议使用独立前缀。</p>
           <fieldset id="cloud-fields" disabled>
             <form id="cloud-form" autocomplete="off">
               <div class="cloud-grid">
@@ -294,7 +317,7 @@
                 <label>AccessKey ID<input id="cloud-access" type="password" autocomplete="off" maxlength="128"></label>
                 <label>AccessKey Secret<input id="cloud-secret" type="password" autocomplete="new-password" maxlength="256"></label>
               </div>
-              <p class="subtle" id="cloud-hint">密钥保存在本机 Windows 凭据管理器，不随工作区备份。</p>
+              <p class="subtle" id="cloud-hint">密钥保存在本机 Windows 凭据管理器，不随知识库备份。</p>
               <div class="actions"><button class="primary" id="cloud-save">保存连接</button>
                 <button class="secondary" type="button" id="cloud-test">测试连接</button>
                 <button class="text-button" type="button" id="cloud-forget">移除连接</button></div>
@@ -303,7 +326,7 @@
               <div class="section-head"><h3>资源用量</h3><button class="text-button" id="cloud-usage">刷新云端用量</button></div>
               <div class="cloud-grid" id="cloud-stats"></div>
               <div class="actions"><p class="subtle">本机统计仅包含桌面端该连接的请求和对象正文，不代表账单。云端统计每次最多列举 1 万项。</p><button class="text-button" id="cloud-clear">清理本地缓存</button></div>
-              <div class="section-head"><h3>云端快照</h3><button class="secondary" id="cloud-publish">发布当前工作区</button></div>
+              <div class="section-head"><h3>云端快照</h3><button class="secondary" id="cloud-publish">发布当前知识库</button></div>
               <p class="subtle" id="cloud-current"></p>
               <label>选择历史版本或粘贴可信的快照摘要<input id="cloud-pin" list="cloud-history" placeholder="64 位 SHA-256"></label>
               <datalist id="cloud-history"></datalist>
@@ -323,8 +346,8 @@
         </details>
         <details class="card settings lifecycle-card" id="copy-workspace-panel"><summary>迁移、备份与恢复</summary>
           <p class="subtle">备份保存已发布索引、知识记录、项目和收藏。原件、模型文件及设备凭据需要单独保管。</p>
-          <form id="workspace-copy-form"><label for="workspace-copy-mode">操作</label><select id="workspace-copy-mode"><option value="backup">备份当前工作区</option><option value="restore">从备份恢复为新工作区</option><option value="move">迁移并使用新工作区</option></select>
-            <p id="workspace-move-note" class="subtle" hidden>迁移只复制已发布的索引和知识记录，并在校验后切换。旧工作区保留供核对。请先暂停写入旧工作区的外部服务。</p>
+          <form id="workspace-copy-form"><label for="workspace-copy-mode">操作</label><select id="workspace-copy-mode"><option value="backup">备份当前知识库</option><option value="restore">从备份恢复为新知识库</option><option value="move">迁移并使用新知识库</option></select>
+            <p id="workspace-move-note" class="subtle" hidden>迁移只复制已发布的索引和知识记录，并在校验后切换。旧知识库保留供核对。请先暂停写入旧知识库的外部服务。</p>
             <label id="backup-label" for="backup-field">备份目录</label><div class="field-row"><input id="backup-field" required autocomplete="off" placeholder="填写尚不存在的备份目录"><button id="backup-select" type="button" class="secondary">选择上级目录</button></div>
             <div id="restore-fields" hidden><label for="restore-field">恢复到新目录</label><div class="field-row"><input id="restore-field" autocomplete="off"><button id="restore-select" type="button" class="secondary">选择上级目录</button></div></div>
             <div class="actions"><button id="copy-workspace-submit" type="submit" class="primary">创建备份</button></div>
@@ -339,7 +362,7 @@
             <h2>数据源管理</h2>
             <details><summary>最近活动</summary><ol id="local-activity"></ol></details>
             <div id="source-list" aria-live="polite"></div>
-            <label class="check"><input type="checkbox" id="watch-field" checked> 打开应用期间自动维护已启用来源</label>
+            <label class="check"><input type="checkbox" id="watch-field" checked> 打开应用期间自动维护已启用数据源</label>
             <div id="watch-options" class="maintenance-options" hidden>
               <label>维护方式<select id="watch-mode"><option value="events">文件变化时增量扫描（推荐）</option><option value="scan">定时增量扫描</option></select></label>
               <label id="watch-interval-row">执行间隔<select id="watch-interval"><option value="60">1 分钟</option><option value="300">5 分钟</option><option value="900">15 分钟</option><option value="3600">1 小时</option></select></label>
@@ -350,10 +373,13 @@
           <section class="card settings">
             <h2>添加目录</h2>
             <label for="source-field">目录路径</label><div class="field-row"><input id="source-field" autocomplete="off" placeholder="选择需要索引的目录"><button type="button" class="secondary" data-folder="source-field">选择目录</button></div>
-            <details id="source-options"><summary>扫描设置 · 类型、排除规则、分批与媒体</summary>
+            <details id="source-options"><summary>高级扫描设置 · 类型、排除规则、分批与媒体</summary>
+            <div class="scan-options-body">
+            <label class="check"><input id="metadata-only" type="checkbox">大数据文件 · 仅索引元数据</label>
+            <small>适用于整个目录。记录文件信息，读取 H5AD / H5 的结构与字段名，按目录汇总 NPZ、FASTQ 等。普通文档也不收录正文。引用和发布只包含清单快照。已登记的其他来源不受影响。</small>
             <label for="exclude-field">额外排除规则</label>
             <textarea id="exclude-field" spellcheck="false" maxlength="8192" rows="4" placeholder="每行一条，例如&#10;archive/&#10;**/generated/*.ts&#10;*.draft.md"></textarea>
-            <small>相对于来源目录。支持 *、?、**，开头 / 限定根目录，# 表示注释。只支持排除，不支持 ! 反选。更改后请重新扫描。</small>
+            <small>相对于数据源目录。支持 *、?、**，开头 / 限定根目录，# 表示注释。只支持排除，不支持 ! 反选。更改后请重新扫描。</small>
             <details id="rules-help"><summary>默认跳过哪些内容？</summary><p>跳过 .git、.venv、node_modules、__pycache__、target、build、dist、常用缓存、私钥和认证文件。其他隐藏目录会参与普通扫描。</p>
             <p>普通扫描只收录 .env 的变量名和 .ssh/config、.ssh/ssh_config 的主机别名。Codex 说明和技能文档可检索，认证文件和会话缓存排除。敏感内容也可能写在普通文档里，建议先预览并排除私人资料。</p></details><label for="ext-field">导入文件类型</label><input id="ext-field" placeholder="例如 pdf,docx,png,mp4,wav,mp3"><small>留空扫描常用文档。媒体需填写扩展名并安装 FFmpeg。同目录同名的 SRT / VTT 会随视频导入。</small>
             <label class="check"><input type="checkbox" id="large-directory"> 分批建索引（适用于大目录，支持断点续扫）</label>
@@ -361,17 +387,13 @@
             <small>扫描图片或视频后更新视觉索引，即可按画面内容搜索。首次使用约下载 412 MB 的本地模型。</small>
             <p id="vision-index-status" role="status"></p>
             <button id="speech-prepare" type="button" class="secondary">准备本地语音转写</button>
-            <small>用于录音和无字幕视频，首次下载约 64 MB。准备后扫描来源。</small>
+            <small>用于录音和无字幕视频，首次下载约 64 MB。准备后扫描数据源。</small>
             <p id="speech-status" role="status"></p>
+            </div>
             </details>
             <label class="check"><input type="checkbox" id="discover-formats" checked> 自动分析未知格式</label>
             <small>添加目录且文件类型留空时生效。另建「格式发现」来源，索引可读片段或元数据。开启主动维护且已配置模型时，只向模型提供脱敏结构。片段可被检索、分享和发布。已有来源单独管理。</small>
             <div class="actions settings-actions"><button id="preview-source" type="button" class="secondary">预览文件</button><button id="ingest" type="button" class="primary">扫描并索引</button></div>
-            <details><summary>大数据文件 · 仅索引元数据</summary>
-              <p class="subtle">适用于可信的科研目录。只登记相对路径、类型和大小，读取 H5AD / H5 的结构与字段名。NPZ、FASTQ 等按文件夹和格式汇总。普通文档也只登记文件信息。</p>
-              <p class="subtle">请留空扩展名并关闭分批。引用指向本地清单快照，无法证明原始数值。发布工作区会包含清单，不会通过此来源上传原始数据。普通扫描和已登记的其他来源不受影响。</p>
-              <button id="metadata-index" type="button" class="secondary">仅索引元数据</button>
-            </details>
             <div id="source-preview" aria-live="polite"></div>
           </section>
           <section class="card settings" id="git-card">
@@ -405,15 +427,17 @@
       <section id="plugins-page" hidden>
         <div class="page-head"><div><h1>Agent 接入</h1><p>让本机和其他设备上的 Agent 使用知识库。</p></div></div>
         <section class="card settings lifecycle-card">
-          <h2>本机插件</h2>
-          <p id="host-state" role="status">正在核对工作区…</p>
-          <div class="actions"><button id="host-revoke" type="button" class="secondary">暂停插件访问</button><button id="host-resume" type="button" class="secondary" hidden>恢复插件访问</button></div>
+          <h2>安装本机插件</h2>
+          <p id="host-state" role="status">正在核对知识库…</p>
+          <div class="actions"><button id="host-revoke" type="button" class="secondary">暂停本机知识库访问</button><button id="host-resume" type="button" class="secondary" hidden>恢复本机知识库访问</button></div>
           <div class="actions plugin-tabs" role="group" aria-label="选择宿主"><button type="button" class="secondary" id="plugin-dsh">DeepSeek Harness</button><button type="button" class="secondary" id="plugin-chatgpt">ChatGPT</button></div>
           <div id="plugin-instructions">
             <p id="host-package" class="subtle"></p>
             <label for="plugin-command">命令行安装</label><pre id="plugin-command" class="detail-box"></pre>
             <div class="actions"><button id="host-copy" type="button" class="secondary" disabled>复制命令</button><button id="plugin-open" type="button" class="secondary" disabled>打开插件包位置</button><button id="plugin-prompt" type="button" class="secondary" disabled>复制安装提示词</button></div>
           </div>
+          <details><summary>手动接入 Codex 或 Claude Code</summary><div class="actions"><button id="link-codex" class="secondary">复制 Codex 配置</button><button id="link-claude" class="secondary">复制 Claude Code 配置</button></div></details>
+          <p id="link-plugin-status" role="status"></p>
           <p id="host-result" role="status" aria-live="polite"></p>
         </section>
         <section class="card settings lifecycle-card">
@@ -422,117 +446,67 @@
           <form id="host-capture-form">
             <label for="host-capture-root">允许自动保存记忆的项目目录</label>
             <div class="field-row"><input id="host-capture-root" autocomplete="off" required><button type="button" class="secondary" data-folder="host-capture-root">选择</button></div>
-            <div class="actions settings-actions"><button id="host-capture-enable" type="submit" class="primary" disabled>启用</button><button id="host-capture-disable" type="button" class="secondary" disabled>关闭</button></div>
+            <div class="actions settings-actions"><button id="host-capture-enable" type="submit" class="primary" disabled>启用</button><button id="host-capture-disable" type="button" class="secondary" disabled>停用</button></div>
           </form>
-          <div class="actions"><button id="host-capture-codex" type="button" class="secondary" disabled>安装 Codex 钩子</button><button id="host-capture-copy" type="button" class="secondary" disabled>复制 Codex 配置</button></div>
+          <div class="actions"><button id="host-capture-codex" type="button" class="secondary" disabled>安装 Codex 钩子</button><button id="host-capture-copy" type="button" class="secondary" disabled>复制自动保存配置</button></div>
           <p id="host-capture-result" role="status" aria-live="polite"></p>
-        </section>
-        <section class="card settings lifecycle-card" id="mcp-panel">
-          <div class="section-head"><h2>远程 MCP</h2><p id="mcp-status" role="status">正在读取服务状态…</p></div>
-          <form id="mcp-network-form">
-            <div class="mcp-network">
-              <label>端口<input id="mcp-port" type="number" value="8787" min="1024" max="65535" required></label>
-              <label class="mcp-checkbox"><input id="mcp-lan" type="checkbox"> 允许同一局域网连接</label>
-              <button id="mcp-refresh" type="button" class="secondary">刷新状态</button>
-            </div>
-            <div id="mcp-lan-fields" hidden>
-              <label for="mcp-ip">本机局域网地址</label><select id="mcp-ip"></select>
-              <p class="subtle">局域网 HTTP 不加密，只在信任的专用网络上使用。跨网络请通过 SSH 隧道或 HTTPS。</p>
-            </div>
-            <div class="actions settings-actions"><button id="mcp-start" class="primary" type="submit" disabled>启动服务</button><button id="mcp-stop" class="secondary" type="button" disabled>停止服务</button></div>
-          </form>
-          <div id="mcp-connection" hidden>
-            <label for="mcp-url">连接地址</label>
-            <div class="field-row"><input id="mcp-url" readonly><button id="mcp-copy-url" type="button" class="secondary">复制地址</button></div>
-          </div>
-          <details id="mcp-help">
-            <summary>如何从另一台电脑连接</summary>
-            <ol>
-              <li>两台电脑连接同一受信任的 Wi-Fi 或有线网络，在本机勾选局域网连接并启动服务。</li>
-              <li>在下面为另一台设备生成凭据，复制对应 Agent 的配置。Linux 上，Codex 配置追加到 <code>~/.codex/config.toml</code>，Claude Code 的条目合并到 <code>~/.claude.json</code> 的 <code>mcpServers</code>。</li>
-              <li>如果另一台电脑连不上，在 Windows 防火墙的「允许应用通过防火墙」中允许查询组件 <code>kb.exe</code> 访问专用网络。遇到 Windows 授权提示时选择专用网络。</li>
-            </ol>
-            <div class="actions"><button id="mcp-firewall" type="button" class="secondary">打开 Windows 防火墙</button><button id="mcp-copy-worker" type="button" class="text-button">复制查询组件路径</button></div>
-            <p class="subtle">关闭 Hetero KB 桌面会停止这项服务。已生成的凭据在下次启动后仍可使用，直到撤销。</p>
-          </details>
-          <div class="section-head"><h3>设备凭据</h3><button id="mcp-add" type="button" class="secondary">＋ 添加设备</button></div>
-          <form id="mcp-device-form" hidden>
-            <label for="mcp-device-name">设备名称</label><input id="mcp-device-name" maxlength="64" placeholder="例如 Linux 开发机" autocomplete="off" required>
-            <label for="mcp-workspace">授权工作区</label>
-            <div class="field-row"><input id="mcp-workspace" readonly required><button id="mcp-current" type="button" class="secondary">使用当前</button><button id="mcp-choose" type="button" class="secondary">选择其他工作区</button></div>
-            <label for="mcp-project">共享范围</label>
-            <select id="mcp-project" required></select>
-            <p id="mcp-scope-info" class="subtle" aria-live="polite"></p>
-            <label for="mcp-permission">访问权限</label>
-            <select id="mcp-permission"><option value="read">只读</option><option value="write">读写</option></select>
-            <p class="subtle">每位成员、每台设备请单独生成凭据。读写成员可修改和撤回项目交接记录，也能保存自己的记忆。</p>
-            <div class="actions settings-actions"><button id="mcp-device-cancel" type="button" class="secondary">取消</button><button type="submit" class="primary">生成凭据</button></div>
-          </form>
-          <div id="mcp-devices"></div>
-          <p class="subtle">复制的连接配置含设备令牌，请只粘贴到个人配置，避免提交到代码仓库。</p>
-          <p id="mcp-result" role="status" aria-live="polite"></p>
         </section>
       </section>
       <section id="remote-page" hidden>
-        <div class="page-head"><div><h1>跨设备连接</h1><p>访问另一台电脑上的 Hetero KB。在同一台电脑使用时，可直接前往知识检索。</p></div></div>
-        <details id="remote-first-pair" class="card settings lifecycle-card"><summary>第一次连接这台主机</summary>
-          <form id="remote-pair-form">
-            <p class="subtle">请知识库主机的管理者创建一次性邀请。按主机的说明建立 SSH 隧道后，填入转发地址和邀请信息。配对成功后，本机会记住这台主机。</p>
-            <label for="remote-url">本机 SSH 转发地址</label><input id="remote-url" type="url" required placeholder="http://127.0.0.1:6789">
-            <label for="remote-host-id">主机 ID</label><input id="remote-host-id" required autocomplete="off" placeholder="从主机的配对邀请复制">
-            <label for="remote-pair-code">一次性配对码</label><input id="remote-pair-code" type="password" minlength="64" maxlength="64" required autocomplete="off">
-            <div class="actions"><button type="submit" class="primary">配对并连接</button><button type="button" id="remote-help" class="text-button">复制首次配对指引</button></div>
+        <div class="page-head"><div><h1>跨设备连接</h1><p>连接另一台电脑，或让团队访问这台电脑上的知识库。</p></div></div>
+        <section class="card settings lifecycle-card" id="link-panel">
+          <div class="actions plugin-tabs" role="group" aria-label="连接方式">
+            <button id="link-receive" class="primary" aria-pressed="true">加入服务器</button>
+            <button id="link-offer" class="secondary" aria-pressed="false">共享本机知识库</button>
+          </div>
+          <form id="link-form">
+            <div class="link-fields">
+              <label>服务器 ID<input id="link-host" required autocomplete="off" placeholder="粘贴 ID 或整段邀请"></label>
+              <label>加入码<input id="link-code" type="password" required autocomplete="off" placeholder="由共享方提供"></label>
+            </div>
+            <details><summary>使用其他网关</summary><label>网关地址<input id="link-gateway" value="akaisora.tech:38763"></label><p class="subtle">只有对方提供了其他地址时才需修改。</p></details>
+            <div><button id="link-discover" class="primary">查看可加入的知识库</button></div>
+            <section id="link-account" hidden>
+              <h2>选择知识库</h2><div id="link-space"></div>
+              <label><span id="link-user-label">创建用户名</span><input id="link-user" maxlength="48" placeholder="例 HanYue"></label>
+              <details id="link-existing"><summary>已在其他设备加入过？使用已有身份</summary>
+                <label>身份密钥<input id="link-proof" type="password" autocomplete="off"></label>
+              </details>
+              <p class="subtle">同时连接你的个人知识库。新用户会获得一份身份密钥，请保存好，以便在其他设备上使用。</p>
+              <div><button id="link-join" class="primary" type="button">加入并启用检索</button></div>
+            </section>
           </form>
-        </details>
-        <form id="remote-connect-form" class="card settings">
-          <p class="subtle" id="remote-state" role="status">请先按主机提供的方式建立隧道并配对。</p>
-          <details id="remote-import"><summary>导入已有设备凭据</summary>
-            <label for="remote-credential">设备凭据文件</label>
-            <div class="field-row"><input id="remote-credential" autocomplete="off" placeholder="只在之前已取得文件时使用"><button id="remote-choose" type="button" class="secondary">选择</button></div>
-          </details>
-          <div class="actions"><button id="remote-reconnect" type="submit" class="secondary">连接已配对主机</button></div>
-        </form>
-        <div id="remote-session" hidden>
-          <section class="card settings lifecycle-card"><h2>远端检索</h2><form id="remote-search-form" class="field-row"><input id="remote-question" aria-label="远端检索内容" type="search" required maxlength="4096" placeholder="搜索远端工作区"><button class="primary" type="submit">检索</button><button id="remote-derived" class="secondary" type="submit" hidden>查派生记忆</button></form><div id="remote-results"></div></section>
-          <section id="remote-memory-panel" class="card settings lifecycle-card" hidden>
-            <h2>项目记忆</h2>
-            <form id="remote-memory-search" class="field-row">
-              <input id="remote-memory-query" aria-label="记忆检索词" type="search" maxlength="4096" placeholder="留空查看最近的记忆">
-              <button class="primary" type="submit">查找记忆</button>
-            </form>
-            <div id="remote-memory-results"></div>
-            <form id="remote-memory-write" hidden>
-              <label for="remote-memory-id">记忆 ID</label><input id="remote-memory-id" required pattern="[A-Za-z0-9._\-]{1,128}">
-              <label for="remote-memory-version">预期版本（新建填 0）</label><input id="remote-memory-version" type="number" min="0" step="1" value="0" required>
-              <label for="remote-memory-title">标题</label><input id="remote-memory-title" maxlength="160">
-              <label for="remote-memory-body">正文</label><textarea id="remote-memory-body" rows="3" maxlength="4000"></textarea>
-              <label for="remote-memory-evidence">引用（每行一个，格式为对象ID@版本）</label><textarea id="remote-memory-evidence" rows="2" maxlength="1400"></textarea>
-              <label for="remote-memory-visibility">可见范围</label><select id="remote-memory-visibility"><option value="private">私有</option><option value="project">当前项目</option></select>
-              <label for="remote-memory-action">操作</label><select id="remote-memory-action"><option value="put">保存新修订</option><option value="retract">撤回该版本的记忆</option></select>
-              <button class="primary" type="submit">提交记忆变更</button>
-            </form>
-            <div id="remote-memory-receipt" role="status"></div>
-          </section>
-          <section id="remote-write-panel" class="card settings lifecycle-card" hidden>
-            <h2>写入知识记录</h2><form id="remote-write-form">
-              <label for="remote-record">记录 ID</label><input id="remote-record" required pattern="[A-Za-z0-9._\-]{1,128}" placeholder="例如 linux-test-20261202">
-              <label for="remote-revision">预期版本（新建填 0）</label><input id="remote-revision" type="number" min="0" step="1" value="0" required>
-              <label for="remote-note">记录正文</label><textarea id="remote-note" rows="4" required maxlength="16000" placeholder="填写测试结果或要保存的笔记"></textarea>
-              <div class="actions"><button class="primary" type="submit">提交记录</button></div>
-            </form><div id="remote-receipt" role="status"></div>
-          </section>
-          <section id="remote-push-panel" class="card settings lifecycle-card" hidden>
-            <h2>推送来源更新</h2><form id="remote-push-form">
-              <label for="push-source">主机授权的来源 ID</label><input id="push-source" maxlength="128" required>
-              <label for="push-root">本机来源目录</label><div class="field-row"><input id="push-root" required><button type="button" class="secondary" data-folder="push-root">选择</button></div>
-              <label for="push-manifest">本次变更清单（JSON）</label><div class="field-row"><input id="push-manifest" required><button id="choose-push-manifest" type="button" class="secondary">选择</button></div>
-              <p class="subtle">清单中 put 行指定的 UTF-8 文件内容会发送给主机，delete 行会撤回远端快照。例如 [{"op":"put","path":"docs/report.md"}]。</p>
-              <label for="push-revision">预期来源版本（首次填 0）</label><input id="push-revision" type="number" min="0" step="1" value="0" required>
-              <label for="push-key">提交标识（同一批次重试时沿用）</label><input id="push-key" required maxlength="128">
-              <div class="actions"><button type="submit" class="primary">发送清单中的变更</button></div>
-            </form><p id="push-receipt" role="status"></p>
-          </section>
-        </div>
+          <div id="link-share" hidden>
+            <p>选择要共享的本机知识库。对方可以检索已共享的资料和原文，个人记忆不对其他成员开放。</p>
+            <div id="link-choices"></div>
+            <label class="check"><input type="checkbox" id="link-write">允许成员写入共享记忆</label>
+            <div class="actions"><button class="primary" id="link-publish">共享并生成加入码</button><button id="link-rotate" class="secondary" hidden>重新生成加入码</button></div>
+            <p class="subtle" id="link-network"></p>
+            <div id="link-devices"></div>
+            <details><summary>网络设置</summary>
+              <div class="link-fields"><label>网关地址<input id="link-origin" value="akaisora.tech:38763"></label><label>本机端口<input id="link-port" type="number" value="38763" min="1024" max="65535"></label></div>
+              <label class="check"><input type="checkbox" checked id="link-lan">同时允许局域网连接</label>
+              <button class="secondary" id="link-apply">应用网络设置</button>
+            </details>
+          </div>
+          <p id="link-status" role="status"></p>
+        </section>
+        <section class="card settings lifecycle-card" id="link-list-panel">
+          <div class="section-head"><h2>已连接的服务器</h2><button id="link-search" class="text-button">前往检索 →</button></div>
+          <div id="link-connections"></div>
+        </section>
+        <dialog id="link-create" aria-labelledby="create-title">
+          <form id="create-form">
+            <h2 id="create-title">新建知识库</h2>
+            <label>知识库名称<input id="link-label" required maxlength="40" placeholder="例如：项目资料" autofocus></label>
+            <label for="link-parent">存储位置</label>
+            <div class="field-row"><input id="link-parent" required placeholder="选择磁盘上的文件夹"><button class="secondary" id="link-browse" type="button">选择目录</button></div>
+            <p class="subtle" id="create-preview"></p>
+            <p id="create-error" role="alert"></p>
+            <div class="actions"><button id="create-cancel" type="button" class="secondary">取消</button><button class="primary" id="link-confirm-new">创建并打开</button></div>
+          </form>
+        </dialog>
+        <dialog id="link-dialog"><h2 id="link-title"></h2><p id="link-info"></p><div class="actions"><button type="button" class="secondary" id="link-cancel">关闭</button><button type="button" class="primary" id="link-ok">确认</button></div></dialog>
       </section>
       <section id="market-page" hidden>
         <div class="page-head"><div><h1>插件市场</h1><p>搜索信任的目录，下载指定版本的 GitHub Release 插件。</p></div></div>
@@ -559,7 +533,7 @@
           <label class="check"><input type="checkbox" id="agent-maintain" checked> 主动维护知识库</label>
           <p class="subtle">配置模型后，主动维护从少量原文节选中提炼决策、偏好和已发生事件，并关联原文引用。节选发往下方配置的模型地址。</p>
           <p id="agent-maintain-status" class="subtle" role="status"></p>
-          <label class="check"><input type="checkbox" id="memory-curate" checked> 用模型整理此工作区的项目记忆</label>
+          <label class="check"><input type="checkbox" id="memory-curate" checked> 用模型整理此知识库的项目记忆</label>
           <p class="subtle">默认开启，可随时关闭。已配置模型且开启主动维护时，每 30 分钟在空闲时检查。每批最多 20 条本人记忆，向已保存的模型服务发送标题和正文节选，分组与复核最多各请求一次，可能包含私密内容并产生费用。仅保存关联和原句位置，不改动原始记忆。</p>
           <div class="actions"><button type="button" id="memory-curate-now" disabled>立即整理一批</button>
           <button type="button" id="memory-handbook">查看项目手册</button></div>
@@ -591,7 +565,7 @@
             </div>
             <p class="subtle" id="guide-preview" aria-live="polite"></p>
             <textarea id="domain-text" rows="6" maxlength="8192" disabled aria-describedby="domain-note" placeholder="例如，CRE 指客户回放环境。评审纪要里的「同意发布」表示已批准。"></textarea>
-            <p class="subtle" id="domain-note">可组合多个场景。字段和同义词帮助本地检索，不需要重建索引。当前工作区的内置 Agent 会把这段文字发给配置的模型服务。请勿填写密钥。清空并保存即可停用。</p>
+            <p class="subtle" id="domain-note">可组合多个场景。字段和同义词帮助本地检索，不需要重建索引。当前知识库的内置 Agent 会把这段文字发给配置的模型服务。请勿填写密钥。清空并保存即可停用。</p>
           </div>
           <div class="actions settings-actions"><button id="domain-save" type="submit" class="secondary" disabled>保存领域知识</button></div>
           <p id="domain-status" class="subtle llm-field-note" role="status"></p>
@@ -641,13 +615,6 @@
     <button type="button" id="large-pause" class="text-button" hidden>暂停</button><progress value="0" id="large-scan-meter" aria-label="分批扫描进度"></progress>
     <div id="large-scan-result"></div>
   </dialog>
-  <dialog id="mcp-cleanup-dialog" aria-labelledby="mcp-cleanup-title">
-    <h2 id="mcp-cleanup-title">清理已撤销设备的私人数据？</h2>
-    <p id="mcp-cleanup-count"></p>
-    <p>只清理从未共享的记忆和请求回执。团队记录、曾经共享的记忆、原件和其他设备的数据会保留。不会修改已有备份。</p>
-    <form method="dialog" class="actions"><button value="cancel" class="secondary" autofocus>取消</button><button value="apply" class="primary">确认清理</button></form>
-  </dialog>
-  <dialog id="mcp-revoke-dialog" aria-labelledby="mcp-revoke-title"><h2 id="mcp-revoke-title">撤销设备凭据？</h2><p id="mcp-revoke-note"></p><form method="dialog" class="actions"><button value="cancel" class="secondary" autofocus>取消</button><button value="revoke" class="primary">撤销凭据</button></form></dialog>
   <dialog id="project-confirm" aria-labelledby="project-confirm-title" aria-describedby="project-confirm-note">
     <h2 id="project-confirm-title"></h2>
     <p id="project-confirm-note"></p>

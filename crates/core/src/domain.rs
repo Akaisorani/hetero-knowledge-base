@@ -10,8 +10,16 @@ pub struct Field {
 }
 
 fn lists<'a>(text: &'a str, prefix: &'a str) -> impl Iterator<Item = Vec<&'a str>> {
+    let english = match prefix {
+        "字段：" => "Fields:",
+        "同义词：" => "Synonyms:",
+        _ => prefix,
+    };
     text.lines()
-        .filter_map(move |l| l.trim().strip_prefix(prefix))
+        .filter_map(move |l| {
+            let line = l.trim();
+            line.strip_prefix(prefix).or_else(|| line.strip_prefix(english))
+        })
         .take(32)
         .map(|line| {
             line.split('=')
@@ -76,6 +84,9 @@ mod tests {
     use super::*;
     #[test]
     fn aliases_require_whole_symbols_and_fields_are_verbatim() {
+        let english = "Synonyms: Deadline=Due date\nFields: Responsible person=Owner";
+        assert_eq!(alternatives(english, "What is the deadline?"), "Due date");
+        assert_eq!(fields(english, "Owner: Alex").len(), 1);
         let d = "同义词：截止日期=due date=DDL\n字段：负责人=Owner=责任人";
         assert!(alternatives(d, "middle").is_empty());
         assert!(alternatives(d, "本次DDL是？").contains("截止日期"));

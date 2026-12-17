@@ -1,5 +1,8 @@
 # 远端 Agent 通过 Streamable HTTP 访问知识库
 
+> 开发版推荐使用[跨设备连接与独立插件](remote-link.md)。共享和加入在同一页完成，Codex、Claude Code 和 DSH 使用同一份知识库列表。以下保留旧版本接口和测试说明。
+
+
 知识库主机上的 `kb remote serve` 同时提供 `/mcp` 和原有远程 API。Linux 上的 Codex 等原生 MCP 客户端可直接连接 `/mcp`。远端保留自己的 Agent 和模型配置即可，HeteroKB 的可执行文件、索引及 Embedding 模型都留在主机。
 
 ## Windows 主机

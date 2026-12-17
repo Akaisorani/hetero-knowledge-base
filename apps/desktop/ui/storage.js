@@ -1,3 +1,4 @@
+import { tr } from "./language.js";
 export function bindStorage({ $, api, app, node, button, clipboard, confirmProject }) {
   const field = name => $("cloud-" + name);
   let connection = "", active = "", loaded = "", busy = false, configured = false, dirty = false;
@@ -34,8 +35,8 @@ export function bindStorage({ $, api, app, node, button, clipboard, confirmProje
         for (const key of configKeys) field(key).value = data.config[key];
         field("internal").checked = data.config.internal;
       }
-      field("access").placeholder = data.access_hint || "请输入 AccessKey ID";
-      field("secret").placeholder = configured ? "已保存，留空沿用" : "仅在本机保存";
+      field("access").placeholder = data.access_hint || tr("请输入 AccessKey ID");
+      field("secret").placeholder = configured ? tr("已保存，留空沿用") : tr("仅在本机保存");
       endpoint();
     }
     if (active !== data.state?.active || ["save","status","forget"].includes(action)) field("results").replaceChildren();
@@ -43,14 +44,14 @@ export function bindStorage({ $, api, app, node, button, clipboard, confirmProje
     if (!configured) return;
     const u = data.usage, r = u.remote;
     field("stats").replaceChildren(...[
-      r ? "云端 " + (r.partial ? "至少 " : "") + bytes(r.size) + " · " + r.count + " 项（" + new Date(r.time).toLocaleString() + "）" : "云端 · 点击刷新统计当前前缀",
-      "本地缓存 " + bytes(data.cache_bytes) + " / " + data.config.cache + " MiB",
-      "累计上传 " + bytes(u.upload) + " · 下载 " + bytes(u.download),
-      "累计请求 " + u.requests.toLocaleString() + " 次"
+      r ? tr("云端 ") + (r.partial ? tr("至少 ") : "") + bytes(r.size) + " · " + r.count + tr(" 项（") + new Date(r.time).toLocaleString() + "）" : tr("云端 · 点击刷新统计当前前缀"),
+      tr("本地缓存 ") + bytes(data.cache_bytes) + " / " + data.config.cache + " MiB",
+      tr("累计上传 ") + bytes(u.upload) + tr(" · 下载 ") + bytes(u.download),
+      tr("累计请求 ") + u.requests.toLocaleString() + tr(" 次")
     ].map(text => node("div", text)));
     field("history").replaceChildren(...data.state.history.map(id => new Option(id,id)));
     field("pin").value = active;
-    field("current").textContent = active ? "当前版本 " + active.slice(0,16) + "… · 切换只影响此工作区的云端读取和下次发布基线。" : "当前工作区尚未选择快照。可发布本地资料，或粘贴其他设备提供的快照摘要。";
+    field("current").textContent = active ? tr("当前版本 ") + active.slice(0,16) + tr("… · 切换只影响此知识库的云端读取和下次发布基线。") : tr("当前知识库尚未选择快照。可发布本地资料，或粘贴其他设备提供的快照摘要。");
     if (data.hits) {
       field("results").replaceChildren();
       const snapshot = active;
@@ -58,7 +59,7 @@ export function bindStorage({ $, api, app, node, button, clipboard, confirmProje
         const article = node("article");
         const proof = node("p","");
         article.append(node("strong",hit.name + " · v" + hit.version),node("p",hit.excerpt),
-          button("回读原文",async () => {
+          button(tr("回读原文"),async () => {
             const result = await run("read",{snapshot,object_id:hit.id,version:hit.version});
             if (result) proof.textContent = result.evidence;
           }),proof);
@@ -71,23 +72,23 @@ export function bindStorage({ $, api, app, node, button, clipboard, confirmProje
     const workspace = app.settings.workspace;
     if (action !== "status" && workspace !== loaded) {
       await run("status");
-      message("工作区已经切换，请检查当前版本后重试。", true);
+      message(tr("知识库已经切换，请检查当前版本后重试。"), true);
       return;
     }
     busy = true;
     controls();
-    message(action === "publish" ? "正在核验原件并发布，请保持应用打开…" : "正在处理…");
+    message(action === "publish" ? tr("正在核验原件并发布，请保持应用打开…") : tr("正在处理…"));
     try {
       const data = await api.invoke("object_storage", {request:{action,workspace,connection,model_dir:app.settings.model || null,snapshot:active,...params}});
       if (workspace !== app.settings.workspace) {
         loaded = "";
-        message("工作区已变化，请重新展开对象存储。",true);
+        message(tr("知识库已变化，请重新展开对象存储。"),true);
         return;
       }
       loaded = workspace;
       render(data, action);
       const p = data.published;
-      message(({status:configured ? "已载入保存的连接，尚未访问云端。" : "尚未配置。", save:"连接已保存到本机，可测试连接。",forget:"已移除凭据。云端对象和本地缓存均保留。",test:"连接成功，可列举指定前缀。",usage:"云端用量已更新。",clear_cache:"本地缓存已清理。",select:"快照已切换。",publish:p && ("发布完成，更新 " + p.changed_shards + " 片，复用 " + p.unchanged_shards + " 片，新上传 " + p.uploaded + " 个对象。"),search:"找到 " + (data.hits?.length || 0) + " 条证据。" + (data.approximate ? "本次仅查部分分片，取消智能选片可全搜。" : ""),read:"已核对原件摘要和引用版本。"})[action]);
+      message(({status:configured ? tr("已载入保存的连接，尚未访问云端。") : tr("尚未配置。"), save:tr("连接已保存到本机，可测试连接。"),forget:tr("已移除凭据。云端对象和本地缓存均保留。"),test:tr("连接成功，可列举指定前缀。"),usage:tr("云端用量已更新。"),clear_cache:tr("本地缓存已清理。"),select:tr("快照已切换。"),publish:p && (tr("发布完成，更新 ") + p.changed_shards + tr(" 片，复用 ") + p.unchanged_shards + tr(" 片，新上传 ") + p.uploaded + tr(" 个对象。")),search:tr("找到 ") + (data.hits?.length || 0) + tr(" 条证据。") + (data.approximate ? tr("本次仅查部分分片，取消智能选片可全搜。") : ""),read:tr("已核对原件摘要和引用版本。")})[action]);
       return data;
     } catch (err) {
       message(String(err), true);
@@ -109,7 +110,7 @@ export function bindStorage({ $, api, app, node, button, clipboard, confirmProje
     dirty = true;
     controls();
     endpoint();
-    message("配置已修改，保存后生效。更换目标需要重新填写密钥。");
+    message(tr("配置已修改，保存后生效。更换目标需要重新填写密钥。"));
   });
   field("form").addEventListener("submit", async event => {
     event.preventDefault();
@@ -127,14 +128,14 @@ export function bindStorage({ $, api, app, node, button, clipboard, confirmProje
   });
   for (const id of ["test","usage"]) field(id).onclick = () => run(id);
   field("select").onclick = () => run("select",{snapshot:field("pin").value.trim()});
-  field("copy").onclick = () => clipboard(active,"当前快照摘要已复制。");
+  field("copy").onclick = () => clipboard(active,tr("当前快照摘要已复制。"));
   field("clear").onclick = () => run("clear_cache");
   field("forget").onclick = async () => {
-    if (await confirmProject("移除连接","从本机删除保存的密钥。云端数据和本地缓存会保留。")) await run("forget");
+    if (await confirmProject(tr("移除连接"),tr("从本机删除保存的密钥。云端数据和本地缓存会保留。"))) await run("forget");
   };
   field("publish").onclick = async () => {
     const workspace = app.settings.workspace;
-    if (await confirmProject("确认发布","即将把整个工作区 " + workspace + " 的已索引原件、原始路径和索引历史发布到 " + field("endpoint").value + " / " + field("bucket").value + " / " + field("prefix").value + "。范围包含全部来源，不受项目筛选限制。会产生存储与请求费用。请确认目标桶私有，内容允许共享。") && workspace === app.settings.workspace)
+    if (await confirmProject(tr("确认发布"),tr("即将把整个知识库 ") + workspace + tr(" 的已索引原件、原始路径和索引历史发布到 ") + field("endpoint").value + " / " + field("bucket").value + " / " + field("prefix").value + tr("。范围包含全部来源，不受项目筛选限制。会产生存储与请求费用。请确认目标桶私有，内容允许共享。")) && workspace === app.settings.workspace)
       await run("publish",{confirmed:true});
   };
   app.resetCloud = () => {

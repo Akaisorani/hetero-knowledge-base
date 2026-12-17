@@ -11,7 +11,7 @@ import host_scenario
 import memory_scenario
 
 
-def verify(opts):
+def verify(opts, remote=None):
     trace, calls, results = [], [], {}
     recall_flags = []
     expected_names = ["apply_knowledge_change", "search_knowledge", "get_evidence"]
@@ -20,6 +20,8 @@ def verify(opts):
         {"query":"HKB-326"},
         {"object_id":"record:linux-proof","file_version":1}
     ]
+    if remote:
+        expected_names, arguments = zip(*remote["calls"])
     if opts.capture:
         expected_names, arguments = [], []
     class Fixture(BaseHTTPRequestHandler):
@@ -115,15 +117,22 @@ def verify(opts):
             task = "I prefer local test reports with inline citations."
         if opts.capture_task:
             task = "Fix the bounded dispatch gate."
-        config={"command":str(opts.bridge.resolve(strict=True)),"args":["--profile",str(p)]}
+        config={} if remote else {"command":str(opts.bridge.resolve(strict=True)),"args":["--profile",str(p)]}
         cfg=root/"servers.json"
         if opts.claude:
+            if remote and "hub_home" in remote:
+                env["LOCALAPPDATA"]=str(remote["hub_home"].parent)
+                config={"command":str(remote["companion"]),"args":["mcp","--agent","claude"]}
             cfg.write_text(json.dumps({"mcpServers":{"heterokb":dict(type="stdio",**config)}}),encoding="utf-8")
             cmd=[str(opts.claude.resolve(strict=True)),"--print","--model","claude-sonnet-4-5","--no-session-persistence","--strict-mcp-config",
                  "--mcp-config",str(cfg),"--allowedTools","mcp__heterokb__*","--permission-mode","dontAsk","--",task]
         elif opts.bundle:
             args = [str(opts.dsh.resolve(strict=True)), "--profile", "kbtest"]
-            if not opts.windows_default:
+            if remote and "hub_home" in remote:
+                env["LOCALAPPDATA"]=str(remote["hub_home"].parent)
+            elif remote:
+                env.update(HETEROKB_MCP_URL=remote["url"], HETEROKB_MCP_TOKEN=remote["token"])
+            elif not opts.windows_default:
                 env.update(HETEROKB_BRIDGE=config["command"], HETEROKB_PROFILE=str(p))
             if opts.automatic:
                 writable = root/"memory-author.json"
@@ -151,6 +160,11 @@ def verify(opts):
                                 capture_output=True,encoding="utf-8",errors="replace",timeout=80)
             if proc.returncode or not all(any(c.endswith(n) for c in calls) for n in expected_names):
                 raise RuntimeError(f"host={proc.returncode}, model requests={trace[-5:]}, calls={calls}, results={results}, stderr={proc.stderr[-1200:]} stdout={proc.stdout[-500:]}")
+            if remote:
+                for i, terms in enumerate(remote["expected"]):
+                    assert all(term in results.get(f"check_{i}", "") for term in terms), results
+                print(("PASS Claude Code federated stdio" if opts.claude else "PASS DSH federated stdio") if "hub_home" in remote else "PASS DSH Streamable HTTP with no local bridge", calls)
+                return
             if opts.capture_task:
                 import sqlite3
                 with sqlite3.connect(db/"agent-capture.sqlite3") as conn:

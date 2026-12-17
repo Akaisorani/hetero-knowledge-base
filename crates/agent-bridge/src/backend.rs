@@ -961,6 +961,13 @@ pub(crate) async fn dispatch(
             let is_memory = a["kind"]
                 .as_str()
                 .is_some_and(|kind| kind.starts_with("memory."));
+            if p.flat_share && a["kind"] == "record.put" && a["evidence"].as_array().is_none_or(Vec::is_empty) {
+                return Err(Fault("permission_denied").into());
+            }
+            if p.flat_share && p.scope_id == "personal" &&
+                (!is_memory || a.get("visibility").is_some_and(|v|v!="private")) {
+                return Err(Fault("permission_denied").into());
+            }
             if is_memory && !p.allow_memory {
                 return Err(Fault("permission_denied").into());
             }

@@ -18,6 +18,7 @@ use std::{
     sync::Arc,
     time::Duration,
 };
+pub(super) mod directory;
 #[cfg(windows)]
 mod managed;
 mod mcp;
@@ -61,6 +62,7 @@ fn setup(dir: &Path) -> Result<(String, PathBuf)> {
         CREATE TABLE IF NOT EXISTS invites(digest TEXT PRIMARY KEY,profile TEXT NOT NULL,expires INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS devices(id TEXT PRIMARY KEY,digest TEXT UNIQUE NOT NULL,profile TEXT NOT NULL,can_write INTEGER NOT NULL DEFAULT 0,active INTEGER NOT NULL DEFAULT 1);
         CREATE TABLE IF NOT EXISTS source_grants(workspace TEXT,scope TEXT,source TEXT,device TEXT NOT NULL, PRIMARY KEY(workspace,scope,source));")?;
+    c.execute_batch(directory::SCHEMA)?;
     c.execute(
         "INSERT OR IGNORE INTO hosts VALUES(1,?1)",
         [uuid::Uuid::new_v4().to_string()],
@@ -218,6 +220,9 @@ fn bearer_access(host: &Host, h: &HeaderMap) -> std::result::Result<Access, ApiE
     let (id, path, write) = row.ok_or(ApiError(StatusCode::UNAUTHORIZED, "invalid_device"))?;
     let mut p = Profile::load(Path::new(&path))
         .map_err(|_| ApiError(StatusCode::FORBIDDEN, "profile_unavailable"))?;
+    if p.flat_share && p.scope_id!="personal" && !directory::available(&p.data_dir) {
+        return Err(ApiError(StatusCode::FORBIDDEN, "library_unavailable"));
+    }
     p.peer = Some(Peer {
         dir: host.dir.clone(),
         device: id.clone(),
@@ -447,6 +452,9 @@ pub(super) async fn serve(
     let mcp_route = || post(mcp::post).get(mcp::no_stream).delete(mcp::no_stream);
     let routes = Router::new()
         .route("/v1/info", get(info))
+        .route("/v1/workspaces", get(directory::list))
+        .route("/v1/transfer", post(directory::transfer))
+        .route("/v1/enroll", post(directory::enroll))
         .route("/v1/pair", post(pair))
         .route("/v1/query", post(query))
         .route("/v1/changes", post(changes))

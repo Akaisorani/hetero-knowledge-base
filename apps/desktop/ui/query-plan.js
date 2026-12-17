@@ -1,3 +1,4 @@
+import { tr } from "./language.js";
 // Keep plan navigation local to the view. Only operator statistics depend on the current result.
 export function bindQueryPlan({ $, node, button, hideEmpty, clipboard, metricsFor }) {
   const planRoot = $("tree");
@@ -42,7 +43,7 @@ export function bindQueryPlan({ $, node, button, hideEmpty, clipboard, metricsFo
   function renderInspector(item) {
     const inspector = $("inspector");
     if (!item) {
-      inspector.replaceChildren(node("div", "算子详情", "caption"), node("p", "选择计划节点", "empty"));
+      inspector.replaceChildren(node("div", tr("算子详情"), "caption"), node("p", tr("选择计划节点"), "empty"));
       return;
     }
     const engines = node("div", undefined, "engines");
@@ -57,7 +58,7 @@ export function bindQueryPlan({ $, node, button, hideEmpty, clipboard, metricsFo
     const metrics = node("dl", undefined, "operator-metrics");
     if (stats && stats.operator === item.operator && stats.detail === item.detail) {
       metrics.dataset.nodeId = item.id;
-      for (const [key, label] of [["batches", "输出批次数"], ["input_rows", "输入行数"], ["parameter_sets", "参数组数"], ["output_rows", "输出行数"]]) {
+      for (const [key, label] of [["batches", tr("输出批次数")], ["input_rows", tr("输入行数")], ["parameter_sets", tr("参数组数")], ["output_rows", tr("输出行数")]]) {
         if (stats[key] == null) continue;
         metrics.append(node("dt", label));
         const value = node("dd", String(stats[key]));
@@ -66,14 +67,14 @@ export function bindQueryPlan({ $, node, button, hideEmpty, clipboard, metricsFo
       }
     }
     inspector.replaceChildren(
-      node("div", "算子详情", "caption"),
+      node("div", tr("算子详情"), "caption"),
       node("h3", item.operator),
       engines,
-      node("div", `节点 ${item.id} · ${item.partitions} 个分区 · ${item.children.length} 个输入`, "subtle"),
-      node("div", "执行参数与输入来源", "detail-label"),
+      node("div", tr("节点 @ · @ 个分区 · @ 个输入", item.id, item.partitions, item.children.length), "subtle"),
+      node("div", tr("执行参数与输入来源"), "detail-label"),
       node("pre", item.detail, "detail-box"),
-      ...(metrics.childElementCount ? [node("div", "本次执行统计", "detail-label"), metrics] : []),
-      node("div", `输出字段（${item.columns.length}）`, "detail-label"),
+      ...(metrics.childElementCount ? [node("div", tr("本次执行统计"), "detail-label"), metrics] : []),
+      node("div", tr("输出字段（@）", item.columns.length), "detail-label"),
       schema,
     );
   }
@@ -83,8 +84,8 @@ export function bindQueryPlan({ $, node, button, hideEmpty, clipboard, metricsFo
     $("copy-explain").disabled = !state.plan;
     const summary = $("plan-summary");
     if (!state.plan) {
-      summary.textContent = "尚未生成";
-      hideEmpty(planRoot, "点击「生成计划」查看执行路径。");
+      summary.textContent = tr("尚未生成");
+      hideEmpty(planRoot, tr("点击「生成计划」查看执行路径。"));
       $("engines").replaceChildren();
       $("explain-text").textContent = "";
       renderInspector();
@@ -92,7 +93,7 @@ export function bindQueryPlan({ $, node, button, hideEmpty, clipboard, metricsFo
     }
     const engineNames = new Set();
     traverse(state.plan.root, (item) => item.engines.forEach((engine) => engineNames.add(engine)));
-    summary.textContent = `${state.plan.node_count} 个算子 · ${engineNames.size} 个引擎`;
+    summary.textContent = tr("@ 个算子 · @ 个引擎", state.plan.node_count, engineNames.size);
     $("engines").replaceChildren(...Array.from(engineNames).map((engine) => engineTag(engine, () => focusEngine(engine))));
     $("explain-text").textContent = state.plan[$("raw-kind").value];
     const tree = node("ul", undefined, "tree");
@@ -111,7 +112,7 @@ export function bindQueryPlan({ $, node, button, hideEmpty, clipboard, metricsFo
         }, "node-toggle");
         toggle.id = `toggle-${childrenId}`;
         toggle.setAttribute("aria-expanded", String(isOpen));
-        toggle.setAttribute("aria-label", `${isOpen ? "折叠" : "展开"} ${item.operator}`);
+        toggle.setAttribute("aria-label", `${isOpen ? tr("折叠") : tr("展开")} ${item.operator}`);
         toggle.setAttribute("aria-controls", childrenId);
         row.append(toggle);
       } else {
@@ -162,6 +163,6 @@ export function bindQueryPlan({ $, node, button, hideEmpty, clipboard, metricsFo
     renderTree();
   });
   $("raw-kind").addEventListener("change", () => { if (state.plan) $("explain-text").textContent = state.plan[$("raw-kind").value]; });
-  $("copy-explain").addEventListener("click", () => clipboard($("explain-text").textContent, "已复制计划文本。"));
+  $("copy-explain").addEventListener("click", () => clipboard($("explain-text").textContent, tr("已复制计划文本。")));
   return installPlan;
 }

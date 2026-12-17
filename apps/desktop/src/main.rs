@@ -17,6 +17,7 @@ mod agent_setup;
 mod background_scan;
 mod cloud;
 mod mcp_server;
+mod links;
 mod source_watch;
 mod scheduler;
 mod library_ui;
@@ -134,7 +135,7 @@ fn locate_file(path: PathBuf) -> Result<(), String> {
 #[tauri::command]
 fn open_workspace_folder(path: PathBuf) -> Result<(), String> {
     if !path.is_absolute() || !path.is_dir() {
-        return Err("工作区目录尚未创建。完成首次索引后可打开。".into());
+        return Err("知识库目录尚未创建。完成首次索引后可打开。".into());
     }
     let explorer = std::env::var_os("SystemRoot")
         .map(PathBuf::from)
@@ -1357,6 +1358,7 @@ fn main() {
         .manage(cloud::Cloud::default())
         .manage(Enrichment::default())
         .manage(mcp_server::McpServer::default())
+        .manage(links::Links::default())
         .manage(source_watch::SourceWatches::default())
         .manage(background_scan::BackgroundScan::default())
         .invoke_handler(tauri::generate_handler![
@@ -1380,6 +1382,7 @@ fn main() {
             agent_setup::agent_connection,
             agent_setup::project_memory,
             mcp_server::mcp_server,
+            links::knowledge_links,
             source_watch::observe_sources,
             background_scan::scan_large_source,
             perform,

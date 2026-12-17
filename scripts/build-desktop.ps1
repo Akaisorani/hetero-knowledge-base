@@ -1,4 +1,4 @@
-param([switch]$Bundle, [switch]$Online, [switch]$Launch, [switch]$SkipEngineBuild, [switch]$Offline, [string]$DesktopTargetDirectory = 'target/desktop', [switch]$Release)
+param([switch]$Preview,[switch]$Bundle, [switch]$Online, [switch]$Launch, [switch]$SkipEngineBuild, [switch]$Offline, [string]$DesktopTargetDirectory = 'target/desktop', [switch]$Release)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -56,8 +56,17 @@ try {
     $hasCloud = Test-Path -LiteralPath (Join-Path $cloud 'kb-storage.exe')
     if ($Bundle -and !$hasCloud) { throw 'Build the storage helper first using scripts/pack-cloud-helper.py (see docs/object-storage.md).' }
     if ($hasCloud -and ($Bundle -or $Release)) { Copy-KnowledgeStorageRuntime $bundleRuntime }
+    $link = Join-Path $root 'target/link-helper/kb-link'
+    $linkReady = Test-Path -LiteralPath (Join-Path $link 'kb-link.exe')
+    if ($Bundle -and !$linkReady) { throw 'Run scripts/pack-link-helper.py before bundling.' }
+    function Copy-KnowledgeLinkRuntime([string]$runtime) {
+        $linkDest = Join-Path $runtime 'link'
+        New-Item -ItemType Directory -Force -Path $linkDest | Out-Null
+        Get-ChildItem -LiteralPath $link | Copy-Item -Destination $linkDest -Recurse -Force
+    }
+    if ($linkReady -and ($Bundle -or $Release)) { Copy-KnowledgeLinkRuntime $bundleRuntime }
     # Keep the DSH plugin archive beside the runtime so the GUI can reveal it.
-    $dshArchive = Join-Path $root '.local/releases/dsh-heterokb-0.9.10.tgz'
+    $dshArchive = Join-Path $root '.local/releases/dsh-heterokb-1.3.0.tgz'
     $pluginInput = Get-ChildItem -LiteralPath "$root/integrations/dsh" -File
     if (!(Test-Path -LiteralPath $dshArchive -PathType Leaf) -or
         ($pluginInput | Where-Object { $_.LastWriteTimeUtc -gt (Get-Item -LiteralPath $dshArchive).LastWriteTimeUtc })) {
@@ -85,6 +94,20 @@ tmp.replace(dest)
         }
         if ($LASTEXITCODE -ne 0) { throw 'Unable to package the bundled DSH plugin' }
     }
+    # Only ship the current plugin. Keep earlier generated archives outside all runtime folders.
+    function Move-PreviousDshPackages([string]$runtime) {
+        $current = Split-Path -Leaf $dshArchive
+        $old = Get-ChildItem -LiteralPath $runtime -File -Filter 'dsh-heterokb-*.tgz' |
+            Where-Object { $_.Name -ne $current -and $_.Name -match '^dsh-heterokb-\d+\.\d+\.\d+\.tgz$' }
+        foreach ($package in $old) {
+            $staging = Join-Path $target 'previous-plugin-builds'
+            New-Item -ItemType Directory -Path $staging -Force | Out-Null
+            $file = (Get-FileHash -LiteralPath $package.FullName).Hash + '-' + $package.Name
+            Move-Item -LiteralPath $package.FullName -Destination (Join-Path $staging $file) -Force
+        }
+    }
+    Move-PreviousDshPackages $developmentRuntime
+    Move-PreviousDshPackages $bundleRuntime
     if ($Bundle) { Copy-Item -LiteralPath $dshArchive -Destination $bundleRuntime -Force }
     # The Rust CLI and the native engine DLLs use the release CRT.
     $crt = Join-Path $env:VCToolsRedistDir 'x64/Microsoft.VC143.CRT'
@@ -151,6 +174,7 @@ tmp.replace(dest)
         # tauri-build copies its declared resources while building. Stage the current
         # CLI afterwards so a retained bundle cannot replace the development worker.
         if ($hasCloud) { Copy-KnowledgeStorageRuntime $developmentRuntime }
+        if ($linkReady) { Copy-KnowledgeLinkRuntime $developmentRuntime }
         foreach ($name in $runtimeFiles) {
             Copy-Item -LiteralPath $runtimeSources[$name] -Destination $developmentRuntime -Force
         }
@@ -185,6 +209,7 @@ tmp.replace(dest)
                 # null removes the offline resource mapping from Tauri's JSON merge patch.
                 $onlineRuntime = Join-Path $target 'runtime-online'
                 New-Item -ItemType Directory -Path $onlineRuntime -Force | Out-Null
+                Move-PreviousDshPackages $onlineRuntime
                 Get-ChildItem -LiteralPath $bundleRuntime | Where-Object Name -ne 'model' | Copy-Item -Destination $onlineRuntime -Recurse -Force
                 $config = Join-Path $target 'online-bundle.json'
                 $onlineResource = $onlineRuntime.Replace('\', '/') + '/'
@@ -199,6 +224,7 @@ tmp.replace(dest)
             $packageVersion = (Get-Content -LiteralPath 'tauri.conf.json' -Raw | ConvertFrom-Json).version
             $nsis = Join-Path $target "$profile/bundle/nsis"
             $variant = if ($Online) { 'online' } else { 'offline' }
+            if ($Preview) { $variant = "links-preview-$variant" }
             Move-Item -LiteralPath (Join-Path $nsis "Hetero Knowledge Base_${packageVersion}_x64-setup.exe") `
                 -Destination (Join-Path $nsis "heterokb-windows-x64-${packageVersion}-${variant}-setup.exe") -Force
         }

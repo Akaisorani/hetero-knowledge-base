@@ -1,5 +1,9 @@
 # Linux 无桌面知识库
 
+开发版 Linux 服务包集成了 kb-link。共享、发放加入码、独立插件安装与多库选择见[跨设备使用指南](remote-link.md)。下面的 0.9.x 命令仅供维护旧部署时参考。
+
+
+
 Ubuntu 24.04.5 x86-64、glibc 2.39 已通过端到端验收。运行端需要系统 OpenSSL 3 和 C++ 标准库。完整包包含查询 CLI、轻量 Agent 桥、LadybugDB、PDFium、ONNX Runtime 和固定版多语言 E5。顶层 `kb` 启动器负责加载随包原生库。如手头没有 Linux 压缩包，可以按下文从源码打包。
 
 ```sh

@@ -1,3 +1,4 @@
+import { tr } from "./language.js";
 export function bindMarket({ perform, task, afterPreviousTask, workspace, locateCatalog, notify, pathKey }) {
   const get = (id) => document.getElementById(id);
   const call = (operation) => perform({ action: "market", operation });
@@ -45,23 +46,23 @@ export function bindMarket({ perform, task, afterPreviousTask, workspace, locate
       const grant = Object.entries(state.grants).find(([directory]) => pathKey(directory) === pathKey(workspace()))?.[1];
       const granted = grant?.includes(active?.sha256);
       const buttons = [
-        control(granted ? "撤销当前工作区授权" : "授权当前工作区", () => {
+        control(granted ? tr("撤销当前知识库授权") : tr("授权当前知识库"), () => {
           if (!granted && !trust.checked) {
-            status.textContent = "请先确认信任该发布者，再授权插件运行。";
+            status.textContent = tr("请先确认信任该发布者，再授权插件运行。");
             return;
           }
-          change(granted ? "正在撤销授权…" : "正在授权…",
+          change(granted ? tr("正在撤销授权…") : tr("正在授权…"),
             { kind: granted ? "revoke" : "authorize", id, workspace: workspace(), ...(granted ? {} : { trusted: true }) },
-            granted ? "已撤销工作区授权。" : "当前版本已获得工作区授权。");
+            granted ? tr("已撤销知识库授权。") : tr("当前版本已获得知识库授权。"));
         }),
       ];
-      if (state.previous) buttons.push(control("回滚至 " + state.previous,
-        () => change("正在回滚…", { kind: "rollback", id }, "已切回上一版本。")));
+      if (state.previous) buttons.push(control(tr("回滚至 ") + state.previous,
+        () => change(tr("正在回滚…"), { kind: "rollback", id }, tr("已切回上一版本。"))));
       return row(id + " · " + state.active,
-        (active?.repository || "") + " · " + (granted ? "当前工作区已授权" : "等待工作区授权"), buttons);
+        (active?.repository || "") + " · " + (granted ? tr("当前知识库已授权") : tr("等待知识库授权")), buttons);
     });
     get("market-workspace").textContent = workspace();
-    get("market-installed").replaceChildren(...(rows.length ? rows : [empty("尚未安装插件。")]));
+    get("market-installed").replaceChildren(...(rows.length ? rows : [empty(tr("尚未安装插件。"))]));
   }
 
   function change(label, operation, confirmation) {
@@ -87,16 +88,16 @@ export function bindMarket({ perform, task, afterPreviousTask, workspace, locate
     event.preventDefault();
     const selected = catalog.value.trim();
     if (!selected) return;
-    task("正在搜索插件目录…", async () => {
+    task(tr("正在搜索插件目录…"), async () => {
       const results = await call({ kind: "search", catalog: selected, query: query.value.trim() });
       localStorage.setItem(storeKey, selected);
       const rows = results.map((result) => row(result.name + " · " + result.release,
         result.repository + " · " + result.platform,
-        [control("安装 " + result.release, () => change("正在下载并校验插件…",
+        [control(tr("安装 ") + result.release, () => change(tr("正在下载并校验插件…"),
           { kind: "install", catalog: selected, id: result.id, version: result.release, digest: result.sha256 },
-          "安装完成。请检查发布者并为当前工作区授权。"))]));
-      get("market-results").replaceChildren(...(rows.length ? rows : [empty("没有找到兼容插件。")]));
-      status.textContent = "找到 " + results.length + " 个可安装版本。";
+          tr("安装完成。请检查发布者并为当前知识库授权。")))]));
+      get("market-results").replaceChildren(...(rows.length ? rows : [empty(tr("没有找到兼容插件。"))]));
+      status.textContent = tr("找到 ") + results.length + tr(" 个可安装版本。");
       notify("");
     });
   });

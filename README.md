@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [从 Microsoft Store 安装](https://apps.microsoft.com/detail/9NRRD306XKD9) · [GitHub 安装包](https://github.com/Akaisorani/hetero-knowledge-base/releases/latest) · [Windows 快速入门](docs/get-started-windows.md)
 
-Hetero Knowledge Base 是一个本地优先的多引擎知识库。把工作文档、代码和聊天记录放进同一个可检索的工作区。你和 Agent 可以搜索资料、关联跨会话证据，并在原文里核对结论。
+Hetero Knowledge Base 是一个本地优先的多引擎知识库。把工作文档、代码和聊天记录放进同一个可检索的知识库。你和 Agent 可以搜索资料、关联跨会话证据，并在原文里核对结论。
 
 ## 从问题回到原文
 
@@ -22,28 +22,43 @@ Hetero Knowledge Base 是一个本地优先的多引擎知识库。把工作文�
 
 - **知识检索与引用**。索引文本、Markdown、代码、PDF、Office 文档和支持格式的聊天导出。结合关键词、语义和图关系检索，回读文件、页码、行号或聊天消息。
 - **统一多模 SQL**。在一条 SQL 中组合关系筛选、向量检索和图遍历。桌面应用支持查看交互式执行计划。
-- **Agent 接入与记忆**。在 DeepSeek Harness 和 ChatGPT 桌面端使用本机插件，也可让 Codex 和 Claude Code 经 MCP 检索和回读。按工作区管理读写权限，保存带证据的项目记忆。
-- **维护工作区**。添加多个来源目录，按文件变化增量扫描，查看磁盘占用，并迁移或备份工作区。
+- **Agent 接入与记忆**。在 DeepSeek Harness 和 ChatGPT 桌面端使用本机插件，也可让 Codex 和 Claude Code 经 MCP 检索和回读。按知识库管理读写权限，保存带证据的项目记忆。
+- **维护知识库**。添加多个数据源目录，按文件变化增量扫描，查看磁盘占用，并迁移或备份知识库。
 
-**当前源码**提供[十种工作场景模板](docs/domain-guides.md)。在「LLM 配置 → 领域知识」追加模板即可使用同义词和原文字段，无需重新索引。[长期项目记忆](docs/memory-organization.md)使用本地 E5 筛选旧记录。配置模型后，记忆整理默认开启，可能将本人的私密记忆标题和正文节选发给该服务。可在「LLM 配置」按工作区关闭。
+**当前源码**提供[十种工作场景模板](docs/domain-guides.md)。在「LLM 配置 → 领域知识」追加模板即可使用同义词和原文字段，无需重新索引。[长期项目记忆](docs/memory-organization.md)使用本地 E5 筛选旧记录。配置模型后，记忆整理默认开启，可能将本人的私密记忆标题和正文节选发给该服务。可在「LLM 配置」按知识库关闭。
 
-**GitHub 1.2.0** 新增项目协作和可选的对象存储。可按项目检索、收藏和核对原文，使用内置 Agent 学习跨任务的核验方法，并追踪代码版本、题录和表格位置。还支持按项目邀请同事，共同修订带原文引用的交接记录。[团队协作](docs/team-collaboration.md) · [S3 / OSS 分片存储与只读 MCP](docs/object-storage.md) · [项目与方法使用指南](docs/adaptive-projects.md) · [验证范围与结果](docs/validation-v12.md)
+**项目协作和可选的对象存储**。可按项目检索、收藏和核对原文，使用内置 Agent 学习跨任务的核验方法，并追踪代码版本、题录和表格位置。还支持按项目邀请同事，共同修订带原文引用的交接记录。[团队协作](docs/team-collaboration.md) · [S3 / OSS 分片存储与只读 MCP](docs/object-storage.md) · [项目与方法使用指南](docs/adaptive-projects.md) · [验证范围与结果](docs/validation-v12.md)
 
 同时提供大目录分片索引与断点续扫、图像和音视频检索，以及可选的 LLM 定向补搜和重排。商店版以商店显示的版本为准。[多模态检索指南](docs/multimodal-retrieval.md) · [媒体配置](docs/visual-evidence.md)
 
-在「知识库管理 → 对象存储」连接阿里云 OSS 或兼容 S3 的私有桶，按需发布整个工作区。可查看请求和传输统计，切换历史版本并回读云端证据。个人本地使用无需云账号。
+在「知识库管理 → 对象存储」连接阿里云 OSS 或兼容 S3 的私有桶，按需发布整个知识库。可查看请求和传输统计，切换历史版本并回读云端证据。个人本地使用无需云账号。
 
 ## Windows 安装与使用
 
 1. 在 Microsoft Store 安装 **Hetero Knowledge Base**，或在 GitHub Release 选择 Windows x64 在线包或完整离线包。
 2. 打开应用，在「数据源」添加已有的文档或代码目录，再扫描建立索引。在线版首次建立语义索引时会下载本地 E5 模型，之后复用已校验的模型。
 3. 打开「知识检索」，输入资料主题，点结果中的「核对原文」。可在查询页面运行 SQL 并检查执行计划。
-4. 需要让 Agent 使用知识库时，在「Agent 接入」选择宿主，按页面说明安装插件或复制远程 MCP 配置。局域网远端的 Codex 或 Claude Code 只需服务 URL 和设备凭据。
+4. 在「通用设置 → 界面语言」切换简体中文和 English。只想检索大型数据文件的结构和位置时，在「添加目录 → 高级扫描设置」勾选「仅索引元数据」，仍点「扫描并索引」。该选项作用于整个目录，普通文档也不会收录正文。
 
-默认工作区位于当前 Windows 用户的 AppData 中。普通检索和手写 SQL 无需配置 LLM。配置外部模型后，查询或维护可能将资料节选发给该模型。开发版启用自然语言查询后，桌面文本检索默认请求模型生成回答，可在「知识检索 → 回答设置」关闭。使用宿主插件时，宿主可用自己的模型处理检索结果。
+默认知识库位于当前 Windows 用户的 AppData 中。普通检索和手写 SQL 无需配置 LLM。配置外部模型后，查询或维护可能将资料节选发给该模型。启用自然语言查询后，桌面文本检索默认请求模型生成回答，可在「知识检索 → 回答设置」关闭。使用宿主插件时，宿主可用自己的模型处理检索结果。
+
+## 跨设备连接与插件配置
+
+以下步骤对应 [GitHub v1.3.0](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.3.0)。商店版按商店进度更新。
+
+1. **在资料所在电脑上**，打开「跨设备连接 → 共享本机知识库」，勾选要共享的库，点「共享并生成加入码」。保持应用运行，私下发送完整邀请。共享按整库生效，私人文件请留在未共享的库中。
+2. **在另一台电脑上**，打开「跨设备连接 → 加入服务器」，粘贴邀请，选择库并创建用户名。保存只显示一次的身份密钥，换机时使用「已有身份」。在「知识检索 → 知识库范围」选择「全部已选知识库」即可联合检索。
+3. **只用 Agent** 也可以直接加入。DSH 在「添加插件」选择 `dsh-heterokb-1.3.0-windows-x64.tgz`，重启后打开 **DSH 设置 → 知识库**。已装旧版请先移除旧插件。Codex 和 Claude Code 解压对应系统的 `heterokb-agent` 包，在解压目录执行下方命令。把 codex 换成 claude 即可切换宿主，Windows 把 `./kb-link` 换成 `.\kb-link.exe`。无桌面环境在第二条后追加 `--terminal`。
+
+```sh
+./kb-link install --agent codex
+./kb-link configure --agent codex
+```
+
+每个宿主分别选择检索范围和记忆权限。已经在本机桌面版加入的库可直接选择。可以在会话中说「只检索已授权的工程库，用混合检索，返回 8 条」。**加入码长期有效，持码人可申请所有已共享库的访问权**。更换加入码不会撤销已有设备，请另行撤销授权。不要把加入码或身份密钥粘贴到聊天中。[安装、网关、权限和故障排查](docs/remote-link.md)
 
 ## 源码和文档
 
 - [Windows 开发环境和源码构建](docs/windows-development.md) · [Linux CLI 与服务部署](docs/linux-deployment.md)
-- [Agent 接入](docs/agent-integrations.md) · [远程 MCP](docs/streamable-http-mcp.md) · [自动沉淀项目记忆](docs/automatic-agent-memory.md)
+- [Agent 接入](docs/agent-integrations.md) · [跨网连接与共享知识库（开发版）](docs/remote-link.md) · [自动沉淀项目记忆](docs/automatic-agent-memory.md)
 - [多模 SQL 语法](docs/multimodal-sql-agent.md) · [技术架构](docs/architecture.md) · [开发计划](docs/development-plan.md) · [文档索引](docs/README.md)

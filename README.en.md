@@ -27,7 +27,7 @@ The current source includes [ten editable workspace guides](docs/domain-guides.m
 - **Agent access and memory.** Connect DeepSeek Harness or ChatGPT desktop through local plugins, or connect Codex and Claude Code through MCP. Grant workspace-level permissions and save project memories with evidence.
 - **Workspace management.** Add multiple source folders, index changes incrementally, inspect disk usage, and migrate or back up a workspace.
 
-**GitHub 1.2.0** adds scoped projects, verified citation collections, reusable evidence review methods, revision checks, and spreadsheet and bibliography ingestion. The Windows storage panel can publish a dedicated workspace to private OSS or S3, monitor usage, switch snapshots and verify citations. Cloud credentials are optional. Teams can issue project-scoped credentials and co-edit handoff notes with versioned citations. See [team setup](docs/team-collaboration.md), [S3 / OSS shards and read-only cloud MCP](docs/object-storage.md), the [guide](docs/adaptive-projects.md) and [evaluation](docs/validation-v12.md) in Chinese.
+The app supports scoped projects, verified citation collections, reusable evidence review methods, revision checks, and spreadsheet and bibliography ingestion. The Windows storage panel can publish a dedicated workspace to private OSS or S3, monitor usage, switch snapshots and verify citations. Cloud credentials are optional. Teams can issue project-scoped credentials and co-edit handoff notes with versioned citations. See [team setup](docs/team-collaboration.md), [S3 / OSS shards and read-only cloud MCP](docs/object-storage.md), the [guide](docs/adaptive-projects.md) and [evaluation](docs/validation-v12.md) in Chinese.
 
 The application also supports resumable indexing for large folders, image and audiovisual search, and optional LLM-assisted query planning and reranking. Check Microsoft Store for the Store version. [Multimodal search (Chinese)](docs/multimodal-retrieval.md) · [Media setup (Chinese)](docs/visual-evidence.md)
 
@@ -36,9 +36,24 @@ The application also supports resumable indexing for large folders, image and au
 1. Install **Hetero Knowledge Base** from Microsoft Store, or choose the Windows x64 online or full offline installer from GitHub Releases.
 2. Add a folder you already use for documents or code. Preview the files, then scan and index them. The online edition downloads the local E5 model when it first builds a semantic index and reuses the verified model on later runs.
 3. Search for a topic and open a result's source. Use the query page to run SQL and inspect its execution plan.
-4. To connect an agent, open Agent Integration and follow the steps for the host plugin or copy its remote MCP configuration. A remote Codex or Claude Code instance needs the server URL and a device credential.
+4. To switch languages, open **通用设置 → 界面语言 / Language** and select **English**. For large datasets, choose **Add folder → Advanced scan settings → Index metadata only**, then **Scan and index**. This excludes document text throughout that folder.
 
-The default workspace is under the current Windows user's AppData folder. Local search and SQL work without an LLM. Features configured to use a remote model may send authorized excerpts to that model. In development builds, desktop text searches request an answer by default when a model is configured and natural language queries are enabled. Turn this off in the workspace’s answer settings to keep ordinary searches local. A host plugin can use the host's existing model to process retrieved results.
+The default workspace is under the current Windows user's AppData folder. Local search and SQL work without an LLM. Features configured to use a remote model may send authorized excerpts to that model. Desktop text searches request an answer by default when a model is configured and natural language queries are enabled. Turn this off in the workspace’s answer settings to keep ordinary searches local. A host plugin can use the host's existing model to process retrieved results.
+
+## Connect devices and configure agents
+
+These steps apply to [GitHub v1.3.0](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.3.0). The Store version can differ.
+
+1. **On the host**, open **Device sharing → Share local libraries**, choose libraries, and select **Share and create code**. Keep the app running. Share the invitation privately. Sharing includes entire libraries. Keep sensitive files in a separate unshared library.
+2. **On another computer**, choose **Device sharing → Join server**. Paste the invitation, select libraries and create a username. Keep the one-time display of your identity key safe. Choose **Use existing identity** on later devices. Select **Search → Libraries → All selected libraries** to search across devices.
+3. **Agent only** works without the desktop app. In DSH, remove earlier versions, add `dsh-heterokb-1.3.0-windows-x64.tgz`, restart, then go to **Settings → 知识库** and select English. For Codex or Claude Code, extract the matching `heterokb-agent` archive into a permanent folder. Run the following there. Replace codex with claude for Claude Code. Use `.\kb-link.exe` on Windows. Add `--terminal` to the second command on headless Linux. Linux needs Python 3 and cryptography.
+
+```sh
+./kb-link install --agent codex
+./kb-link configure --agent codex
+```
+
+Each host has separate search and memory settings. Desktop connections are available without rejoining. Try “Search only my authorized Engineering library in hybrid mode with up to 8 results.” **Join codes remain valid until replaced and cover all shared libraries.** Replacing a code leaves existing devices connected. Revoke their grants separately. Keep invitation codes and identity keys out of chats. [Connection and gateway guide (Chinese)](docs/remote-link.md)
 
 ## Build and learn more
 

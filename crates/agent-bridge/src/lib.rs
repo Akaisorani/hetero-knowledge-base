@@ -43,6 +43,8 @@ pub struct Profile {
     #[serde(default)]
     whole_workspace: bool,
     #[serde(default)]
+    flat_share: bool,
+    #[serde(default)]
     native_grants: Vec<view::NativeGrant>,
     #[serde(default)]
     allow_excerpts: bool,
@@ -351,7 +353,7 @@ pub fn list_tools(p: &Profile) -> Vec<Value> {
     if p.allow_write {
         add(
             "apply_knowledge_change",
-            if p.team_id.is_some() { "Project record.put and record.retract are collaborative. Supply record_id, expected_revision (0 for new), unique idempotency_key, text for put and optional evidence. Re-read project_changes on conflict. Only memory.put defaults private. Use visibility=project for an evidence-backed shared memory owned by you." } else { "Save or retract an explicitly requested record. Use record.put or record.retract. Authorized memory connections also accept memory.put and memory.retract. A put requires text and optional evidence. Memory defaults private; set visibility=project to share within the profile. Set supersedes and supersedes_revision to replace an owned earlier memory on create." },
+            if p.flat_share { "Use memory.put for preferences, personal identity, private notes and anything ambiguous. It defaults to private. Publish only explicitly shared knowledge with visibility=project and verified shared source evidence. Never promote personal facts automatically. record.put is public and requires shared source evidence. Use a unique record_id, expected_revision (0 for new), idempotency_key, title and text for a new memory." } else if p.team_id.is_some() { "Project record.put and record.retract are collaborative. Supply record_id, expected_revision (0 for new), unique idempotency_key, text for put and optional evidence. Re-read project_changes on conflict. Only memory.put defaults private. Use visibility=project for an evidence-backed shared memory owned by you." } else { "Save or retract an explicitly requested record. Use record.put or record.retract. Authorized memory connections also accept memory.put and memory.retract. A put requires text and optional evidence. Memory defaults private; set visibility=project to share within the profile. Set supersedes and supersedes_revision to replace an owned earlier memory on create." },
             &[
                 ("kind", "string"),
                 ("record_id", "string"),

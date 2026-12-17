@@ -39,6 +39,12 @@ export LD_LIBRARY_PATH="$base/bin${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 exec "$base/bin/kb" "$@"
 LAUNCH
 chmod +x "$stage/kb"
+python3 scripts/pack-link-linux.py
+cp target/link-linux/kb-link target/link-linux/dsh-heterokb.tgz "$stage/"
+# Local profiles also need the bridge with the same loader path as the engine.
+sed 's|/bin/kb"|/bin/kb-agent-bridge"|' "$stage/kb" > "$stage/kb-agent-bridge"
+chmod +x "$stage/kb-link" "$stage/kb-agent-bridge"
+"$stage/kb-link" --help >/dev/null
 deps=$(LD_LIBRARY_PATH="$stage/bin" ldd "$stage/bin/kb")
 if printf '%s\n' "$deps" | grep -q 'not found'; then printf '%s\n' "$deps" >&2; exit 1; fi
 readelf -d "$stage/bin/kb" | awk -F '[][]' '/NEEDED/ {print $2}' > "$stage/native-dependencies.txt"

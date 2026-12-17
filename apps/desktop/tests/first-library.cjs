@@ -101,7 +101,7 @@ async function main() {
     env.PATH = [systemRoot, path.join(systemRoot, "System32")].join(";");
   } else env.KB_DESKTOP_PROJECT = repo;
   for (const key of ["KB_ENGINE_MANIFEST", "KB_LLM_API_KEY", "DEEPSEEK_API_KEY", "KB_LLM_API_URL", "KB_LLM_PROTOCOL", "KB_LLM_MODEL"]) delete env[key];
-  let child, browser, page, remoteHost, imInbox;
+  let child, browser, page, imInbox;
   let modelServer;
   let modelRequests = 0;
   let visualPayload;
@@ -336,6 +336,61 @@ async function main() {
   };
   try {
     await launch();
+    if (process.argv.includes("--languages")) {
+      page.setDefaultTimeout(14000);
+      const out=path.join(repo,".local","v13-ui");
+      await fs.mkdir(out,{recursive:true});
+      await clickNav("general");
+      for(const lang of ["en","zh-CN"]){
+        await page.locator("#language").selectOption(lang);
+        await page.waitForSelector('html[lang="'+lang+'"] body[data-ready="true"]');
+        await waitIdle();
+        assert.equal(await page.locator("#language").inputValue(),lang);
+        assert.equal(await page.locator("#general-page").isVisible(),true);
+        assert.equal(await page.locator('[id^="link-settings-"]').count(),0);
+        await page.locator("#scope-home").click();
+        assert.ok(await page.locator("#scope-list .current").count()<=1);
+        assert.equal(await page.locator("#scope-list").getByText(/All active sources|全部已启用/).count(),0);
+        await page.keyboard.press("Escape");
+        for(const width of [900,1024,1440]){
+          await page.setViewportSize({width,height:840});
+          for(const id of ["general","sources","plugins","remote","search","library","market","llm","sql"]){
+            await clickNav(id);
+            await page.waitForTimeout(120);
+            const layout=await page.evaluate(()=>({
+              scroll:document.documentElement.scrollWidth-innerWidth,
+              clipped:[...document.querySelectorAll("button, .nav-item")].filter(e=>e.clientWidth && e.scrollWidth>e.clientWidth+4).map(e=>e.id||e.innerText),
+              chinese:document.querySelector("main").innerText.split("\n").filter(s=>/[一-鿿]/.test(s)).slice(0,6)
+            }));
+            if(layout.scroll>1 || layout.clipped.length || lang==="en" && layout.chinese.length) console.log(id,width,lang,layout);
+            assert.deepEqual(layout.clipped,[],id+" clipped controls");
+            assert.ok(layout.scroll<=1,id+" overflows horizontally");
+            if(width===1024 && lang==="en") await page.screenshot({path:path.join(out,id+".png")});
+          }
+        }
+        await clickNav("general");
+      }
+      assert.deepEqual(errors,[]);
+      console.log("PASS bilingual navigation, single selection and layout");
+      return;
+    }
+    if(process.argv.includes("--audit-links")){
+      const dest=path.join(repo,".local",process.env.KB_AUDIT_AFTER?"links-after":"links-before");
+      await fs.mkdir(dest,{recursive:true});
+      for(const id of ["library","sources","remote","plugins","search","sql","market","llm"]){
+        await clickNav(id);
+        await page.waitForTimeout(850);
+        await page.screenshot({path:path.join(dest,id+".png")});
+      }
+      assert.deepEqual(errors,[]);
+      console.log("PASS desktop screenshot audit",dest);
+      return;
+    }
+    if(["--links","--remote-only","--remote-mcp"].some(flag=>process.argv.includes(flag))){
+      await require("./links.cjs")(page,scratch,packagedRuntime,env);
+      assert.deepEqual(errors,[]);
+      return;
+    }
     if (upgrade === "prepare") {
       await page.locator('.nav-item[data-page="library"]').waitFor();
       await clickNav("library");
@@ -688,7 +743,7 @@ async function main() {
         await openPreview("Atlas","Git 版本快照","保存批次检查点");
         await openPreview("Atlas","分片设计.md","每批最多处理 512 个文件");
         await page.locator("#scope-home").click();
-        await page.locator("#scope-list").getByText("管理知识库",{exact:true}).click({timeout:5000});
+        await page.locator("#scope-list").getByText("管理本机知识库",{exact:true}).click({timeout:5000});
         await page.locator("#library-page").waitFor({timeout:5000});
         await page.reload();
         await page.waitForSelector('body[data-ready="true"]');
@@ -875,8 +930,10 @@ async function main() {
       await clickNav("sources");
       await page.locator("#watch-field").uncheck();
       await page.locator("#source-field").fill(source);
-      await page.locator("#metadata-index").evaluate(el=>el.closest("details").open=true);
-      await page.locator("#metadata-index").click();
+      await page.locator("#metadata-only").evaluate(el=>el.closest("details").open=true);
+      await page.locator("#metadata-only").check();
+      assert.ok(await page.locator("#discover-formats").isDisabled());
+      await page.locator("#ingest").click();
       await waitIdle();
       assert.match(await page.locator("#source-preview").innerText(),/3 个文件 → 2 条元数据.*已解析结构 1/,await page.locator("#notice").innerText());
       const entry=page.locator(".source-row").filter({hasText:"元数据测试（仅元数据）"});
@@ -1091,19 +1148,19 @@ async function main() {
       const installed = page.locator("#market-installed");
       await installed.getByText("demo.handbook · 1.0.1").waitFor();
       await waitIdle();
-      const authorize = installed.getByRole("button", { name: "授权当前工作区" });
+      const authorize = installed.getByRole("button", { name: "授权当前知识库" });
       await authorize.click();
       await page.locator("#market-status").filter({ hasText: "请先确认信任" }).waitFor();
       await page.locator("#market-trust").check();
       await authorize.click();
-      await installed.getByText(/当前工作区已授权/).waitFor();
+      await installed.getByText(/当前知识库已授权/).waitFor();
       await waitIdle();
       await page.locator("#market-results").getByRole("button", { name: "安装 1.0.2" }).click();
       await installed.getByText("demo.handbook · 1.0.2").waitFor();
       await waitIdle();
       await installed.getByRole("button", { name: "回滚至 1.0.1" }).click();
       await installed.getByText("demo.handbook · 1.0.1").waitFor();
-      await installed.getByText(/当前工作区已授权/).waitFor();
+      await installed.getByText(/当前知识库已授权/).waitFor();
       assert.deepEqual(errors, []);
       console.log(JSON.stringify({ status: "PASS", market: true, install: true, authorization: true, update: true, rollback: true }));
       return;
@@ -1729,79 +1786,8 @@ async function main() {
         }),
       }));
       assert.equal(derivedReport.claims, 1);
-      const remoteState = path.join(scratch, "remote-host");
-      const invite = JSON.parse(execFileSync(worker, ["remote", "invite", "--state", remoteState, "--profile", profileFile], {
-        env, encoding: "utf8", timeout: 10000, windowsHide: true,
-      }));
-      remoteHost = spawn(worker, ["remote", "serve", "--state", remoteState, "--listen", "127.0.0.1:0"], {
-        env, stdio: ["ignore", "ignore", "pipe"], windowsHide: true,
-      });
-      const address = await new Promise((resolve, reject) => {
-        remoteHost.once("error", reject);
-        remoteHost.once("exit", code => reject(Error(`Fixture host exited with ${code}`)));
-        let output = "";
-        remoteHost.stderr.on("data", chunk => {
-          output += chunk;
-          const match = output.match(/listening on (127\.0\.0\.1:\d+)/);
-          if (match) resolve(match[1]);
-        });
-      });
-      await clickNav("remote");
-      await page.locator("#remote-url").fill(`http://${address}`);
-      await page.locator("#remote-host-id").fill(invite.host_id);
-      await page.locator("#remote-pair-code").fill(invite.code);
-      await page.locator("#remote-pair-form button[type=submit]").click();
-      await page.locator("#remote-session").waitFor();
-      assert.equal(await page.locator("#remote-pair-code").inputValue(), "");
-      assert.equal(await page.locator("#remote-write-panel").isVisible(), false);
-      const credential = await page.locator("#remote-credential").inputValue();
-      assert.equal(path.dirname(credential), path.join(appData, "devices"));
-      assert.ok((await fs.stat(credential)).isFile());
-      await page.locator("#remote-question").fill("ALPHA_DOCUMENT");
-      await page.locator("#remote-search-form button.primary").click();
-      const remoteDecision = page.locator("#remote-results article").filter({ hasText: /decision\.txt.*three attempts/s }).first();
-      await remoteDecision.getByText(/three attempts/).waitFor();
-      await remoteDecision.getByRole("button", { name: "读取证据" }).click();
-      await remoteDecision.getByText(/three attempts/).waitFor();
-      await waitIdle();
-      await page.locator("#remote-question").fill("Who is the owner of Apollo?");
-      await page.locator("#remote-derived").click();
-      const remoteMemory = page.locator("#remote-results details").filter({hasText:"Apollo · Acme · Ada"});
-      await remoteMemory.locator("summary").click();
-      await remoteMemory.getByRole("button", {name:"读取证据"}).click();
-      await remoteMemory.getByText(ownerQuote, {exact: false}).waitFor();
-      await waitIdle();
-      await page.reload(); await page.waitForSelector('body[data-ready="true"]');
-      await page.locator("#remote-reconnect").click({ timeout: 10000 });
-      await page.locator("#remote-session").waitFor();
       assert.deepEqual(errors,[]);
-      console.log(JSON.stringify({status:"PASS", default_write_after_first_index:true, package_preserved_grants:true, reconnect_read_only:true, revoke:true, watched_sources:2, source_filters_preserved:true, rename_preserved_id:true, missing_root_held_generation:true, rearmed:true, remote_pair_and_reconnect:true, remote_derived_citation:true}));
-      return;
-    }
-    if (process.argv.includes("--remote-only")) {
-      const verifyRemote = require("./remote-forms.cjs");
-      const remote = await verifyRemote(page, scratch, path.join(packagedRuntime, "kb.exe"), env);
-      const label = remote.route === "Windows-loopback" ? "loopback" : "interop";
-      const reportDir = path.join(repo, ".local", "reports");
-      await fs.mkdir(reportDir, { recursive: true });
-      await fs.writeFile(path.join(reportDir, "v092-desktop-remote-" + label + ".json"), JSON.stringify(remote, null, 2));
-      console.log(JSON.stringify(remote));
-      return;
-    }
-    if (process.argv.includes("--remote-mcp")) {
-      const verifyMcp = require("./remote-mcp.cjs");
-      const result = await verifyMcp(page, scratch, path.join(packagedRuntime, "kb.exe"), env, async verifyStopped => {
-        await close();
-        await verifyStopped();
-        await launch();
-        await page.waitForSelector('body[data-ready="true"]');
-        return page;
-      });
-      assert.deepEqual(errors, []);
-      const reportDir = path.join(repo, ".local", "reports");
-      await fs.mkdir(reportDir, { recursive: true });
-      await fs.writeFile(path.join(reportDir, "desktop-streamable-http-mcp.json"), JSON.stringify(result, null, 2));
-      console.log(JSON.stringify(result));
+      console.log("PASS agent defaults, local revoke, watched sources, derived evidence");
       return;
     }
     if (process.argv.includes("--plan-metrics")) {
@@ -1973,27 +1959,24 @@ async function main() {
     assert.doesNotMatch(await team.innerText(), /Synthetic handoff/);
     await verifyProjectZoom("#team-panel");
     await page.locator("#team-invite").press("Enter");
-    await verifyProjectZoom("#mcp-device-form");
-    assert.match(await page.locator("#mcp-project option:checked").innerText(), /Project Echo/);
-    await page.locator("#mcp-device-name").fill("QA coworker");
-    await page.locator("#mcp-permission").selectOption("write");
-    await page.locator("#mcp-device-form button[type=submit]").click();
-    await page.locator(".mcp-device").filter({hasText:"QA coworker"}).waitFor();
-    assert.match(await page.locator("#mcp-devices").innerText(), /Project Echo/);
+    await page.locator("#link-share").waitFor();
+    await page.locator('.nav-item[data-page="search"]').click();
+    // Retain backend conflict/revocation coverage without exposing project tokens in the UI.
     const probe = net.createServer();
     await new Promise(resolve => probe.listen(0,"127.0.0.1",resolve));
     const rpcPort = probe.address().port;
     await new Promise(resolve => probe.close(resolve));
-    await page.locator("#mcp-port").fill(String(rpcPort));
-    await page.locator("#mcp-start").click();
-    await page.locator("#mcp-status").filter({hasText:"服务运行中"}).waitFor();
-    await page.locator(".mcp-device").getByText("复制 Claude Code 配置").click();
-    await page.waitForFunction(() => window.testClipboard?.includes("mcpServers"));
-    const connection = await page.evaluate(() => {
-      const config = JSON.parse(window.testClipboard).mcpServers["heterokb-remote"];
-      window.testClipboard = "";
-      return config;
-    });
+    const connection = await page.evaluate(async port => {
+      const run = request => window.__TAURI__.core.invoke("mcp_server",{request});
+      const selected=document.getElementById("search-source").value;
+      const item=Object.keys(localStorage).filter(k=>k.includes(".projects.")).flatMap(k=>JSON.parse(localStorage[k])).find(p=>p.id===selected);
+      await run({action:"create",project:{id:item.id.slice(8),name:item.name,sources:item.members},name:"QA coworker",
+        workspace:document.getElementById("workspace-field").value,allow_write:true});
+      const device=(await run({action:"devices"})).devices.find(d=>d.name==="QA coworker").id;
+      const {token}=await run({action:"credential",device});
+      const {running}=await run({action:"start",network:{port,lan_ip:null}});
+      return {url:"http://"+running.local+"/mcp",headers:{Authorization:"Bearer "+token}};
+    },rpcPort);
     const remote = async (name, args, code = 200) => {
       const res = await fetch(connection.url,{method:"POST",headers:{"Content-Type":"application/json",...connection.headers},
         body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}})});
@@ -2034,8 +2017,7 @@ async function main() {
     assert.equal(await page.locator("#search-source").inputValue(),"");
     await remote("project_changes",{},401);
     await page.locator('.nav-item[data-page="plugins"]').click();
-    await page.locator("#mcp-stop").click();
-    await page.locator("#mcp-status").filter({hasText:"服务已停止"}).waitFor();
+    await page.evaluate(()=>window.__TAURI__.core.invoke("mcp_server",{request:{action:"stop"}}));
     await page.locator('.nav-item[data-page="search"]').click();
     report.team_verified = true;
     report.team_conflict_and_revocation_verified = true;
@@ -2214,7 +2196,7 @@ async function main() {
     throw error;
   } finally {
     releaseFactRequest?.();
-    if (remoteHost?.exitCode === null) remoteHost.kill();
+
     if (imInbox?.exitCode === null) imInbox.kill();
     await close();
     if (modelServer) await new Promise(resolve => modelServer.close(resolve));

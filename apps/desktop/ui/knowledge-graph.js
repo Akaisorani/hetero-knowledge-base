@@ -1,3 +1,4 @@
+import { tr } from "./language.js";
 import { resultKind, resultSymbol } from "./appearance.js";
 
 export function bindKnowledgeGraph({ $, openProof, expand }) {
@@ -92,11 +93,11 @@ export function bindKnowledgeGraph({ $, openProof, expand }) {
   function selected() {
     const item = points.get(picker.value);
     $("graph-open-proof").disabled = !item;
-    $("graph-open-proof").textContent = item?.showTopic ? "查看这组记忆" : "核对原文";
+    $("graph-open-proof").textContent = item?.showTopic ? tr("查看这组记忆") : tr("核对原文");
     $("graph-expand-node").disabled = !item || item.expanded || item.expanding || !item.canExpand;
     const labels = [...new Set([...edges.values()].filter(e => e.from === picker.value || e.to === picker.value).map(e => e.label))];
     $("graph-node-detail").textContent = item ? [
-      item.name, item.expanded ? "已展开" : "", item.location, labels.length ? labels.join(" / ") : "暂无关系"
+      item.name, item.expanded ? tr("已展开") : "", item.location, labels.length ? labels.join(" / ") : tr("暂无关系")
     ].filter(Boolean).join(" · ") : "";
     paint();
   }
@@ -122,13 +123,13 @@ export function bindKnowledgeGraph({ $, openProof, expand }) {
         name: record?.label || leaf || prior?.name || id.split("-")[0] + " " + id.slice(-7),
         proof: record?.proof || prior?.proof,
         location: record?.source?.visual ? (record.source.visual.type === "video_frame"
-          ? `视频帧 · ${(record.source.visual.timestamp_ms / 1000).toFixed(3)} 秒`
-          : record.source.visual.type === "transcript" ? `语音转写 · ${(record.source.visual.start_ms / 1000).toFixed(2)} 秒`
+          ? tr("视频帧 · @ 秒", (record.source.visual.timestamp_ms / 1000).toFixed(3))
+          : record.source.visual.type === "transcript" ? tr("语音转写 · @ 秒", (record.source.visual.start_ms / 1000).toFixed(2))
             : ["video_subtitle", "external_subtitle"].includes(record.source.visual.type)
-              ? `字幕 · ${(record.source.visual.start_ms / 1000).toFixed(2)} 秒`
-              : record.source.visual.tile ? "图像区域" : "整张图像")
-          : record?.source?.page ? `第 ${record.source.page} 页` :
-          record?.source?.start_line ? `第 ${record.source.start_line} 行` : prior?.location,
+              ? tr("字幕 · @ 秒", (record.source.visual.start_ms / 1000).toFixed(2))
+              : record.source.visual.tile ? tr("图像区域") : tr("整张图像"))
+          : record?.source?.page ? tr("第 @ 页", record.source.page) :
+          record?.source?.start_line ? tr("第 @ 行", record.source.start_line) : prior?.location,
         match: (record?.depth === 0) || prior?.match,
       });
       return key;
@@ -156,8 +157,8 @@ export function bindKnowledgeGraph({ $, openProof, expand }) {
       const paths = new Set((git.paths || []).filter(p=>p.length<220 && !/^\.\.?[\\/]|[\x00-\x1f]/.test(p))
         .map(p=>git.root+"\\"+p.replaceAll("/","\\").toLowerCase()));
       for (const [other,item] of points) {
-        if (git.head && item.git?.root===git.root && item.git.oid===git.head) addEdge(key,other,"快照 HEAD");
-        if (paths.has(item.documentPath)) addEdge(key,other,"提交中记录的变更路径");
+        if (git.head && item.git?.root===git.root && item.git.oid===git.head) addEdge(key,other,tr("快照 HEAD"));
+        if (paths.has(item.documentPath)) addEdge(key,other,tr("提交中记录的变更路径"));
       }
     }
     // Preserve positions the reader adjusted. New vertices start below the existing view.
@@ -277,10 +278,10 @@ export function bindKnowledgeGraph({ $, openProof, expand }) {
       for (const memory of topic.members) {
         for (const ref of memory.evidence || []) {
           if (!points.has(position(ref.object_id, ref.file_version))) continue;
-          path.push({from_id:id,from_version:1,to_id:ref.object_id,to_version:ref.file_version,relation:"组内记忆引用"});
+          path.push({from_id:id,from_version:1,to_id:ref.object_id,to_version:ref.file_version,relation:tr("组内记忆引用")});
         }
       }
-      return { object_id:id, label:topic.label+" · "+topic.members.length+" 条记忆", source:{version:1},
+      return { object_id:id, label:topic.label+" · "+topic.members.length+tr(" 条记忆"), source:{version:1},
         virtual:true, showTopic:topic.show, path };
     });
     add(records, false);

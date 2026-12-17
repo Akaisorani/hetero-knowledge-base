@@ -1,0 +1,9 @@
+# Replace with a dedicated hostname. Only expose the three necessary API paths.
+kb.example.org {
+    @kb path /mcp /v1/workspaces /v1/enroll /v1/transfer
+    handle @kb {
+        header Cache-Control "no-store"
+        reverse_proxy 127.0.0.1:28782
+    }
+    respond 404
+}

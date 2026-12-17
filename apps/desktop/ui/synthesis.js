@@ -1,3 +1,4 @@
+import { tr } from "./language.js";
 // Desktop opt-in only. MCP, scheduled maintenance and plugin searches never call this controller.
 export function bindSynthesis({ $, app, storage, pathKey, node, button, choosePage, currentProject, activeMembers,
   notify, perform, readTask, searchEvidence, previewEvidence, verifyEvidence, citation, clipboard, api }) {
@@ -35,7 +36,7 @@ export function bindSynthesis({ $, app, storage, pathKey, node, button, choosePa
     $("answer-copy").onclick = null;
     quotes.classList.remove("expanded");
     $("answer-sources").setAttribute("aria-expanded","false");
-    $("answer-sources").lastChild.textContent="展开引文";
+    $("answer-sources").lastChild.textContent=tr("展开引文");
   }
   const autoKey = () => storage+".auto-answer."+pathKey(app.settings.workspace);
   function available() {
@@ -47,13 +48,13 @@ export function bindSynthesis({ $, app, storage, pathKey, node, button, choosePa
     $("auto-hint").hidden = !automatic.disabled;
     $("answer-go").classList.toggle("automatic",automatic.checked);
     $("answer-go").title = automatic.checked
-      ? "此工作区已启用自动回答。点击可重新生成，或在回答设置中关闭。"
-      : "发送问题和相关资料节选给配置的模型，逐条核对引文";
+      ? tr("此知识库已启用自动回答。点击可重新生成，或在回答设置中关闭。")
+      : tr("发送问题和相关资料节选给配置的模型，逐条核对引文");
     $("auto-badge").hidden = !automatic.checked;
   }
   function refresh() {
     const label = scope.selectedOptions[0]?.textContent || "";
-    const caption = !scope.value ? "全部来源" : currentProject()?.name || label.split(/[\\/]/).filter(Boolean).pop() || label;
+    const caption = !scope.value ? tr("全部来源") : currentProject()?.name || label.split(/[\\/]/).filter(Boolean).pop() || label;
     $("scope-caption").textContent = caption;
     $("scope-control").classList.toggle("scoped",!!scope.value);
     $("scope-control").title = scope.title = label;
@@ -68,15 +69,15 @@ export function bindSynthesis({ $, app, storage, pathKey, node, button, choosePa
   function message(text,configure=false) {
     card.hidden = false;
     output.replaceChildren(node("p", text));
-    if (configure) output.append(button("前往 LLM 配置",()=>choosePage("llm")));
+    if (configure) output.append(button(tr("前往 LLM 配置"),()=>choosePage("llm")));
   }
   function referenceName(ref) {
     // Project-scoped proof packets may contain opaque filenames. Only use a filename
     // already visible in this search, for the exact same object version.
     const hit=app.evidence.find(item=>item.object_id===ref.object_id && item.source.version===ref.file_version);
     const name=hit?.source.path?.split(/[\\/]/).pop() || ref.file_name;
-    if (!name || /^file-[a-f\d-]{32,}$/i.test(name)) return "引用原件";
-    if (/^[a-f\d]{40,64}\.txt$/i.test(name) && hit?.excerpt?.startsWith("Git 提交 ")) return "Git 提交 "+name.slice(0,12);
+    if (!name || /^file-[a-f\d-]{32,}$/i.test(name)) return tr("引用原件");
+    if (/^[a-f\d]{40,64}\.txt$/i.test(name) && hit?.excerpt?.startsWith("Git 提交 ")) return tr("Git 提交 ")+name.slice(0,12);
     return name;
   }
   function render(result,workspace,ticket) {
@@ -102,22 +103,22 @@ export function bindSynthesis({ $, app, storage, pathKey, node, button, choosePa
         used.add(n);
         const tag = button(String(n),()=>open(ref),"cite-chip");
         tag.title = referenceName(ref)+" · "+ref.quote;
-        tag.setAttribute("aria-label","核对引文 "+n+"，"+referenceName(ref));
+        tag.setAttribute("aria-label",tr("核对引文 ")+n+"，"+referenceName(ref));
         line.append(tag);
       }
       output.append(line);
       lines.push(claim.statement+" "+[...used].map(n=>"["+n+"]").join(""));
     }
     if (unsupported || !refs.length) {
-      const warning = refs.length ? "另有 "+unsupported+" 项缺少充分依据，暂不能确定。" : "当前资料不足以支持结论，请查看下方原文或调整搜索范围。";
+      const warning = refs.length ? tr("另有 ")+unsupported+tr(" 项缺少充分依据，暂不能确定。") : tr("当前资料不足以支持结论，请查看下方原文或调整搜索范围。");
       output.append(node("p",warning,"uncertain"));
       lines.push(warning);
     }
-    const count = refs.length ? ["基于 "+refs.length+" 条引文"] : [];
-    if (result.follow_up_searches) count.push("补搜 "+result.follow_up_searches+" 次");
+    const count = refs.length ? [tr("基于 ")+refs.length+tr(" 条引文")] : [];
+    if (result.follow_up_searches) count.push(tr("补搜 ")+result.follow_up_searches+tr(" 次"));
     $("answer-count").textContent = count.join(" · ");
-    const learning = {learned:"已学习新方法",updated:"已更新方法",current:"已有适用方法",stopped:"已停用该方法"};
-    const notes = [...(result.procedures_consulted || []).map(p=>"参考方法“"+p.title+"”"),learning[result.learning?.status]].filter(Boolean);
+    const learning = {learned:tr("已学习新方法"),updated:tr("已更新方法"),current:tr("已有适用方法"),stopped:tr("已停用该方法")};
+    const notes = [...(result.procedures_consulted || []).map(p=>tr("参考方法“")+p.title+"”"),learning[result.learning?.status]].filter(Boolean);
     $("answer-learning").textContent=notes.join(" · ");
     $("answer-learning").hidden=!notes.length;
     if (!refs.length) return;
@@ -128,27 +129,27 @@ export function bindSynthesis({ $, app, storage, pathKey, node, button, choosePa
     refs.forEach((ref,i)=>{
       const row = button("",()=>open(ref),"quote-row");
       const file=referenceName(ref);
-      const location=[ref.page && "第 "+ref.page+" 页",ref.start_line && "第 "+ref.start_line+" 行","版本 "+ref.file_version].filter(Boolean);
+      const location=[ref.page && tr("第 ")+ref.page+tr(" 页"),ref.start_line && tr("第 ")+ref.start_line+tr(" 行"),tr("版本 ")+ref.file_version].filter(Boolean);
       row.append(node("span",String(i+1),"quote-number"),node("strong",file),
         node("span",ref.quote,"quote-text"),node("small",location.join(" · ")),node("span","›","quote-arrow"));
-      row.title="核对原文 · "+file;
+      row.title=tr("核对原文 · ")+file;
       quotes.append(row);
     });
-    $("answer-copy").onclick = () => readTask("正在核对引文…",async()=>{
+    $("answer-copy").onclick = () => readTask(tr("正在核对引文…"),async()=>{
       const sources = [];
       for (const [i,ref] of refs.entries()) {
         if (revision !== ticket) return;
         const proof = await verifyEvidence(workspace,ref.object_id,ref.file_version);
-        if (!(proof.text ?? proof.excerpt ?? "").includes(ref.quote)) throw new Error("引文已变化，请重新检索。");
+        if (!(proof.text ?? proof.excerpt ?? "").includes(ref.quote)) throw new Error(tr("引文已变化，请重新检索。"));
         sources.push("["+(i+1)+"] "+citation(proof.source)+"\n"+ref.quote);
       }
-      if (revision === ticket) await clipboard(lines.join("\n")+"\n\n"+sources.join("\n\n"),"已复制回答与核对过的引用。");
+      if (revision === ticket) await clipboard(lines.join("\n")+"\n\n"+sources.join("\n\n"),tr("已复制回答与核对过的引用。"));
     });
   }
 
   async function run({manual=false,repair=false}={}) {
     const q = question();
-    if (!q) { $("question").focus(); return notify("请先输入问题。",true); }
+    if (!q) { $("question").focus(); return notify(tr("请先输入问题。"),true); }
     if (app.busy && !(app.maintaining && !app.reading)) return;
     const workspace = app.settings.workspace;
     const key = JSON.stringify([q,scopeKey(),mode(),$("search-range").value]);
@@ -163,19 +164,19 @@ export function bindSynthesis({ $, app, storage, pathKey, node, button, choosePa
     }
     lastSearch = key;
     if (!manual && (!automatic.checked || app.page!=="search" || app.pendingPreview || app.reading)) return;
-    if (!app.evidence?.length) return message("未检索到可引用的原文，请换个关键词或扩大搜索范围。");
-    if (["vision","multimodal"].includes(mode())) return message("当前模式可在结果中选择图片提问。综合回答适用于文本检索。");
+    if (!app.evidence?.length) return message(tr("未检索到可引用的原文，请换个关键词或扩大搜索范围。"));
+    if (["vision","multimodal"].includes(mode())) return message(tr("当前模式可在结果中选择图片提问。综合回答适用于文本检索。"));
     const active = members();
-    if (!active.length) return message("当前范围没有可用来源。");
-    if (scope.value && active.length>16) return message("综合回答一次最多核对 16 个指定来源，请缩小项目范围。");
-    if (active.some(s=>s.sharded)) return message("分批目录暂不支持综合回答。请选择普通来源，或直接查看下方检索结果。");
+    if (!active.length) return message(tr("当前范围没有可用来源。"));
+    if (scope.value && active.length>16) return message(tr("综合回答一次最多核对 16 个指定来源，请缩小项目范围。"));
+    if (active.some(s=>s.sharded)) return message(tr("分批目录暂不支持综合回答。请选择普通来源，或直接查看下方检索结果。"));
     if (!available())
-      return message("请启用自然语言查询并配置模型。下方的本地检索结果仍可使用。",true);
+      return message(tr("请启用自然语言查询并配置模型。下方的本地检索结果仍可使用。"),true);
     const sources = scope.value ? active.map(s=>s.source_id) : [];
     const policy = method.value;
     await readTask("",async()=>{
-      message("正在整理原文、核对引文，必要时会补搜。");
-      const stop = button("停止生成",async()=>{
+      message(tr("正在整理原文、核对引文，必要时会补搜。"));
+      const stop = button(tr("停止生成"),async()=>{
         stop.disabled=true;
         try { await api.invoke("cancel_query"); }
         catch (error) { notify(String(error),true);stop.disabled=false; }
@@ -188,12 +189,12 @@ export function bindSynthesis({ $, app, storage, pathKey, node, button, choosePa
         if (current()) render(result,workspace,ticket);
       } catch (error) {
         if (!current()) return;
-        if (/取消|cancel/i.test(String(error))) message("已停止生成，检索结果已保留。");
+        if (/取消|cancel/i.test(String(error))) message(tr("已停止生成，检索结果已保留。"));
         else {
-          message("综合回答暂不可用，仍可查看下方原文。");
+          message(tr("综合回答暂不可用，仍可查看下方原文。"));
           const reason=node("details");
-          reason.append(node("summary","查看原因"),node("p",String(error),"subtle"));
-          output.append(reason,button("重试",()=>run({manual:true})));
+          reason.append(node("summary",tr("查看原因")),node("p",String(error),"subtle"));
+          output.append(reason,button(tr("重试"),()=>run({manual:true})));
         }
       } finally { generating=false; }
     },true);
@@ -205,7 +206,7 @@ export function bindSynthesis({ $, app, storage, pathKey, node, button, choosePa
     showCitations(true);
     const expanded=quotes.classList.toggle("expanded");
     $("answer-sources").setAttribute("aria-expanded",String(expanded));
-    $("answer-sources").lastChild.textContent=expanded?"收起引文":"展开引文";
+    $("answer-sources").lastChild.textContent=expanded?tr("收起引文"):tr("展开引文");
   };
   automatic.onchange=()=>{
     localStorage.setItem(autoKey(),String(automatic.checked));

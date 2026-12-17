@@ -1,11 +1,18 @@
-import { spawn } from "node:child_process";
-import { readFileSync, realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { homedir } from "node:os";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 
-export const name = "heterokb-memory";
-export const inject = ["systemPrompt", "workingDirectory"];
+export const name = "heterokb";
+export const inject = ["systemPrompt", "workingDirectory", "tools"];
+
+function hasHub() {
+  return process.env.HETEROKB_LINK || existsSync(join(process.env.LOCALAPPDATA || join(homedir(),".local","share"), "com.heterokb.desktop", "knowledge-links-dsh.json"));
+}
 
 function connection() {
+  if (process.env.HETEROKB_MCP_URL) return undefined;
   let command = process.env.HETEROKB_BRIDGE;
   const credential = process.env.HETEROKB_CREDENTIAL;
   const local = process.env.LOCALAPPDATA;
@@ -173,11 +180,21 @@ function installCapture(ctx, config) {
 }
 
 export function apply(ctx) {
+  if (ctx.tools?.register) registerTools(ctx);
+  ctx.inject?.(["webServer"], service => {
+    service.effect(()=>service.webServer.register({
+      kind:"exact", path:"/api/heterokb/settings", handler:handleSettings,
+    }));
+  });
+  memory(ctx);
+}
+
+function memory(ctx) {
   const config = connection();
   installCapture(ctx, config);
-  if (config && ctx.systemPrompt?.context) ctx.systemPrompt.context({
+  if ((config || process.env.HETEROKB_MCP_URL || hasHub() || ctx.tools?.register) && ctx.systemPrompt?.context) ctx.systemPrompt.context({
     name: "heterokb:feedback", order: 8210, interpolate: false,
-    text: () => "By default, use KB retrieval for evidence and write the final answer yourself in the host with versioned citations. Only request a separate synthesis if the user explicitly asks for it. When a KB search materially affected the task and the writable report_retrieval_feedback tool is available, give one outcome per decisive item after verification. Use the original KB query and a stable opaque task_id across retries. Check get_evidence for object_id and file_version. Use helpful for verified support, irrelevant for a confirmed mismatch, missed for a verified item found by a different search, or unresolved without an ID if no evidence surfaced. Never send transcripts, secrets or guesses. Skip if read-only or the user opts out.",
+    text: () => "Use read_settings and configure_retrieval to adjust permitted preferences only at the user’s request. For new permissions or joining, use the Knowledge Base section of DSH settings or open_settings. Never collect join codes or identity keys in chat. By default, use KB retrieval for evidence and write the final answer yourself in the host with versioned citations. Only request a separate synthesis if the user explicitly asks for it. When a KB search materially affected the task and the writable report_retrieval_feedback tool is available, give one outcome per decisive item after verification. Use the original KB query and a stable opaque task_id across retries. Check get_evidence for object_id and file_version. Use helpful for verified support, irrelevant for a confirmed mismatch, missed for a verified item found by a different search, or unresolved without an ID if no evidence surfaced. Never send transcripts, secrets or guesses. Skip if read-only or the user opts out.",
   });
   let mappings;
   try { mappings = projectMapping(); } catch {
@@ -210,4 +227,126 @@ export function apply(ctx) {
     }
     return next();
   });
+}
+
+function connector() {
+  const legacy = connection();
+  if (process.env.HETEROKB_BRIDGE || process.env.HETEROKB_CREDENTIAL || process.env.HETEROKB_PROFILE) return legacy;
+  const root = join(process.env.LOCALAPPDATA || join(homedir(),".local","share"), "com.heterokb.desktop");
+  const read = name => { try { return JSON.parse(readFileSync(join(root,name),"utf8")); } catch { return {}; } };
+  const worker = read("agent-connection.json").kb_path;
+  const bin = process.platform === "win32" ? "kb-link.exe" : "kb-link";
+  const command = [process.env.HETEROKB_LINK,
+    read("knowledge-link-runtime.json").path,
+    worker && join(dirname(worker),"link",bin),
+    fileURLToPath(new URL("./link/"+bin,import.meta.url)),
+    read("knowledge-links-dsh.json").path,
+  ].find(p=>typeof p==="string" && isAbsolute(p) && existsSync(p));
+  return command ? {command,args:["mcp","--agent","dsh"]} : legacy;
+}
+
+// A single DSH component owns the tool namespace, even when multiple libraries are joined.
+function request(config,method,params={}) {
+  return new Promise((resolve,reject)=>{
+    const child = spawn(config.command,config.args,{windowsHide:true,stdio:["pipe","pipe","ignore"]});
+    const timer = setTimeout(()=>finish(),60000);
+    function finish(value,error) {
+      clearTimeout(timer);
+      child.stdin.end();
+      child.kill();
+      if(value) resolve(value); else reject(Error(error || "知识库连接失败，请检查插件设置。"));
+    }
+    child.on("error",()=>finish());
+    child.stdin.on("error",()=>finish());
+    child.on("close",()=>finish());
+    const send=(method,params,id)=>child.stdin.write(JSON.stringify({jsonrpc:"2.0",method,params,id})+"\n");
+    child.stdout.setEncoding("utf8");
+    let buffer="";
+    child.stdout.on("data",chunk=>{
+      buffer+=chunk;
+      if(buffer.length>8388608)return finish();
+      let end;
+      while((end=buffer.indexOf("\n"))!==-1){
+        let msg;
+        try{msg=JSON.parse(buffer.slice(0,end))}catch{return finish()}
+        buffer=buffer.slice(end+1);
+        if(msg.error)return finish(null,msg.error.message);
+        if(msg.id===1){
+          send("notifications/initialized",{});
+          send(method,params,2);
+        }else if(msg.id===2)return finish(msg.result);
+      }
+    });
+    send("initialize",{protocolVersion:"2025-11-25",capabilities:{},clientInfo:{name:"dsh-heterokb",version:"1.3.0"}},1);
+  });
+}
+
+function registerTools(ctx) {
+  const config=connector();
+  if(!config)throw Error("未找到知识库连接程序。请安装包含连接程序的完整插件包。");
+  // Cordis needs the tool catalogue synchronously, before its first agent step.
+  // Discovery reads only the local manifest. Network calls are asynchronous.
+  const input=[
+    {id:1,method:"initialize",params:{protocolVersion:"2025-11-25",capabilities:{},clientInfo:{name:"dsh-heterokb",version:"1.3.0"}}},
+    {method:"notifications/initialized",params:{}},
+    {id:2,method:"tools/list",params:{}},
+  ].map(msg=>JSON.stringify({jsonrpc:"2.0",...msg})+"\n").join("");
+  const proc=spawnSync(config.command,config.args,{input,encoding:"utf8",windowsHide:true,timeout:8000});
+  const tools=proc.stdout?.trim().split("\n").map(line=>JSON.parse(line)).find(m=>m.id===2)?.result?.tools;
+  if(!tools)throw Error("无法读取知识库工具列表。请检查插件安装。");
+  for(const tool of tools){
+    const dispose=ctx.tools.register({
+      name:"mcp__heterokb__"+tool.name,
+      description:tool.description, parameters:tool.inputSchema,
+      output:{schema:{type:"string"},render:(_args,text)=>[{type:"text",text}]},
+      async execute(args){
+        const result=await request(config,"tools/call",{name:tool.name,arguments:args});
+        return result.content.map(c=>c.text).join("\n");
+      },
+    });
+    if(typeof dispose==="function")ctx.effect(()=>dispose);
+  }
+}
+
+// Browser-only administration. No MCP tool can submit an invitation or retrieve a key.
+async function handleSettings(req,res) {
+  const reply=(status,result)=>{
+    res.writeHead(status,{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"});
+    res.end(JSON.stringify(result));
+  };
+  const host=req.headers.host;
+  const protocol=req.socket.encrypted?"https":"http";
+  // DSH Desktop checks dsh-app://app itself, strips Origin and Sec-Fetch-Site,
+  // and supplies the authenticated Host session. Never accept an arbitrary Origin.
+  const web=req.headers.origin===protocol+"://"+host && req.headers["x-heterokb"]==="settings";
+  const desktop=req.headers.origin===undefined && req.headers["sec-fetch-site"]===undefined &&
+    req.headers["x-heterokb"]==="desktop-settings" && /(?:^|; *)dsh-auth-[\w-]+=[^; ]+/.test(req.headers.cookie||"");
+  if(!["127.0.0.1","::1","::ffff:127.0.0.1"].includes(req.socket.remoteAddress) ||
+     !/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host) ||
+     !(web||desktop) || req.method!=="POST" || req.headers["content-type"]!=="application/json")
+    return reply(403,{error:"DSH 未能验证设置请求。请重启本机 DSH，确认只安装了一份新版插件。"});
+  try {
+    const config=connector();
+    if(config?.args[0]!=="mcp") return reply(400,{error:"此连接为旧版。请安装带连接程序的新版插件。"});
+    const chunks=[];
+    let size=0;
+    for await(const chunk of req) {
+      if((size+=chunk.length)>65536)return reply(413,{error:"设置内容过大"});
+      chunks.push(chunk);
+    }
+    const payload=JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    if(!["load","save","discover","enroll"].includes(payload.action))return reply(400,{error:"无效操作"});
+    const result=await new Promise((resolve,reject)=>{
+      const child=spawn(config.command,["desktop"],{windowsHide:true,timeout:90000,stdio:["pipe","pipe","pipe"]});
+      const out=[],err=[];
+      child.on("error",reject);child.stdin.on("error",reject);
+      child.stdout.on("data",c=>out.push(c));child.stderr.on("data",c=>err.push(c));
+      child.on("close",code=>{
+        if(code===0)resolve(Buffer.concat(out));
+        else resolve(JSON.stringify({error:Buffer.concat(err).toString("utf8").slice(0,240)||"连接程序未响应"}));
+      });
+      child.stdin.end(JSON.stringify({action:"dsh-settings",payload}));
+    });
+    reply(200,JSON.parse(result));
+  } catch {reply(400,{error:"无法读取设置，请检查连接程序。"});}
 }

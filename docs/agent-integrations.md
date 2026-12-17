@@ -1,5 +1,8 @@
 # 外部 Agent 接入个人知识库
 
+> 开发版推荐使用[跨设备连接与独立插件](remote-link.md)。共享和加入在同一页完成，Codex、Claude Code 和 DSH 使用同一份知识库列表。以下保留旧版本接口和测试说明。
+
+
 **V0.9.5 交付状态**　Codex CLI、Claude Code、DeepSeek Harness 已用各自配置的唯一生成式 LLM 完成查询与引用回读。使用 `kb mcp --profile <profile.json>` 接入本机，使用 `kb mcp --remote <credential.json>` 接入已配对的主机。启用 `allow_memory` 后，复用连接的 `scope_id` 绑定项目记忆。[当前验收](validation-v0.9.5.md) · [配对和宿主命令](validation-agent-integrations.md) · [远程工作区设计](remote-workspace.md)
 
 ## 谁写 SQL，谁执行

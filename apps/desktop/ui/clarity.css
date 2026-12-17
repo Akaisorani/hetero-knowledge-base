@@ -17,8 +17,9 @@ body {background:white}
 #scope-list {margin:0; padding:6px; width:255px; max-height:65vh; overflow:auto; border:1px solid var(--line); border-radius:12px; color:var(--ink); box-shadow:0 12px 34px #20325b20}
 #scope-list button {display:flex; align-items:center; gap:10px; width:100%; text-align:left; border-radius:7px; padding:11px 12px; font-size:13px; overflow-wrap:anywhere}
 #scope-list button svg {flex-shrink:0}
-#scope-list button:hover,#scope-list button.current {background:var(--violet-pale); color:var(--blue)}
-#scope-list button:nth-last-child(2) {border-top:1px solid var(--line); margin-top:5px}
+#scope-list button:hover:not(.current) {background:#f5f7fb}
+#scope-list button.current {background:var(--violet-pale); color:var(--blue)}
+#scope-list button:last-child {border-top:1px solid var(--line); margin-top:5px}
 .rail-heading {font-size:12px; font-weight:500; padding:0 12px; color:#72839d; margin:23px 0 10px}
 .nav-item,.nav-item[data-page] {gap:13px; padding:11px 13px; font-size:14px; font-weight:450; color:#485b76; margin:0 0 4px; border-radius:8px}
 .nav-item span {display:grid; place-items:center}
@@ -219,7 +220,21 @@ textarea#sql {color:#284167; background:#f6f8fd; border-block:1px solid var(--li
 .settings > button:not(.primary),.settings > .text-button {justify-self:start}
 #sources-page .settings #source-options[open] {display:grid; gap:10px; padding:12px 16px; background:#f7f9fd; border-radius:10px}
 #sources-page #source-options[open]>summary {margin:0}
-#source-options>button {justify-self:start}
+.scan-options-body {display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.scan-options-body>button {justify-self:start}
+.scan-options-body>p:empty {display:none}
+.scan-options-body>.check {width:fit-content}
+.scan-options-body>input {width:100%}
+#rail-projects button:not([title]) {white-space:normal;line-height:1.5}
+#library-current {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+#scope-home {min-width:0;overflow:hidden}
+#scope-home svg {flex-shrink:0}
+#scope-list button.current {font-weight:600}
+#link-scope {max-width:min(42vw,360px)}
+html:lang(en) .nav-item[data-page] {padding-block:9px;margin-block:0}
+html:lang(en) .rail-heading {margin-top:12px}
+html:lang(en) #rail-projects button {padding-inline:8px}
+html:lang(en) #rail-projects button::before {margin-right:9px}
 #source-options small,#rules-help p,#git-card small {line-height:1.7; color:var(--muted)}
 #rules-help p {font-size:13px}
 #source-options #exclude-field,#git-exclude {height:105px; min-height:75px}
@@ -232,3 +247,17 @@ textarea#sql {color:#284167; background:#f6f8fd; border-block:1px solid var(--li
   #llm-form>label {grid-column:1}
   #llm-form>:not(label) {grid-column:2}
 }
+
+#language {width:min(22rem,100%)}
+:lang(en):root {--rail:clamp(202px,17vw,250px)}
+html:lang(en) :is(.nav-item,button,.actions,.page-head,.section-head,.field-row,.link-bar,label,summary) {
+  min-width:0; max-width:100%; white-space:normal; overflow-wrap:anywhere; height:auto;
+}
+html:lang(en) :is(.page-head,.section-head,.field-row,.actions,.editor-toolbar,.appbar,.appbar-right) {flex-wrap:wrap}
+html:lang(en) .field-row > input {flex:1 1 14em}
+html:lang(en) :is(select,textarea,input) {max-width:100%;min-width:0}
+html:lang(en) :is(.page-head,.section-head) h1 {line-height:1.25}
+html:lang(en) .main {min-width:0}
+html:lang(en) :is(.nav-item,button) svg {flex-shrink:0}
+html:lang(en) .appbar {height:auto; min-height:54px;gap:8px;padding-block:6px}
+html:lang(en) :is(.card,.settings,.link-row) {overflow-wrap:anywhere}

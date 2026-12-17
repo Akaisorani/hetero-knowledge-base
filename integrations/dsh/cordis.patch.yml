@@ -1,24 +1,3 @@
 - insert:
-    - id: heterokb-mcp
-      name: '@deepseek-ai/dsh-mcp-client'
-      disabled: !!js >-
-        process.platform === 'win32' && !process.env.HETEROKB_BRIDGE && !process.env.HETEROKB_CREDENTIAL
-        && !process.getBuiltinModule('fs').existsSync(process.env.HETEROKB_PROFILE ||
-        (process.env.LOCALAPPDATA || '') + '/com.heterokb.desktop/agent-connection.json')
-      config:
-        serverName: heterokb
-        transport: stdio
-        command: !!js >-
-          process.env.HETEROKB_BRIDGE || (process.platform === 'win32'
-          ? (() => { try {
-            const osPath = process.getBuiltinModule('path');
-            const file = process.env.HETEROKB_PROFILE || process.env.LOCALAPPDATA + '/com.heterokb.desktop/agent-connection.json';
-            const worker = JSON.parse(process.getBuiltinModule('fs').readFileSync(file, 'utf8')).kb_path;
-            return osPath.join(osPath.dirname(worker), 'kb-agent-bridge.exe');
-          } catch { return 'kb-agent-bridge'; } })() : 'kb-agent-bridge')
-        args: !!js >-
-          process.env.HETEROKB_CREDENTIAL ? ['--remote', process.env.HETEROKB_CREDENTIAL] : ['--profile',
-            process.env.HETEROKB_PROFILE || (process.platform === 'win32' && process.env.LOCALAPPDATA
-            ? process.env.LOCALAPPDATA + '/com.heterokb.desktop/agent-connection.json' : 'heterokb.json')]
-    - id: heterokb-memory
+    - id: heterokb
       name: dsh-heterokb

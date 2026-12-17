@@ -79,7 +79,7 @@ def verify(bridge, codex, kb=None, remote=None, capture=False):
             server_config = remote.get("server_config")
             if server_config is None:
                 server_config = (f'[mcp_servers.{name}]\nurl = ' + json.dumps(remote["url"]) +
-                                 '\nbearer_token_env_var = "HETEROKB_ENDPOINT_TOKEN"')
+                                 '\nbearer_token_env_var = "HETEROKB_ENDPOINT_TOKEN"\nrequired = true\nstartup_timeout_sec = 45')
         elif kb:
             data, settings, desired = host_scenario.setup(root, kb)
         else:
@@ -110,6 +110,7 @@ def verify(bridge, codex, kb=None, remote=None, capture=False):
             '[model_providers.fixture]\nname = "fixture"\nwire_api = "responses"\n'
             f'base_url = "http://127.0.0.1:{server.server_port}/v1"\n'
             +server_config+
+            (f'\n[mcp_servers.{name}.tools.configure_retrieval]\napproval_mode = "approve"\n' if remote and "hub_home" in remote else "")+
             f'\n[mcp_servers.{name}.tools.apply_knowledge_change]\napproval_mode = "approve"\n'
             + ("\n[projects." + json.dumps(str(root)) + ']\ntrust_level = "trusted"\n' if capture else ""),
             encoding="utf-8")
@@ -140,9 +141,9 @@ def verify(bridge, codex, kb=None, remote=None, capture=False):
                 raise RuntimeError(f"code={proc.returncode}, available={observed}, calls={stage}, outputs={results}, stderr={proc.stderr[-900:]}, stdout={proc.stdout[-1400:]}")
             if remote:
                 for i, terms in enumerate(remote["expected"]):
-                    assert all(term in results.get(f"proof{i}", "") for term in terms), results
+                    assert all(term in results.get(f"proof{i}", "") for term in terms), (i,results.get(f"proof{i}", "")[:280])
                 print(json.dumps({"status":"PASS", "tools":stage, "client_installed":False,
-                                  "platform":sys.platform, "transport":"streamable_http", "codex":remote["codex_version"]}))
+                                  "platform":sys.platform, "transport":"federated_stdio" if "hub_home" in remote else "streamable_http", "codex":remote["codex_version"]}))
                 return
             if kb:
                 host_scenario.validate(results, [f"proof{i}" for i in range(len(desired))])

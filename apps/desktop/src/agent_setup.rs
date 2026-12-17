@@ -60,6 +60,13 @@ pub async fn agent_connection(
         let paused = data.join("host-access-paused");
         let zip=marketplace.join("heterokb-local.zip");
         let runtime=std::path::absolute(worker(&app)?).map_err(message)?;
+        // Let the lightweight plugin find the active sidecar even before the first index.
+        let link=runtime.with_file_name("link").join("kb-link.exe");
+        let locator=data.join("knowledge-link-runtime.json");
+        if link.is_file() && fs::read(&locator).ok().and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+            .is_none_or(|saved| saved["path"]!=json!(link)) {
+            save_json(&locator,json!({"path":link}))?;
+        }
         let packaged = has_package_identity();
         let aliases = packaged.then(store_aliases).flatten();
         let (kb, bridge) = if let Some(pair) = aliases.as_ref() {
@@ -73,7 +80,7 @@ pub async fn agent_connection(
             ConnectionAction::Ensure | ConnectionAction::Resume => {
                 let resume=matches!(action,ConnectionAction::Resume);
                 if resume && !workspace.join(".knowledge-workspace").is_file() {
-                    return Err("当前工作区需要先完成一次来源索引。".into());
+                    return Err("当前知识库需要先完成一次来源索引。".into());
                 }
                 if (resume || !paused.is_file()) && workspace.is_absolute() && workspace.join(".knowledge-workspace").is_file() {
                     let mut saved=connection_profile(&profile)?;
@@ -123,7 +130,7 @@ pub async fn agent_connection(
             ConnectionAction::ConfigureCapture => {
                 let mut saved = connection_profile(&profile)?;
                 if paused.is_file() || !configured_for(&workspace, &saved) {
-                    return Err("请先启用当前工作区的本机插件连接。".into());
+                    return Err("请先启用当前知识库的本机插件连接。".into());
                 }
                 if let Some(root) = capture_root {
                     if !can_capture(&saved) {
@@ -141,7 +148,7 @@ pub async fn agent_connection(
             ConnectionAction::InstallCaptureHooks => {
                 let saved = connection_profile(&profile)?;
                 if paused.is_file() || !configured_for(&workspace, &saved) || !can_capture(&saved) {
-                    return Err("请先在当前工作区启用宿主自动沉淀。".into());
+                    return Err("请先在当前知识库启用宿主自动沉淀。".into());
                 }
                 let project = saved["auto_capture_root"].as_str().map(Path::new)
                     .ok_or("请先选择项目文件夹并启用自动沉淀。")?;
@@ -150,7 +157,7 @@ pub async fn agent_connection(
             }
         }
         let saved = connection_profile(&profile)?;
-        let dsh=runtime.with_file_name("dsh-heterokb-0.9.10.tgz");
+        let dsh=runtime.with_file_name("dsh-heterokb-1.3.0.tgz");
         let ready=marketplace_ready(&marketplace,&profile,&bridge);
         let current = configured_for(&workspace, &saved);
         let capture_allowed = current && !paused.is_file() && can_capture(&saved);
@@ -384,7 +391,7 @@ pub async fn project_memory(
     };
     let result = if curate.unwrap_or(false) {
         if !maintenance || profile["allow_write"] != true {
-            return Err("整理记忆需要当前工作区的写入权限。".into());
+            return Err("整理记忆需要当前知识库的写入权限。".into());
         }
         super::run_worker(&engine, vec!["memory-curate".into(),
             "--profile".into(), path.clone().into_os_string(),
@@ -397,7 +404,7 @@ pub async fn project_memory(
             Some(input.to_string()),Some(options),cancel).await?
     };
     if !permitted(&connection_profile(&path)?) {
-        return Err("工作区连接已更改，请重新检索。".into());
+        return Err("知识库连接已更改，请重新检索。".into());
     }
     Ok(result)
 }

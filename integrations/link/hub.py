@@ -1,0 +1,586 @@
+"""Client-side knowledge federation. No search result ever becomes an upstream query."""
+import concurrent.futures
+import ctypes
+import hashlib
+import hmac
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import threading
+import uuid
+
+from join import endpoint
+
+HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+LIMIT = 2 << 20
+
+
+class Problem(Exception):
+    pass
+
+
+def require(condition, reason="请求无效"):
+    if not condition:
+        raise Problem(reason)
+
+
+def protect(data, decrypt=False):
+    if os.name != "nt":
+        return data
+    class Blob(ctypes.Structure):
+        _fields_ = [("size", ctypes.c_uint32), ("data", ctypes.c_void_p)]
+    buf = ctypes.create_string_buffer(data)
+    src, dst = Blob(len(data), ctypes.addressof(buf)), Blob()
+    api = ctypes.windll.crypt32
+    fn = api.CryptUnprotectData if decrypt else api.CryptProtectData
+    if not fn(ctypes.byref(src), None, None, None, None, 1, ctypes.byref(dst)):
+        raise Problem("当前系统用户无法读取连接凭据")
+    try:
+        return ctypes.string_at(dst.data, dst.size)
+    finally:
+        ctypes.windll.kernel32.LocalFree(ctypes.c_void_p(dst.data))
+
+
+def encode(obj):
+    return json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode()
+
+
+def save(path, data):
+    path.parent.mkdir(mode=0o700, exist_ok=True, parents=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
+        f.write(protect(encode(data)))
+    try:
+        import time
+        for delay in (0,.02,.06,.15,.3):
+            if delay:
+                time.sleep(delay)
+            try:
+                os.replace(f.name,path)
+                return
+            except PermissionError:
+                continue
+        raise Problem("连接设置被其他程序占用，请稍后再试")
+    finally:
+        Path(f.name).unlink(missing_ok=True)
+
+
+def fetch(url, path, token, body=None, host=None):
+    headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
+               **({"Authorization":"Bearer "+token} if token else {})}
+    if host:
+        headers.update({"X-Heterokb-Host": str(uuid.UUID(host)), "X-Heterokb-Version": "1"})
+    if url.startswith("kb://"):
+        import network
+        msg=network.request(url,path,headers,body)
+        require(msg["status"]==200,{403:"请核对加入码、身份密钥或访问权限",409:"此用户名已登记，请输入身份密钥或换一个用户名",401:"设备已撤销"}.get(msg["status"],"远端服务暂不可用"))
+        return json.loads(msg["body"])
+    conn=endpoint(url)
+    try:
+        conn.request("GET" if body is None else "POST", path,
+                     None if body is None else encode(body), headers)
+        reply = conn.getresponse()
+        require(reply.status == 200, {403:"无权访问，请核对加入码、授权码及设备权限",
+                401:"设备凭据失效",409:"用户名已登记，请使用已有设备授权或恢复密钥"}.get(
+                    reply.status, "服务未就绪，请检查连接和服务器 ID"))
+        raw = reply.read(LIMIT+1)
+        require(len(raw) <= LIMIT, "响应过大")
+        return json.loads(raw)
+    finally:
+        conn.close()
+
+
+def worker(exe, args, body=None):
+    result = subprocess.run([str(exe), *args], input=body or b"", capture_output=True,
+                            timeout=45, creationflags=HIDDEN)
+    require(result.returncode == 0, "本地操作失败，请检查知识库、共享状态及权限")
+    return result.stdout
+
+
+def invoke(source, name, args):
+    msg = dict(jsonrpc="2.0", method="tools/call", id=2, params=dict(name=name, arguments=args))
+    if "profile" in source:
+        init = dict(jsonrpc="2.0", method="initialize", id=1, params=dict(protocolVersion="2025-11-25"))
+        ack = dict(jsonrpc="2.0", method="notifications/initialized")
+        with subprocess.Popen([source["bridge"], "--profile", source["profile"]], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=HIDDEN) as child:
+            timeout=threading.Timer(45,child.kill)
+            timeout.start()
+            try:
+                child.stdin.write(encode(init)+b"\n")
+                child.stdin.flush()
+                require(json.loads(child.stdout.readline(LIMIT)).get("id")==1)
+                child.stdin.write(encode(ack)+b"\n"+encode(msg)+b"\n")
+                child.stdin.flush()
+                response=json.loads(child.stdout.readline(LIMIT))
+            finally:
+                timeout.cancel()
+                child.stdin.close()
+                try:
+                    child.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    child.kill()
+    else:
+        response = fetch(source["url"], "/mcp", source["token"], msg)
+    result = response.get("result", {})
+    require(not result.get("isError") and "structuredContent" in result, "操作未获授权、证据已失效或索引不可用")
+    return result["structuredContent"]
+
+
+def preview(item):
+    return str(item.get("excerpt") or item.get("text") or item.get("title") or "")[:1800]
+
+
+def lookup(source, query, scope, mode):
+    results, warnings = [], []
+    if source.get("personal") and scope=="documents":
+        return [],[]
+    if scope != "memory" and not source.get("personal"):
+        try:
+            hits = invoke(source, "search_knowledge", dict(query=query, retrieval_mode=mode, graph=True, limit=10))
+        except Exception:
+            hits = invoke(source, "search_knowledge", dict(query=query, retrieval_mode="lexical",graph=False,limit=10))
+            warnings.append("仅关键词检索")
+        results.extend(h for h in hits["citations"] if scope != "documents"
+                       or not str(h.get("object_id","")).startswith("memory:"))
+    if scope != "documents":
+        try:
+            data = invoke(source,"recall_memories",dict(query=query, limit=6))
+            results.extend(data["citations"])
+        except Exception:
+            if scope == "memory":
+                raise
+            warnings.append("记忆不可用")
+    return results, warnings
+
+
+def search(sources, args):
+    query = args["query"].strip()
+    require(0 < len(query) <= 4096)
+    if any("profile" not in source for source in sources.values()):
+        require(not re.search(r"(?i)(bearer\s+[\w.-]{12,}|(?:password|token|api[_ -]?key|密码|密钥)\s*[:=]|身份证号|我叫|我住在|[a-f0-9]{48,})",query),
+                "搜索词可能涉及个人信息，请改用本地检索或删去敏感内容")
+    mode = args.get("mode", "hybrid")
+    require(mode in ("lexical","hybrid","prepared","guided","contextual"))
+    scope = args.get("scope", "all")
+    require(scope in ("all","documents","memory"))
+    terms = set(re.findall(r"[a-z0-9_]{2,}|[\u4e00-\u9fff]",query.lower()))
+    ranked, errors, warnings = [], [], {}
+    # A cold zipapp can expose a partially initialised network module to a
+    # second loader thread. Finish importing it before the first parallel fan-out.
+    if any(src.get("url","").startswith("kb://") for src in sources.values()):
+        __import__("network")
+    # Each source receives exactly the user's query. Never forward local snippets, memory or IDs.
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        futures = {key:pool.submit(lookup, src, query, scope, mode) for key,src in sources.items()}
+        for key, future in futures.items():
+            try:
+                items, notes = future.result()
+                if notes:
+                    warnings[key] = notes
+                seen = set()
+                for i, item in enumerate(items):
+                    oid = item.get("object_id")
+                    rev = item.get("file_version") or item.get("source",{}).get("version")
+                    if not oid or not rev or (oid,rev) in seen:
+                        continue
+                    seen.add((oid,rev))
+                    text = preview(item)
+                    if not text and str(oid).startswith("file-"):
+                        continue
+                    score = 1/(4+i) + 0.18*sum(t in text.lower() for t in terms)/max(1,len(terms))
+                    ranked.append((score,dict(library=key, name=sources[key]["name"],
+                        object_id=oid,file_version=rev,excerpt=text,
+                        visibility=item.get("visibility"),rank=i+1)))
+            except Exception:
+                errors.append(key)
+    # Only a public, syntactically bounded issue number can trigger a follow-up.
+    # Direction is always remote -> personal, never the reverse. No extra writes.
+    if "local" in sources and scope != "memory" and "local" not in errors:
+        have_local = {(item["object_id"],item["file_version"]) for _,item in ranked if item["library"]=="local"}
+        anchors = dict.fromkeys(code for _,item in ranked if item["library"]!="local"
+            and ":" not in item["object_id"] and item["excerpt"]
+            for code in re.findall(r"\b[A-Z]{2,9}-[1-9][0-9]{1,7}\b",item["excerpt"])
+            if code not in query)
+        if anchors:
+            anchor=next(iter(anchors))
+            try:
+                extra=invoke(sources["local"],"search_knowledge",dict(query=anchor,retrieval_mode="lexical",graph=False,limit=3))
+                for row in extra["citations"]:
+                    oid,rev=row.get("object_id"),row.get("file_version")
+                    if not oid or not rev or ":" in oid or (oid,rev) in have_local or anchor not in preview(row):
+                        continue
+                    ranked.append((0.08,dict(library="local",name=sources["local"]["name"],object_id=oid,
+                        file_version=rev,excerpt=preview(row),visibility=None,via=anchor,rank=1)))
+                    break
+            except Exception:
+                warnings.setdefault("local",[]).append("未完成本地补查")
+    limit = min(30,max(1,int(args.get("limit",12))))
+    ranked.sort(key=lambda pair:-pair[0])
+    # Give each reachable library a first result before filling the remaining budget.
+    first, rest, used = [], [], set()
+    for _, item in ranked:
+        (rest if item["library"] in used else first).append(item)
+        used.add(item["library"])
+    ordered=(first+rest)
+    # Keep the best direct match even for a one-item budget.
+    if limit==1 and ranked:
+        ordered=[ranked[0][1]]
+    return dict(citations=ordered[:limit], unavailable=errors, warnings=warnings,
+                searched=[k for k in sources if k not in errors])
+
+
+def evidence(source, args):
+    return invoke(source,"get_evidence",dict(object_id=args["object_id"], file_version=args["file_version"]))
+
+
+def proposal(source, args):
+    # Only a verified public document may supply the text. No personal text or agent-generated field.
+    require("profile" not in source and not source.get("personal") and source["write"] and ":" not in args["object_id"],
+            "仅可从可写共享库的普通原文提取")
+    quote = preview(evidence(source,args)).strip()[:420]
+    require(quote and not re.search(r"(?i)(password|secret|api[_ -]?key|token|bearer|密码|密钥|身份证|私钥|我叫|我住|我喜欢|@|1[3-9]\d{9}|[a-f0-9]{32,})", quote),
+            "可能含有个人或敏感信息，请人工核对")
+    digest = hashlib.sha256(encode([source["id"],args["object_id"],args["file_version"],quote])).hexdigest()
+    return dict(quote=quote, digest=digest)
+
+
+def publish(source,args):
+    item = proposal(source,args)
+    require(args.get("confirmed") == item["digest"],"原文已变化，请重新核对")
+    rid = "shared-"+item["digest"][:32]
+    ref = {k:args[k] for k in ("object_id","file_version")}
+    return invoke(source,"apply_knowledge_change",dict(kind="memory.put", visibility="project",
+                  title=item["quote"][:60],text=item["quote"],memory_kind="verification",
+                  evidence=[ref],record_id=rid,expected_revision=0,idempotency_key=rid))
+
+
+def library_id(path):
+    return "lib-"+hashlib.sha256(os.path.normcase(str(path)).encode()).hexdigest()[:18]
+
+
+class Hub:
+    def __init__(self, root, runtime, agent=None):
+        self.agent=agent
+        self.root = Path(root)
+        self.runtime = Path(runtime)
+        self.path = self.root/"knowledge-links.bin"
+        self.data = {"sources":{}, "local":True}
+        if self.path.exists():
+            if os.name != "nt":
+                require(not self.path.stat().st_mode & 0o077)
+            self.data = json.loads(protect(self.path.read_bytes(),True))
+        self.sources = self.data["sources"]
+        self.local = self.root/"agent-connection.json"
+        self.grants=self.data.get("agents",{}).get(agent,{})
+        self.filters=self.data.get("filters",{}).get(agent,{})
+        self.prefs={**self.grants,**{key:self.filters[key] for key in ("mode","limit") if key in self.filters}}
+        for key in ("notes","recall"):
+            self.prefs[key]=self.grants.get(key,True) and self.filters.get(key,True)
+        self.allow_notes=self.prefs.get("notes",True)
+        self.recall=self.prefs.get("recall",True)
+
+    def scope_key(self,source):
+        if source.get("local"):
+            return library_id(source["path"])
+        return source["id"]
+
+    def selected(self,source):
+        return self.authorized(source) and self.scope_key(source) not in self.filters.get("excluded",[])
+
+    def authorized(self,source):
+        if self.agent:
+            ids=self.grants.get("ids")
+            if ids is not None:
+                return self.scope_key(source) in ids
+            if source.get("agent_only"):
+                return source["agent_only"]==self.agent
+            if source.get("local"):
+                return source["id"]=="local"
+        return source["enabled"]
+
+    def preferences(self,ids,notes,recall,mode,limit):
+        require(self.agent in ("dsh","codex","claude"),"请选择宿主")
+        items={i["id"]:i for i in [*self.sources.values(),*self.local_list(True).values()]}
+        require(isinstance(ids,list) and all(i in items for i in ids),"知识库已变化，请刷新")
+        require(mode in ("hybrid","lexical") and type(limit)==int and 1<=limit<=20 and type(notes)==type(recall)==bool)
+        self.prefs=dict(ids=[self.scope_key(items[i]) for i in ids],notes=notes,recall=recall,mode=mode,limit=limit)
+        self.data.setdefault("agents",{})[self.agent]=self.grants=self.prefs
+        self.data.get("filters",{}).pop(self.agent,None)
+        self.filters={}
+        save(self.path,self.data)
+        return dict(ok=True)
+
+    def local_list(self, manage=False):
+        if not manage and (self.root/"host-access-paused").exists():
+            return {}
+        result={}
+        current=None
+        if self.local.is_file():
+            data=json.loads(self.local.read_bytes())
+            current=Path(data["data_dir"]).resolve()
+        for key,item in self.data.get("locals",{}).items():
+            if current and Path(item["path"]).resolve()==current:
+                continue
+            if (Path(item["path"])/".knowledge-workspace").is_file():
+                result[key]=item
+        if current and (current/".knowledge-workspace").is_file():
+            known=next((l for l in self.data.get("locals",{}).values() if Path(l["path"]).resolve()==current),None)
+            result["local"]=dict(id="local",name=known["name"] if known else ("默认知识库" if current.name=="knowledge" else current.name),
+                path=str(current),profile=str(self.local),enabled=self.data.get("choices",{}).get(library_id(current),True),local=True)
+        return result
+
+    def enabled(self):
+        group={k:v for k,v in self.sources.items() if self.selected(v)}
+        for key,item in self.local_list().items():
+            if self.selected(item):
+                binary="kb-agent-bridge.exe" if os.name=="nt" else "kb-agent-bridge"
+                engine=self.runtime/binary
+                if not engine.is_file():
+                    profile=json.loads(Path(item["profile"]).read_bytes())
+                    engine=Path(profile["kb_path"]).with_name(binary)
+                    require(engine.is_absolute(), "本机知识库引擎路径无效")
+                group[key]=dict(item,bridge=str(engine))
+        return group
+
+    def register(self,a):
+        local=self.data.setdefault("locals",{})
+        name=a.get("name","").strip()
+        if a["action"]=="new":
+            require(name and len(name)<=40,"请填写知识库名称")
+            engine=self.runtime/("kb.exe" if os.name=="nt" else "kb")
+            require(engine.is_file(),"新建知识库需要本机引擎，远端请联系管理员")
+            require(name.isprintable() and not re.search(r'[<>:"/\\|?*]',name) and not name.endswith(".")
+                    and not re.fullmatch(r"(?i)(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?",name),"请使用合法的文件夹名称")
+            parent = Path(a.get("parent") or self.root/"libraries")
+            require(parent.is_absolute(),"请使用完整的存储路径")
+            parent=parent.resolve()
+            require(not any((base/".knowledge-workspace").exists() for base in (parent,*parent.parents)),"不能在其他知识库内新建")
+            require((self.root/"mcp-server").resolve() not in (parent,*parent.parents),"请选择其他位置")
+            parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+            path=parent/name
+            try:
+                path.mkdir(mode=0o700)
+            except FileExistsError:
+                raise Problem("同名文件夹已存在，请换一个名称或打开已有知识库")
+            (path/".knowledge-workspace").write_bytes(b"hetero-knowledge-base/workspace-v1\n")
+            # Only bootstrap a freshly allocated directory. Have kb_catalog create
+            # and validate the schema before the client can select or share it.
+            (path/"catalog.db").touch(mode=0o600,exist_ok=False)
+            worker(engine, ["sources","--data-dir",str(path)])
+        else:
+            path=Path(a["path"]).resolve(strict=True)
+            marker=path/".knowledge-workspace"
+            require(marker.is_file() and marker.stat().st_size<=64 and marker.read_bytes()==b"hetero-knowledge-base/workspace-v1\n","目录中没有知识库，请在数据源页先建立索引")
+        require((self.root/"mcp-server").resolve() not in path.parents,"不能添加主机身份目录")
+        key=library_id(path)
+        saved=local.get(key,{})
+        label=name or saved.get("name") or ("默认知识库" if path.name=="knowledge" else path.name)
+        require(len(label)<=40 and label.isprintable(),"名称最长 40 个字符")
+        profile=self.root/"profiles"/(key+".json")
+        profile.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+        profile.write_bytes(encode(dict(version=1,workspace_id="desktop",scope_id="desktop",
+            principal_id="local-user",whole_workspace=True,allow_excerpts=True,allow_memory=True,
+            allow_write=False,data_dir=str(path),kb_path=str(self.runtime/("kb.exe" if os.name=="nt" else "kb")))))
+        local[key]=dict(id=key,local=True,path=str(path),name=label,profile=str(profile),enabled=saved.get("enabled",False))
+        save(self.path,self.data)
+        return dict(id=key,name=label,path=str(path))
+
+    def admin(self, action, args):
+        opts = ["remote",action,"--state",str(self.root/"mcp-server/access")]
+        if action == "share":
+            item=self.local_list(True).get(args.get("library"))
+            require(item,"只能共享本机已登记的知识库")
+            opts += ["--data-dir",item["path"],"--name",item["name"],"--workspace-id",args["library"] if args["library"]!="local" else self.register(dict(action="register",path=item["path"]))["id"],
+                     "--write","yes" if args.get("write") else "no"]
+        if action == "unshare":
+            opts += ["--workspace-id",args["workspace_id"]]
+        if action == "revoke":
+            opts += ["--device",args["device_id"]]
+        engine=self.runtime/("kb.exe" if os.name=="nt" else "kb")
+        result=json.loads(worker(engine,opts))
+        if action=="join-code":
+            from network import binding,service_state
+            state=service_state(self.root)
+            if state:
+                proof=dict(tag=binding(result["join_code"],state["server_id"]),expires=result["expires"])
+                with tempfile.NamedTemporaryFile(dir=self.root,delete=False) as tmp:
+                    tmp.write(encode(proof))
+                os.replace(tmp.name,self.root/"invite-binding.json")
+                result["alias"]=state["alias"]
+        if action=="devices":
+            local=self.local_list(True)
+            changed=False
+            for share in result["workspaces"]:
+                for lib in local.values():
+                    if not share["available"]:
+                        break
+                    try:
+                        same=Path(share["path"]).samefile(lib["path"])
+                    except OSError:
+                        continue
+                    if same:
+                        share["library"]=lib["id"]
+                        if lib["name"]!=share["name"]:
+                            worker(engine,["remote","rename-share","--state",str(self.root/"mcp-server/access"),
+                                "--workspace-id",share["workspace_id"],"--name",lib["name"],"--data-dir",lib["path"]])
+                            share["name"]=lib["name"]
+                        break
+                # A loopback enrollment may have cached a pre-rename display label.
+                for source in self.sources.values():
+                    if (source["host_id"]==result["host_id"] and source["workspace_id"]==share["workspace_id"]
+                            and not source.get("personal") and source["name"]!=share["name"]):
+                        source["name"]=share["name"]
+                        changed=True
+            if changed:
+                save(self.path,self.data)
+        return result
+
+    def dispatch(self, a, trusted=False):
+        op = a["action"]
+        key = a.get("library")
+        group = self.enabled()
+        marker=self.root/"knowledge-links-dsh.json"
+        if op == "libraries":
+            items=[{k:v for k,v in src.items() if k in ("id","name","username","write","enabled","workspace_id","device_id","personal","server_id","local") or trusted and k=="path"}
+                   for src in [*self.local_list(trusted).values(),*self.sources.values()]]
+            if self.agent:
+                if not trusted:
+                    items=[i for i in items if i["id"] in group]
+                for item in items:
+                    item["enabled"]=item["id"] in group
+            if trusted:
+                for item in items:
+                    if item.get("local"):
+                        item["share_id"]=library_id(Path(item["path"]).resolve())
+                        item["paused"]=(self.root/"host-access-paused").exists()
+            return dict(local="local" in group,local_available="local" in self.local_list(),libraries=items,dsh=marker.is_file())
+        if op == "search":
+            if key:
+                require(key in group)
+                group = {key:group[key]}
+            require(group,"请先选择检索范围")
+            if self.agent:
+                a.setdefault("mode",self.prefs.get("mode","hybrid"))
+                a.setdefault("limit",self.prefs.get("limit",10))
+                if not self.recall:
+                    require(a.get("scope")!="memory","该宿主已关闭记忆检索")
+                    a["scope"]="documents"
+            return search(group,a)
+        if op == "evidence":
+            require(key in group,"请指定来源知识库")
+            require(self.recall or not a["object_id"].startswith("memory:"),"该宿主已关闭记忆检索")
+            return evidence(group[key],a)
+        if op == "private":
+            require(self.allow_notes,"该宿主已关闭个人记忆写入")
+            if not key:
+                own=[k for k,v in group.items() if v.get("personal")]
+                key="local" if "local" in group else own[0] if len(own)==1 else None
+            require(key=="local" or key in group and group[key].get("personal"),"只能向自己的个人知识库写入")
+            require(key in group,"请选择个人记忆的保存位置")
+            rid = "personal-"+str(uuid.UUID(a["request_id"]))
+            return invoke(group[key],"apply_knowledge_change",dict(kind="memory.put",
+                          record_id=rid,expected_revision=0,idempotency_key=rid,visibility="private",
+                          memory_kind="handoff",title=a["title"],text=a["text"],evidence=[]))
+        require(trusted,"只能由本人在客户端操作")
+        if op=="dsh":
+            if marker.exists():
+                marker.unlink()
+            else:
+                require(group,"请先启用参与联合检索的库")
+                self.root.mkdir(parents=True,exist_ok=True)
+                marker.write_bytes(encode({"path":str(Path(sys.executable).resolve())}))
+            return dict(enabled=marker.exists())
+        if op in ("new","register"):
+            return self.register(a)
+        if op in ("devices","share","unshare","join-code","revoke"):
+            return self.admin(op,a)
+        if op in ("discover","enroll"):
+            if a.get("server_id"):
+                from network import endpoint_id,binding
+                ident=re.sub(r"[ -]","",a["server_id"]).upper()
+                a["code"]=re.sub(r"[ -]","",a["code"]).upper()
+                try:
+                    url=endpoint_id(ident,a.get("gateway"))
+                except (OSError,ValueError,EOFError):
+                    raise Problem("未找到在线服务器，请核对 ID 和网关")
+                info=fetch(url,"/v1/info","")
+                if len(ident)==12:
+                    import time
+                    proof=info.get("invitation",{})
+                    require(proof.get("expires")==-1 or proof.get("expires",0)>time.time(),"加入码已过期，请重新获取")
+                    require(bool(re.fullmatch("[A-Z2-9]{16}",a["code"])) and hmac.compare_digest(
+                        proof.get("tag",""),binding(a["code"],url.rsplit("/",1)[1])),"请核对服务器 ID 和加入码")
+                host=info["host_id"]
+                a["server_id"]=ident
+            else:
+                url,host=a["url"].rstrip("/"),a["host_id"]
+            listing=fetch(url,"/v1/workspaces",a["code"],host=host)
+            require(listing["host_id"]==host)
+            if op=="discover":
+                return listing
+            ids=a.get("ids") or [a.get("workspace_id")]
+            names={i["workspace_id"]:i["name"] for i in listing["workspaces"]}
+            require(all(i in names for i in ids) and len(set(ids))==len(ids),"请选择要加入的知识库")
+            username=a["username"].strip().lower()
+            require(not any(x["host_id"]==host and x["username"]!=username for x in self.sources.values()),
+                    "此设备已使用其他身份连接这台服务器，请先断开原身份")
+            body=dict(username=username,workspace_id=ids[0],additional=ids[1:])
+            if a.get("proof"):
+                body["transfer_code" if a["proof"].startswith("pair-") else "recovery_key"]=a["proof"][5:] if a["proof"].startswith("pair-") else a["proof"]
+            result=fetch(url,"/v1/enroll",a["code"],body,host)
+            require(result["host_id"]==host)
+            before=[self.scope_key(i) for i in [*self.sources.values(),*self.local_list().values()] if self.authorized(i)]
+            for grant in result["libraries"]:
+                key=grant["device_id"]
+                space=grant["workspace_id"]
+                for prev,old in list(self.sources.items()):
+                    if old["host_id"]==host and old["workspace_id"]==space:
+                        for prefs in self.data.get("agents",{}).values():
+                            if "ids" in prefs:
+                                prefs["ids"]=[key if item==prev else item for item in prefs["ids"]]
+                        for filters in self.data.get("filters",{}).values():
+                            filters["excluded"]=[key if item==prev else item for item in filters.get("excluded",[])]
+                        del self.sources[prev]
+                name=(result["username"]+" 的个人知识库") if grant["personal"] else names[space]
+                self.sources[key]=dict(grant,id=key,url=url,name=name,enabled=not self.agent,agent_only=self.agent,host_id=host,
+                                        username=result["username"],server_id=a.get("server_id",""))
+            if self.agent:
+                self.grants["ids"]=list(dict.fromkeys(self.grants.get("ids",before)+[g["device_id"] for g in result["libraries"]]))
+                self.data.setdefault("agents",{})[self.agent]=self.grants
+            save(self.path,self.data)
+            return dict(id=result["device_id"],recovery_key=result["recovery_key"],count=len(result["libraries"]))
+        if op=="toggle" and key in self.data.get("locals",{}):
+            self.data["locals"][key]["enabled"]=bool(a["enabled"])
+            self.data.setdefault("choices",{})[key]=bool(a["enabled"])
+        elif op=="toggle" and key=="local":
+            current=self.local_list().get("local")
+            require(current,"本机知识库暂不可用")
+            ident=library_id(current["path"])
+            self.data.setdefault("choices",{})[ident]=bool(a["enabled"])
+            if ident in self.data.get("locals",{}):
+                self.data["locals"][ident]["enabled"]=bool(a["enabled"])
+            self.data["local"]=bool(a["enabled"])
+        else:
+            require(key in self.sources)
+            src=self.sources[key]
+            if op=="proposal":
+                return proposal(src,a)
+            if op=="publish":
+                return publish(src,a)
+            if op=="transfer":
+                code=fetch(src["url"],"/v1/transfer",src["token"],{},src["host_id"])
+                return dict(code="pair-"+code["transfer_code"])
+            if op=="toggle":
+                src["enabled"]=bool(a["enabled"])
+            elif op=="forget":
+                for ident,old in list(self.sources.items()):
+                    if old["host_id"]==src["host_id"] and old["username"]==src["username"]:
+                        del self.sources[ident]
+            else:
+                raise Problem("未知操作")
+        save(self.path,self.data)
+        return dict(ok=True)

@@ -16,8 +16,13 @@ mod credential;
 mod host;
 mod push;
 
-pub const HELP: &str = "Remote access over loopback or a separately authenticated SSH tunnel:
+pub const HELP: &str = "Remote access over HTTPS or loopback:
+kb remote share --state DIR --data-dir DIR --workspace-id ID --name LABEL --write yes|no
+kb remote unshare --state DIR --workspace-id ID
+kb remote devices --state DIR\nkb remote join-code --state DIR  (rotates the join secret)
 kb remote serve --state DIR --listen 127.0.0.1:PORT [--kb PATH] [--lan PRIVATE_IPV4]
+kb remote workspaces --url ORIGIN --host-id UUID (join code on stdin)
+kb remote enroll --url ORIGIN --host-id UUID --workspace-id ID --username NAME --credential PATH (JSON on stdin)
 kb remote invite --state DIR --profile PATH
 kb remote grant-write|revoke --state DIR --device DEVICE_ID
 kb remote pair --url http://127.0.0.1:PORT --host-id UUID --credential PATH  (invite code on stdin)
@@ -82,15 +87,16 @@ fn endpoint(value: &str) -> Result<Url> {
         .host_str()
         .and_then(|h| h.trim_matches(['[', ']']).parse::<IpAddr>().ok());
     ensure!(
-        url.scheme() == "http"
-            && ip.is_some_and(|i| i.is_loopback())
-            && url.port().is_some()
+        ((url.scheme() == "https" && url.host().is_some())
+            || (url.scheme() == "http"
+                && ip.is_some_and(|i| i.is_loopback())
+                && url.port().is_some()))
             && url.username().is_empty()
             && url.password().is_none()
             && url.query().is_none()
             && url.fragment().is_none()
             && url.path() == "/",
-        "expected numeric loopback HTTP origin with port; configure and authenticate a tunnel separately"
+        "expected HTTPS origin or numeric loopback HTTP origin with port"
     );
     Ok(url)
 }
@@ -332,6 +338,16 @@ pub async fn run(args: &[OsString], kb: Option<PathBuf>) -> Result<()> {
         "serve" => &["--state", "--listen", "--kb", "--lan", "--lifetime"],
         #[cfg(windows)]
         "desktop-mcp" => &["--state"],
+        "share" => &[
+            "--state",
+            "--data-dir",
+            "--workspace-id",
+            "--name",
+            "--write",
+        ],
+        "rename-share" => &["--state","--data-dir","--workspace-id","--name"],
+        "unshare" => &["--state", "--workspace-id"],
+        "devices" | "join-code" => &["--state"],
         "invite" => &["--state", "--profile"],
         "resume-index" => &["--state", "--device", "--job", "--kb"],
         "grant-source" => &["--state", "--device", "--source-id"],
@@ -344,6 +360,14 @@ pub async fn run(args: &[OsString], kb: Option<PathBuf>) -> Result<()> {
             "--key",
         ],
         "grant-write" | "revoke" => &["--state", "--device"],
+        "workspaces" => &["--url", "--host-id"],
+        "enroll" => &[
+            "--url",
+            "--host-id",
+            "--workspace-id",
+            "--username",
+            "--credential",
+        ],
         "pair" => &["--url", "--host-id", "--credential"],
         "info" | "mcp-token" => &["--credential"],
         "call" => &["--credential", "--tool"],
@@ -384,6 +408,17 @@ pub async fn run(args: &[OsString], kb: Option<PathBuf>) -> Result<()> {
         }
         #[cfg(windows)]
         "desktop-mcp" => host::manage(path("--state")?, &stdin(32_768)?).await?,
+        "share" => host::directory::share(
+            path("--state")?,
+            path("--data-dir")?,
+            get("--workspace-id")?,
+            get("--name")?,
+            get("--write")?,
+        )?,
+        "rename-share" => host::directory::rename(path("--state")?,path("--data-dir")?,get("--workspace-id")?,get("--name")?)?,
+        "unshare" => host::directory::unshare(path("--state")?, get("--workspace-id")?)?,
+        "devices" => host::directory::devices(path("--state")?)?,
+        "join-code" => host::directory::rotate(path("--state")?)?,
         "invite" => host::invite(path("--state")?, path("--profile")?)?,
         "resume-index" => {
             host::resume_job(
@@ -412,6 +447,55 @@ pub async fn run(args: &[OsString], kb: Option<PathBuf>) -> Result<()> {
         }
         "grant-write" | "revoke" => {
             host::change_device(path("--state")?, get("--device")?, command == "grant-write")?
+        }
+        "workspaces" | "enroll" => {
+            let url = endpoint(get("--url")?)?;
+            let id = get("--host-id")?;
+            ensure!(uuid::Uuid::parse_str(id).is_ok(), "invalid host identity");
+            let input = stdin(1024)?;
+            let http = http()?;
+            let request = |method, route: &str| -> Result<_> {
+                Ok(http
+                    .request(method, url.join(route)?)
+                    .header("x-heterokb-host", id)
+                    .header("x-heterokb-version", "1"))
+            };
+            if command == "workspaces" {
+                let code = std::str::from_utf8(&input)?.trim();
+                response(
+                    request(Method::GET, "/v1/workspaces")?
+                        .bearer_auth(code)
+                        .send()
+                        .await?,
+                )
+                .await?
+            } else {
+                let file = path("--credential")?;
+                ensure!(!file.try_exists()?, "choose a new credential file");
+                let args: Value = serde_json::from_slice(&input)?;
+                let code = args["join_code"].as_str().context("expected join_code")?;
+                let v=response(request(Method::POST,"/v1/enroll")?.bearer_auth(code)
+                    .json(&json!({"username":get("--username")?,"workspace_id":get("--workspace-id")?,"recovery_key":args["recovery_key"],"transfer_code":args["transfer_code"]}))
+                    .send().await?).await?;
+                ensure!(
+                    v["host_id"] == id && v["api_version"] == 1,
+                    "unexpected server"
+                );
+                credential::save(
+                    file,
+                    &Credential {
+                        url: url.to_string(),
+                        host_id: id.into(),
+                        device_id: v["device_id"].as_str().context("missing device")?.into(),
+                        token: v["token"]
+                            .as_str()
+                            .filter(|s| s.len() == 64)
+                            .context("invalid token")?
+                            .into(),
+                    },
+                )?;
+                json!({"device_id":v["device_id"],"workspace_id":v["workspace_id"],"recovery_key":v["recovery_key"]})
+            }
         }
         "pair" => pair(get("--url")?, get("--host-id")?, path("--credential")?).await?,
         "info" => Client::load(path("--credential")?)?.info().await?,

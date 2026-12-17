@@ -1,5 +1,7 @@
 # 跨设备访问个人知识库
 
+当前开发版请看[共享知识库、多设备身份与跨网连接](remote-link.md)。以下为旧版接口记录，桌面版已移除单独的 SSH 配对入口。
+
 远端原生 MCP Agent 可直接连接带设备认证的 `/mcp`。如果 Agent 支持 Streamable HTTP，可按[无 HeteroKB 客户端接入指南](streamable-http-mcp.md)配置 URL 和凭据。旧版远程 API 和 stdio 桥继续提供原有连接方式。
 
 **V0.9.2 已实现可配对的远程服务。** 实际命令、SSH 转发、Windows 与 Ubuntu 角色互换和适用范围见[实际配置与测试](validation-agent-integrations.md)。下文保留产品协议设计，部署时使用当前版本的 CLI。 用户可以把知识库留在一台机器上，从另一台机器的桌面、CLI 或 Agent 检索证据，写入一条笔记，或导入那台机器上的授权资料。两端使用同一工作区 ID，看到同一条知识的版本和出处。
