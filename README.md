@@ -16,6 +16,8 @@ Hetero Knowledge Base 是一个本地优先的多引擎知识库。把工作文�
 
 ![统一 SQL 工作台展示实际执行的跨引擎查询、计划树和 GraphApplyExec 详情](docs/screenshots/query-plan.png)
 
+v1.4.0 提供[跨库计划优化、营销数据摘要和原表核验示例](docs/federated-cost-optimizer.md)。 [多跳图、同题多份 SQL、自动洞察与事件回放验收](docs/multimodal-planning-validation.md) [公开数据改编测试、跨会话反馈及增量汇总](docs/modal-public-validation.md) [长任务接续、计划反馈与多模引用验收](docs/long-task-validation.md)
+
 两张截图均来自 Windows 开发版，使用合成数据。第一张使用模拟模型演示引文交互，第二张展示本机实际执行的计划。
 
 ## 能做什么
@@ -25,9 +27,11 @@ Hetero Knowledge Base 是一个本地优先的多引擎知识库。把工作文�
 - **Agent 接入与记忆**。在 DeepSeek Harness 和 ChatGPT 桌面端使用本机插件，也可让 Codex 和 Claude Code 经 MCP 检索和回读。按知识库管理读写权限，保存带证据的项目记忆。
 - **维护知识库**。添加多个数据源目录，按文件变化增量扫描，查看磁盘占用，并迁移或备份知识库。
 
-**当前源码**提供[十种工作场景模板](docs/domain-guides.md)。在「LLM 配置 → 领域知识」追加模板即可使用同义词和原文字段，无需重新索引。[长期项目记忆](docs/memory-organization.md)使用本地 E5 筛选旧记录。配置模型后，记忆整理默认开启，可能将本人的私密记忆标题和正文节选发给该服务。可在「LLM 配置」按知识库关闭。
+**领域知识**提供[十种工作场景模板](docs/domain-guides.md)。在「LLM 配置 → 领域知识」追加模板即可使用同义词和原文字段，无需重新索引。[长期项目记忆](docs/memory-organization.md)使用本地 E5 筛选旧记录。配置模型后，记忆整理默认开启，可能将本人的私密记忆标题和正文节选发给该服务。可在「LLM 配置」按知识库关闭。
 
-**项目协作和可选的对象存储**。可按项目检索、收藏和核对原文，使用内置 Agent 学习跨任务的核验方法，并追踪代码版本、题录和表格位置。还支持按项目邀请同事，共同修订带原文引用的交接记录。[团队协作](docs/team-collaboration.md) · [S3 / OSS 分片存储与只读 MCP](docs/object-storage.md) · [项目与方法使用指南](docs/adaptive-projects.md) · [验证范围与结果](docs/validation-v12.md)
+**表格与课件**。在检索结果中核对[原表统计和单元格引用](docs/table-query.md)，或按[幻灯片](docs/slide-multimodal-index.md)查看正文、图表和公式。图片识别依赖可选模型，精确符号请核对原件。
+
+**协作与对象存储**。可[共享整个知识库](docs/remote-link.md)，请将私人资料放在未共享的库中。也可将专用库发布到 [S3 / OSS](docs/object-storage.md)。[早期项目协作指南](docs/team-collaboration.md)保留供旧版本参考。
 
 同时提供大目录分片索引与断点续扫、图像和音视频检索，以及可选的 LLM 定向补搜和重排。商店版以商店显示的版本为准。[多模态检索指南](docs/multimodal-retrieval.md) · [媒体配置](docs/visual-evidence.md)
 
@@ -44,11 +48,11 @@ Hetero Knowledge Base 是一个本地优先的多引擎知识库。把工作文�
 
 ## 跨设备连接与插件配置
 
-以下步骤对应 [GitHub v1.3.0](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.3.0)。商店版按商店进度更新。
+以下步骤对应 [GitHub v1.4.0](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.4.0)。商店版按商店进度更新。
 
 1. **在资料所在电脑上**，打开「跨设备连接 → 共享本机知识库」，勾选要共享的库，点「共享并生成加入码」。保持应用运行，私下发送完整邀请。共享按整库生效，私人文件请留在未共享的库中。
 2. **在另一台电脑上**，打开「跨设备连接 → 加入服务器」，粘贴邀请，选择库并创建用户名。保存只显示一次的身份密钥，换机时使用「已有身份」。在「知识检索 → 知识库范围」选择「全部已选知识库」即可联合检索。
-3. **只用 Agent** 也可以直接加入。DSH 在「添加插件」选择 `dsh-heterokb-1.3.0-windows-x64.tgz`，重启后打开 **DSH 设置 → 知识库**。已装旧版请先移除旧插件。Codex 和 Claude Code 解压对应系统的 `heterokb-agent` 包，在解压目录执行下方命令。把 codex 换成 claude 即可切换宿主，Windows 把 `./kb-link` 换成 `.\kb-link.exe`。无桌面环境在第二条后追加 `--terminal`。
+3. **只用 Agent** 也可以直接加入。DSH 在「添加插件」选择 `dsh-heterokb-1.3.2-windows-x64.tgz`，重启后打开 **DSH 设置 → 知识库**。已装旧版请先移除旧插件。Codex 和 Claude Code 解压对应系统的 `heterokb-agent` 包，在解压目录执行下方命令。把 codex 换成 claude 即可切换宿主，Windows 把 `./kb-link` 换成 `.\kb-link.exe`。无桌面环境在第二条后追加 `--terminal`。
 
 ```sh
 ./kb-link install --agent codex
@@ -60,5 +64,5 @@ Hetero Knowledge Base 是一个本地优先的多引擎知识库。把工作文�
 ## 源码和文档
 
 - [Windows 开发环境和源码构建](docs/windows-development.md) · [Linux CLI 与服务部署](docs/linux-deployment.md)
-- [Agent 接入](docs/agent-integrations.md) · [跨网连接与共享知识库（开发版）](docs/remote-link.md) · [自动沉淀项目记忆](docs/automatic-agent-memory.md)
+- [Agent 接入](docs/agent-integrations.md) · [跨网连接与共享知识库](docs/remote-link.md) · [自动沉淀项目记忆](docs/automatic-agent-memory.md)
 - [多模 SQL 语法](docs/multimodal-sql-agent.md) · [技术架构](docs/architecture.md) · [开发计划](docs/development-plan.md) · [文档索引](docs/README.md)

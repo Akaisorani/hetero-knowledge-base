@@ -80,10 +80,17 @@ Catalog 显示登记表、字段与声明能力。普通 EXPLAIN 只读清单，
 | `projection` | 直接列投影 |
 | `integer_filter` | 支持的整型比较、布尔组合及 NULL 判断 |
 | `count` | `COUNT(*)`、`COUNT(列)` |
-| `integer_group_by` | 与 `count` 一同声明时可下推整数键分组计数 |
+| `integer_group_by` | 与 `count` 一同声明时可下推整数键分组和去重 |
+| `count_distinct` | 单个整数列的非空去重计数 |
+| `integer_extrema` | 忽略 NULL 的 MIN、MAX |
+| `checked_integer_sum` | PostgreSQL 方言的 SUM，结果转 BIGINT，溢出报错 |
+| `ordered_limit` | 指定升降序和 NULLS FIRST/LAST 的列排序与 LIMIT |
+| `parameterized_keys` | 支持绑定 BIGINT 的 IN 列表，另需 integer_filter 及目标列允许接收键 |
 | `same_connection_inner_equi_join` | 同一连接内的整数列等值内连接 |
 
 只有表达式能被当前编译器精确翻译且源声明支持时才下推。其余运算由 DataFusion 完成。跨连接 JOIN 同样由 DataFusion 组合。`KB_SQL_PUSHDOWN=off` 可生成关闭关系优化的对照计划。插件运行失败会直接返回错误。
+
+表的可选 optimizer 字段用于描述远端的估价和参数上限。声明能力不会自动开放跨库发键。[代价模型、授权与实测](federated-cost-optimizer.md)中有完整配置。若实现不支持某种 SQL 片段，不应声明该能力。
 
 仅登记信任的插件、清单及其运行依赖。摘要用于校验可执行文件内容。插件使用应用所在用户的系统权限，进程边界不提供权限隔离。插件环境默认清空，Windows 保留 `SystemRoot`。参考插件以只读模式打开 SQLite 并校验语句的只读属性。其他实现也必须使用只读数据库权限。
 
@@ -94,3 +101,7 @@ Catalog 显示登记表、字段与声明能力。普通 EXPLAIN 只读清单，
 $env:KB_TEST_CLI = (Resolve-Path .\target\debug\kb.exe).Path
 cargo test --workspace --offline --locked --test host -- --include-ignored
 ```
+
+## PostgreSQL 增量汇总
+
+桌面自动洞察可以通过表级字段 `insight_rollup: true` 使用预聚合的 PostgreSQL 整数表。列顺序固定为维度、期间、求和指标、kb_samples、kb_valid、kb_low、kb_high。见[完整清单、授权与增量维护边界](modal-public-validation.md)。此字段不授予建表权限。

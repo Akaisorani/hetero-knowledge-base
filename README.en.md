@@ -16,6 +16,8 @@ The example reads user IDs from SQLite and finds shortest paths in LadybugDB. Se
 
 ![An executed cross-engine query and its interactive plan with GraphApplyExec selected](docs/screenshots/query-plan.png)
 
+See the [v1.4.0 federated planner, aggregate summaries and source verification examples](docs/federated-cost-optimizer.md) (Chinese). [Graph, NL2SQL, automatic insights and event replay validation](docs/multimodal-planning-validation.md) (Chinese) [Adapted public workloads, retrieval feedback and incremental rollups (Chinese)](docs/modal-public-validation.md) [Long-running tasks, plan feedback and multimodal citations (Chinese)](docs/long-task-validation.md)
+
 Both screenshots show the Windows development build with synthetic data. The first uses a mock model to demonstrate citation navigation. The second shows an executed query plan.
 
 ## Features
@@ -27,7 +29,9 @@ The current source includes [ten editable workspace guides](docs/domain-guides.m
 - **Agent access and memory.** Connect DeepSeek Harness or ChatGPT desktop through local plugins, or connect Codex and Claude Code through MCP. Grant workspace-level permissions and save project memories with evidence.
 - **Workspace management.** Add multiple source folders, index changes incrementally, inspect disk usage, and migrate or back up a workspace.
 
-The app supports scoped projects, verified citation collections, reusable evidence review methods, revision checks, and spreadsheet and bibliography ingestion. The Windows storage panel can publish a dedicated workspace to private OSS or S3, monitor usage, switch snapshots and verify citations. Cloud credentials are optional. Teams can issue project-scoped credentials and co-edit handoff notes with versioned citations. See [team setup](docs/team-collaboration.md), [S3 / OSS shards and read-only cloud MCP](docs/object-storage.md), the [guide](docs/adaptive-projects.md) and [evaluation](docs/validation-v12.md) in Chinese.
+**Tables and presentations.** Check [source totals and cell citations](docs/table-query.md) or inspect [slide text, charts and formulas](docs/slide-multimodal-index.md). Image recognition requires optional models. Check exact symbols against the original slide.
+
+**Sharing and storage.** [Cross-device access](docs/remote-link.md) shares a whole library. Keep private files in a separate, unshared library. You can also publish a dedicated workspace to [S3 or OSS](docs/object-storage.md). The [earlier project collaboration guide](docs/team-collaboration.md) covers older versions.
 
 The application also supports resumable indexing for large folders, image and audiovisual search, and optional LLM-assisted query planning and reranking. Check Microsoft Store for the Store version. [Multimodal search (Chinese)](docs/multimodal-retrieval.md) · [Media setup (Chinese)](docs/visual-evidence.md)
 
@@ -42,11 +46,11 @@ The default workspace is under the current Windows user's AppData folder. Local 
 
 ## Connect devices and configure agents
 
-These steps apply to [GitHub v1.3.0](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.3.0). The Store version can differ.
+These steps apply to [GitHub v1.4.0](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.4.0). The Store version can differ.
 
 1. **On the host**, open **Device sharing → Share local libraries**, choose libraries, and select **Share and create code**. Keep the app running. Share the invitation privately. Sharing includes entire libraries. Keep sensitive files in a separate unshared library.
 2. **On another computer**, choose **Device sharing → Join server**. Paste the invitation, select libraries and create a username. Keep the one-time display of your identity key safe. Choose **Use existing identity** on later devices. Select **Search → Libraries → All selected libraries** to search across devices.
-3. **Agent only** works without the desktop app. In DSH, remove earlier versions, add `dsh-heterokb-1.3.0-windows-x64.tgz`, restart, then go to **Settings → 知识库** and select English. For Codex or Claude Code, extract the matching `heterokb-agent` archive into a permanent folder. Run the following there. Replace codex with claude for Claude Code. Use `.\kb-link.exe` on Windows. Add `--terminal` to the second command on headless Linux. Linux needs Python 3 and cryptography.
+3. **Agent only** works without the desktop app. In DSH, remove earlier versions, add `dsh-heterokb-1.3.2-windows-x64.tgz`, restart, then go to **Settings → 知识库** and select English. For Codex or Claude Code, extract the matching `heterokb-agent` archive into a permanent folder. Run the following there. Replace codex with claude for Claude Code. Use `.\kb-link.exe` on Windows. Add `--terminal` to the second command on headless Linux. Linux needs Python 3 and cryptography.
 
 ```sh
 ./kb-link install --agent codex
