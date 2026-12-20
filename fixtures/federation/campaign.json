@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "connections": [
+    {
+      "name": "remote",
+      "driver": "postgresql",
+      "dsn_env": "KB_TEST_POSTGRES_DSN",
+      "enabled": true,
+      "tables": [
+        {
+          "name": "accounts",
+          "schema": "public",
+          "table": "accounts",
+          "columns": [
+            "id",
+            "category"
+          ],
+          "optimizer": {
+            "rows": 8192,
+            "scan_us": 850,
+            "rtt_us": 15000,
+            "bandwidth_mib_s": 80,
+            "max_bind_keys": 2048,
+            "keys": {
+              "id": {
+                "distinct": 8192,
+                "allow_bind": false
+              }
+            }
+          }
+        },
+        {
+          "name": "events",
+          "schema": "public",
+          "table": "events",
+          "columns": [
+            "owner_id",
+            "amount"
+          ],
+          "optimizer": {
+            "rows": 8192,
+            "scan_us": 850,
+            "rtt_us": 15000,
+            "bandwidth_mib_s": 80,
+            "max_bind_keys": 2048,
+            "keys": {
+              "owner_id": {
+                "distinct": 8192,
+                "allow_bind": false
+              }
+            }
+          }
+        },
+        {
+          "columns": [
+            "sale_id",
+            "owner_id",
+            "region_id",
+            "channel_id",
+            "month_id",
+            "amount"
+          ],
+          "schema": "public",
+          "name": "sales",
+          "table": "campaign_sales",
+          "optimizer": {
+            "rows": 1000000,
+            "scan_us": 55000,
+            "rtt_us": 15000,
+            "bandwidth_mib_s": 80,
+            "max_bind_keys": 2048,
+            "keys": {
+              "owner_id": {
+                "distinct": 8195,
+                "lookup_us": 1285,
+                "allow_bind": true
+              },
+              "region_id": {
+                "distinct": 31
+              },
+              "month_id": {
+                "distinct": 12
+              },
+              "channel_id": {
+                "distinct": 13
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "edge",
+      "driver": "postgresql",
+      "dsn_env": "KB_TEST_POSTGRES_DSN",
+      "enabled": true,
+      "tables": [
+        {
+          "name": "accounts",
+          "schema": "public",
+          "table": "accounts",
+          "columns": [
+            "id",
+            "category"
+          ],
+          "optimizer": {
+            "rows": 8192,
+            "scan_us": 850,
+            "rtt_us": 15000,
+            "bandwidth_mib_s": 80,
+            "max_bind_keys": 2048,
+            "keys": {
+              "id": {
+                "distinct": 8192,
+                "allow_bind": false
+              }
+            }
+          }
+        },
+        {
+          "name": "events",
+          "schema": "public",
+          "table": "events",
+          "columns": [
+            "owner_id",
+            "amount"
+          ],
+          "optimizer": {
+            "rows": 8192,
+            "scan_us": 850,
+            "rtt_us": 15000,
+            "bandwidth_mib_s": 80,
+            "max_bind_keys": 2048,
+            "keys": {
+              "owner_id": {
+                "distinct": 8192,
+                "allow_bind": false
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -27,6 +27,17 @@ class Policy(unittest.TestCase):
                 search(LIBS,dict(query="我叫测试员"))
             self.assertEqual(len(sent),1)
 
+    def test_adaptive_scope_and_explicit_override(self):
+        def fake(source,name,args):
+            return {"citations":[dict(object_id=str(i), file_version=1, excerpt=t)
+                for i,t in enumerate(["Alpha","Alpha","Beta","Gamma","Other"])]}
+        with patch("hub.invoke",side_effect=fake):
+            def run(q,**args):
+                return search({"local":LIBS["local"]},dict(query=q,scope="documents",**args))["citations"]
+            self.assertEqual(len(run("Alpha")),1)
+            self.assertGreater(len(run("Compare Alpha and Beta versus Gamma")),1)
+            self.assertEqual(len(run("Alpha",limit=2)),2)
+
     def test_publication_rechecks_evidence(self):
         ref=dict(object_id="chunk-001",file_version=1)
         with patch("hub.invoke") as call:

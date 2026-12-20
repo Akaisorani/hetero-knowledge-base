@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory(prefix="kb-agent-test-") as home:
     assert receipt["count"]==3
     assert os.stat(home+"/knowledge-links.bin").st_mode & 0o077==0
     assert tool("read_settings")["values"]["notes"]
-    assert tool("configure_retrieval",set={"mode":"lexical","limit":8})["values"]["limit"]==8
+    assert tool("configure_retrieval",set={"mode":"lexical"})["values"]["mode"]=="lexical"
     assert tool("read_settings")["values"]["mode"]=="lexical"
     print("PASS Linux agent settings through MCP",flush=True)
     answer=tool("search_knowledge",query="NEBULA762",scope="documents")

@@ -156,7 +156,19 @@ def inspect_file(path, info, stats, budget):
     return result
 
 
-def inventory(root, stats, discover=False, budget=None, exclude=""):
+def data_only(ext, size):
+    # Keep in sync with kb_core::ingestion::file_limit. Opt-in media,
+    # ignored paths and credentials must not leak through this fallback.
+    if ext in HDF | GROUP | {"rds", "rdata", "mtx", "mtx.gz", "feather", "arrow", "zarr"}:
+        return True
+    if ext in {"docx", "pptx", "xlsx", "pdf"}:
+        return size > 32 * LIMIT
+    if ext in "txt md markdown csv tsv ipynb json jsonl sql tex bib ris rs py c cpp cc h hpp java js ts".split():
+        return size > 2 * LIMIT
+    return False
+
+
+def inventory(root, stats, discover=False, budget=None, exclude="", large=False, unknown=True):
     from source_filters import Rules, protect_root
     protect_root(root)
     rules=Rules(exclude)
@@ -207,9 +219,9 @@ def inventory(root, stats, discover=False, budget=None, exclude=""):
                 if ext == "gz":
                     ext = ".".join(lower.split(".")[-2:])
                 if not stat.S_ISREG(s.st_mode) or not (
-                    eligible(lower, ext)
-                    or ext in GROUP
-                    or (not discover and ext in FILES)
+                    (discover and ((large and data_only(ext, s.st_size))
+                                   or (unknown and (eligible(lower, ext) or ext in GROUP))))
+                    or (not discover and (eligible(lower, ext) or ext in FILES))
                 ):
                     stats["skipped"] += 1
                     continue
@@ -247,6 +259,8 @@ def build(
     refresh=False,
     *,
     discover=False,
+    large=False,
+    unknown=True,
     kb=None,
     allow_model=False,
     parser_dir=None,
@@ -299,13 +313,13 @@ def build(
     with tempfile.TemporaryDirectory(dir=home) as scratch:
         staging = Path(scratch)
         for rel, ext, size, count, mark, path, s in inventory(
-            root, stats, discover, budget, exclude
+            root, stats, discover, budget, exclude, large, unknown
         ):
             if len(current) >= 10000:
                 raise ValueError("元数据清单超过一万条，请选择子目录。")
             name = digest(rel) + ".txt"
             if discover:
-                mark = digest(mark + "/format-v2" + parsers.pins.get(ext, ""))
+                mark = digest(mark + ("/data-v1" if large and data_only(ext, size) else "/format-v2") + parsers.pins.get(ext, ""))
             prior = old.get(name, {})
             target = cards / name
             rich = ext in HDF
@@ -330,7 +344,7 @@ def build(
                 current[name] = prior
                 continue
             body, mode = None, None
-            if planner and not rich and path:
+            if planner and not rich and path and not (large and data_only(ext, size)):
                 body, mode = planner.extract(path, s, ext, stamp)
                 rich = mode == "hdf"
                 if not body and not rich:

@@ -128,6 +128,8 @@ def perform(req, data, kb):
                 req["scope"],
                 exclude=req.get("exclude",""),
                 discover=req.get("discover") is True,
+                large=req.get("large") is True,
+                unknown=req.get("unknown") is not False,
                 parser_dir=data.parent / "parsers",
                 kb=kb,
                 allow_model=req.get("allow_model") is True,

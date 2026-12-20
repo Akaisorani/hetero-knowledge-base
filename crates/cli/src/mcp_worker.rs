@@ -11,6 +11,8 @@ struct Query {
     plan: bool,
     #[serde(default)]
     remote: bool,
+    #[serde(default)]
+    local_feedback: bool,
     memories: Option<Vec<Value>>,
 }
 
@@ -63,6 +65,17 @@ pub(crate) async fn run(args: &[OsString], ask: bool) -> Result<()> {
             &request.params,
         )
         .await?
+    } else if request.local_feedback {
+        // Only a local whole-workspace write grant may update cost history.
+        kb_core::unified::prepare_costed_agent(
+            Path::new(&args[0]),
+            None,
+            &request.sql,
+            25_000,
+            &request.params,
+        )
+        .await?
+        .0
     } else {
         kb_core::unified::prepare_agent(
             Path::new(&args[0]),

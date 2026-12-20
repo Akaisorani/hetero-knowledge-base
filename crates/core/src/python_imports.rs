@@ -33,6 +33,7 @@ pub(crate) fn declarations(text: &str, source: &SourceRef, objects: &mut Vec<Obj
         location.start_offset = start;
         location.end_offset = start + stmt.len();
         objects.push(Object {
+            summary_title: String::new(),
             id: id("python-import", &[&source.file_id, &line.to_string(), stmt]),
             kind: "import".into(),
             title: stmt.into(),

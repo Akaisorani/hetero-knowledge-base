@@ -35,7 +35,10 @@ def exercise(kb):
             package.writestr("ppt/presentation.xml",
                 '<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" '
                 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-                '<p:sldIdLst><p:sldId id="256" r:id="b"/><p:sldId id="257" r:id="a"/></p:sldIdLst></p:presentation>')
+                '<p:sldIdLst><p:sldId id="256" r:id="b"/><p:sldId id="257" r:id="a"/></p:sldIdLst>'
+                '<p:extLst><p:ext><p14:sectionLst xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main">'
+                '<p14:section><p14:sldIdLst><p14:sldId id="256"/><p14:sldId id="257"/></p14:sldIdLst>'
+                '</p14:section></p14:sectionLst></p:ext></p:extLst></p:presentation>')
             package.writestr("ppt/_rels/presentation.xml.rels",
                 '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
                 '<Relationship Id="a" Target="slides/slide5.xml"/>'

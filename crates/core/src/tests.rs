@@ -577,6 +577,13 @@ async fn pdf_page_locations_empty_pages_and_corruption_are_explicit() -> Result<
         "Reinforcement learning tunes configurations",
         "",
     ])?;
+    // The second line is at y=700. Its position exceeds the displayed
+    // height of the rotated page (612) but is inside its original media box.
+    let mut doc = lopdf::Document::load_mem(&bytes)?;
+    let page_id = doc.get_pages()[&2];
+    doc.get_object_mut(page_id)?.as_dict_mut()?.set("Rotate", 90);
+    let mut bytes = Vec::new();
+    doc.save_to(&mut bytes)?;
     fs::write(root.join("paper.pdf"), &bytes)?;
     fs::write(root.join("broken.pdf"), b"%PDF-1.5\nbroken")?;
     let report = ingest(&data, &root, ScanOptions::default()).await?;
@@ -833,6 +840,19 @@ async fn shared_neighbours_duplicate_edges_missing_metadata_and_baseline() -> Re
     let mut duplicated = snapshot.clone();
     duplicated.edges.extend(snapshot.edges.clone());
     engines::write_graph(&duplicate_graph, &duplicated)?;
+    {
+        let graph = engines::graph(&duplicate_graph, true)?;
+        let conn = lbug::Connection::new(&graph)?;
+        let labels = conn.query("MATCH (n:Object) WHERE n.kind = 'chunk' RETURN n.id, n.summary_title")?;
+        let stored = labels.into_iter().map(|row| match &row[..] {
+            [lbug::Value::String(id), lbug::Value::String(label)] => (id.clone(),label.clone()),
+            _ => panic!("invalid graph node"),
+        }).collect::<std::collections::BTreeMap<_,_>>();
+        let expected = snapshot.objects().filter(|o| o.kind=="chunk")
+            .map(|o| (o.id.clone(),o.summary_title.clone())).collect::<std::collections::BTreeMap<_,_>>();
+        assert!(expected.values().any(|title| !title.is_empty()));
+        assert_eq!(stored,expected);
+    }
     let expansion = engines::expand(&duplicate_graph, &seeds, 1, 100, || Ok(5_000))?;
     assert_eq!(
         expansion

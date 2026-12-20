@@ -12,9 +12,13 @@ window.__ModuleLoader__.load({
       if(!response.ok||result.error)throw Error(result.error||"请检查知识库连接程序");
       return result;
     }
-    const styles='.hkb-panel{font:14px/1.55 system-ui;color:inherit;padding:0 2px 24px;overflow-wrap:anywhere}.hkb-panel h2{font-size:20px;margin:0}.hkb-panel h3{font-size:15px;margin:0 0 8px}.hkb-panel small{display:block;opacity:.7;font-size:12px}.hkb-panel section{padding:16px 0;border-bottom:1px solid #8595ab44}.hkb-panel label{display:flex;align-items:center;gap:10px;padding:7px 0;cursor:pointer}.hkb-panel label:has(input:not([type=checkbox])),.hkb-panel label:has(select){display:grid;gap:4px}.hkb-panel input:not([type=checkbox]),.hkb-panel select,.hkb-panel button{border:1px solid #8595ab77;border-radius:8px;padding:7px 12px;background:transparent;color:inherit;min-width:0}.hkb-panel input[type=checkbox]{accent-color:#3564de;flex-shrink:0}.hkb-panel select option{color:CanvasText;background:Canvas}.hkb-panel button{cursor:pointer}.hkb-panel button:disabled{opacity:.5;cursor:progress}.hkb-panel .accent{background:#3464de;color:white;border-color:transparent}.hkb-panel .row{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}.hkb-panel summary{cursor:pointer;margin:6px 0}.hkb-panel code{user-select:all;display:block;padding:12px 0;white-space:normal}';
+    const styles='.hkb-panel{font:14px/1.55 system-ui;color:inherit;padding:0 2px 24px;overflow-wrap:anywhere}.hkb-panel h2{font-size:20px;margin:0}.hkb-panel h3{font-size:15px;margin:0 0 8px}.hkb-panel small{display:block;opacity:.7;font-size:12px}.hkb-panel section{padding:16px 0;border-bottom:1px solid #8595ab44}.hkb-panel label{display:flex;align-items:center;gap:10px;padding:7px 0;cursor:pointer}.hkb-panel label:has(input:not([type=checkbox])),.hkb-panel label:has(select){display:grid;gap:4px}.hkb-panel input:not([type=checkbox]),.hkb-panel select,.hkb-panel button{border:1px solid #8595ab77;border-radius:8px;padding:7px 12px;background:transparent;color:inherit;min-width:0}.hkb-panel input[type=checkbox]{accent-color:#3564de;flex-shrink:0}.hkb-panel select option{color:CanvasText;background:Canvas}.hkb-panel button{cursor:pointer}.hkb-panel button:disabled{opacity:.5;cursor:progress}.hkb-panel .accent{background:#3464de;color:white;border-color:transparent}.hkb-panel .row{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}.hkb-panel summary{cursor:pointer;margin:6px 0}.hkb-panel span,.hkb-panel small,.hkb-panel code{min-width:0;overflow-wrap:anywhere}.hkb-panel code{user-select:all;display:block;padding:12px 0;white-space:normal}';
     const inEnglish=()=>localStorage.getItem("heterokb.lang")==="en";
     const english={
+      "有未保存的更改":"Unsaved changes",
+      "保存后将暂停知识库检索":"Saving will pause knowledge retrieval",
+      "已复制身份密钥":"Identity key copied",
+      "已保留未保存的更改":"Unsaved changes preserved",
       "请检查知识库连接程序": "Check your connection helper",
       "此服务器暂无共享知识库": "This server shares no libraries.",
       "请选择知识库并填写身份信息": "Select libraries and enter your identity.",
@@ -52,6 +56,7 @@ window.__ModuleLoader__.load({
       "关键词": "Keyword",
       "默认结果条数": "Results per search",
       "正在处理…": "Working…",
+      "根据问题和命中内容自动调整结果数量":"Result count adapts to the question and evidence",
       "保存设置": "Save settings",
       "知识库": "Knowledge base"
 };
@@ -59,10 +64,20 @@ window.__ModuleLoader__.load({
       const [en,language]=useState(inEnglish);
       const t=key=>en ? english[key]||key : key;
 
-      const [libs,setLibs]=useState(null),[prefs,setPrefs]=useState({notes:true,recall:true,limit:10,mode:"hybrid"});
+      const [libs,setLibs]=useState(null),[prefs,setPrefs]=useState({notes:true,recall:true,mode:"hybrid"});
       const [busy,wait]=useState(false),[notice,msg]=useState(""),[join,show]=useState(false);
       const [login,set]=useState({server_id:"",code:"",username:"",proof:"",gateway:""});
       const [spaces,options]=useState(null),[existing,restore]=useState(false),[secret,key]=useState("");
+      const [dirty,markDirty]=useState(false);
+      const changed=next=>{
+        markDirty(true);
+        msg(t(next?.length&&!next.some(x=>x.enabled&&!x.paused)?"保存后将暂停知识库检索":"有未保存的更改"));
+      };
+      const changePrefs=patch=>{setPrefs({...prefs,...patch});changed(libs)};
+      const choose=(lib,v)=>{
+        const next=libs.map(x=>x===lib?{...x,enabled:v}:x);
+        setLibs(next);changed(next);
+      };
       const run=async fn=>{
         wait(true);msg("");
         try{await fn()}catch(e){msg(e.message)}finally{wait(false)}
@@ -82,7 +97,7 @@ window.__ModuleLoader__.load({
         type:password?"password":"text",onChange:e=>{if(["server_id","code","gateway"].includes(id))options(null);set({...login,[id]:e.target.value})},
         onPaste:e=>{
           if(id!=="server_id")return;
-          const m=e.clipboardData.getData("text").trim().match(/^(?:服务器 ID|Server ID) (.+)\r?\n(?:加入码|Join code) (.+)(?:\r?\n(?:网关地址|Gateway) (.+))?$/);
+          const m=e.clipboardData.getData("text").trim().match(/^(?:服务器 ID|Server ID) (.+)\r?\n(?:加入码|Join code) (.+)(?:\r?\n(?:网关地址|网关|协调服务器|Gateway) (.+))?$/);
           if(m){e.preventDefault();options(null);set({...login,server_id:m[1],code:m[2],gateway:m[3]||""})}
         }}));
       const creds={server_id:login.server_id.trim(),code:login.code.trim(),gateway:login.gateway.trim()};
@@ -99,17 +114,17 @@ window.__ModuleLoader__.load({
         options(null);restore(false);show(false);await load(true);msg(t("已加入，请核对检索范围。"));
       };
       const save=async()=>{
-        const {mode,notes,recall,limit}=prefs;
-        await call("save",{ids:libs.filter(l=>l.enabled).map(l=>l.id),mode,notes,recall,limit:Number(limit)});
-        msg(t("已保存。工具列表有变化时，请重新打开会话。"));
+        const {mode,notes,recall}=prefs;
+        await call("save",{ids:libs.filter(l=>l.enabled).map(l=>l.id),mode,notes,recall});
+        markDirty(false);msg(t("已保存。工具列表有变化时，请重新打开会话。"));
       };
       return h("div",{className:"hkb-panel"},
         h("style",null,styles),
         h("div",{className:"row"},h("h2",null,"Hetero KB"),h("div",{className:"row"},
           button(en?"简体中文":"English",()=>{localStorage.setItem("heterokb.lang",en?"zh":"en");language(!en)}),
-          button(t("刷新"),()=>load()))),
+          button(t("刷新"),async()=>{await load(dirty);if(dirty)msg(t("已保留未保存的更改"))}))),
         secret&&h("section",null,h("h3",null,t("请保存身份密钥 · 仅显示一次")),h("code",null,secret),
-          button(t("复制密钥"),()=>navigator.clipboard.writeText(secret)),button(t("已保存"),()=>key(""))),
+          button(t("复制密钥"),async()=>{await navigator.clipboard.writeText(secret);msg(t("已复制身份密钥"))}),button(t("已保存"),()=>key(""))),
         libs&&h("section",null,
           h("div",{className:"row"},h("h3",null,t("检索范围")),!secret&&button(join?t("收起"):t("＋ 加入服务器"),()=>show(!join))),
           join&&h("section",null,
@@ -119,14 +134,14 @@ window.__ModuleLoader__.load({
               field(existing?t("用户名"):t("创建用户名"),"username"),check(t("使用已有身份"),existing,v=>{restore(v);set({...login,proof:""})}),
               existing&&field(t("身份密钥"),"proof",true),button(t("加入所选知识库"),enroll,true)):button(t("查看共享知识库"),discover,true)),
           !libs.length&&h("small",null,t("尚未连接知识库。可直接加入服务器，或在本机建立索引。")),
-          ...libs.map(l=>check(l.name,l.enabled,v=>setLibs(libs.map(x=>x===l?{...x,enabled:v}:x)),l.local?
+          ...libs.map(l=>check(l.name,l.enabled,v=>choose(l,v),l.local?
             (l.paused?t("本机已暂停访问"):t("本机 · ")+l.path):[l.username,l.server_id,l.personal?t("仅自己可见"):l.write?t("共享读写"):t("共享只读")].join(" · "),l.paused))),
         libs&&h("section",null,h("h3",null,t("检索与记忆")),
-          check(t("检索相关记忆"),prefs.recall,v=>setPrefs({...prefs,recall:v})),
-          check(t("允许保存个人记忆"),prefs.notes,v=>setPrefs({...prefs,notes:v}),t("只写入已选择的当前本机库或自己的个人库。项目自动沉淀由桌面版另行授权。")),
-          h("div",{className:"row"},h("label",null,t("默认检索方式"),h("select",{value:prefs.mode,onChange:e=>setPrefs({...prefs,mode:e.target.value})},
+          check(t("检索相关记忆"),prefs.recall,v=>changePrefs({recall:v})),
+          check(t("允许保存个人记忆"),prefs.notes,v=>changePrefs({notes:v}),t("只写入已选择的当前本机库或自己的个人库。项目自动沉淀由桌面版另行授权。")),
+          h("div",{className:"row"},h("label",null,t("默认检索方式"),h("select",{value:prefs.mode,disabled:busy,onChange:e=>changePrefs({mode:e.target.value})},
             h("option",{value:"hybrid"},t("混合检索")),h("option",{value:"lexical"},t("关键词")))),
-            h("label",null,t("默认结果条数"),h("input",{type:"number",min:1,max:20,value:prefs.limit,onChange:e=>setPrefs({...prefs,limit:e.target.value})})))),
+            h("small",null,t("根据问题和命中内容自动调整结果数量")))),
         h("div",{className:"row",style:{paddingTop:16}},h("span",{role:"status"},busy?t("正在处理…"):notice),libs&&button(t("保存设置"),save,true)));
     }
     return {__esModule:true,name:"heterokb-settings",inject:["slots"],apply(ctx){

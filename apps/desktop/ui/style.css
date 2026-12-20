@@ -262,3 +262,12 @@ dialog form { justify-content: flex-end; }
 #cloud-message, #cloud-results p { overflow-wrap: anywhere; white-space: pre-wrap; font-size: 13px; }
 #cloud-message { color: #13675d; }
 #cloud-message.error { color: #a43329; }
+
+.insight-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:12px; margin:14px 0 }
+.insight-fields label { display:grid; gap:5px; min-width:0 }
+.insight-fields :is(input,select){min-width:0;width:100%}
+#analytic-result,#insight-list {overflow-wrap:anywhere}
+#analytic-result pre {white-space:pre-wrap;overflow-wrap:anywhere}
+#insight-config summary {cursor:pointer;font-weight:600}
+
+#analytic-result:not([hidden]) ~ :is(#result-layout,#link-results) {display:none!important}

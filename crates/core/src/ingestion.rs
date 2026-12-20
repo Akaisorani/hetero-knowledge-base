@@ -596,7 +596,7 @@ pub fn partition_inventory(root: &Path, count: u16) -> Result<Vec<Vec<PathBuf>>>
 fn is_document_container(path: &Path) -> bool {
     path.extension()
         .and_then(|e| e.to_str())
-        .is_some_and(|ext| matches!(ext.to_ascii_lowercase().as_str(), "pdf" | "docx" | "pptx" | "xlsx"))
+        .is_some_and(|ext| matches!(ext.to_ascii_lowercase().as_str(), "pdf" | "docx" | "pptx" | "xlsx" | "csv" | "tsv"))
 }
 
 pub(crate) fn file_limit(path: &Path, options: &ScanOptions) -> u64 {
@@ -676,7 +676,7 @@ pub fn preview(root: &Path, options: &ScanOptions) -> Result<SourcePreview> {
     Ok(preview)
 }
 
-fn read_scan_file(path: &Path, root: &Path, limit: u64) -> Result<(Vec<u8>, fs::Metadata)> {
+pub(crate) fn read_scan_file(path: &Path, root: &Path, limit: u64) -> Result<(Vec<u8>, fs::Metadata)> {
     use std::io::Read;
     let metadata = fs::symlink_metadata(path)?;
     ensure!(
@@ -879,7 +879,7 @@ pub fn scan(
                 })
             }
             "json" | "jsonl" => Some("im-export-adapters-v1".to_owned()),
-            "pptx" => Some("office-pptx-slides-v1".to_owned()),
+            "pptx" => Some("office-pptx-slides-v3".to_owned()),
             "pdf" => ocr.as_ref().map(crate::office::Ocr::profile),
             name => {
                 let structural = crate::chunking::profile(name);
@@ -899,7 +899,7 @@ pub fn scan(
         };
         let reusable = prior.filter(|f| {
             f.hash == digest
-                && (!is_pdf || f.encoding == "pdfium-7881-text-v1")
+                && (!is_pdf || f.encoding == "pdfium-7881-text-v2")
                 && f.parser_profile == profile
                 && !(im_export && (options.reparse_im || renamed.is_some()))
         });
@@ -945,7 +945,7 @@ pub fn scan(
                 continue;
             }
             let (text, encoding) = match if is_pdf {
-                Ok((String::new(), "pdfium-7881-text-v1".into()))
+                Ok((String::new(), "pdfium-7881-text-v2".into()))
             } else if is_office {
                 Ok((
                     String::new(),
@@ -1068,6 +1068,7 @@ pub fn scan(
                     source.end_line = text.lines().count();
                     source.end_offset = text.len();
                     Object {
+                        summary_title: String::new(),
                         id: id("visual", &[&file_id, &digest, &index.to_string()]),
                         kind: "chunk".into(),
                         title: text.lines().next().unwrap_or_default().into(),
@@ -1118,14 +1119,16 @@ pub fn scan(
                         continue;
                     }
                 }
-            } else if is_office || notebook {
+            } else if is_office || notebook || matches!(extension.as_str(),"csv"|"tsv") {
                 let parse = || -> Result<FileRecord> {
-                    if extension == "xlsx" || notebook {
-                        let (text, basis) = if notebook {
-                            (crate::office::notebook(&bytes)?, "notebook-source-utf8-v1")
-                        } else {
-                            (crate::office::xlsx(&bytes)?, "office-xlsx-cells-utf8-v1")
-                        };
+                    if matches!(extension.as_str(),"xlsx"|"csv"|"tsv") {
+                        let tables=crate::tables::parse(&extension,&bytes,&text)?;
+                        let mut record=parse_file(&file_id,source_id,&source_path,&relative,&digest,version,&encoding,"",&[])?;
+                        crate::tables::index(&mut record,tables,&extension)?;
+                        return Ok(record);
+                    }
+                    if notebook {
+                        let (text,basis)=(crate::office::notebook(&bytes)?, "notebook-source-utf8-v1");
                         let mut record = parse_file(
                             &file_id, source_id, &source_path, &relative, &digest, version,
                             &encoding, &text, &[],
@@ -1244,6 +1247,7 @@ pub fn scan(
         if is_office {
             report.office_files += 1;
         }
+        crate::headings::annotate(&mut record);
         record.encoding = encoding;
         record.parser_profile = profile;
         if is_visual {

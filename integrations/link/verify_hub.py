@@ -84,10 +84,10 @@ def verify_hub(root, args, port, join, ref, call, bob):
         import model_hosts, codex_model, argparse
         remote=dict(hub_home=home,allow_write=False,calls=[
             ["read_settings",{}],
-            ["configure_retrieval",{"set":{"mode":"lexical","limit":7}}],
+            ["configure_retrieval",{"set":{"mode":"lexical"}}],
             ["search_knowledge",dict(query="PROJECT505")],
             ["get_evidence",dict(library=key,**ref)]],
-            expected=[["recall","notes","hybrid"],["lexical","limit"],["LOCALONLY739","version two shared"],["PROJECT505","file_version"]])
+            expected=[["recall","notes","hybrid"],["lexical","mode"],["LOCALONLY739","version two shared"],["PROJECT505","file_version"]])
         if args.dsh:
             assert invoke("dsh")["enabled"]
             opts=argparse.Namespace(dsh=args.dsh,bundle=args.bundle,bridge=None,capture=False,automatic=False,

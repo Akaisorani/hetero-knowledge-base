@@ -17,7 +17,7 @@ def install(agent, home, profile):
     if agent == "dsh":
         plugin = exe.parent / "dsh-heterokb.tgz"
         if not plugin.is_file():
-            plugin = exe.parent.parent / "dsh-heterokb-1.3.0.tgz"
+            plugin = exe.parent.parent / "dsh-heterokb-1.3.2.tgz"
         if not plugin.is_file() and (exe.parent.parent / "cordis.patch.yml").is_file():
             plugin = exe.parent.parent
         require(plugin.exists(), "未找到配套的 DSH 插件包")

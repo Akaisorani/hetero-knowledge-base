@@ -159,6 +159,7 @@ async fn enrich_source(
     state: State<'_, Enrichment>,
     workspace: PathBuf,
     root: PathBuf,
+    slides: Option<bool>,
 ) -> Result<serde_json::Value, String> {
     let executable = worker(&app)?;
     let (sender, receiver) = oneshot::channel();
@@ -174,7 +175,7 @@ async fn enrich_source(
     }
     let result = run_worker(
         &executable,
-        vec!["__maintain-facts".into(), workspace.into(), root.into()],
+        vec![if slides.unwrap_or(false) { "__maintain-slides" } else { "__maintain-facts" }.into(), workspace.into(), root.into()],
         None,
         Some(WorkerOptions { manifests: None, progress: None, background: true, parser: false }),
         receiver,
@@ -235,6 +236,7 @@ async fn pair_workspace(
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case")]
 enum Request {
+    Insights {workspace:PathBuf,table:String,dimension:String,period:String,metric:String,label:String},
     Sql {
         sql: String,
         #[serde(default)]
@@ -267,6 +269,8 @@ enum Request {
         sources: Vec<String>,
         learn: bool,
         use_procedures: bool,
+        #[serde(default)]
+        hits: Vec<(String, i64)>,
     },
     Ask {
         question: String,
@@ -372,6 +376,8 @@ enum Request {
         source_id: String,
     },
     Evidence {
+        #[serde(default)]
+        pictures: bool,
         workspace: PathBuf,
         object_id: String,
         file_version: i64,
@@ -605,6 +611,11 @@ impl Request {
                 }
                 return Ok((args, true));
             }
+            Self::Insights{workspace,table,dimension,period,metric,label}=>{
+                return Ok((vec!["insights".into(),"--managed".into(),"yes".into(),"--data-dir".into(),workspace.into(),
+                    "--table".into(),table.into(),"--dimension".into(),dimension.into(),"--period".into(),period.into(),
+                    "--metric".into(),metric.into(),"--label".into(),label.into()],true));
+            }
             Self::Catalog { workspace, fraud } => {
                 let mut args = vec!["catalog".into(), "--data-dir".into(), workspace.into()];
                 if let Some(dir) = fraud {
@@ -638,9 +649,13 @@ impl Request {
                 }
                 return Ok((args, true));
             }
-            Self::GroundedAnswer {question,workspace,sources,learn,use_procedures} => {
+            Self::GroundedAnswer {question,workspace,sources,learn,use_procedures,hits} => {
                 let mut args: Vec<OsString> = vec!["answer".into(),"--question".into(),question.into(),"--data-dir".into(),workspace.into()];
                 for source in sources { args.extend(["--source".into(),source.into()]); }
+                if !hits.is_empty() {
+                    if hits.len()>24 {return Err("Too many answer references".into());}
+                    args.extend(["--hits".into(),serde_json::to_string(&hits).map_err(message)?.into()]);
+                }
                 if learn { args.push("--learn".into()); }
                 if !use_procedures { args.push("--no-procedures".into()); }
                 return Ok((args,true));
@@ -866,11 +881,13 @@ impl Request {
                 source_id.into(),
             ],
             Self::Evidence {
+                pictures,
                 workspace,
                 object_id,
                 file_version,
             } => vec![
                 "evidence".into(),
+                "--slide-images".into(), (if pictures {"yes"} else {"no"}).into(),
                 "--data-dir".into(),
                 workspace.into(),
                 "--object-id".into(),
@@ -1110,7 +1127,7 @@ async fn perform(
     let query = matches!(&request, Request::Search { .. } | Request::Related { .. });
     let maintenance = matches!(
         &request,
-        Request::Ingest { .. }
+        Request::Ingest { .. } | Request::Insights { .. }
             | Request::Preview { .. }
             | Request::SpeechPrepare
             | Request::ImPreview { .. }

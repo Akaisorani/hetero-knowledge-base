@@ -165,6 +165,8 @@ pub struct Attachment {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Object {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub summary_title: String,
     pub id: String,
     pub kind: String,
     pub title: String,

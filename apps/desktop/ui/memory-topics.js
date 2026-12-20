@@ -44,20 +44,42 @@ export function bindMemoryTopics({ $, app, api, node, button, previewEvidence })
   }
 
   async function search(workspace, query) {
-    const request = ++epoch;
+    reset();
+    const request = epoch;
+    const guide=$("graph-memory-guide");
+    guide.textContent=tr("正在查找相关记忆…");
     let result;
     try {
       result = await api.invoke("project_memory", { workspace, query });
     } catch {
       if (request !== epoch || workspace !== app.settings.workspace) return;
       panel.hidden = false;
+      guide.textContent=tr("未能核对记忆");
       $("memory-count").textContent = tr("未能核对记忆");
       $("memory-hint").textContent = tr("请检查本机插件连接，或稍后重新检索。");
       return;
     }
-    if (request !== epoch || workspace !== app.settings.workspace || !result?.citations?.length) return;
+    if (request !== epoch || workspace !== app.settings.workspace) return;
+    guide.textContent=!result ? tr("暂无可读取的 Agent 记忆") :
+      !result.citations?.length ? tr("未命中相关 Agent 记忆") : "";
+    if (!result?.citations?.length) return;
     const rows = result.citations, topics = result.topics || [];
     const grouped = new Set(topics.flatMap(t => t.members));
+    const entries = [];
+    function addEntry(container,row) {
+      const item=entry(row,workspace,request);
+      container.append(item);
+      const show=()=>{
+        if(request!==epoch || workspace!==app.settings.workspace)return;
+        if(container.tagName==="DETAILS")container.open=true;
+        item.tabIndex=-1;
+        item.focus({preventScroll:true});
+        item.scrollIntoView({block:"center"});
+      };
+      entries.push({row,show,role:roles[row.memory_kind] || tr("记忆")});
+      item.querySelector(".actions").append(button(tr("在图谱中显示"),
+        ()=>app.graphView.locate(row.object_id,row.file_version)));
+    }
     const summaries = [];
     for (const topic of topics) {
       const section = node("details", undefined, "memory-branch");
@@ -67,7 +89,7 @@ export function bindMemoryTopics({ $, app, api, node, button, previewEvidence })
       section.append(summary);
       if (topic.multiple_decisions) section.append(node("p",tr("有多条决策，请核对各自的依据和生效时间。"),"subtle"));
       const members = topic.members.map(i => rows[i]);
-      for (const row of members) section.append(entry(row, workspace, request));
+      for (const row of members) addEntry(section,row);
       tree.append(section);
       summaries.push({ label: topic.label, members, show() {
         if (request !== epoch) return;
@@ -77,14 +99,14 @@ export function bindMemoryTopics({ $, app, api, node, button, previewEvidence })
       } });
     }
     rows.forEach((row, i) => {
-      if (!grouped.has(i)) tree.append(entry(row, workspace, request));
+      if (!grouped.has(i)) addEntry(tree,row);
     });
     $("memory-count").textContent = (topics.length ? topics.length + tr(" 组 · ") : "") + rows.length + tr(" 条");
     $("memory-hint").textContent = topics.length
       ? tr("按引文、关键词或模型建议归组。展开查看记忆和出处，归组不代表互相印证。")
       : tr("点击回读可核对这条记忆的当前版本。");
     panel.hidden = false;
-    app.graphView?.addTopics(summaries);
+    app.graphView?.addTopics(summaries,entries);
   }
 
   const toggle = $("memory-curate"), run = $("memory-curate-now"), status = $("memory-curate-status");

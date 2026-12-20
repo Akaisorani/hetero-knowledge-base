@@ -58,6 +58,7 @@ pub struct Step {
 
 #[derive(Debug, Serialize)]
 pub struct Hit {
+    pub summary_title: String,
     pub object_id: String,
     pub kind: String,
     pub score: f64,
@@ -382,6 +383,7 @@ fn rank(view: &SearchView, seeds: &[(String, f64)]) -> Result<(Vec<Hit>, bool)> 
         }
         path.reverse();
         results.push(Hit {
+            summary_title: crate::headings::label(item),
             object_id: id,
             kind: item.kind.clone(),
             score,

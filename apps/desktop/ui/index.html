@@ -31,8 +31,6 @@
 
         <button type="button" class="nav-item" data-page="general"><span aria-hidden="true"></span> 通用设置</button>
       </nav>
-      <div class="rail-heading project-label">常用项目<button type="button" aria-label="创建项目" title="创建项目" id="rail-add"></button></div>
-      <div id="rail-projects"></div>
       <div class="sidebar-end">
         <span class="caption">数据位置</span>
         <button type="button" class="text-button sidebar-path" id="workspace-short" aria-label="在资源管理器打开知识库"></button>
@@ -132,6 +130,7 @@
           <button type="submit" class="primary">检索</button>
           <button id="search-repair" type="button" class="secondary" hidden>补建关键词索引并重试</button>
         </form>
+        <section class="card" id="analytic-result" hidden aria-live="polite"></section>
         <section class="card settings" hidden id="link-results"><h2>跨库结果</h2><p class="subtle" role="status" id="link-summary"></p><div id="link-hits"></div></section>
         <div id="search-tools">
         <button id="answer-go" type="button" aria-describedby="answer-disclosure" title="使用已配置的模型综合回答，会发送问题和相关资料节选">综合回答<span id="auto-badge" hidden>自动</span></button>
@@ -166,62 +165,10 @@
             </select>
           </div>
           </div></details>
-        <details class="card project-panel" id="project-panel">
-          <summary>项目与收藏<span id="project-status"></span></summary>
-          <p class="subtle">把多个来源放在一起搜索。项目和收藏保存在本机。共享以整个知识库为单位，选择项目不会限制共享范围。切换项目请用上方搜索范围。</p>
-          <form id="project-editor">
-            <div class="actions"><label>项目名 <input id="project-name" maxlength="60" required placeholder="如季度复盘"></label>
-            <button class="primary" type="submit" id="project-save">创建项目</button>
-            <button type="button" id="project-new" class="secondary" hidden>新建其他项目</button>
-            <button type="button" id="project-remove" class="text-button" hidden>删除项目与收藏</button></div>
-            <div id="project-members"></div>
-          </form>
-          <div id="project-collection" hidden>
-            <details id="team-panel">
-              <summary>团队动态与交接</summary>
-              <p class="subtle" id="team-intro"></p>
-              <div id="team-actions">
-                <div class="actions">
-                  <button type="button" class="secondary" id="team-invite">共享整个知识库</button>
-                  <button type="button" class="secondary" id="team-load">刷新动态</button>
-                </div>
-                <form id="team-compose">
-                  <label for="team-text" id="team-label">新建交接记录</label>
-                  <textarea id="team-text" rows="3" maxlength="4096" required placeholder="记录决策、已完成的工作或待解决的问题。项目成员均可查看，读写成员可共同修改。"></textarea>
-                  <label class="check"><input type="checkbox" id="team-refs">附上项目收藏中的引用（最多 8 条，替换原引用）</label>
-                  <div class="actions">
-                    <button type="submit" id="team-save" class="primary">发布到项目</button>
-                    <button type="button" id="team-cancel" class="secondary" hidden>取消编辑</button>
-                  </div>
-                </form>
-                <p id="team-status" role="status" class="subtle"></p>
-                <div id="team-output"></div>
-                <button type="button" class="secondary" id="team-more" hidden>加载下一批</button>
-              </div>
-            </details>
-            <details id="dossier-panel">
-              <summary>按编号、题名或代码符号追踪原件</summary>
-              <p class="subtle">查找完整关键词并跟进原文中的编号和版本线索。仅检查本地资料，未发现公告不能证明没有更正或撤稿。</p>
-              <form id="dossier-form">
-                <div class="actions">
-                  <label>精确内容 <input id="dossier-key" required maxlength="160" placeholder="DOI、项目代号、函数名"></label>
-                  <button class="secondary" type="submit">追踪原件</button>
-                </div>
-                <div class="actions">
-                  <label>Git 版本核对（可选） <select id="dossier-repo"></select></label>
-                  <label id="dossier-version" hidden>分支、标签或提交 <input id="dossier-ref" value="HEAD" maxlength="160"></label>
-                </div>
-              </form>
-              <div id="dossier-output"></div>
-            </details>
-            <div class="actions"><h3>项目引文</h3><button id="project-export" type="button" class="secondary">核对并复制为 Markdown</button></div>
-            <p class="subtle">收藏只保存引用位置。复制前会重新核对原件，过期或停用的引文会阻止导出。</p>
-            <div id="project-citations"></div>
-          </div>
-        </details>
         </div>
         <div id="result-layout">
         <div class="result-stream">
+        <button id="compact-graph" type="button" class="secondary" aria-controls="knowledge-graph">查看关联图谱</button>
         <section id="synthesis" aria-labelledby="answer-title" hidden>
           <div class="section-head"><h2 id="answer-title">综合回答</h2><span id="answer-count"></span></div>
           <div id="answer-output" aria-live="polite"></div>
@@ -241,7 +188,7 @@
           <button type="button" class="secondary" id="more-related" hidden>加载更多相关实体</button>
         </section>
         <section class="card search-results" id="memory-topics" hidden>
-          <div class="section-head"><h2>项目记忆</h2><span id="memory-count" class="subtle"></span></div>
+          <div class="section-head"><h2>相关记忆</h2><span id="memory-count" class="subtle"></span></div>
           <div id="memory-tree"></div>
           <p class="subtle" id="memory-hint">按共同引用或关键词归组。展开查看每条记忆和原始出处。</p>
         </section>
@@ -252,6 +199,10 @@
         </div>
         <section class="card graph-card" id="knowledge-graph" hidden>
           <div class="section-head"><h2>关联图谱</h2><div class="actions"><button type="button" id="graph-zoom-out" class="secondary" aria-label="缩小关系图">−</button><button type="button" id="graph-zoom-in" class="secondary" aria-label="放大关系图">＋</button><button type="button" id="graph-reset" class="secondary">重置视图</button><button class="secondary" id="graph-full" type="button" aria-label="扩大图谱" aria-pressed="false"></button></div></div>
+          <div class="graph-key">
+            <div id="graph-legend" role="group" aria-label="按类型定位节点"></div>
+            <div class="graph-guide subtle"><span id="graph-link-guide" hidden>虚线表示归组或引用</span><span id="graph-memory-guide"></span></div>
+          </div>
           <canvas id="graph-canvas" aria-label="知识检索结果关系图。下方列表可用键盘选择节点。"></canvas>
           <div class="graph-controls"><label for="graph-node-picker">选择节点</label><select id="graph-node-picker"></select><button type="button" class="secondary" id="graph-open-proof">核对原文</button><button type="button" class="secondary" id="graph-expand-node">展开此节点</button></div>
           <p id="graph-node-detail" class="subtle" role="status"></p>
@@ -280,7 +231,7 @@
           </select>
           <div class="actions">
             <label><input id="idle-boost" type="checkbox" checked> 接电空闲时加快均衡模式</label>
-            <label><input id="manual-quiet" type="checkbox"> 会议降速（本次运行）</label>
+            <label><input id="manual-quiet" type="checkbox"> 临时降低后台索引速度（重启后恢复）</label>
             <label><input id="explorer-enable" type="checkbox"> 在资源管理器右键查看索引状态</label>
           </div><p class="subtle" id="activity-hint"></p>
           <p class="subtle" id="resource-hint"></p>
@@ -345,7 +296,7 @@
           <label for="fraud-field">银行合成数据目录</label><div class="field-row"><input id="fraud-field" autocomplete="off"><button type="button" class="secondary" data-folder="fraud-field">选择</button></div>
         </details>
         <details class="card settings lifecycle-card" id="copy-workspace-panel"><summary>迁移、备份与恢复</summary>
-          <p class="subtle">备份保存已发布索引、知识记录、项目和收藏。原件、模型文件及设备凭据需要单独保管。</p>
+          <p class="subtle">备份保存已发布索引、知识记录。原件、模型文件及设备凭据需要单独保管。</p>
           <form id="workspace-copy-form"><label for="workspace-copy-mode">操作</label><select id="workspace-copy-mode"><option value="backup">备份当前知识库</option><option value="restore">从备份恢复为新知识库</option><option value="move">迁移并使用新知识库</option></select>
             <p id="workspace-move-note" class="subtle" hidden>迁移只复制已发布的索引和知识记录，并在校验后切换。旧知识库保留供核对。请先暂停写入旧知识库的外部服务。</p>
             <label id="backup-label" for="backup-field">备份目录</label><div class="field-row"><input id="backup-field" required autocomplete="off" placeholder="填写尚不存在的备份目录"><button id="backup-select" type="button" class="secondary">选择上级目录</button></div>
@@ -375,8 +326,8 @@
             <label for="source-field">目录路径</label><div class="field-row"><input id="source-field" autocomplete="off" placeholder="选择需要索引的目录"><button type="button" class="secondary" data-folder="source-field">选择目录</button></div>
             <details id="source-options"><summary>高级扫描设置 · 类型、排除规则、分批与媒体</summary>
             <div class="scan-options-body">
-            <label class="check"><input id="metadata-only" type="checkbox">大数据文件 · 仅索引元数据</label>
-            <small>适用于整个目录。记录文件信息，读取 H5AD / H5 的结构与字段名，按目录汇总 NPZ、FASTQ 等。普通文档也不收录正文。引用和发布只包含清单快照。已登记的其他来源不受影响。</small>
+            <label class="check"><input id="metadata-only" type="checkbox" checked>大数据文件只记录结构和文件信息</label>
+            <small>逐个文件判断。H5AD、Parquet、FASTQ 等数据文件和超出解析上限的文档只记录摘要。普通 PDF、PPTX 和文本仍索引正文。</small>
             <label for="exclude-field">额外排除规则</label>
             <textarea id="exclude-field" spellcheck="false" maxlength="8192" rows="4" placeholder="每行一条，例如&#10;archive/&#10;**/generated/*.ts&#10;*.draft.md"></textarea>
             <small>相对于数据源目录。支持 *、?、**，开头 / 限定根目录，# 表示注释。只支持排除，不支持 ! 反选。更改后请重新扫描。</small>
@@ -420,6 +371,22 @@
             <label for="manifest-field">数据库清单</label><div class="field-row"><input id="manifest-field" autocomplete="off" placeholder="选择 JSON 清单"><button type="button" class="secondary" id="manifest-select">选择文件</button></div>
             <div class="actions settings-actions"><button type="button" class="secondary" id="engine-template">复制 PostgreSQL 模板</button><button type="button" class="primary" id="manifest-add">添加数据库</button></div>
             <details><summary>如何填写清单</summary><p class="subtle">在 <code>dsn</code> 中填入主机、端口、数据库和登录信息。<code>tables</code> 中填写允许查询的表和 BIGINT 列。若连接凭据由环境变量管理，可用 <code>dsn_env</code> 填写变量名。请将含密码的清单保存在单独的本机目录。</p></details>
+            <details id="insight-config">
+              <summary>自动数据洞察</summary>
+              <p class="subtle">在数据库中按维度和期间汇总，仅将摘要保存到本地并建立索引。开启主动维护后每天检查一次。已导出的资料受本地知识库权限控制。</p>
+              <div class="actions"><button type="button" class="secondary" id="insight-load">读取可用表</button></div>
+              <form id="insight-form" hidden>
+                <div class="insight-fields">
+                  <label>数据表<select id="insight-table" required></select></label>
+                  <label>维度列<select id="insight-dimension" required></select></label>
+                  <label>期间列<select id="insight-period" required></select></label>
+                  <label>求和指标<select id="insight-metric" required></select></label>
+                  <label>指标名称与单位<input id="insight-label" required maxlength="70" placeholder="销售额（分）"></label>
+                </div>
+                <button class="primary" type="submit">生成摘要并加入知识库</button>
+              </form>
+              <div id="insight-list"></div><p class="subtle" role="status" id="insight-status"></p>
+            </details>
             <p id="manifest-result" class="subtle" role="status" hidden></p>
           </section>
 
@@ -578,7 +545,8 @@
     <dl id="message-info" class="status-list" hidden></dl>
     <img id="evidence-image" alt="引用中的图片或视频帧" hidden>
     <audio id="evidence-audio" controls preload="metadata" aria-label="引用中的原音片段" hidden></audio>
-    <pre id="evidence-text"></pre>
+    <div id="evidence-text"></div>
+    <div id="slide-pictures"></div>
     <form id="visual-question" hidden>
       <label for="visual-question-input">关于这张图的问题</label>
       <input id="visual-question-input" maxlength="1024" required>

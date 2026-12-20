@@ -42,6 +42,12 @@ async function test(){
     await label("加入所选知识库").click();
     await label("已保存").click();
     await panel.getByText(/仅自己可见/).waitFor();
+    await panel.getByLabel("检索相关记忆").uncheck();
+    await panel.getByText(/未保存的更改/).waitFor();
+    await label("刷新").click();
+    await panel.getByText(/已保留未保存/).waitFor();
+    assert.equal(await panel.getByLabel("检索相关记忆").isChecked(),false);
+    await panel.getByLabel("检索相关记忆").check();
     await label("保存设置").click();
     await panel.getByText(/已保存。工具/).waitFor();
     await label("刷新").click();

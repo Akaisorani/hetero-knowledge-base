@@ -39,21 +39,21 @@ pub(crate) fn graph(path: &Path, read_only: bool) -> Result<lbug::Database> {
 pub fn write_graph(path: &Path, snapshot: &Snapshot) -> Result<()> {
     let nodes = snapshot
         .objects()
-        .map(|object| (object.id.as_str(), object.kind.as_str()))
+        .map(|object| (object.id.as_str(), object.kind.as_str(), crate::headings::label(object)))
         .collect::<Vec<_>>();
     write_graph_rows(path, &nodes, &snapshot.edges)
 }
 
 pub(crate) fn write_graph_rows(
     path: &Path,
-    nodes: &[(&str, &str)],
+    nodes: &[(&str, &str, String)],
     edges: &[crate::model::Edge],
 ) -> Result<()> {
     let db = graph(path, false)?;
     let conn = lbug::Connection::new(&db)?;
-    conn.query("CREATE NODE TABLE Object(id STRING,kind STRING,PRIMARY KEY(id))")?;
+    conn.query("CREATE NODE TABLE Object(id STRING,kind STRING,summary_title STRING,PRIMARY KEY(id))")?;
     conn.query("CREATE REL TABLE Link(FROM Object TO Object,relation STRING,evidence STRING,method STRING,confidence DOUBLE)")?;
-    let node_ids: BTreeSet<_> = nodes.iter().map(|(id, _)| *id).collect();
+    let node_ids: BTreeSet<_> = nodes.iter().map(|(id, _, _)| *id).collect();
     ensure!(node_ids.len() == nodes.len(), "duplicate graph object ID");
     // Native COPY resolves primary keys in bulk. Repeated MATCH/CREATE
     // batches need buffers for scans over the growing node table.
@@ -61,17 +61,19 @@ pub(crate) fn write_graph_rows(
         fields: vec![
             ("id".into(), lbug::LogicalType::String),
             ("kind".into(), lbug::LogicalType::String),
+            ("summary_title".into(), lbug::LogicalType::String),
         ],
     };
     let mut node =
-        conn.prepare("COPY Object FROM (UNWIND $rows AS item RETURN item.id,item.kind)")?;
+        conn.prepare("COPY Object FROM (UNWIND $rows AS item RETURN item.id,item.kind,item.summary_title)")?;
     for batch in nodes.chunks(4096) {
         let rows = batch
             .iter()
-            .map(|(id, kind)| {
+            .map(|(id, kind, title)| {
                 lbug::Value::Struct(vec![
                     ("id".into(), lbug::Value::String((*id).into())),
                     ("kind".into(), lbug::Value::String((*kind).into())),
+                    ("summary_title".into(), lbug::Value::String(title.clone())),
                 ])
             })
             .collect();

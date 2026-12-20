@@ -389,6 +389,7 @@ async fn recall(
 }
 
 mod organized;
+mod tasks;
 use organized::organized;
 
 async fn semantic_recall(
@@ -598,6 +599,8 @@ pub(crate) async fn dispatch(
     let data = view.directory(p);
     let restricted = p.peer.is_some() || !p.native_grants.is_empty();
     let mut result: Value = match name {
+        "list_active_tasks" | "forget_task" => tasks::manage(p,name,a),
+        "save_task_step" | "resume_task" => tasks::dispatch(p,kb,&view,a,name=="save_task_step").await,
         "project_changes" => crate::team::changes(p,a),
         "check_claim_citations" => crate::claims::check(p, kb, &view, a).await,
         "get_catalog" => {
@@ -786,6 +789,21 @@ pub(crate) async fn dispatch(
                     rows.insert(if limit>1 && !rows.is_empty(){1}else{0},extra);
                 }
             }
+            if p.allow_excerpts && compiled.is_none() && focus.is_none(){
+                // Keep every evidence handle. A repeated excerpt need only enter
+                // the model context once. Do not collapse individual messages.
+                let mut bodies=std::collections::BTreeMap::new();
+                for row in rows.iter_mut().take(limit){
+                    if !row["message_id"].is_null() || row["kind"]!="chunk" {continue}
+                    let Some(text)=row["excerpt"].as_str().filter(|t|t.len()>=32) else{continue};
+                    if let Some(id)=bodies.get(text){
+                        row["same_excerpt_as"]=serde_json::Value::clone(id);
+                        if let Some(map)=row.as_object_mut(){map.remove("excerpt");}
+                    }else{
+                        bodies.insert(text.to_owned(),row["object_id"].clone());
+                    }
+                }
+            }
             truncated |= rows.len() > limit;
             rows.truncate(limit);
             let mut response =
@@ -853,7 +871,7 @@ pub(crate) async fn dispatch(
                 "plan" => true,
                 _ => return Err(Fault("invalid_arguments").into()),
             };
-            let mut input = json!({"sql":sql,"params":a.get("params").cloned().unwrap_or(json!([])),"plan":plan,"remote":restricted});
+            let mut input = json!({"sql":sql,"params":a.get("params").cloned().unwrap_or(json!([])),"plan":plan,"remote":restricted,"local_feedback":p.peer.is_none() && p.whole_workspace && p.allow_write && !restricted});
             if p.allow_memory && sql.to_ascii_lowercase().contains("memor") {
                 let rows = if plan {
                     Vec::new()

@@ -1,0 +1,7 @@
+[
+  "风险筛选条件为 behavior_score>=96 且 user_id 除以 17 的余数为 1 且 foreign_spend=1。对这些用户作为 owner 的 remote.sales，按 region_id 统计第 10 至 12 月的非空金额笔数、总金额和不同用户数（包括金额为空的用户），只保留非空笔数>=10 的地区，按总金额降序、地区升序取前 5，依次返回地区、笔数、总金额、人数。",
+  "按 region_id 和 month_id 汇总 remote.sales 的 amount 总额，对每个地区用相邻月总额差（当月减上月）找出涨幅绝对金额最大的一个月份（只考虑正增长，并列取最早月）。按增长金额降序、地区升序取前 5，依次返回地区、月份、增长金额。",
+  "取 fraud.user_behavior 中 behavior_score>=96 且 user_id 除以 17 的余数为 1 且 foreign_spend=1 的用户作为种子，找 fraud.social 上沿 Knows 出边一跳的邻居，排除自身，去重种子和邻居的组合。按每个种子统计有 remote.sales 第12月销售记录的不同邻居数和这些邻居当月销售总额，只返回有成交记录的种子。按总额降序、种子 ID 升序取前 5，依次给出种子ID、邻居数、总额。",
+  "找出 remote.accounts 里 category=0 且在 remote.events 中有非空 amount 的用户。对这些用户在 remote.sales 第8月和第12月的销售按 owner_id 分月求和，只保留两月均有非空销售额且12月比8月高的用户。按增长金额降序、owner_id升序取前5，依次返回 owner_id、8月总额、12月总额、增长金额。",
+  "在 fraud.user_behavior 中取 behavior_score>=96 且 user_id 除以 17 的余数为 1 的用户。沿 fraud.social 的 Knows 出边找 1 到 2 跳内可达邻居，排除自身，按种子和邻居去重，保留最短跳数。只统计在 remote.sales 第12月有非空销售额的邻居。按每个种子分别统计距离恰好1跳与2跳的成交邻居人数，及这两类邻居的12月销售总额之和。只保留有成交邻居的种子，按总额降序、种子ID升序取前5，依次返回种子ID、1跳人数、2跳人数、销售总额。"
+]

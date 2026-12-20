@@ -261,3 +261,62 @@ html:lang(en) .main {min-width:0}
 html:lang(en) :is(.nav-item,button) svg {flex-shrink:0}
 html:lang(en) .appbar {height:auto; min-height:54px;gap:8px;padding-block:6px}
 html:lang(en) :is(.card,.settings,.link-row) {overflow-wrap:anywhere}
+
+#large-scan-stage { display:grid; gap:8px; overflow-wrap:anywhere; line-height:1.55 }
+#large-scan-stage > span { font-size:14px }
+#large-scan-result .primary { margin-top:12px }
+.evidence-item:focus { outline:2px solid #445ee9; outline-offset:-2px; border-radius:10px }
+#graph-canvas { cursor:move }
+#graph-canvas.on-node { cursor:crosshair }
+#graph-canvas:active { cursor:move }
+input:not([type=checkbox],[type=radio],[type=range]),textarea {background-color:white}
+input:-webkit-autofill,textarea:-webkit-autofill { -webkit-box-shadow:0 0 0 1000px white inset !important; -webkit-text-fill-color:#152744 }
+input::selection,textarea::selection { background:#2342ad; color:white; -webkit-text-fill-color:white }
+
+#compact-graph {display:none}
+@media (max-width:1139px) {
+  #result-layout:has(#knowledge-graph:not([hidden])) #compact-graph {display:inline-flex; margin-bottom:12px}
+  .reading-graph #result-layout #compact-graph {visibility:hidden}
+}
+.graph-controls select {min-width:0; max-width:100%}
+
+#evidence-text table {border-collapse:collapse; white-space:nowrap; margin:8px 0; font-variant-numeric:tabular-nums}
+#evidence-text th,#evidence-text td {border:1px solid #cfd9e7;padding:5px 10px;text-align:right}
+#evidence-text th {background:#edf1fc;color:#213455;position:sticky;top:0}
+#slide-pictures figure {margin:12px 0}
+#slide-pictures img {display:block;max-width:100%;height:auto;margin:0 auto}
+#slide-pictures code {white-space:pre-wrap;overflow-wrap:anywhere}
+#evidence-dialog {max-height:90vh;overflow:auto}
+
+#graph-legend {display:flex;gap:4px 10px;flex-wrap:wrap;margin-top:10px;align-items:center}
+#graph-legend button {font-weight:500;background:none;min-height:24px;line-height:1.4;border:0;box-shadow:none;border-radius:6px;display:inline-flex;align-items:center;gap:5px;color:#425470;font-size:12px;padding:3px 5px}
+#graph-legend button::before {content:"";width:9px;height:9px;border-radius:50%;background:var(--role)}
+#graph-legend button:hover,#graph-legend button[aria-current=true] {background:var(--tint);color:var(--role)}
+#graph-legend button span {font-variant-numeric:tabular-nums}
+#knowledge-graph.wide:not([hidden]) {display:flex;flex-direction:column}
+#knowledge-graph.wide #graph-canvas {flex:1 1 0;min-height:190px;height:0}
+#knowledge-graph.wide > :not(canvas) {flex-shrink:0}
+#knowledge-graph.wide #graph-node-detail {height:2.8em;line-height:1.4}
+#graph-node-detail {font-size:12px}
+.graph-key {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;margin-bottom:7px}
+.graph-guide {display:flex;gap:4px 16px;flex-wrap:wrap;font-size:12px}
+#knowledge-graph:not(.wide) .graph-guide {display:none}
+#graph-link-guide::before {content:"";display:inline-block;width:24px;border-top:2px dashed #ad9ec8;vertical-align:middle;margin-right:6px}
+#graph-node-picker {text-overflow:ellipsis}
+#knowledge-graph:not(.wide) #graph-legend {gap:3px 5px}
+#knowledge-graph:not(.wide) #graph-legend button {padding:2px 3px}
+
+#analytic-result.table-report {margin-block:18px; padding:clamp(14px,2vw,26px); border:1px solid #dfe6f1; border-radius:16px}
+.table-report :is(h2,h3) {margin:0}
+.table-report > .actions {margin-top:8px}
+.table-analysis {margin-block:18px; min-width:0}
+.table-metrics {display:grid; border:1px solid #dfe6f1; border-radius:12px; margin-block:12px; font-variant-numeric:tabular-nums}
+.table-metrics strong {background:#f2f5ff; color:#304bc3; padding:12px 16px; border-radius:12px 12px 0 0}
+.table-metrics + .table-metrics strong {color:#32476a; background:#f5f8fb}
+.table-stat {display:grid; grid-template-columns:minmax(88px,14%) minmax(0,1fr); gap:6px 16px; align-items:baseline; line-height:1.6; padding:10px 16px}
+.table-stat + .table-stat {border-top:1px solid #eef1f7}
+.table-stat b {color:#263955; overflow-wrap:anywhere}
+.table-values {display:flex; gap:6px 20px; flex-wrap:wrap; color:#374969; overflow-wrap:anywhere}
+.table-values span {max-width:100%}
+@media (max-width:900px) {.table-stat {grid-template-columns:minmax(0,1fr)}}
+.table-analysis details pre {max-height:18rem; overflow:auto}

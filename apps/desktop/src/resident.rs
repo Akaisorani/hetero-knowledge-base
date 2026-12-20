@@ -27,6 +27,7 @@ struct Worker {
     job: Option<OwnedHandle>,
     mode: &'static str,
     large: bool,
+    manifests: Option<String>,
 }
 struct Pool {
     slot: Mutex<Option<Worker>>,
@@ -43,8 +44,16 @@ pub fn index_warm() -> bool {
     INDEX.ready.load(SeqCst)
 }
 
-fn spawn(executable: &Path, app: Option<&AppHandle>, large: bool) -> Result<Worker, String> {
+fn spawn(
+    executable: &Path,
+    app: Option<&AppHandle>,
+    large: bool,
+    manifests: Option<&str>,
+) -> Result<Worker, String> {
     let mut command = Command::new(executable);
+    if let Some(paths) = manifests {
+        command.env("KB_ENGINE_MANIFESTS", paths);
+    }
     let index = app.is_some();
     super::compute::configure(
         &mut command,
@@ -86,6 +95,7 @@ fn spawn(executable: &Path, app: Option<&AppHandle>, large: bool) -> Result<Work
         job,
         mode: scheduler::name(),
         large,
+        manifests: manifests.map(str::to_owned),
     })
 }
 
@@ -141,6 +151,7 @@ impl Pool {
         executable: &Path,
         args: &[OsString],
         app: Option<&AppHandle>,
+        manifests: Option<&str>,
         cancel: &mut oneshot::Receiver<()>,
     ) -> Option<Result<Value, String>> {
         if scheduler::memory_pressure() {
@@ -165,15 +176,19 @@ impl Pool {
         // Keep the worker outside its slot while awaiting the reply so dropping
         // this future cannot hand a partial response to the next caller.
         let mut worker = match slot.take() {
-            Some(w) if w.large == large && w.mode == scheduler::name() => {
+            Some(w)
+                if w.large == large
+                    && w.manifests.as_deref() == manifests
+                    && w.mode == scheduler::name() =>
+            {
                 let mut w = w;
                 if alive(&mut w) {
                     w
                 } else {
-                    spawn(executable, app, large).ok()?
+                    spawn(executable, app, large, manifests).ok()?
                 }
             }
-            _ => spawn(executable, app, large).ok()?,
+            _ => spawn(executable, app, large, manifests).ok()?,
         };
         let response = tokio::select! {
             result=exchange(&mut worker.child,&mut worker.pipe,&payload)=>result,
@@ -182,7 +197,7 @@ impl Pool {
         };
         let mut value = match response {
             Ok(v) => v,
-            Err(error) if app.is_some() => return Some(Err(error)),
+            Err(error) if app.is_some() || manifests.is_some() => return Some(Err(error)),
             Err(_) => return None,
         };
         let result = if let Some(error) = value["error"].as_str() {
@@ -217,7 +232,9 @@ pub async fn index(
         "model-prepare" if args.iter().any(|a| a == "--for-index") => {}
         _ => return None,
     }
-    INDEX.request(executable, args, Some(app), cancel).await
+    INDEX
+        .request(executable, args, Some(app), None, cancel)
+        .await
 }
 fn idle_limit() -> Duration {
     Duration::from_secs(match scheduler::name() {
@@ -256,9 +273,25 @@ pub async fn search(
     mut cancel: oneshot::Receiver<()>,
 ) -> Result<Value, String> {
     let activity = scheduler::Activity::begin(false);
-    if let Some(result) = READ.request(executable, &args, None, &mut cancel).await {
+    if let Some(result) = READ
+        .request(executable, &args, None, None, &mut cancel)
+        .await
+    {
         return result;
     }
     drop(activity);
     super::run_worker(executable, args, None, None, cancel).await
+}
+
+// A manifest change creates a new worker. Every query reopens the catalog,
+// credentials and workspace. Never replay a submitted model call on pipe errors.
+pub async fn query(
+    executable: &Path,
+    args: &[OsString],
+    paths: &[std::path::PathBuf],
+    cancel: &mut oneshot::Receiver<()>,
+) -> Option<Result<Value, String>> {
+    let manifests = serde_json::to_string(paths).ok()?;
+    READ.request(executable, args, None, Some(&manifests), cancel)
+        .await
 }

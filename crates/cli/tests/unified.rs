@@ -58,6 +58,7 @@ fn sqlite_pushdown_matches_fallback_and_preserves_residual_aggregation() {
         "SELECT COUNT(*) AS n FROM fraud.user_behavior WHERE behavior_score > 1000",
         "SELECT foreign_spend, COUNT(behavior_score) AS n FROM fraud.user_behavior WHERE behavior_score >= $1 GROUP BY foreign_spend ORDER BY foreign_spend",
         "SELECT COUNT(*) AS n FROM fraud.user_behavior WHERE behavior_score % 5 = 0",
+        "SELECT COUNT(*) AS n FROM fraud.user_behavior WHERE ABS(behavior_score)>80 AND foreign_spend=1",
         "SELECT COUNT(*) AS n FROM fraud.user_behavior AS a JOIN fraud.user_behavior AS b ON a.user_id=b.user_id WHERE a.behavior_score >= 70",
     ];
     for statement in sql {
@@ -77,7 +78,11 @@ fn sqlite_pushdown_matches_fallback_and_preserves_residual_aggregation() {
         args.extend(["--mode", "plan"]);
         let plan = run(&args);
         let text = plan["physical_text"].as_str().unwrap();
-        if statement.contains('%') {
+        if statement.contains("ABS(") {
+            assert!(
+                text.contains("SqliteQueryExec") && text.contains("= ?1"),
+                "{text}"
+            );
             assert!(text.contains("AggregateExec"), "{text}");
         } else {
             assert!(
@@ -136,6 +141,31 @@ fn multimodal_left_apply_preserves_associations_and_uses_a_single_native_batch()
     assert_eq!(report["multimodal"]["graph"]["parameter_sets"], 2);
     assert_eq!(report["multimodal"]["graph"]["native_calls"], 1);
     assert_eq!(report["multimodal"]["lookup"]["parameter_sets"], 1);
+    // DISTINCT rewrites change dependency metadata on the seed input.
+    let distinct = "WITH seeds AS (SELECT DISTINCT user_id FROM fraud.user_behavior WHERE user_id BETWEEN 1 AND 50)
+        SELECT s.user_id, COUNT(DISTINCT g.dst) AS n, SUM(g.hops) AS total
+        FROM seeds s CROSS JOIN LATERAL GRAPH_TABLE (fraud.social
+        MATCH p = ANY SHORTEST (a:Person)-[:Knows]->{1,3}(n:Person)
+        WHERE a.id=s.user_id COLUMNS (n.id AS dst, PATH_LENGTH(p) AS hops)) AS g
+        WHERE s.user_id<>g.dst GROUP BY s.user_id ORDER BY s.user_id LIMIT 50";
+    let planned = |query: &str| {
+        run(&[
+            "sql",
+            "--fraud-dir",
+            fraud.to_str().unwrap(),
+            "--query",
+            query,
+            "--mode",
+            "costed",
+        ])
+    };
+    let a = planned(distinct);
+    assert!(!a["rows"].as_array().unwrap().is_empty());
+    assert_eq!(
+        a["rows"],
+        planned(&distinct.replace("SELECT DISTINCT user_id", "SELECT user_id"))["rows"]
+    );
+    assert_eq!(a["optimization"]["global"]["graph_steps"], 1);
 }
 
 #[test]

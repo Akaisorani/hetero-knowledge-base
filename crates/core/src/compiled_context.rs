@@ -184,13 +184,17 @@ pub(super) fn compile(
     let mut citations = Vec::new();
     let mut used = BTreeSet::new();
     let aliases:BTreeSet<_>=decision.project_aliases.iter().map(|quote| (quote.object_id.clone(),quote.start_byte,quote.end_byte)).collect();
+    let linked= evidence.iter().filter(|item|item.depth==0).take(2).flat_map(|item| {
+        item.preparation.as_ref().filter(|v|matches!(v.kind,"linked_row"|"shared_key"))
+            .into_iter().flat_map(move |prep|prep.summary_quotes.iter().skip(1).map(move |q|(item,q)))
+    }).collect::<Vec<_>>();
     let mut add = |item: Fragment| {
         let locator=(item.object_id.clone(),item.start_byte,item.end_byte);
         let is_alias=aliases.contains(&locator);
         if decision.excluded.contains(&item.object_id) && !is_alias {
             return None;
         }
-        let key = (item.object_id.clone(), item.file_version, is_alias.then_some((item.start_byte,item.end_byte)));
+        let key = (item.object_id.clone(), item.file_version, (is_alias || (item.context_for.is_some() && !linked.is_empty())).then_some((item.start_byte,item.end_byte)));
         if used.contains(&key) {
             return Some(false);
         }
@@ -217,7 +221,7 @@ pub(super) fn compile(
     let direct: Vec<_> = evidence.iter().filter(|item| item.depth == 0).collect();
     for item in direct
         .iter()
-        .take(if engineering.is_empty() { 5 } else { 3 })
+        .take(if engineering.is_empty() && linked.is_empty() { 5 } else { 3 })
         .filter_map(|item| {
             engineering
                 .iter()
@@ -227,6 +231,14 @@ pub(super) fn compile(
         })
     {
         add(item);
+    }
+    let mut companions=0;
+    for &(root,q) in &linked {
+        if direct.iter().take(3).any(|e|e.object_id==q.object_id && e.excerpt.contains(&q.excerpt)){continue}
+        if add(Fragment::quote(q,Some(&root.object_id)))==Some(true){
+            companions+=1;
+            if companions==2{break}
+        }
     }
     for quote in engineering {
         add(Fragment::artifact(quote));

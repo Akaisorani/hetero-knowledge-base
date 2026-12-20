@@ -68,6 +68,14 @@ def exercise(bridge, kb):
         peer_reader = root / "peer-reader.json"
         peer_reader.write_text(json.dumps(dict(profile, principal_id="peer-reader", allow_write=False)),
                                encoding="utf8")
+        audit = {"sql": ("SELECT m.object_id, s.distinct_citations, s.reused_citations "
+                         "FROM knowledge.memories m JOIN knowledge.memory_support s "
+                         "ON m.object_id=s.memory_id AND m.file_version=s.memory_version "
+                         "ORDER BY m.object_id")}
+        personal = call("query_sql", audit)["rows"]
+        assert len(personal) == 3 and all(r["distinct_citations"] == r["reused_citations"] == 1 for r in personal), personal
+        visible = mcp(bridge, peer_reader, "query_sql", audit)["rows"]
+        assert [r["object_id"] for r in visible] == ["memory:new", "memory:peer"], visible
         peer_edges = mcp(bridge, peer_reader, "query_sql", graph_sql)["rows"]
         assert [(row["object_id"], row["confidence"]) for row in peer_edges
                 if row["relation"] == "SHARES_EVIDENCE"] == [("memory:peer", 0.35)], peer_edges

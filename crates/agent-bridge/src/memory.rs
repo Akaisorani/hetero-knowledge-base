@@ -138,7 +138,7 @@ pub(crate) fn describe_tables(catalog: &mut Value) {
             "node_properties":["id:Utf8","kind:Utf8"],"edge":"Link(Object -> Object)",
             "edge_properties":["relation:Utf8","evidence:Utf8","method:Utf8","confidence:Float64"],
             "join":"Object.id = knowledge.memories.object_id or knowledge.current_objects.object_id",
-            "relations":["CITES"],"engine":"LadybugDB","scope":"authorized current memory and citations"}));
+            "relations":["CITES","SHARES_EVIDENCE"],"engine":"LadybugDB","scope":"authorized current memory and citations"}));
     }
 
     let Some(tables) = catalog["tables"].as_array_mut() else {
@@ -158,6 +158,16 @@ pub(crate) fn describe_tables(catalog: &mut Value) {
                 ("visibility", "Utf8"),
                 ("expires_at", "Int64"),
                 ("supersedes", "Utf8"),
+            ][..],
+        ),
+        (
+            "knowledge.memory_support",
+            json!("memory_id"),
+            &[
+                ("memory_id", "Utf8"),
+                ("memory_version", "Int64"),
+                ("distinct_citations", "Int64"),
+                ("reused_citations", "Int64"),
             ][..],
         ),
         (
@@ -224,7 +234,11 @@ fn procedure(input: &Value) -> Result<String> {
         || item.cues.len() > 6
         || item.evidence_roles.len() > 5
         || !item.cues.iter().chain(&item.evidence_roles).all(|cue| {
-            short(cue, 80) && cue.chars().count() >= 2 && cue.chars().all(|c| c.is_alphanumeric() || " -_".contains(c))
+            short(cue, 80)
+                && cue.chars().count() >= 2
+                && cue
+                    .chars()
+                    .all(|c| c.is_alphanumeric() || " -_".contains(c))
         })
         || item.lookup_files.len() > 3
         || !item.lookup_files.iter().all(|name| {
@@ -601,16 +615,18 @@ fn write_impl(
         )?;
     }
     if p.team_id.is_some() {
-        let was_shared = head.as_ref().is_some_and(|row|row.3=="project");
-        if visibility=="project" && put {
-            crate::team::append(&tx,p,&format!("memory:{id}"),expected+1,"shared")?;
+        let was_shared = head.as_ref().is_some_and(|row| row.3 == "project");
+        if visibility == "project" && put {
+            crate::team::append(&tx, p, &format!("memory:{id}"), expected + 1, "shared")?;
         } else if was_shared {
-            crate::team::append(&tx,p,&format!("memory:{id}"),expected+1,"unshared")?;
+            crate::team::append(&tx, p, &format!("memory:{id}"), expected + 1, "unshared")?;
         }
-        if let (Some(old),Some(rev))=(supersedes,target) {
+        if let (Some(old), Some(rev)) = (supersedes, target) {
             let was_project:bool=tx.query_row("SELECT visibility='project' FROM memory_revisions WHERE workspace=?1 AND project=?2 AND id=?3 AND revision=?4",
                 params![p.workspace_id,p.scope_id,old,rev],|row|row.get(0))?;
-            if was_project {crate::team::append(&tx,p,&format!("memory:{old}"),rev+1,"superseded")?;}
+            if was_project {
+                crate::team::append(&tx, p, &format!("memory:{old}"), rev + 1, "superseded")?;
+            }
         }
     }
     if let Some(change) = captured {
@@ -654,7 +670,7 @@ fn receipt(
     )?;
     Ok(receipt)
 }
-mod preference_capture;
-pub(crate) mod topics;
 pub mod curation;
+mod preference_capture;
 mod semantic_batch;
+pub(crate) mod topics;

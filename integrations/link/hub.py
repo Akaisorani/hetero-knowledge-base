@@ -134,21 +134,56 @@ def preview(item):
     return str(item.get("excerpt") or item.get("text") or item.get("title") or "")[:1800]
 
 
-def lookup(source, query, scope, mode):
+def recall_policy(query, libraries):
+    """Fetch more for multiple facets. Transport bounds apply per request only."""
+    facets = len(re.findall(r"对比|比较|分别|各自|以及|变化|原因|证据|所有|汇总|趋势|[?？;；、]|\b(?:and|versus|compare|across|changes|all|why|timeline)\b",query,re.I))
+    terms = re.findall(r"[a-z0-9_]+|[\u4e00-\u9fff]",query,re.I)
+    breadth = 1 + facets + len(terms)//12
+    return min(30, 5+4*breadth), min(24000, 2300*breadth+900*libraries), breadth
+
+
+def select_evidence(ranked, query, budget, breadth):
+    if not ranked:
+        return []
+    # Preserve a strong first match. Extra libraries compete on relevance, not
+    # presence alone. Stop near the score cliff or when contexts are repetitive.
+    floor=ranked[0][0]*max(.23,.61-.1*(breadth-1))
+    exact=query.strip().casefold()
+    focused=breadth==1 and exact in ranked[0][1]["excerpt"].casefold()
+    picked, seen, covered=[], set(), set()
+    for score,row in ranked:
+        text=" ".join(row["excerpt"].casefold().split())
+        if not text or (row["library"],text) in seen:
+            continue
+        # Keep a competitive first result from another authorized library.
+        alternative=row["library"] not in covered and score>=ranked[0][0]*.45
+        if not alternative and picked and (score<floor or (focused and exact not in text)):
+            continue
+        cost=len(text.encode())+116
+        if picked and cost>budget:
+            continue
+        seen.add((row["library"],text))
+        covered.add(row["library"])
+        picked.append(row)
+        budget-=cost
+    return picked
+
+
+def lookup(source, query, scope, mode, candidates):
     results, warnings = [], []
     if source.get("personal") and scope=="documents":
         return [],[]
     if scope != "memory" and not source.get("personal"):
         try:
-            hits = invoke(source, "search_knowledge", dict(query=query, retrieval_mode=mode, graph=True, limit=10))
+            hits = invoke(source, "search_knowledge", dict(query=query, retrieval_mode=mode, graph=True, limit=candidates))
         except Exception:
-            hits = invoke(source, "search_knowledge", dict(query=query, retrieval_mode="lexical",graph=False,limit=10))
+            hits = invoke(source, "search_knowledge", dict(query=query, retrieval_mode="lexical",graph=False,limit=candidates))
             warnings.append("仅关键词检索")
         results.extend(h for h in hits["citations"] if scope != "documents"
                        or not str(h.get("object_id","")).startswith("memory:"))
     if scope != "documents":
         try:
-            data = invoke(source,"recall_memories",dict(query=query, limit=6))
+            data = invoke(source,"recall_memories",dict(query=query, limit=candidates))
             results.extend(data["citations"])
         except Exception:
             if scope == "memory":
@@ -169,13 +204,18 @@ def search(sources, args):
     require(scope in ("all","documents","memory"))
     terms = set(re.findall(r"[a-z0-9_]{2,}|[\u4e00-\u9fff]",query.lower()))
     ranked, errors, warnings = [], [], {}
+    candidates, budget, breadth = recall_policy(query, len(sources))
+    limit = args.get("limit")
+    if limit is not None:
+        require(type(limit) is int and limit > 0)
+        candidates = min(30, max(limit, candidates))
     # A cold zipapp can expose a partially initialised network module to a
     # second loader thread. Finish importing it before the first parallel fan-out.
     if any(src.get("url","").startswith("kb://") for src in sources.values()):
         __import__("network")
     # Each source receives exactly the user's query. Never forward local snippets, memory or IDs.
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-        futures = {key:pool.submit(lookup, src, query, scope, mode) for key,src in sources.items()}
+        futures = {key:pool.submit(lookup, src, query, scope, mode, candidates) for key,src in sources.items()}
         for key, future in futures.items():
             try:
                 items, notes = future.result()
@@ -218,8 +258,12 @@ def search(sources, args):
                     break
             except Exception:
                 warnings.setdefault("local",[]).append("未完成本地补查")
-    limit = min(30,max(1,int(args.get("limit",12))))
     ranked.sort(key=lambda pair:-pair[0])
+    if limit is None:
+        chosen=select_evidence(ranked,query,budget,breadth)
+        return dict(citations=chosen, unavailable=errors, warnings=warnings,
+                    adaptive=True, more_candidates=len(chosen)<len(ranked),
+                    searched=[k for k in sources if k not in errors])
     # Give each reachable library a first result before filling the remaining budget.
     first, rest, used = [], [], set()
     for _, item in ranked:
@@ -277,7 +321,8 @@ class Hub:
         self.local = self.root/"agent-connection.json"
         self.grants=self.data.get("agents",{}).get(agent,{})
         self.filters=self.data.get("filters",{}).get(agent,{})
-        self.prefs={**self.grants,**{key:self.filters[key] for key in ("mode","limit") if key in self.filters}}
+        self.prefs={**self.grants,**{key:self.filters[key] for key in ("mode",) if key in self.filters}}
+        self.prefs.pop("limit",None)
         for key in ("notes","recall"):
             self.prefs[key]=self.grants.get(key,True) and self.filters.get(key,True)
         self.allow_notes=self.prefs.get("notes",True)
@@ -302,12 +347,12 @@ class Hub:
                 return source["id"]=="local"
         return source["enabled"]
 
-    def preferences(self,ids,notes,recall,mode,limit):
+    def preferences(self,ids,notes,recall,mode,limit=None):
         require(self.agent in ("dsh","codex","claude"),"请选择宿主")
         items={i["id"]:i for i in [*self.sources.values(),*self.local_list(True).values()]}
         require(isinstance(ids,list) and all(i in items for i in ids),"知识库已变化，请刷新")
-        require(mode in ("hybrid","lexical") and type(limit)==int and 1<=limit<=20 and type(notes)==type(recall)==bool)
-        self.prefs=dict(ids=[self.scope_key(items[i]) for i in ids],notes=notes,recall=recall,mode=mode,limit=limit)
+        require(mode in ("hybrid","lexical") and type(notes)==type(recall)==bool)
+        self.prefs=dict(ids=[self.scope_key(items[i]) for i in ids],notes=notes,recall=recall,mode=mode)
         self.data.setdefault("agents",{})[self.agent]=self.grants=self.prefs
         self.data.get("filters",{}).pop(self.agent,None)
         self.filters={}
@@ -465,7 +510,6 @@ class Hub:
             require(group,"请先选择检索范围")
             if self.agent:
                 a.setdefault("mode",self.prefs.get("mode","hybrid"))
-                a.setdefault("limit",self.prefs.get("limit",10))
                 if not self.recall:
                     require(a.get("scope")!="memory","该宿主已关闭记忆检索")
                     a["scope"]="documents"

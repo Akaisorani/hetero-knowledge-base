@@ -29,7 +29,7 @@ class AgentSettings(unittest.TestCase):
         self.assertTrue(view["values"]["notes"] and view["values"]["recall"])
         self.assertNotIn("fakeSecret",json.dumps(view))
         self.assertNotIn("library_private",view["values"])
-        panel.update(hub,dict(library_first=False,mode="lexical",limit=3,notes=False))
+        panel.update(hub,dict(library_first=False,mode="lexical",notes=False))
         self.assertEqual(set(self.hub().enabled()),{"second"})
         self.assertTrue(self.hub("claude").allow_notes)
         self.assertFalse(self.hub().allow_notes)

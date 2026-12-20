@@ -19,7 +19,7 @@ def configure_request(hub, data):
         return dict(agent=hub.agent, preferences=hub.prefs,
                     libraries=hub.dispatch({"action":"libraries"}, True)["libraries"])
     if action == "save":
-        return hub.preferences(data["ids"], data["notes"], data["recall"], data["mode"], data["limit"])
+        return hub.preferences(data["ids"], data["notes"], data["recall"], data["mode"])
     require(action in ("discover","enroll") and data.get("server_id","").strip())
     return hub.dispatch({k:v for k,v in data.items()
                          if k in ("action","server_id","gateway","code","ids","username","proof")}, True)
@@ -102,8 +102,7 @@ def terminal(args):
     recall = option("检索记忆",hub.recall)
     notes = option("允许写入个人记忆",hub.allow_notes)
     mode = "hybrid" if option("混合检索（关闭后只按关键词）",hub.prefs.get("mode","hybrid")=="hybrid") else "lexical"
-    limit = int(input("默认返回条数 1–20，回车保持现状 > ") or hub.prefs.get("limit",10))
-    hub.preferences(ids,notes,recall,mode,limit)
+    hub.preferences(ids,notes,recall,mode)
     print("已保存",args.agent,"设置")
 
 

@@ -64,6 +64,13 @@ impl Protocol {
 
     fn payload(self, model: &str, deepseek: bool, system: &str, input: &Value) -> Value {
         let prompt = input.to_string();
+        // DeepSeek rejects json_object mode with HTTP 400 unless the
+        // instruction explicitly requests JSON, even for a literal schema.
+        let instruction;
+        let system = if deepseek && matches!(self,Self::ChatCompletions) && !system.to_ascii_lowercase().contains("json"){
+            instruction=format!("{system}\nReturn a JSON object.");
+            instruction.as_str()
+        }else{system};
         let mut body = match self {
             Self::ChatCompletions => json!({
                 "model": model, "messages": [{"role":"system","content":system},{"role":"user","content":prompt}],
@@ -652,3 +659,12 @@ impl Client {
 pub(crate) mod enterprise;
 mod sse;
 mod vault;
+
+#[test]
+fn deepseek_json_schema_requires_an_explicit_format_instruction() {
+    let payload = Protocol::ChatCompletions.payload("test", true, "Return {answers:[]}", &json!({}));
+    assert!(payload["messages"][0]["content"].as_str().unwrap().contains("JSON"));
+    let prompt = "Return JSON once.";
+    let unchanged = Protocol::ChatCompletions.payload("test", true, prompt, &json!({}));
+    assert_eq!(unchanged["messages"][0]["content"], prompt);
+}

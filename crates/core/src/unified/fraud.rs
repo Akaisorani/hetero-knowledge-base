@@ -66,6 +66,11 @@ impl Counters {
 }
 
 pub fn init_fraud(path: &Path, users: usize) -> Result<()> {
+    init_edges(path, users, None)
+}
+
+/// Offline test fixture. IDs are dense 1-based keys, with synthetic behavior.
+pub fn init_edges(path: &Path, users: usize, edges: Option<&Path>) -> Result<()> {
     ensure!(
         (256..=50_000).contains(&users),
         "synthetic users must be 256..50000"
@@ -134,22 +139,56 @@ pub fn init_fraud(path: &Path, users: usize) -> Result<()> {
             ]));
         }
     };
-    // Multiple paths to each neighbor, shared neighbors across roots, a cycle,
-    // isolated candidates and neighbors with no relational features.
-    for base in (0..users).step_by(256) {
-        for root in 1..64 {
-            for hub in 0..3 {
-                add(base + root, base + 64 + (root + hub) % 8);
-            }
+    if let Some(file) = edges {
+        use std::io::{BufRead, Read};
+        let input = fs::File::open(file)?;
+        ensure!(input.metadata()?.len() <= 16_000_000, "edge list too large");
+        for (i, line) in std::io::BufReader::new(input.take(16_000_001))
+            .lines()
+            .enumerate()
+        {
+            ensure!(i < 500_000, "too many test edges");
+            let line = line?;
+            let (a, b) = line.split_once(',').context("expected two integer keys")?;
+            let (a, b) = (a.parse::<usize>()?, b.parse::<usize>()?);
+            ensure!(
+                (1..=users).contains(&a) && (1..=users).contains(&b),
+                "invalid edge"
+            );
+            add(a - 1, b - 1);
         }
-        for hub in 64..72 {
-            for neighbor in 72..120 {
-                add(base + hub, base + neighbor);
+    } else {
+        // Multiple paths to each neighbor, shared neighbors across roots, a cycle,
+        // isolated candidates and neighbors with no relational features.
+        for base in (0..users).step_by(256) {
+            for root in 1..64 {
+                for hub in 0..3 {
+                    add(base + root, base + 64 + (root + hub) % 8);
+                }
             }
-            add(base + hub, base + 255);
-            add(base + hub, base + 1);
+            for hub in 64..72 {
+                for neighbor in 72..120 {
+                    add(base + hub, base + neighbor);
+                }
+                add(base + hub, base + 255);
+                add(base + hub, base + 1);
+            }
         }
     }
+    let mut out_degree = vec![0usize; users];
+    let mut in_degree = out_degree.clone();
+    for edge in &pairs {
+        if let Value::Struct(fields) = edge
+            && let [(_, Value::Int64(a)), (_, Value::Int64(b))] = fields.as_slice()
+        {
+            out_degree[*a as usize - 1] += 1;
+            in_degree[*b as usize - 1] += 1;
+        }
+    }
+    in_degree.sort_unstable();
+    out_degree.sort_unstable();
+    let profile = serde_json::json!({"vertices":users,"edges":pairs.len(),"out":out_degree[users*95/100],"incoming":in_degree[users*95/100],"max_out":out_degree[users-1],"max_in":in_degree[users-1]});
+    fs::write(path.join("degree.json"), profile.to_string())?;
     for batch in pairs.chunks(512) {
         conn.execute(
             &mut statement,

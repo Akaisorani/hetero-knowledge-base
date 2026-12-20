@@ -246,6 +246,10 @@ impl Client {
             }
             _ => {
                 let mode = match name {
+                    "list_active_tasks" => "list_active_tasks",
+                    "forget_task" => "forget_task",
+                    "resume_task" => "resume_task",
+                    "save_task_step" => "save_task_step",
                     "report_retrieval_feedback" => "feedback",
                     "search_knowledge" => "search",
                     "search_derived_knowledge" => "derived",

@@ -555,6 +555,22 @@ pub(super) fn search(
         } else {
             BTreeMap::new()
         };
+    if options.retrieval_mode == RetrievalMode::Prepared && options.focus_object.is_none() {
+        let seeds = direct
+            .iter()
+            .take(8)
+            .map(|r| r.id.clone())
+            .collect::<Vec<_>>();
+        crate::preparation::units::attach(
+            view,
+            &mut verified,
+            question,
+            options.source_id.as_deref(),
+            &seeds,
+            options.hops > 0,
+            &mut prepared,
+        )?;
+    }
     if !prepared.is_empty() {
         let mut unranked: BTreeSet<_> = prepared.keys().cloned().collect();
         for row in &mut direct {
@@ -777,6 +793,7 @@ pub(super) fn search(
                     )
                 });
             Evidence {
+                summary_title: crate::headings::label(object),
                 domain_fields: Vec::new(),
                 root_id: root_id.into(),
                 root_version: root.source.version,

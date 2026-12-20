@@ -12,7 +12,9 @@ pub(super) struct Span {
 
 pub(super) fn profile(extension: &str) -> Option<String> {
     match extension {
-        "xlsx" | "ipynb" | "csv" | "tsv" | "ris" | "bib" => Some(format!("records-{extension}-v1")),
+        "txt" => Some("plain-linked-row-v2".into()),
+        "xlsx" | "csv" | "tsv" => Some(format!("table-{extension}-v2")),
+        "ipynb" | "ris" | "bib" => Some(format!("records-{extension}-v1")),
         "md" | "markdown" => Some("markdown-structure-v1".into()),
         "docx" => Some("office-docx-outline-v2".into()),
         "py" => Some("python-import-ast-v2".into()),

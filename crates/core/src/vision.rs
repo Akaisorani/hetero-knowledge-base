@@ -574,6 +574,7 @@ pub(crate) fn search_kind(
             .take(500)
             .collect::<String>();
         evidence.push(Evidence {
+            summary_title: crate::headings::extract(&excerpt),
             domain_fields: Vec::new(),
             root_id: id.clone(),
             root_version: version,
@@ -603,4 +604,21 @@ pub(crate) fn search_kind(
         embedding_model: profile.model(),
         evidence,
     })
+}
+
+pub(crate) fn slide_encoder(dir:&Path)->Result<Session>{
+    verify_assets(dir)?;
+    session(dir,Profile::Fixed.vision())
+}
+pub(crate) fn slide_image(encoder:&mut Session,img:&image::DynamicImage)->Result<Vec<f32>>{
+    let rgb=img.resize_exact(224,224,image::imageops::FilterType::CatmullRom).to_rgb8();
+    let mut values=vec![0.;3*224*224];
+    for (i,p) in rgb.pixels().enumerate(){
+        for c in 0..3{values[c*224*224+i]=p[c] as f32/127.5-1.;}
+    }
+    batch::fixed(encoder,1,values)?.pop().context("missing slide embedding")
+}
+pub(crate) fn slide_query(dir:&Path,q:&str)->Result<Vec<f32>>{
+    verify_assets(dir)?;
+    encode_query(dir,q,Profile::Fixed)
 }

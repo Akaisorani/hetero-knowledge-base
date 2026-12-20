@@ -33,13 +33,14 @@ async function verify(){
         frame.srcdoc=text;
       },html);
       const frame=p.frameLocator("iframe");
-      await frame.locator('input[type="number"]').fill("6");
+      assert.equal(await frame.locator('input[type="number"]').count(),0);
       assert.equal(await frame.locator('input:checked').count(),2);
       await frame.locator("select").selectOption("lexical");
+      await frame.getByText(/未保存的更改/).waitFor();
       await frame.locator("#save").click();
       await frame.getByText("已保存",{exact:true}).waitFor();
       const settings=rpc("tools/call",{name:"read_settings",arguments:{}}).structuredContent;
-      assert.equal(settings.values.limit,6);assert.equal(settings.values.mode,"lexical");
+      assert.equal(settings.values.limit,undefined);assert.equal(settings.values.mode,"lexical");
       await p.screenshot({path:".local/links-after/"+agent+"-panel-test.png"});
       console.log("PASS",agent,"MCP Apps harness init, render, update, stdio readback");
       await p.close();

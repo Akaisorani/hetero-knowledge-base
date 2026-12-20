@@ -9,6 +9,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[path="office_slide.rs"]
+mod slide_parts;
 const XML_LIMIT: usize = 4 * 1024 * 1024;
 type Zip<'a> = zip::ZipArchive<Cursor<&'a [u8]>>;
 
@@ -42,6 +44,40 @@ fn paragraphs(text: &str, outline: bool) -> Result<(String, Vec<(usize, u8)>)> {
     let mut out = String::new();
     let mut headings = Vec::new();
     for item in doc.descendants().filter(|node| node.is_element()) {
+        if !outline && item.has_tag_name("tbl") {
+            // Preserve cell boundaries including empty and merged placeholders.
+            if !out.is_empty() && !out.ends_with('\n') {
+                out.push('\n');
+            }
+            for row in item.children().filter(|n| n.has_tag_name("tr")) {
+                out.push('|');
+                for cell in row.children().filter(|n| n.has_tag_name("tc")) {
+                    let value = cell
+                        .descendants()
+                        .filter(|n| n.has_tag_name("p"))
+                        .map(|p| {
+                            p.descendants()
+                                .filter(|n| n.has_tag_name("t"))
+                                .filter_map(|n| n.text())
+                                .collect::<String>()
+                        })
+                        .collect::<Vec<_>>()
+                        .join(" ");
+                    out.push_str(&value.trim().replace('|', "\\|").replace(['\r', '\n'], " "));
+                    out.push('|');
+                }
+                out.push('\n');
+            }
+            continue;
+        }
+        if !outline && item.ancestors().any(|n| n.has_tag_name("tbl")) {
+            continue;
+        }
+        if !outline && item.has_tag_name("oMath"){
+            out.push_str(&slide_parts::math(item,0));
+            continue;
+        }
+        if !outline && item.ancestors().any(|n|n.has_tag_name("oMath")) {continue;}
         match item.tag_name().name() {
             "t" => {
                 if let Some(text) = item.text() {
@@ -97,7 +133,7 @@ pub(super) fn docx(bytes: &[u8]) -> Result<(String, Vec<(usize, u8)>)> {
     paragraphs(&xml(&mut zip, "word/document.xml")?, true)
 }
 
-pub(super) fn pptx(bytes: &[u8]) -> Result<Vec<String>> {
+fn slides(bytes: &[u8], requested: Option<usize>) -> Result<Vec<(String, Vec<String>)>> {
     let mut zip = zip::ZipArchive::new(Cursor::new(bytes))?;
     ensure!(zip.len() <= 4096, "Office package exceeds part budget");
     let rels = xml(&mut zip, "ppt/_rels/presentation.xml.rels")?;
@@ -131,7 +167,18 @@ pub(super) fn pptx(bytes: &[u8]) -> Result<Vec<String>> {
     let order = document(&order)?;
     let mut slides = Vec::new();
     let mut total = 0;
-    for slide in order.descendants().filter(|n| n.has_tag_name("sldId")) {
+    // Office 2010 section extensions also contain sldId lists. Their
+    // numeric ids are references, not entries in the slide order.
+    let root = order.root_element();
+    let ns = root.tag_name().namespace();
+    let list = root
+        .children()
+        .find(|n| n.has_tag_name("sldIdLst") && n.tag_name().namespace() == ns)
+        .context("missing presentation slide list")?;
+    for slide in list
+        .children()
+        .filter(|n| n.has_tag_name("sldId") && n.tag_name().namespace() == ns)
+    {
         ensure!(slides.len() < 500, "presentation exceeds 500 slides");
         let id = slide
             .attributes()
@@ -146,10 +193,58 @@ pub(super) fn pptx(bytes: &[u8]) -> Result<Vec<String>> {
         let path = targets
             .get(id)
             .context("slide relationship is unavailable")?;
-        let (text, _) = paragraphs(&xml(&mut zip, &format!("ppt/{path}"))?, false)?;
+        if requested.is_some_and(|page| page != slides.len() + 1) {
+            slides.push((String::new(), vec![]));
+            continue;
+        }
+        let raw = xml(&mut zip, &format!("ppt/{path}"))?;
+        let (mut text, _) = paragraphs(&raw, false)?;
+        let mut images = Vec::new();
+        if raw.contains("blip") || raw.contains("chart") {
+            let relfile = format!("ppt/slides/_rels/{}.rels", &path["slides/".len()..]);
+            if let Ok(rels) = xml(&mut zip, &relfile) {
+                let links = document(&rels)?;
+                if raw.contains("chart") { slide_parts::charts(&mut zip,&document(&raw)?,&links,&mut text); }
+                let map = links
+                    .descendants()
+                    .filter(|n| {
+                        n.has_tag_name("Relationship")
+                            && n.attribute("Type").is_some_and(|t| t.ends_with("/image"))
+                            && n.attribute("TargetMode") != Some("External")
+                    })
+                    .filter_map(|n| {
+                        let target = n.attribute("Target")?;
+                        let name = target
+                            .strip_prefix("../media/")
+                            .or_else(|| target.strip_prefix("/ppt/media/"))?;
+                        if name.contains(['/', '\\']) || name.starts_with('.') {
+                            return None;
+                        }
+                        Some((n.attribute("Id")?, format!("ppt/media/{name}")))
+                    })
+                    .collect::<BTreeMap<_, _>>();
+                for node in document(&raw)?
+                    .descendants()
+                    .filter(|n| n.has_tag_name("blip"))
+                {
+                    if let Some(key) = node.attributes().find(|a| a.name() == "embed")
+                        && let Some(path) = map.get(key.value())
+                        && !images.contains(path)
+                    {
+                        images.push(path.clone());
+                    }
+                    if images.len() == 32 {
+                        break;
+                    }
+                }
+            }
+        }
+        if !images.is_empty() {
+            text.push_str(&format!("\n[嵌入图片 × {}]", images.len()));
+        }
         total += text.len();
         ensure!(total <= 8 * 1024 * 1024, "slide text budget exceeded");
-        slides.push(text);
+        slides.push((text, images));
     }
     ensure!(!slides.is_empty(), "no slides in presentation");
     Ok(slides)
@@ -302,7 +397,7 @@ mod structure_tests {
 }
 
 /// Read saved cells only. Never run macros, formulas, links or notebook code.
-pub(super) fn xlsx(bytes: &[u8]) -> Result<String> {
+pub(super) fn xlsx(bytes: &[u8]) -> Result<Vec<crate::tables::Table>> {
     let mut zip = zip::ZipArchive::new(Cursor::new(bytes))?;
     ensure!(zip.len() <= 4096, "too many workbook parts");
     let workbook = xml(&mut zip, "xl/workbook.xml")?;
@@ -342,7 +437,25 @@ pub(super) fn xlsx(bytes: &[u8]) -> Result<String> {
                 .map(runs),
         );
     }
-    let mut out = String::new();
+    let mut out = Vec::new();
+    let epoch_1904 = document(&workbook)?.descendants().any(|n| n.has_tag_name("workbookPr")
+        && matches!(n.attribute("date1904"), Some("true" | "1")));
+    let mut dates = Vec::new();
+    if zip.file_names().any(|n| n=="xl/styles.xml") {
+        let styles = xml(&mut zip,"xl/styles.xml")?;
+        let doc = document(&styles)?;
+        let custom = doc.descendants().filter(|n|n.has_tag_name("numFmt"))
+            .filter_map(|n|Some((n.attribute("numFmtId")?,n.attribute("formatCode")?.to_ascii_lowercase())))
+            .collect::<BTreeMap<_,_>>();
+        if let Some(formats)=doc.descendants().find(|n|n.has_tag_name("cellXfs")){
+            for xf in formats.children().filter(|n|n.has_tag_name("xf")){
+                let id=xf.attribute("numFmtId").unwrap_or("");
+                dates.push(matches!(id,"14"|"15"|"16"|"17"|"22") ||
+                    custom.get(id).is_some_and(|f| f.contains('y') && f.contains('d') && f.contains('m')));
+            }
+        }
+    }
+    let mut allocated=0usize;
     let mut total = 0;
     for (idx, sheet) in document(&workbook)?
         .descendants()
@@ -366,19 +479,26 @@ pub(super) fn xlsx(bytes: &[u8]) -> Result<String> {
             path.starts_with("worksheets/") && !path.contains("..") && !path.contains('\\'),
             "invalid worksheet path"
         );
-        let data = xml(&mut zip, &format!("xl/{path}"))?;
+        let mut data = String::new();
+        let sheet_file=zip.by_name(&format!("xl/{path}"))?;
+        ensure!(sheet_file.size() <= (XML_LIMIT*4) as u64,"worksheet exceeds 16 MiB");
+        sheet_file.take((XML_LIMIT*4+1) as u64).read_to_string(&mut data)?;
+        ensure!(data.len()<=XML_LIMIT*4,"worksheet exceeds 16 MiB");
         total += data.len();
         ensure!(total <= XML_LIMIT * 8, "workbook XML exceeds 32 MiB");
-        let mut headers = BTreeMap::new();
-        let mut first = true;
-        for row in document(&data)?
+        let mut rows = Vec::new();
+        let xml_rows = Document::parse_with_options(&data,roxmltree::ParsingOptions{
+            allow_dtd:false,nodes_limit:1_200_000,..Default::default()
+        })?;
+        for row in xml_rows
             .descendants()
             .filter(|n| n.has_tag_name("row"))
         {
             if matches!(row.attribute("hidden"), Some("1" | "true")) {
                 continue;
             }
-            let start = out.len();
+            let mut cells=Vec::new();
+            let mut line=0usize;
             for cell in row.children().filter(|n| n.has_tag_name("c")) {
                 let addr = cell.attribute("r").context("missing cell address")?;
                 let col = addr.trim_end_matches(|c: char| c.is_ascii_digit());
@@ -394,7 +514,7 @@ pub(super) fn xlsx(bytes: &[u8]) -> Result<String> {
                     .find(|n| n.has_tag_name("v"))
                     .and_then(|n| n.text())
                     .unwrap_or("");
-                let value = match cell.attribute("t") {
+                let mut value = match cell.attribute("t") {
                     Some("s") => strings
                         .get(raw.parse::<usize>()?)
                         .context("invalid shared string")?
@@ -406,28 +526,29 @@ pub(super) fn xlsx(bytes: &[u8]) -> Result<String> {
                 if value.is_empty() {
                     continue;
                 }
-                if first {
-                    headers.insert(col.to_owned(), value.chars().take(100).collect::<String>());
+                let index=col.bytes().fold(0usize,|n,c|n*26+usize::from(c-b'A'+1));
+                let coord=addr[col.len()..].parse::<usize>()?;
+                ensure!(index<=16384 && coord>0 && (line==0||line==coord),"invalid worksheet coordinate");
+                line=coord;
+                if matches!(cell.attribute("t"),None|Some("n")) &&
+                    cell.attribute("s").and_then(|s|s.parse::<usize>().ok()).and_then(|i|dates.get(i))==Some(&true)
+                    && let Ok(days)=value.parse::<f64>() && (0.0..2958466.0).contains(&days) {
+                    let base=if epoch_1904 {(1904,1,1)}else if days<60. {(1899,12,31)}else{(1899,12,30)};
+                    let start=chrono::NaiveDate::from_ymd_opt(base.0,base.1,base.2).unwrap().and_hms_opt(0,0,0).unwrap();
+                    let dt=start+chrono::Duration::milliseconds((days*86400000.).round() as i64);
+                    value=if days.fract()==0. {dt.date().to_string()} else {dt.to_string()};
                 }
-                if out.len() > start {
-                    out.push_str(" | ");
+                if cell.children().any(|n|n.has_tag_name("f")) {
+                    value = format!("[cached] {value}");
                 }
-                out.push_str(&format!("{name}!{addr}"));
-                if !first && let Some(label) = headers.get(col) {
-                    out.push_str(&format!(" [{label}]"));
-                }
-                if cell.children().any(|n| n.has_tag_name("f")) {
-                    out.push_str(" [cached]");
-                }
-                out.push_str(" = ");
-                out.push_str(&value);
-                ensure!(out.len() <= XML_LIMIT, "workbook text exceeds 4 MiB");
+                allocated+=value.len()+index.saturating_sub(cells.len())*24;
+                ensure!(allocated<=64*1024*1024,"worksheet cells exceed memory budget");
+                cells.resize(cells.len().max(index),String::new());
+                cells[index-1]=value;
             }
-            if out.len() > start {
-                out.push('\n');
-                first = false;
-            }
+            if !cells.is_empty(){ rows.push((line,cells)); }
         }
+        if !rows.is_empty(){ out.push(crate::tables::Table{name:name.to_owned(),rows}); }
     }
     Ok(out)
 }
@@ -467,4 +588,34 @@ pub(super) fn notebook(bytes: &[u8]) -> Result<String> {
         ensure!(out.len() <= XML_LIMIT, "notebook text exceeds 4 MiB");
     }
     Ok(out)
+}
+
+pub(super) fn pptx(bytes: &[u8]) -> Result<Vec<String>> {
+    Ok(slides(bytes, None)?.into_iter().map(|s| s.0).collect())
+}
+
+pub(super) fn slide_images(bytes: &[u8], page: usize) -> Result<Vec<Vec<u8>>> {
+    let slide = slides(bytes, Some(page))?
+        .into_iter()
+        .nth(page.saturating_sub(1))
+        .context("slide missing")?;
+    let mut zip = zip::ZipArchive::new(Cursor::new(bytes))?;
+    let mut images = Vec::new();
+    let mut remaining = 12 * 1024 * 1024;
+    for name in slide.1.iter().take(8) {
+        let Ok(file) = zip.by_name(name) else {
+            continue;
+        };
+        if file.size() > remaining || file.size() > 4 * 1024 * 1024 {
+            continue;
+        }
+        let mut data = Vec::new();
+        file.take(remaining + 1).read_to_end(&mut data)?;
+        if data.len() as u64 > remaining {
+            break;
+        }
+        remaining -= data.len() as u64;
+        images.push(data);
+    }
+    Ok(images)
 }

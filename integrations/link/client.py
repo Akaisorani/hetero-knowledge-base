@@ -41,7 +41,7 @@ def respond(hub, msg):
     if hub.agent=="codex":
         caps["extensions"]=caps["experimental"]=panel.EXTENSION
     if method=="server/discover":
-        return dict(capabilities=caps,_meta={"io.modelcontextprotocol/serverInfo":dict(name="HeteroKB",version="1.3.0")})
+        return dict(capabilities=caps,_meta={"io.modelcontextprotocol/serverInfo":dict(name="HeteroKB",version="1.4.0")})
     if method=="resources/list" and graphical:
         return dict(resources=[panel.RESOURCE])
     if method=="resources/templates/list" and graphical:
@@ -52,7 +52,7 @@ def respond(hub, msg):
         version=msg["params"].get("protocolVersion")
         if version not in ("2024-11-05","2025-03-26","2025-06-18","2025-11-25"):
             version="2025-11-25"
-        return dict(protocolVersion=version,capabilities=caps,serverInfo=dict(name="HeteroKB",version="1.3.0"))
+        return dict(protocolVersion=version,capabilities=caps,serverInfo=dict(name="HeteroKB",version="1.4.0"))
     if method=="ping":
         return {}
     if method=="tools/list":
@@ -163,7 +163,7 @@ def main():
             if not ids.issubset({item["id"] for item in items}):
                 raise Problem("检索范围未修改，请用 catalog 核对知识库 ID")
             if args.agent:
-                hub.preferences(list(ids),hub.allow_notes,hub.recall,hub.prefs.get("mode","hybrid"),hub.prefs.get("limit",10))
+                hub.preferences(list(ids),hub.allow_notes,hub.recall,hub.prefs.get("mode","hybrid"))
                 items=[]
             for item in items:
                 hub.dispatch(dict(action="toggle",library=item["id"],enabled=item["id"] in ids),True)

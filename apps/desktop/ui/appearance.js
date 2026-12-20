@@ -16,15 +16,6 @@ function focusSearch() {
   $("question").focus();
   $("question").select();
 }
-function openProjects(reset) {
-  if (actions.busy()) return;
-  actions.choosePage("search");
-  if ($("link-scope").value) { $("link-scope").value=""; $("link-scope").dispatchEvent(new Event("change")); }
-  if (reset) actions.selectProject("");
-  $("project-panel").open = true;
-  $(reset ? "project-name" : "project-panel").scrollIntoView({block:"center"});
-  if (reset) $("project-name").focus();
-}
 function enlarge(value) {
   const button = $("graph-full");
   button.setAttribute("aria-pressed", String(value));
@@ -33,6 +24,7 @@ function enlarge(value) {
   button.innerHTML = icon(value ? "close" : "expand",16);
   $("knowledge-graph").classList.toggle("wide",value);
   root.classList.toggle("reading-graph", value);
+  $("knowledge-graph").dispatchEvent(new Event("graph-mode"));
   for (const el of document.querySelectorAll(".sidebar,.appbar,#search-page > :not(#result-layout),.result-stream"))
     el.inert = value;
 }
@@ -74,24 +66,58 @@ export function initAppearance(options) {
   $("quick-search").onclick = focusSearch;
   prefix($("quick-add"),"plus");
   $("quick-add").onclick = () => { actions.choosePage("sources"); $("add-folder").focus(); };
-  prefix($("rail-add"),"plus",16);
-  $("rail-add").onclick = () => openProjects(true);
   prefix($("search-form"),"search",23);
   document.querySelector("#search-form .primary").insertAdjacentHTML("beforeend",icon("arrow",17));
   prefix($("scope-control"),"layers",17);
   $("scope-control").insertAdjacentHTML("beforeend",icon("down",14));
   for (const [id,key] of [["answer-go","spark"],["answer-title","spark"],["answer-copy","copy"],["answer-sources","book"]])
     prefix($(id),key,id==="answer-title" ? 20 : 16);
-  for(const [id,key] of [["answer-panel","settings"],["project-panel","bookmark"],["search-options","panel"]])
+  for(const [id,key] of [["answer-panel","settings"],["search-options","panel"]])
     prefix(document.querySelector("#"+id+" > summary"),key,16);
   for (const [id,key] of [["add-folder","folder"],["add-chat","chat"],["add-db","db"],["add-git","git"]]) {
     prefix($(id),key,16);
   }
-  $("graph-full").onclick = () => enlarge(!$("knowledge-graph").classList.contains("wide"));
+  // Dismiss only on a complete backdrop gesture. A selection or scrollbar
+  // drag that starts inside the panel must never dismiss it.
+  let backdrop=null;
+  function outside(event) {
+    const panel=event.target instanceof HTMLDialogElement ? event.target :
+      root.classList.contains("reading-graph") && !document.querySelector("dialog[open]") ? $("knowledge-graph") : null;
+    if (!panel) return null;
+    const r=panel.getBoundingClientRect();
+    return event.clientX<r.left || event.clientX>=r.right || event.clientY<r.top || event.clientY>=r.bottom ? panel : null;
+  }
+  document.addEventListener("pointerdown",event=>{
+    backdrop=event.button===0 && event.isPrimary ? outside(event) : null;
+  },true);
+  document.addEventListener("pointercancel",()=>{backdrop=null;},true);
+  document.addEventListener("click",event=>{
+    const panel=backdrop;
+    backdrop=null;
+    if (!event.detail || !panel || outside(event)!==panel) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (panel===$("knowledge-graph")) closeGraph();
+    else if (panel.open) {
+      if (panel.requestClose) panel.requestClose("cancel");
+      else if (panel.dispatchEvent(new Event("cancel",{cancelable:true}))) panel.close("cancel");
+    }
+  },true);
+  let compactOrigin=false;
+  const closeGraph=()=>{
+    enlarge(false);
+    $(compactOrigin ? "compact-graph" : "graph-full").focus({preventScroll:true});
+    compactOrigin=false;
+  };
+  $("compact-graph").onclick=()=>{
+    compactOrigin=true;
+    enlarge(true);
+    $("graph-full").focus({preventScroll:true});
+  };
+  $("graph-full").onclick = () => root.classList.contains("reading-graph") ? closeGraph() : enlarge(true);
   document.addEventListener("keydown", event => {
     if (event.key === "Escape" && root.classList.contains("reading-graph") && !document.querySelector("dialog[open]")) {
-      enlarge(false);
-      $("graph-full").focus();
+      closeGraph();
     }
   });
   new MutationObserver(() => {
@@ -104,40 +130,4 @@ export function showPageTitle(page) {
   if (root.dataset.page !== page) window.scrollTo(0,0);
   root.dataset.page = page;
   $("crumb-page").textContent = document.querySelector(".nav-item[data-page='"+page+"']").textContent.trim();
-}
-export function renderShortcuts(items, project) {
-  $("rail-projects").replaceChildren(...items.slice(0,6).map(p => {
-    const item=document.createElement("button");
-    item.type="button";
-    item.title=p.name;
-    item.textContent=p.name;
-    item.classList.toggle("current",p.id===project?.id);
-    item.onclick=()=>{
-      if (actions.busy()) return;
-      if ($("search-source").value!==p.id) actions.selectProject(p.id);
-      focusSearch();
-    };
-    return item;
-  }));
-  if(!items.length){
-    const add=document.createElement("button");
-    add.textContent=tr("组织项目与收藏");
-    add.onclick=()=>openProjects(false);
-    $("rail-projects").append(add);
-  }
-}
-export function resultKind(title,git) {
-  const kind=git ? "git" : /\.(js|ts|rs|py|sql|java|cpp|go)$/i.test(title) ? "code" :
-    /\.(jsonl?|chat)$/i.test(title) ? "chat" : /测试|报表|图表|\.csv$/i.test(title) ? "chart" : "file";
-  return kind;
-}
-const symbols=new Map();
-export function resultSymbol(kind) {
-  if (!symbols.has(kind)) symbols.set(kind, new Path2D(icons[kind]));
-  return symbols.get(kind);
-}
-export function decorateResult(row,title,git) {
-  const kind=resultKind(title,git);
-  row.dataset.kind=kind;
-  row.insertAdjacentHTML("afterbegin",icon(kind,20,"result-icon"));
 }

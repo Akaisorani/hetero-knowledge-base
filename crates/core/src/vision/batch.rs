@@ -35,7 +35,7 @@ fn append(values: &mut Vec<f32>, object: &Object) -> Result<()> {
     Ok(())
 }
 
-fn fixed(session: &mut Session, n: usize, values: Vec<f32>) -> Result<Vec<Vec<f32>>> {
+pub(super) fn fixed(session: &mut Session, n: usize, values: Vec<f32>) -> Result<Vec<Vec<f32>>> {
     session.run_with_policy(
         ort::inputs!["pixel_values"=>Tensor::from_array(([n,3,224,224],values))?],
         |out| {

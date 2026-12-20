@@ -1,4 +1,5 @@
 //! Extractive retrieval aids with versioned evidence, never additional source facts.
+pub(crate) mod units;
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::Result;
@@ -146,6 +147,7 @@ pub(super) fn build(tx: &Transaction<'_>, snapshot: &Snapshot) -> Result<()> {
         .filter(|o| o.searchable())
         .map(|o| (o.id.as_str(), o))
         .collect();
+    units::build(tx,&objects)?;
     let previous: BTreeMap<_, _> = snapshot
         .edges
         .iter()

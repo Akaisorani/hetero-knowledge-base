@@ -15,7 +15,7 @@ use super::*;
 #[derive(Default)]
 pub(crate) struct Registry {
     adapters: BTreeMap<String, Arc<dyn Adapter>>,
-    tables: BTreeMap<(String, String), NativeTable>,
+    pub(super) tables: BTreeMap<(String, String), NativeTable>,
 }
 
 impl fmt::Debug for Registry {
@@ -57,6 +57,9 @@ struct Table {
     schema: String,
     table: String,
     columns: Vec<String>,
+    #[serde(default)]
+    insight_rollup: bool,
+    optimizer: Option<kb_engine_sdk::OptimizerProfile>,
 }
 
 fn identifier(name: &str, lowercase: bool) -> bool {
@@ -188,6 +191,21 @@ impl Registry {
                                 == table.columns.len(),
                         "registered relation requires distinct BIGINT column names"
                     );
+                    if let Some(profile) = &table.optimizer {
+                        ensure!(
+                            profile.valid_for(&table.columns),
+                            "invalid optimizer profile for {}",
+                            table.name
+                        );
+                    }
+                    if table.insight_rollup {
+                        ensure!(
+                            table.columns.len() == 7
+                                && table.columns[3..]
+                                    == ["kb_samples", "kb_valid", "kb_low", "kb_high"],
+                            "invalid insight rollup column contract"
+                        );
+                    }
                     let name = format!("{}.{}", ident(&table.schema), ident(&table.table));
                     let fields = Arc::new(Schema::new(
                         table
@@ -202,9 +220,11 @@ impl Registry {
                             .insert(
                                 (connection.name.clone(), table.name),
                                 NativeTable {
+                                    insight_rollup: table.insight_rollup,
                                     source: source.clone(),
                                     name,
                                     fields,
+                                    optimizer: table.optimizer,
                                     condition: None
                                 }
                             )
@@ -263,6 +283,11 @@ impl Registry {
                             Capability::Projection,
                             Capability::IntegerFilter,
                             Capability::Count,
+                            Capability::CountDistinct,
+                            Capability::IntegerExtrema,
+                            Capability::CheckedIntegerSum,
+                            Capability::ParameterizedKeys,
+                            Capability::OrderedLimit,
                             Capability::IntegerGroupBy,
                             Capability::SameConnectionInnerEquiJoin,
                         ]),
@@ -279,6 +304,8 @@ impl Registry {
                     "engine": engine,
                     "columns": columns,
                     "pushdown": pushdown,
+                    "optimizer":table.optimizer,
+                    "insight_rollup":table.insight_rollup,
                 })
             })
             .collect()
@@ -308,7 +335,8 @@ impl Registry {
             query.params.len()
         );
         let output_schema = schema.clone();
-        let stage = Stage::new(name, detail, schema, None, move |_| {
+        let native = query.clone();
+        let mut stage = Stage::new(name, detail, schema, None, move |_| {
             let baseline = BaselineMetrics::new(&run_metrics, 0);
             let rows = MetricBuilder::new(&run_metrics).global_counter("native_requests");
             let bytes = MetricBuilder::new(&run_metrics).global_counter("arrow_memory_bytes");
@@ -333,6 +361,7 @@ impl Registry {
                 });
             Box::pin(RecordBatchStreamAdapter::new(output_schema.clone(), stream))
         });
+        Arc::get_mut(&mut stage).unwrap().native = Some(native);
         Ok(Stage::with_metrics(stage, metrics))
     }
 }

@@ -157,7 +157,7 @@ pub async fn agent_connection(
             }
         }
         let saved = connection_profile(&profile)?;
-        let dsh=runtime.with_file_name("dsh-heterokb-1.3.0.tgz");
+        let dsh=runtime.with_file_name("dsh-heterokb-1.3.2.tgz");
         let ready=marketplace_ready(&marketplace,&profile,&bridge);
         let current = configured_for(&workspace, &saved);
         let capture_allowed = current && !paused.is_file() && can_capture(&saved);

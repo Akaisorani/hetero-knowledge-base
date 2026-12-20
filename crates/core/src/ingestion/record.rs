@@ -37,6 +37,7 @@ pub(super) fn parse_file(
         visual: None,
     };
     let mut objects = vec![Object {
+        summary_title: String::new(),
         id: file_id.into(),
         kind: "file".into(),
         title: title.clone(),
@@ -47,6 +48,7 @@ pub(super) fn parse_file(
     }];
     let document_id = id("doc", &[file_id]);
     objects.push(Object {
+        summary_title: String::new(),
         id: document_id.clone(),
         kind: "document".into(),
         title: title.clone(),
@@ -95,6 +97,7 @@ pub(super) fn parse_file(
             location.start_offset = segment_start;
             location.end_offset = segment_end;
             objects.push(Object {
+                summary_title: String::new(),
                 id: id("chunk", &[file_id, &text_hash, &occurrence.to_string()]),
                 kind: "chunk".into(),
                 title: if span.trail.is_empty() {
@@ -127,6 +130,7 @@ pub(super) fn parse_file(
                     location.start_offset = offsets[line];
                     location.end_offset = offsets.get(line + 1).copied().unwrap_or(text.len());
                     objects.push(Object {
+                        summary_title: String::new(),
                         id: id("symbol", &[file_id, &name, &occurrence.to_string()]),
                         kind: "symbol".into(),
                         title: name.clone(),

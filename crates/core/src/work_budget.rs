@@ -46,13 +46,9 @@ pub(crate) fn threads() -> usize {
 pub(crate) fn charge(bytes: usize, entries: usize) {
     let Some(lock) = CLOCK.get_or_init(|| {
         std::env::var_os("KB_DESKTOP_WORK")?;
-        #[cfg(windows)]
-        unsafe {
-            use windows_sys::Win32::System::Threading::{
-                GetCurrentProcess, PROCESS_MODE_BACKGROUND_BEGIN, SetPriorityClass,
-            };
-            SetPriorityClass(GetCurrentProcess(), PROCESS_MODE_BACKGROUND_BEGIN);
-        }
+        // The desktop already sets BELOW_NORMAL_PRIORITY_CLASS and owns
+        // CPU caps. Windows process background mode also trims resident model
+        // pages, forcing repeated faults during inference. Pace source I/O here.
         let now = Instant::now();
         Some(Mutex::new(Clock {
             checked: now,

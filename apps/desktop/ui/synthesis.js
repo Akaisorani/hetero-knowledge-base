@@ -1,6 +1,6 @@
 import { tr } from "./language.js";
 // Desktop opt-in only. MCP, scheduled maintenance and plugin searches never call this controller.
-export function bindSynthesis({ $, app, storage, pathKey, node, button, choosePage, currentProject, activeMembers,
+export function bindSynthesis({ $, app, storage, pathKey, node, button, choosePage,
   notify, perform, readTask, searchEvidence, previewEvidence, verifyEvidence, citation, clipboard, api }) {
   const card = $("synthesis"), output = $("answer-output"), quotes = $("answer-quotes");
   const scope = $("search-source"), automatic = $("answer-auto"), method = $("answer-method");
@@ -8,8 +8,7 @@ export function bindSynthesis({ $, app, storage, pathKey, node, button, choosePa
   const question = () => $("question").value.trim();
   const mode = () => $("retrieval-mode").value;
   const members = () => {
-    const project = currentProject();
-    return project ? activeMembers(project) : app.sources.filter(s => s.enabled && (!scope.value || s.source_id === scope.value));
+    return app.sources.filter(s => s.enabled && (!scope.value || s.source_id === scope.value));
   };
   function scopeKey() {
     return JSON.stringify([app.settings.workspace,scope.value,members().map(s=>[s.source_id,s.last_success_generation])]);
@@ -25,6 +24,7 @@ export function bindSynthesis({ $, app, storage, pathKey, node, button, choosePa
       generating=false;
       void api.invoke("cancel_query").catch(()=>{});
     }
+    app.graphView?.clearAnswer();
     revision++;
     lastSearch = null;
     card.hidden = true;
@@ -54,7 +54,7 @@ export function bindSynthesis({ $, app, storage, pathKey, node, button, choosePa
   }
   function refresh() {
     const label = scope.selectedOptions[0]?.textContent || "";
-    const caption = !scope.value ? tr("全部来源") : currentProject()?.name || label.split(/[\\/]/).filter(Boolean).pop() || label;
+    const caption = !scope.value ? tr("全部来源") : label.split(/[\\/]/).filter(Boolean).pop() || label;
     $("scope-caption").textContent = caption;
     $("scope-control").classList.toggle("scoped",!!scope.value);
     $("scope-control").title = scope.title = label;
@@ -83,17 +83,25 @@ export function bindSynthesis({ $, app, storage, pathKey, node, button, choosePa
   function render(result,workspace,ticket) {
     output.replaceChildren();
     const refs = [], numbers = new Map(), lines = [];
+    const quoteText = ref => ref.image_transcription
+      ? ref.quote + "\n" + tr("图片识别（需核对） · ") + ref.image_transcription
+      : ref.quote;
     const open = ref => previewEvidence(workspace,ref.object_id,ref.file_version,ref.quote);
     let unsupported = 0;
+    const missing = new Set(), statements = new Set();
     for (const claim of result.claims || []) {
       if (claim.status !== "supported" || !claim.evidence?.length || !claim.statement) {
+        if (claim.question_part) missing.add(claim.question_part);
         unsupported++;
         continue;
       }
+      const statementKey=claim.statement.trim().replace(/\s+/gu," ");
+      if(statements.has(statementKey))continue;
+      statements.add(statementKey);
       const line = node("p",claim.statement);
       const used = new Set();
       for (const ref of claim.evidence) {
-        const key = JSON.stringify([ref.object_id,ref.file_version,ref.quote]);
+        const key = JSON.stringify([ref.object_id,ref.file_version,ref.quote,ref.image_transcription]);
         if (!numbers.has(key)) {
           refs.push(ref);
           numbers.set(key,refs.length);
@@ -102,7 +110,7 @@ export function bindSynthesis({ $, app, storage, pathKey, node, button, choosePa
         if (used.has(n)) continue;
         used.add(n);
         const tag = button(String(n),()=>open(ref),"cite-chip");
-        tag.title = referenceName(ref)+" · "+ref.quote;
+        tag.title = referenceName(ref)+" · "+quoteText(ref);
         tag.setAttribute("aria-label",tr("核对引文 ")+n+"，"+referenceName(ref));
         line.append(tag);
       }
@@ -110,7 +118,7 @@ export function bindSynthesis({ $, app, storage, pathKey, node, button, choosePa
       lines.push(claim.statement+" "+[...used].map(n=>"["+n+"]").join(""));
     }
     if (unsupported || !refs.length) {
-      const warning = refs.length ? tr("另有 ")+unsupported+tr(" 项缺少充分依据，暂不能确定。") : tr("当前资料不足以支持结论，请查看下方原文或调整搜索范围。");
+      const warning = missing.size ? tr("以下问题的依据不足 · @", [...missing].join(" / ")) : refs.length ? tr("另有 ")+unsupported+tr(" 项缺少充分依据，暂不能确定。") : tr("当前资料不足以支持结论，请查看下方原文或调整搜索范围。");
       output.append(node("p",warning,"uncertain"));
       lines.push(warning);
     }
@@ -122,6 +130,13 @@ export function bindSynthesis({ $, app, storage, pathKey, node, button, choosePa
     $("answer-learning").textContent=notes.join(" · ");
     $("answer-learning").hidden=!notes.length;
     if (!refs.length) return;
+    app.graphView?.addAnswer(question(),refs,()=>{
+      if(ticket!==revision)return;
+      showCitations(true);
+      output.tabIndex=-1;
+      output.focus({preventScroll:true});
+      card.scrollIntoView({block:"center"});
+    });
     $("answer-actions").hidden = $("result-switch").hidden = false;
     $("quote-count").textContent=refs.length;
     $("result-count").textContent=app.evidence.length;
@@ -131,7 +146,7 @@ export function bindSynthesis({ $, app, storage, pathKey, node, button, choosePa
       const file=referenceName(ref);
       const location=[ref.page && tr("第 ")+ref.page+tr(" 页"),ref.start_line && tr("第 ")+ref.start_line+tr(" 行"),tr("版本 ")+ref.file_version].filter(Boolean);
       row.append(node("span",String(i+1),"quote-number"),node("strong",file),
-        node("span",ref.quote,"quote-text"),node("small",location.join(" · ")),node("span","›","quote-arrow"));
+        node("span",quoteText(ref),"quote-text"),node("small",location.join(" · ")),node("span","›","quote-arrow"));
       row.title=tr("核对原文 · ")+file;
       quotes.append(row);
     });
@@ -141,7 +156,7 @@ export function bindSynthesis({ $, app, storage, pathKey, node, button, choosePa
         if (revision !== ticket) return;
         const proof = await verifyEvidence(workspace,ref.object_id,ref.file_version);
         if (!(proof.text ?? proof.excerpt ?? "").includes(ref.quote)) throw new Error(tr("引文已变化，请重新检索。"));
-        sources.push("["+(i+1)+"] "+citation(proof.source)+"\n"+ref.quote);
+        sources.push("["+(i+1)+"] "+citation(proof.source)+"\n"+quoteText(ref));
       }
       if (revision === ticket) await clipboard(lines.join("\n")+"\n\n"+sources.join("\n\n"),tr("已复制回答与核对过的引用。"));
     });
@@ -163,19 +178,20 @@ export function bindSynthesis({ $, app, storage, pathKey, node, button, choosePa
       if (!current() || previous === app.evidence) return;
     }
     lastSearch = key;
+    if (!$("analytic-result").hidden) return;
     if (!manual && (!automatic.checked || app.page!=="search" || app.pendingPreview || app.reading)) return;
     if (!app.evidence?.length) return message(tr("未检索到可引用的原文，请换个关键词或扩大搜索范围。"));
     if (["vision","multimodal"].includes(mode())) return message(tr("当前模式可在结果中选择图片提问。综合回答适用于文本检索。"));
     const active = members();
     if (!active.length) return message(tr("当前范围没有可用来源。"));
-    if (scope.value && active.length>16) return message(tr("综合回答一次最多核对 16 个指定来源，请缩小项目范围。"));
-    if (active.some(s=>s.sharded)) return message(tr("分批目录暂不支持综合回答。请选择普通来源，或直接查看下方检索结果。"));
     if (!available())
       return message(tr("请启用自然语言查询并配置模型。下方的本地检索结果仍可使用。"),true);
     const sources = scope.value ? active.map(s=>s.source_id) : [];
     const policy = method.value;
+    const mixed = active.some(s=>s.sharded);
+    const hits = mixed ? app.evidence.filter(r=>r.excerpt?.trim()).slice(0,24).map(r=>[r.object_id,r.source.version]) : [];
     await readTask("",async()=>{
-      message(tr("正在整理原文、核对引文，必要时会补搜。"));
+      message(mixed ? tr("正在根据本次检索结果回答并核对引文…") : tr("正在整理原文、核对引文，必要时会补搜。"));
       const stop = button(tr("停止生成"),async()=>{
         stop.disabled=true;
         try { await api.invoke("cancel_query"); }
@@ -184,7 +200,7 @@ export function bindSynthesis({ $, app, storage, pathKey, node, button, choosePa
       output.append(stop);
       try {
         generating=true;
-        const result = await perform({action:"grounded_answer",question:q,workspace,sources,
+        const result = await perform({action:"grounded_answer",question:q,workspace,sources,hits,
           learn:policy==="learn",use_procedures:policy!=="off"});
         if (current()) render(result,workspace,ticket);
       } catch (error) {

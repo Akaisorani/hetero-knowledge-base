@@ -25,6 +25,7 @@ mod related;
 mod desktop_read;
 mod desktop_index;
 mod library_action;
+mod insights;
 mod sql;
 
 fn extensions(selection: Option<&str>) -> Result<Option<BTreeSet<String>>> {
@@ -201,7 +202,7 @@ async fn run(command: &str, args: &[std::ffi::OsString]) -> Result<()> {
                 "kb federate MANIFEST|COLLECTION search QUERY [MODE] | sql SELECT | evidence LEAF ID VERSION"
             );
             println!(
-                "kb ingest --root PATH [--data-dir PATH] [--max-files N] [--extensions pdf,docx,pptx,md,txt] [--model-dir PATH | --embedding test]\nkb reembed --model-dir PATH [--data-dir PATH]\nkb search QUERY [--data-dir PATH] [--retrieval-mode vector|lexical|hybrid|contextual|guided|prepared] [--source-id ID] [--focus-object ID] [--top-k N] [--hops N] [--limit N] [--baseline]\nkb status [--data-dir PATH]\nkb repair [--data-dir PATH]\nkb smoke [--data-dir PATH]\n\nKnowledge workspace defaults to .local/knowledge.\nNew workspaces use local multilingual-e5-small from .local/models/multilingual-e5-small. Run scripts/setup-local-model.ps1 first. Existing workspaces retain their published model unless explicitly changed.\nIngest only reads the authorized root. PDF and Office extraction preserve page, slide or line locations. Set KB_OCR_TESSERACT to enable local OCR on image-only PDF pages."
+                "kb table DATA_DIR QUESTION [SOURCE_ID]\nkb ingest --root PATH [--data-dir PATH] [--max-files N] [--extensions pdf,docx,pptx,md,txt] [--model-dir PATH | --embedding test]\nkb reembed --model-dir PATH [--data-dir PATH]\nkb search QUERY [--data-dir PATH] [--retrieval-mode vector|lexical|hybrid|contextual|guided|prepared] [--source-id ID] [--focus-object ID] [--top-k N] [--hops N] [--limit N] [--baseline]\nkb status [--data-dir PATH]\nkb repair [--data-dir PATH]\nkb smoke [--data-dir PATH]\n\nKnowledge workspace defaults to .local/knowledge.\nNew workspaces use local multilingual-e5-small from .local/models/multilingual-e5-small. Run scripts/setup-local-model.ps1 first. Existing workspaces retain their published model unless explicitly changed.\nIngest only reads the authorized root. PDF and Office extraction preserve page, slide or line locations. Set KB_OCR_TESSERACT to enable local OCR on image-only PDF pages."
             );
             println!(
                 "File-type policy: ingest --extensions md,txt (replaces the indexed file-type selection for this root)."
@@ -228,6 +229,16 @@ async fn run(command: &str, args: &[std::ffi::OsString]) -> Result<()> {
         "mcp" => kb_agent_bridge::stdio(&args[1..], Some(std::env::current_exe()?)).await?,
         "model-prepare" => model_setup::run(&args[1..]).await?,
         "remote" => kb_agent_bridge::remote(&args[1..], Some(std::env::current_exe()?)).await?,
+        "__maintain-slides" if args.len()==3 => {
+            let batch=kb_core::slide::maintain(Path::new(&args[1]),Path::new(&args[2]))?;
+            let (objects,images,formulas)=batch.unwrap_or_default();
+            println!("{}",serde_json::json!({"objects":objects,"images":images,"formulas":formulas,"remaining":batch.is_some()}));
+        }
+        "table" if args.len()==3 || args.len()==4 => {
+            let q=args[2].to_str().context("invalid table question")?;
+            let view=kb_core::tables::query(Path::new(&args[1]),args.get(3).and_then(|s|s.to_str()),q)?;
+            println!("{}",serde_json::to_string_pretty(&view)?);
+        }
         "__maintain-facts" => {
             ensure!(
                 args.len() == 3,
@@ -241,7 +252,7 @@ async fn run(command: &str, args: &[std::ffi::OsString]) -> Result<()> {
         "__mcp-host-facts" => mcp_worker::host_facts(&args[1..])?,
         "__mcp-view" => mcp_worker::view(&args[1..]).await?,
         "__mcp-catalog" if args.len() == 1 => println!("{}", kb_core::unified::catalog(false)),
-        "sql" | "catalog" | "ask" | "index-agent" | "facts" | "llm-config" | "fraud-init"
+        "insights" | "sql" | "catalog" | "ask" | "index-agent" | "facts" | "llm-config" | "fraud-init"
         | "fraud-bench" | "evidence" | "preview" | "sources" | "source-set" | "source-remove"
         | "backup" | "restore" | "workspace-migrate" | "workspace-size" | "agent-context" => {
             Box::pin(sql::run(command, &args[1..])).await?

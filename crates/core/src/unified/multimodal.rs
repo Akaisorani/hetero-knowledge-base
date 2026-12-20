@@ -1,8 +1,10 @@
 //! Binds specialty relations to the same logical and physical plan as SQL.
 mod adapters;
+mod cost;
+pub(super) use cost::ApplyCost;
 mod fact_tables;
 mod im_table;
-mod relational;
+pub(super) mod relational;
 
 use std::{
     collections::{BTreeMap, HashMap},
@@ -93,6 +95,12 @@ pub struct Stats {
     relational: relational::RelationStats,
 }
 
+impl Stats {
+    pub(super) fn boundary_us(&self) -> u64 {
+        (self.relational.boundary_elapsed_ms * 1000.0) as u64
+    }
+}
+
 pub(super) struct Resources {
     strategy: ApplyStrategy,
     data: PathBuf,
@@ -100,18 +108,25 @@ pub(super) struct Resources {
     remote: bool,
     verified_files: std::sync::Mutex<std::collections::HashMap<String, bool>>,
     fraud: Option<PathBuf>,
+    degree: Option<Value>,
     control: Control,
     view: tokio::sync::OnceCell<Arc<SearchView>>,
+    graph_handles: [std::sync::Mutex<Option<Arc<lbug::Database>>>; 3],
     memory_graph: std::sync::OnceLock<tempfile::TempDir>,
     facts: tokio::sync::OnceCell<Arc<crate::facts::PublishedFacts>>,
     embedding: tokio::sync::OnceCell<Arc<std::sync::Mutex<crate::embedding::Provider>>>,
+    // Same-snapshot CTEs can be inlined into several concurrent branches.
+    pub(super) vector_memo: std::sync::Mutex<
+        std::collections::HashMap<(String, usize), Arc<tokio::sync::OnceCell<GroupedRows>>>,
+    >,
     vector_table: tokio::sync::OnceCell<lancedb::Table>,
     vector: Counter,
     graph: Counter,
     lookup: Counter,
     lookup_cache: std::sync::Mutex<adapters::LookupCache>,
-    registry: Arc<relational::Registry>,
+    pub(super) registry: Arc<relational::Registry>,
     relation_stats: Arc<relational::Counters>,
+    pub(super) explore: bool,
     pushdown: bool,
 }
 
@@ -143,11 +158,21 @@ impl Resources {
             verify_objects,
             verified_files: Default::default(),
             fraud: fraud.map(Path::to_path_buf),
+            degree: fraud.and_then(|root| {
+                let path = root.join("degree.json");
+                let meta = path.symlink_metadata().ok()?;
+                if !meta.is_file() || meta.len() > 2048 {
+                    return None;
+                }
+                serde_json::from_slice(&std::fs::read(path).ok()?).ok()
+            }),
             control,
             view: Default::default(),
+            graph_handles: Default::default(),
             memory_graph: Default::default(),
             facts: Default::default(),
             embedding: Default::default(),
+            vector_memo: Default::default(),
             vector_table: Default::default(),
             vector: Default::default(),
             graph: Default::default(),
@@ -159,6 +184,7 @@ impl Resources {
                 relational::Registry::load(fraud)?
             },
             relation_stats: Default::default(),
+            explore: true,
             pushdown: std::env::var("KB_SQL_PUSHDOWN").as_deref() != Ok("off"),
         }))
     }
@@ -471,7 +497,10 @@ impl UserDefinedLogicalNodeCore for Apply {
             return Err(plan_error("invalid multimodal Apply inputs"));
         }
         let left = inputs.pop().expect("one input checked");
-        if left.schema() != self.left.schema() {
+        // DISTINCT may be rewritten into an aggregate with different
+        // functional dependencies. Parameter slots depend on the full
+        // ordered, qualified Arrow fields, not on optimizer annotations.
+        if !left.schema().iter().eq(self.left.schema().iter()) {
             return Err(plan_error("multimodal Apply left schema changed"));
         }
         Ok(Self {
@@ -614,7 +643,7 @@ pub(super) async fn frame_scoped(
     let mut builder = SessionStateBuilder::new_from_existing(ctx.state())
         .with_query_planner(Arc::new(Planner(resources.clone())));
     if resources.pushdown {
-        builder = builder.with_optimizer_rule(Arc::new(relational::Pushdown));
+        builder = builder.with_optimizer_rule(Arc::new(relational::Pushdown(resources.explore)));
     }
     let state = builder.build();
     let ctx = SessionContext::new_with_state(state);
@@ -675,9 +704,18 @@ impl QueryPlanner for Planner {
         plan: &LogicalPlan,
         state: &SessionState,
     ) -> DfResult<Arc<dyn ExecutionPlan>> {
-        DefaultPhysicalPlanner::with_extension_planners(vec![Arc::new(Self(self.0.clone()))])
-            .create_physical_plan(plan, state)
-            .await
+        let physical =
+            DefaultPhysicalPlanner::with_extension_planners(vec![Arc::new(Self(self.0.clone()))])
+                .create_physical_plan(plan, state)
+                .await?;
+        if self.0.pushdown
+            && !self.0.remote
+            && std::env::var("KB_SQL_ADAPTIVE").as_deref() != Ok("off")
+        {
+            relational::adaptive::optimize(physical, &self.0)
+        } else {
+            Ok(physical)
+        }
     }
 }
 
@@ -713,10 +751,21 @@ impl ExtensionPlanner for Planner {
             .collect::<DfResult<Vec<_>>>()?;
         let schema = Arc::new(apply.schema.as_arrow().clone());
         let operation = apply.operation.clone();
+        let profile = ApplyCost::choose(
+            &self.0,
+            &operation,
+            physical_bindings
+                .iter()
+                .all(|b| matches!(b, PhysicalBinding::Value(_))),
+        );
+        let batch_rows = profile.batch;
         let batching = match self.0.strategy {
             ApplyStrategy::Scalar => "strategy=scalar, batch_rows=1".into(),
             ApplyStrategy::Materialized => "strategy=materialized, full input".into(),
-            ApplyStrategy::Batched => format!("strategy=batched, batch_rows={BATCH_ROWS}"),
+            ApplyStrategy::Batched => format!(
+                "strategy=batched, batch_rows={batch_rows}, estimated fanout={}",
+                profile.fanout
+            ),
         };
         let detail = format!("{}, {batching}", apply.detail());
         let outer = apply.outer;
@@ -733,7 +782,7 @@ impl ExtensionPlanner for Planner {
             parameter_sets: MetricBuilder::new(&metrics).counter("parameter_sets", 0),
             output_rows: MetricBuilder::new(&metrics).output_rows(0),
         };
-        let stage = Stage::new(
+        let mut stage = Stage::new(
             operation.operator(),
             detail,
             schema.clone(),
@@ -751,7 +800,7 @@ impl ExtensionPlanner for Planner {
                 let rows_per_batch = if resources.strategy == ApplyStrategy::Scalar {
                     1
                 } else {
-                    BATCH_ROWS
+                    batch_rows
                 };
                 let input = if resources.strategy == ApplyStrategy::Materialized {
                     let input_schema = input.schema();
@@ -802,6 +851,7 @@ impl ExtensionPlanner for Planner {
                 Box::pin(RecordBatchStreamAdapter::new(schema.clone(), output))
             },
         );
+        Arc::get_mut(&mut stage).expect("unshared apply").apply_cost = Some(profile);
         Ok(Some(Stage::with_metrics(stage, metrics)))
     }
 }

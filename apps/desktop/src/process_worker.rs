@@ -36,6 +36,19 @@ pub(super) async fn run_worker(
     let parser = options.as_ref().is_some_and(|options| options.parser);
     let _activity = scheduler::Activity::begin(background);
     let large = args.first().is_some_and(|arg| arg == "large-source");
+    let interactive = matches!(args.first().and_then(|v| v.to_str()), Some("ask"))
+        || (args.first().is_some_and(|arg| arg == "sql")
+            && args[1..]
+                .chunks_exact(2)
+                .any(|pair| pair[0] == "--mode" && pair[1] == "analyzed"));
+    if interactive
+        && !background
+        && input.is_none()
+        && let Some(paths) = options.as_ref().and_then(|o| o.manifests)
+        && let Some(result) = resident::query(executable, &args, paths, &mut cancel).await
+    {
+        return result;
+    }
     if background {
         if !parser
             && input.is_none()

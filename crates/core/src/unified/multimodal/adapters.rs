@@ -20,6 +20,7 @@ pub(super) struct BoundGraph {
     fraud: bool,
     memory: bool,
     cypher: String,
+    projections: Vec<String>,
     types: Vec<DataType>,
     two_keys: bool,
     depth: Option<usize>,
@@ -27,6 +28,23 @@ pub(super) struct BoundGraph {
 }
 
 impl BoundGraph {
+    pub(super) fn shape(&self) -> (bool, bool, usize, bool) {
+        (
+            self.fraud,
+            self.reverse,
+            self.depth.unwrap_or(1),
+            self.two_keys,
+        )
+    }
+    pub(super) fn frontier(&self) -> bool {
+        matches!(self.depth, Some(1..=4))
+            && !self.two_keys
+            && self
+                .projections
+                .iter()
+                .all(|p| matches!(p.as_str(), "a.id" | "b.id" | "length(e)"))
+            && std::env::var("KB_SQL_GRAPH").as_deref() != Ok("native")
+    }
     pub(super) fn detail(&self) -> String {
         format!(
             "graph={}, {} {}, {} endpoint key(s)",
@@ -39,7 +57,14 @@ impl BoundGraph {
             },
             self.depth.map_or_else(
                 || "one hop".into(),
-                |depth| format!("shortest up to {depth} hops")
+                |depth| format!(
+                    "shortest up to {depth} hops ({})",
+                    if self.frontier() {
+                        "shared frontier"
+                    } else {
+                        "native"
+                    }
+                )
             ),
             if self.reverse { "incoming" } else { "outgoing" },
             1 + usize::from(self.two_keys)
@@ -185,6 +210,7 @@ pub(super) fn bind_graph(
             fraud,
             memory: name == "knowledge.memory_graph",
             cypher,
+            projections,
             types,
             two_keys,
             depth,
@@ -233,6 +259,38 @@ fn vector(value: &ScalarValue, dimensions: usize) -> Result<Vec<f32>> {
 }
 
 pub(super) async fn vectors(
+    resources: Arc<Resources>,
+    requests: Rows,
+    text: bool,
+    k: usize,
+) -> Result<GroupedRows> {
+    if text && requests.len() == 1 && k <= 100 {
+        let input = string(&requests[0][0])?;
+        if input.len() <= 4096 {
+            let key = (input.to_owned(), k);
+            let slot = {
+                let mut memo = resources
+                    .vector_memo
+                    .lock()
+                    .map_err(|_| anyhow::anyhow!("vector memo unavailable"))?;
+                if memo.len() < 64 {
+                    Some(memo.entry(key).or_default().clone())
+                } else {
+                    memo.get(&key).cloned()
+                }
+            };
+            if let Some(slot) = slot {
+                return slot
+                    .get_or_try_init(|| execute_vectors(resources, requests, text, k))
+                    .await
+                    .cloned();
+            }
+        }
+    }
+    execute_vectors(resources, requests, text, k).await
+}
+
+async fn execute_vectors(
     resources: Arc<Resources>,
     requests: Rows,
     text: bool,
@@ -392,30 +450,51 @@ pub(super) async fn graph(
         Some(resources.view().await?)
     };
     tokio::task::spawn_blocking(move || {
-        let db = if graph.memory {
-            let dir = resources
-                .memory_graph
-                .get()
-                .context("memory graph is unavailable")?;
-            crate::engines::graph(&dir.path().join("memory.lbdb"), true)?
-        } else if let Some(view) = &view {
-            crate::engines::graph(
-                &view
-                    .workspace
-                    .generation_dir(view.generation)
-                    .join("graph.lbdb"),
-                true,
-            )?
+        // The database belongs to this query and snapshot. A separate
+        // connection per task avoids sharing timeout or cursor state.
+        let slot = if graph.fraud {
+            0
+        } else if graph.memory {
+            1
         } else {
-            let path = resources
-                .fraud
-                .as_deref()
-                .context("a fraud dataset is required")?;
-            fraud::check_fixture(path)?;
-            fraud::open_graph(&path.join("social.lbdb"), true)?
+            2
+        };
+        let db = {
+            let mut guard = resources.graph_handles[slot]
+                .lock()
+                .map_err(|_| anyhow::anyhow!("graph lock poisoned"))?;
+            if guard.is_none() {
+                let db = if graph.memory {
+                    let dir = resources
+                        .memory_graph
+                        .get()
+                        .context("memory graph is unavailable")?;
+                    crate::engines::graph(&dir.path().join("memory.lbdb"), true)?
+                } else if let Some(view) = &view {
+                    crate::engines::graph(
+                        &view
+                            .workspace
+                            .generation_dir(view.generation)
+                            .join("graph.lbdb"),
+                        true,
+                    )?
+                } else {
+                    let path = resources
+                        .fraud
+                        .as_deref()
+                        .context("a fraud dataset is required")?;
+                    fraud::check_fixture(path)?;
+                    fraud::open_graph(&path.join("social.lbdb"), true)?
+                };
+                *guard = Some(Arc::new(db));
+            }
+            guard.as_ref().context("missing graph handle")?.clone()
         };
         let conn = lbug::Connection::new(&db)?;
         conn.set_query_timeout(resources.control.remaining_ms()?);
+        if graph.frontier() {
+            return expand_frontier(&resources, &conn, &graph, requests);
+        }
         let key_type = if graph.fraud {
             LogicalType::Int64
         } else {
@@ -546,6 +625,12 @@ impl Table {
                 Field::new("file_id", DataType::Utf8, false),
                 Field::new("message_id", DataType::Utf8, true),
                 Field::new("file_modified_utc", DataType::Utf8, true),
+                Field::new("filename", DataType::Utf8, false),
+                Field::new("evidence_key", DataType::Utf8, true),
+                Field::new("modality", DataType::Utf8, false),
+                Field::new("location_json", DataType::Utf8, true),
+                Field::new("start_offset", DataType::Int64, false),
+                Field::new("end_offset", DataType::Int64, false),
             ],
         };
         Arc::new(Schema::new(columns))
@@ -617,7 +702,14 @@ fn behavior_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Vec<ScalarValue>> {
 }
 
 fn object_row(object: crate::model::Object) -> Vec<ScalarValue> {
+    let anchor = crate::preparation::units::keys(&object).into_iter().next();
+    let modality = crate::preparation::units::modality(&object);
     let source = object.source;
+    let filename = std::path::Path::new(&source.path)
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or_default()
+        .to_owned();
     vec![
         ScalarValue::Utf8(Some(object.id)),
         ScalarValue::Utf8(Some(object.kind)),
@@ -631,6 +723,17 @@ fn object_row(object: crate::model::Object) -> Vec<ScalarValue> {
         ScalarValue::Utf8(Some(source.file_id)),
         ScalarValue::Utf8(source.message_id),
         ScalarValue::Utf8(source.file_modified_utc),
+        ScalarValue::Utf8(Some(filename)),
+        ScalarValue::Utf8(anchor),
+        ScalarValue::Utf8(Some(modality.into())),
+        ScalarValue::Utf8(
+            source
+                .visual
+                .as_ref()
+                .and_then(|v| serde_json::to_string(v).ok()),
+        ),
+        ScalarValue::Int64(Some(source.start_offset as i64)),
+        ScalarValue::Int64(Some(source.end_offset as i64)),
     ]
 }
 
@@ -919,4 +1022,130 @@ pub(super) fn catalog(fraud: bool) -> Value {
     json!({"dialect":crate::unified::SQL_DIALECT_VERSION, "tables":tables, "vector_indexes":indexes, "graphs":graphs,
         "limits":{"top_k":100,"graph_hops":8,"graph_pattern":"single directed edge or bounded ANY SHORTEST","statements":"read-only","lookup":"JOIN on registered primary key"},
         "vector_space":"current published model of the configured knowledge workspace"})
+}
+
+// One batched expansion per distance. A vertex is fetched once per batch,
+// but its shortest distance and reachability are tracked per input ordinal.
+fn expand_frontier(
+    resources: &Resources,
+    conn: &lbug::Connection<'_>,
+    g: &BoundGraph,
+    requests: Rows,
+) -> Result<GroupedRows> {
+    let (node, edge, kind) = if g.fraud {
+        ("Person", "Knows", LogicalType::Int64)
+    } else {
+        ("Object", "Link", LogicalType::String)
+    };
+    let arc = if g.reverse {
+        format!("<-[:{edge}]-")
+    } else {
+        format!("-[:{edge}]->")
+    };
+    let sql = format!(
+        "UNWIND $ids AS id MATCH (a:{node} {{id:id}}){arc}(b:{node}) RETURN a.id,b.id LIMIT {}",
+        MAX_BATCH_OUTPUT + 1
+    );
+    let mut stmt = conn.prepare(&sql)?;
+    let mut values = vec![];
+    let mut index = HashMap::new();
+    let mut adjacency: HashMap<usize, Vec<usize>> = HashMap::new();
+    let mut seen = HashSet::new();
+    let mut layer = vec![];
+    let mut output = vec![vec![]; requests.len()];
+    let mut budget = 0usize;
+    for (i, row) in requests.iter().enumerate() {
+        let id = if g.fraud {
+            ScalarValue::Int64(Some(integer_value(&row[0])?))
+        } else {
+            let s = string(&row[0])?;
+            ensure!(s.len() <= 4096, "graph key exceeds 4096 bytes");
+            ScalarValue::Utf8(Some(s.into()))
+        };
+        let n = *index.entry(id.clone()).or_insert_with(|| {
+            values.push(id);
+            values.len() - 1
+        });
+        seen.insert((i, n));
+        layer.push((i, n));
+    }
+    for depth in 1..=g.depth.context("missing traversal depth")? {
+        if layer.is_empty() {
+            break;
+        }
+        let mut ids = vec![];
+        for &(_, v) in &layer {
+            if adjacency.contains_key(&v) {
+                continue;
+            }
+            adjacency.insert(v, vec![]);
+            ids.push(if g.fraud {
+                Cypher::Int64(integer_value(&values[v])?)
+            } else {
+                Cypher::String(string(&values[v])?.into())
+            });
+        }
+        for chunk in ids.chunks(2048) {
+            conn.set_query_timeout(resources.control.remaining_ms()?);
+            resources.graph.native_calls.fetch_add(1, Ordering::Relaxed);
+            resources
+                .graph
+                .native_keys
+                .fetch_add(chunk.len(), Ordering::Relaxed);
+            let rows = conn.execute(
+                &mut stmt,
+                vec![("ids", Cypher::List(kind.clone(), chunk.to_vec()))],
+            )?;
+            for row in rows {
+                budget += 1;
+                ensure!(budget <= MAX_BATCH_OUTPUT, "graph edge budget exceeded");
+                let key = |v: &Cypher| -> Result<ScalarValue> {
+                    Ok(match v {
+                        Cypher::Int64(k) => ScalarValue::Int64(Some(*k)),
+                        Cypher::String(k) if k.len() <= 4096 => ScalarValue::Utf8(Some(k.clone())),
+                        _ => bail!("invalid endpoint id"),
+                    })
+                };
+                let [a, b] = row.as_slice() else {
+                    bail!("unexpected frontier result")
+                };
+                let src = index.get(&key(a)?).copied().context("unexpected source")?;
+                let dst = key(b)?;
+                let target = *index.entry(dst.clone()).or_insert_with(|| {
+                    values.push(dst);
+                    values.len() - 1
+                });
+                adjacency
+                    .get_mut(&src)
+                    .context("unexpected graph source")?
+                    .push(target);
+            }
+        }
+        let mut next = vec![];
+        for (request, src) in layer {
+            resources.control.remaining_ms()?;
+            for &dst in &adjacency[&src] {
+                if !seen.insert((request, dst)) {
+                    continue;
+                }
+                ensure!(
+                    seen.len() <= MAX_BATCH_OUTPUT + requests.len(),
+                    "graph pair budget exceeded"
+                );
+                let record = g
+                    .projections
+                    .iter()
+                    .map(|p| match p.as_str() {
+                        "a.id" => requests[request][0].clone(),
+                        "b.id" => values[dst].clone(),
+                        _ => ScalarValue::Int64(Some(depth as i64)),
+                    })
+                    .collect();
+                output[request].push(record);
+                next.push((request, dst));
+            }
+        }
+        layer = next;
+    }
+    Ok(output)
 }

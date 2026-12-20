@@ -325,6 +325,7 @@ impl Workspace {
         tx.commit()?;
         Ok(id)
     }
+    pub(crate) fn local_files(&self)->bool{ self.origin.is_none() && self.archive.is_none() }
     pub fn roots(&self) -> Result<std::collections::BTreeMap<String, PathBuf>> {
         let connection = self.catalog()?;
         let mut statement = connection.prepare(
@@ -526,7 +527,21 @@ impl Workspace {
         );
         tx.execute("DELETE FROM files WHERE source_id IN (SELECT source_id FROM sources WHERE kind IN ('filesystem','filesystem_file'))", [])?;
         tx.execute_batch("CREATE INDEX IF NOT EXISTS files_by_source_path ON files(source_id,path); CREATE TABLE IF NOT EXISTS indexed_stamps(file_id TEXT PRIMARY KEY, modified TEXT); DELETE FROM indexed_stamps;")?;
+        tx.execute_batch("CREATE TABLE IF NOT EXISTS table_views_v2(file_id TEXT PRIMARY KEY, source TEXT NOT NULL, filename TEXT NOT NULL, sheets TEXT NOT NULL); DELETE FROM table_views_v2;")?;
         for file in &snapshot.files {
+            let mut sheets = Vec::new();
+            let mut last = None;
+            for o in &file.objects {
+                if matches!(o.source.offset_basis.as_str(), "table-summary-v1"|"office-xlsx-cells-utf8-v2"|"table-records-v2") && last != Some(&o.title) {
+                    last=Some(&o.title);
+                    sheets.push((&o.id,&o.title,o.source.offset_basis=="table-summary-v1"));
+                }
+            }
+            if !sheets.is_empty(){
+                let filename=std::path::Path::new(&file.path).file_name().unwrap_or_default().to_string_lossy();
+                tx.execute("INSERT INTO table_views_v2 VALUES (?1,?2,?3,?4)",
+                    params![file.id,file.source_id,filename,serde_json::to_string(&sheets)?])?;
+            }
             tx.execute("INSERT INTO indexed_stamps VALUES (?1,?2)",params![file.id,file.objects.first().and_then(|o|o.source.file_modified_utc.as_ref())])?;
             tx.execute(
                 "INSERT INTO files VALUES (?1,?2,?3,?4,?5,'ready')",

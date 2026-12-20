@@ -43,7 +43,7 @@ pub(super) fn parse_pdf(
         relative,
         digest,
         version,
-        "pdfium-7881-text-v1",
+        "pdfium-7881-text-v2",
         "",
         &[],
     )?;
@@ -63,7 +63,14 @@ pub(super) fn parse_pdf(
             (0..=128 * 1024).contains(&page_text.len()),
             "PDF page character budget exceeded"
         );
-        let mut text = page_text.all();
+        // Text coordinates are in PDF user space. page_size() swaps axes
+        // after rotation and assumes a zero origin, clipping landscape slides.
+        // Keep the visible crop/media intersection, including its offset.
+        let bounds = pdf_page
+            .boundaries()
+            .bounding()
+            .context("PDF visible area")?;
+        let mut text = page_text.inside_rect(bounds.bounds);
         let mut recognized = false;
         if let Some(ocr) = ocr.filter(|_| text.trim().is_empty() && ocr_pages < 32) {
             ocr_pages += 1;
@@ -86,7 +93,7 @@ pub(super) fn parse_pdf(
             relative,
             digest,
             version,
-            "pdfium-7881-text-v1",
+            "pdfium-7881-text-v2",
             &text,
             &[],
         )?;
@@ -127,7 +134,8 @@ fn pdfium_path() -> Result<PathBuf> {
         }))
 }
 
-pub(super) fn pdf_engine() -> Result<std::sync::MutexGuard<'static, Option<pdfium_render::prelude::Pdfium>>> {
+pub(super) fn pdf_engine()
+-> Result<std::sync::MutexGuard<'static, Option<pdfium_render::prelude::Pdfium>>> {
     use pdfium_render::prelude::Pdfium;
     static ENGINE: std::sync::Mutex<Option<Pdfium>> = std::sync::Mutex::new(None);
     let mut guard = ENGINE

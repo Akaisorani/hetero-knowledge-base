@@ -221,6 +221,7 @@ pub(crate) fn parse(json: &Value, default_title: &str, source: &SourceRef) -> Re
                 attachments,
             };
             result.push(Object {
+                summary_title: String::new(),
                 id: id("message", &[&source.file_id, &conv, &key]),
                 kind: "message".into(),
                 title: title.clone(),

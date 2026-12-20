@@ -8,7 +8,10 @@ use std::sync::Arc;
 pub(super) fn is_table(name: &TableReference) -> bool {
     matches!(
         (name.schema(), name.table()),
-        (Some("knowledge"), "memories" | "memory_evidence")
+        (
+            Some("knowledge"),
+            "memories" | "memory_evidence" | "memory_support"
+        )
     )
 }
 
@@ -70,6 +73,23 @@ pub(super) fn register(ctx: &SessionContext, rows: &[Value]) -> Result<()> {
             strings("supersedes"),
         ],
     )?;
+    let counts = support(rows);
+    table(
+        ctx,
+        "memory_support",
+        &[
+            ("memory_id", Utf8),
+            ("memory_version", Int64),
+            ("distinct_citations", Int64),
+            ("reused_citations", Int64),
+        ],
+        vec![
+            strings("object_id"),
+            numbers("file_version"),
+            Arc::new(Int64Array::from_iter_values(counts.iter().map(|x| x.0))),
+            Arc::new(Int64Array::from_iter_values(counts.iter().map(|x| x.1))),
+        ],
+    )?;
     let edges = rows
         .iter()
         .flat_map(|row| {
@@ -104,6 +124,49 @@ pub(super) fn register(ctx: &SessionContext, rows: &[Value]) -> Result<()> {
             )),
         ],
     )
+}
+
+// Counts are scoped to the already authorized input. Reuse is not independent confirmation.
+fn support(rows: &[Value]) -> Vec<(i64, i64)> {
+    use std::collections::{HashMap, HashSet};
+    let citations: Vec<_> = rows
+        .iter()
+        .map(|row| {
+            row["evidence"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|e| Some((e["object_id"].as_str()?, e["file_version"].as_i64()?)))
+                .collect::<HashSet<_>>()
+        })
+        .collect();
+    let mut uses = HashMap::new();
+    for key in citations.iter().flatten() {
+        *uses.entry(*key).or_insert(0usize) += 1
+    }
+    citations
+        .iter()
+        .map(|refs| {
+            (
+                refs.len() as i64,
+                refs.iter().filter(|key| uses[*key] > 1).count() as i64,
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn support_is_versioned_and_scoped() {
+    use serde_json::json;
+    let proof = json!({"object_id":"doc","file_version":1});
+    let revised = json!({"object_id":"doc","file_version":2});
+    let rows = [
+        json!({"evidence":[proof,proof,revised]}),
+        json!({"evidence":[proof]}),
+        json!({}),
+    ];
+    assert_eq!(support(&rows), vec![(2, 1), (1, 1), (0, 0)]);
+    assert_eq!(support(&rows[..1]), vec![(2, 0)]);
 }
 
 /// Build the graph only from the authorized and evidence-checked query input.
@@ -175,7 +238,7 @@ pub(super) fn graph(rows: &[Value]) -> Result<tempfile::TempDir> {
     let dir = builder.tempdir()?;
     crate::engines::write_graph_rows(
         &dir.path().join("memory.lbdb"),
-        &nodes.into_iter().collect::<Vec<_>>(),
+        &nodes.into_iter().map(|(id,kind)| (id,kind,String::new())).collect::<Vec<_>>(),
         &edges,
     )?;
     Ok(dir)

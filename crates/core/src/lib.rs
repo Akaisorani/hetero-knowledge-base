@@ -16,6 +16,7 @@ mod engines;
 pub mod facts;
 mod graph_weight;
 mod guided;
+pub mod headings;
 mod im;
 mod im_sources;
 pub mod ingestion;
@@ -23,12 +24,15 @@ pub mod scan_policy;
 pub mod large_source;
 pub mod media;
 mod lexical;
+mod shard_rank;
 pub mod model;
 pub mod multimodal_search;
 mod natural_facts;
 pub mod speech;
 mod speech_cache;
 mod office;
+pub mod tables;
+pub mod slide;
 mod personal;
 pub mod plugin_process;
 mod preparation;
@@ -122,6 +126,7 @@ impl std::str::FromStr for RetrievalMode {
 
 #[derive(Debug, Serialize)]
 pub struct Evidence {
+    pub summary_title: String,
     #[serde(skip_serializing_if="Vec::is_empty")]
     pub domain_fields: Vec<domain::Field>,
     pub root_id: String,
@@ -210,6 +215,7 @@ pub async fn search(data: &Path, question: &str, options: SearchOptions) -> Resu
             ensure!(options.source_id.as_ref().is_none_or(|id| id == &hit.source.source_id),
                 "evidence outside registered source");
         }
+        headings::apply(&parent,&mut bundle.evidence)?;
         return Ok(bundle);
     }
     SearchSession::open(data)
@@ -227,9 +233,11 @@ async fn search_partitions(
     prepared: Option<(&str, &[f32])>,
 ) -> Result<EvidenceBundle> {
     let mut best: Vec<(PathBuf, i64, engines::Hit)> = Vec::new();
+    let mut diversity=shard_rank::Pool::new(question);
     let mut first = None;
     let mut provider = None;
     let mut query_vector = None;
+    let mut visual_query = None;
     let mut model_id = String::new();
     let mut last_error = None;
     let mut counts = (0, 0);
@@ -268,10 +276,12 @@ async fn search_partitions(
             session.provider = provider.take();
             session.query_vector = query_vector.take();
         }
-        let result = session.rank(question, &local).await;
+        session.visual_query = visual_query.take();
+        let result = session.rank(question, &local, !archive_batch).await;
         model_id = current_model;
         provider = session.provider.take();
         query_vector = session.query_vector.take();
+        visual_query = session.visual_query.take();
         let (hits, timings, found) = match result {
             Ok(rank) => rank,
             Err(error) => {
@@ -289,6 +299,10 @@ async fn search_partitions(
         if first.is_none() {
             first = Some((target.clone(), generation));
         }
+        if !archive_batch && local.retrieval_mode==RetrievalMode::Hybrid {
+            diversity.merge(&session.view, target, hits,candidates)?;
+            continue;
+        }
         best.extend(
             hits.into_iter()
                 .map(|hit| (target.clone(), generation, hit)),
@@ -300,6 +314,7 @@ async fn search_partitions(
         });
         best.truncate(candidates);
     }
+    if !archive_batch && local.retrieval_mode==RetrievalMode::Hybrid { best=diversity.finish(candidates); }
     let Some(first) = first else {
         return Err(last_error.unwrap_or_else(|| anyhow::anyhow!("no published partition")));
     };
@@ -392,6 +407,7 @@ pub struct SearchSession {
     view: std::sync::Arc<SearchView>,
     provider: Option<embedding::Provider>,
     query_vector: Option<(String, Vec<f32>)>,
+    visual_query: Option<(String, Vec<f32>)>,
 }
 impl SearchSession {
     pub async fn open(data: &Path) -> Result<Self> {
@@ -399,6 +415,7 @@ impl SearchSession {
             view: std::sync::Arc::new(SearchView::open(data).await?),
             provider: None,
             query_vector: None,
+            visual_query: None,
         })
     }
     pub async fn search(
@@ -406,14 +423,17 @@ impl SearchSession {
         question: &str,
         options: SearchOptions,
     ) -> Result<EvidenceBundle> {
-        let (hits, timings, counts) = self.rank(question, &options).await?;
-        self.render(question, options, hits, timings, counts).await
+        let (hits, timings, counts) = self.rank(question, &options,false).await?;
+        let mut result=self.render(question, options, hits, timings, counts).await?;
+        headings::apply(&self.view.workspace,&mut result.evidence)?;
+        Ok(result)
     }
 
     async fn rank(
         &mut self,
         question: &str,
         options: &SearchOptions,
+        across:bool,
     ) -> Result<(Vec<engines::Hit>, SearchTimings, (usize, usize))> {
         let view = &self.view;
         ensure!(
@@ -460,6 +480,7 @@ impl SearchSession {
         let depth = match mode {
             RetrievalMode::Guided | RetrievalMode::Prepared => (6 * options.top_k).clamp(36, 100),
             RetrievalMode::Contextual => (4 * options.top_k).clamp(20, 100),
+            RetrievalMode::Hybrid if across => (options.top_k*2).clamp(32,100),
             RetrievalMode::Hybrid => options.top_k.max(20),
             _ => options.top_k,
         };
@@ -500,7 +521,7 @@ impl SearchSession {
                 vector
             };
             let start = std::time::Instant::now();
-            let hits = engines::vector_neighbors(
+            let mut hits = engines::vector_neighbors(
                 &view
                     .workspace
                     .generation_dir(view.generation)
@@ -511,6 +532,11 @@ impl SearchSession {
                 scope,
             )
             .await?;
+            if mode==RetrievalMode::Hybrid && let Some((_,q))=&self.query_vector {
+                if let Err(e)=slide::augment(view,scope,question,q,&mut self.visual_query,&mut hits,depth){
+                    eprintln!("Skipped supplemental slide index: {e}");
+                }
+            }
             timings.vector_ms = start.elapsed().as_secs_f64() * 1e3;
             hits
         } else {
@@ -551,16 +577,21 @@ impl SearchSession {
         };
         timings.lexical_ms = start.elapsed().as_secs_f64() * 1e3;
         let counts = (vector.len(), lexical.len());
-        let hits = match mode {
+        let mut hits = match mode {
             RetrievalMode::Lexical => lexical,
             RetrievalMode::Vector => vector,
-            RetrievalMode::Hybrid => lexical::fuse(&vector, &lexical, options.top_k),
+            RetrievalMode::Hybrid if across => shard_rank::combine(vector,lexical),
+            RetrievalMode::Hybrid => lexical::fuse(&vector, &lexical, depth),
             RetrievalMode::Contextual => lexical::fuse_context(&vector, &lexical, options.top_k),
             RetrievalMode::Guided | RetrievalMode::Prepared => lexical::fuse_rankings(
                 &[(&vector, 0.65), (&lexical, 1.0), (&contextual, 0.7)],
                 depth,
             ),
         };
+        if mode==RetrievalMode::Hybrid {
+            shard_rank::refine_hybrid(view,question,&mut hits,across)?;
+            if !across {hits.truncate(options.top_k);}
+        }
         Ok((hits, timings, counts))
     }
 
@@ -860,6 +891,7 @@ async fn complete_search(
         let object = metadata[id.as_str()];
         let link = by_link[&(root.as_str(), id.as_str(), relation.as_str())];
         evidence.push(Evidence {
+            summary_title: crate::headings::label(object),
             domain_fields: Vec::new(),
             root_version: metadata[root.as_str()].source.version,
             root_id: root,

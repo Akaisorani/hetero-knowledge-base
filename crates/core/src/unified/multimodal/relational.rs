@@ -1,5 +1,9 @@
 //! Exact pushdown of bound, single-source relational subtrees.
+pub(super) mod adaptive;
+pub(in crate::unified) mod estimate;
+mod order;
 mod process;
+mod reduce;
 mod registry;
 
 use kb_engine_sdk::Capability;
@@ -64,7 +68,8 @@ impl Source {
 }
 
 #[derive(Debug, Clone, Eq, PartialEq, Hash)]
-struct NativeQuery {
+pub(in crate::unified) struct NativeQuery {
+    lineage: Option<Lineage>,
     source: Source,
     sql: String,
     params: Vec<Option<i64>>,
@@ -81,6 +86,7 @@ trait Adapter: fmt::Debug + Send + Sync {
 
 #[derive(Debug, Default)]
 pub(super) struct Counters {
+    decisions: std::sync::Mutex<Vec<Value>>,
     requests: AtomicUsize,
     rows: AtomicUsize,
     bytes: AtomicUsize,
@@ -104,6 +110,7 @@ impl Counters {
     pub(super) fn report(&self) -> RelationStats {
         let load = |value: &AtomicUsize| value.load(Ordering::Relaxed);
         RelationStats {
+            decisions: self.decisions.lock().unwrap().clone(),
             native_requests: load(&self.requests),
             output_rows: load(&self.rows),
             arrow_memory_bytes: load(&self.bytes),
@@ -114,14 +121,17 @@ impl Counters {
 
 #[derive(Debug, Serialize)]
 pub struct RelationStats {
+    decisions: Vec<Value>,
     native_requests: usize,
     output_rows: usize,
     arrow_memory_bytes: usize,
-    boundary_elapsed_ms: f64,
+    pub(super) boundary_elapsed_ms: f64,
 }
 
 #[derive(Debug, Clone)]
 struct NativeTable {
+    insight_rollup:bool,
+    optimizer: Option<kb_engine_sdk::OptimizerProfile>,
     source: Source,
     name: String,
     fields: SchemaRef,
@@ -169,6 +179,14 @@ impl TableProvider for RelationProvider {
         }
         self.registry.execution(
             NativeQuery {
+                lineage: limit.is_none().then(|| Lineage {
+                    table: self.table.name.clone(),
+                    columns: schema
+                        .fields()
+                        .iter()
+                        .map(|f| Some(f.name().clone()))
+                        .collect(),
+                }),
                 source: self.table.source.clone(),
                 sql,
                 params: vec![],
@@ -218,6 +236,8 @@ fn native_table(scan: &TableScan) -> Option<NativeTable> {
         return None;
     }
     Some(NativeTable {
+        insight_rollup:false,
+        optimizer: None,
         source: Source {
             dialect: Dialect::Sqlite,
             connection: "fraud".into(),
@@ -227,6 +247,56 @@ fn native_table(scan: &TableScan) -> Option<NativeTable> {
         fields: provider.schema(),
         condition: Some(" WHERE \"user_id\" > 0"),
     })
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct Lineage {
+    table: String,
+    columns: Vec<Option<String>>,
+}
+
+// Never infer permission from SQL text, aliases or a coincidentally matching name.
+fn lineage(plan: &LogicalPlan) -> Option<Lineage> {
+    fn resolve(expr: &Expr, schema: &DFSchema, input: &Lineage) -> Option<String> {
+        match expr {
+            Expr::Alias(a) => resolve(&a.expr, schema, input),
+            Expr::Column(c) => input.columns.get(schema.index_of_column(c).ok()?)?.clone(),
+            _ => None,
+        }
+    }
+    match plan {
+        LogicalPlan::TableScan(s) if s.fetch.is_none() => Some(Lineage {
+            table: native_table(s)?.name,
+            columns: s
+                .projected_schema
+                .fields()
+                .iter()
+                .map(|f| Some(f.name().clone()))
+                .collect(),
+        }),
+        LogicalPlan::SubqueryAlias(a) => lineage(&a.input),
+        LogicalPlan::Filter(f) => lineage(&f.input),
+        LogicalPlan::Projection(p) => {
+            let mut input = lineage(&p.input)?;
+            input.columns = p
+                .expr
+                .iter()
+                .map(|e| resolve(e, p.input.schema(), &input))
+                .collect();
+            Some(input)
+        }
+        LogicalPlan::Aggregate(a) => {
+            let mut input = lineage(&a.input)?;
+            input.columns = a
+                .group_expr
+                .iter()
+                .map(|e| resolve(e, a.input.schema(), &input))
+                .chain(a.aggr_expr.iter().map(|_| None))
+                .collect();
+            Some(input)
+        }
+        _ => None,
+    }
 }
 
 struct Fragment {
@@ -249,12 +319,23 @@ fn column(expr: &Expr, schema: &DFSchema, qualifier: &str) -> Option<String> {
 fn operand(
     expr: &Expr,
     schema: &DFSchema,
-    dialect: Dialect,
+    source: &Source,
     params: &mut Vec<Option<i64>>,
 ) -> Option<String> {
+    if let Expr::BinaryExpr(binary) = expr
+        && binary.op == Operator::Modulo
+        && source.capabilities.is_none()
+        && matches!(binary.right.as_ref(),Expr::Literal(ScalarValue::Int64(Some(v)),_) if *v>0)
+    {
+        return Some(format!(
+            "({} % {})",
+            column(&binary.left, schema, "q")?,
+            operand(&binary.right, schema, source, params)?
+        ));
+    }
     if let Expr::Literal(ScalarValue::Int64(value), _) = expr {
         params.push(*value);
-        Some(dialect.parameter(params.len()))
+        Some(source.dialect.parameter(params.len()))
     } else {
         column(expr, schema, "q")
     }
@@ -263,14 +344,14 @@ fn operand(
 fn predicate(
     expr: &Expr,
     schema: &DFSchema,
-    dialect: Dialect,
+    source: &Source,
     params: &mut Vec<Option<i64>>,
 ) -> Option<String> {
     if let Expr::BinaryExpr(expr) = expr {
         let (left, right) = match expr.op {
             Operator::And | Operator::Or => (
-                predicate(&expr.left, schema, dialect, params)?,
-                predicate(&expr.right, schema, dialect, params)?,
+                predicate(&expr.left, schema, source, params)?,
+                predicate(&expr.right, schema, source, params)?,
             ),
             Operator::Eq
             | Operator::NotEq
@@ -278,36 +359,106 @@ fn predicate(
             | Operator::LtEq
             | Operator::Gt
             | Operator::GtEq => (
-                operand(&expr.left, schema, dialect, params)?,
-                operand(&expr.right, schema, dialect, params)?,
+                operand(&expr.left, schema, source, params)?,
+                operand(&expr.right, schema, source, params)?,
             ),
             _ => return None,
         };
         return Some(format!("({left} {} {right})", expr.op));
     }
     match expr {
+        Expr::InList(list)
+            if source.capabilities.is_none() && (1..=512).contains(&list.list.len()) =>
+        {
+            let values = list
+                .list
+                .iter()
+                .map(|e| operand(e, schema, source, params))
+                .collect::<Option<Vec<_>>>()?;
+            Some(format!(
+                "({} {}IN ({}))",
+                column(&list.expr, schema, "q")?,
+                if list.negated { "NOT " } else { "" },
+                values.join(",")
+            ))
+        }
+        Expr::Between(b) if source.capabilities.is_none() => Some(format!(
+            "({} {}BETWEEN {} AND {})",
+            column(&b.expr, schema, "q")?,
+            if b.negated { "NOT " } else { "" },
+            operand(&b.low, schema, source, params)?,
+            operand(&b.high, schema, source, params)?
+        )),
         Expr::IsNull(expr) => Some(format!("({} IS NULL)", column(expr, schema, "q")?)),
         Expr::IsNotNull(expr) => Some(format!("({} IS NOT NULL)", column(expr, schema, "q")?)),
         Expr::Not(expr) => Some(format!(
             "(NOT {})",
-            predicate(expr, schema, dialect, params)?
+            predicate(expr, schema, source, params)?
         )),
         _ => None,
     }
 }
 
-fn count(expr: &Expr, schema: &DFSchema) -> Option<String> {
+fn aggregate(
+    expr: &Expr,
+    schema: &DFSchema,
+    source: &Source,
+    binds: &mut Vec<Option<i64>>,
+) -> Option<String> {
+    // DataFusion rewrites mixed DISTINCT aggregates as two groups with
+    // generated aliases. Output positions are already named by projection().
+    if let Expr::Alias(alias) = expr {
+        return aggregate(&alias.expr, schema, source, binds);
+    }
     let Expr::AggregateFunction(expr) = expr else {
         return None;
     };
     let params = &expr.params;
-    if expr.func.name() != "count"
-        || params.distinct
-        || params.filter.is_some()
-        || !params.order_by.is_empty()
-        || params.null_treatment.is_some()
-    {
+    if params.filter.is_some() || !params.order_by.is_empty() || params.null_treatment.is_some() {
         return None;
+    }
+    let name = expr.func.name();
+    if name != "count" || params.distinct {
+        let [arg] = params.args.as_slice() else {
+            return None;
+        };
+        // A filtered measure is not a filter on the relation. Keep the
+        // CASE inside SUM, including the NULL produced for an empty bucket.
+        let value = match arg {
+            Expr::Case(c)
+                if name == "sum"
+                    && source.dialect == Dialect::Postgres
+                    && source.capabilities.is_none()
+                    && c.expr.is_none()
+                    && c.when_then_expr.len() == 1 =>
+            {
+                let (when, then) = &c.when_then_expr[0];
+                let condition = predicate(when, schema, source, binds)?;
+                let measure = column(then, schema, "q")?;
+                let otherwise = match &c.else_expr {
+                    Some(value) => format!(" ELSE {}", operand(value, schema, source, binds)?),
+                    None => String::new(),
+                };
+                format!("CASE WHEN {condition} THEN {measure}{otherwise} END")
+            }
+            _ => column(arg, schema, "q")?,
+        };
+        return match name {
+            "count" if source.supports(Capability::CountDistinct) => {
+                Some(format!("COUNT(DISTINCT {value})"))
+            }
+            "min" | "max" if !params.distinct && source.supports(Capability::IntegerExtrema) => {
+                Some(format!("{}({value})", name.to_ascii_uppercase()))
+            }
+            "sum"
+                if !params.distinct
+                    && source.dialect == Dialect::Postgres
+                    && source.supports(Capability::CheckedIntegerSum) =>
+            {
+                Some(format!("CAST(SUM({value}) AS BIGINT)"))
+            }
+            _ => None,
+        };
     }
     match params.args.as_slice() {
         [] | [Expr::Literal(ScalarValue::Int64(Some(1)), _)] => Some("COUNT(*)".into()),
@@ -347,7 +498,7 @@ fn compile(plan: &LogicalPlan, params: &mut Vec<Option<i64>>) -> Option<Fragment
             let predicate = predicate(
                 &filter.predicate,
                 filter.input.schema(),
-                input.source.dialect,
+                &input.source,
                 params,
             )?;
             let sql = format!("SELECT * FROM ({}) AS q WHERE {predicate}", input.sql);
@@ -387,9 +538,9 @@ fn compile(plan: &LogicalPlan, params: &mut Vec<Option<i64>>) -> Option<Fragment
             let aggregates = node
                 .aggr_expr
                 .iter()
-                .map(|expr| count(expr, schema))
+                .map(|expr| aggregate(expr, schema, &input.source, params))
                 .collect::<Option<Vec<_>>>()?;
-            if aggregates.is_empty() {
+            if aggregates.is_empty() && groups.is_empty() {
                 return None;
             }
             let selected = projection(groups.iter().cloned().chain(aggregates));
@@ -399,6 +550,32 @@ fn compile(plan: &LogicalPlan, params: &mut Vec<Option<i64>>) -> Option<Fragment
                 format!(" GROUP BY {}", groups.join(", "))
             };
             let sql = format!("SELECT {selected} FROM ({}) AS q{group}", input.sql);
+            (input, sql)
+        }
+        LogicalPlan::Sort(node) => {
+            let take = node.fetch?;
+            let input = compile(&node.input, params)?;
+            if !input.source.supports(Capability::OrderedLimit) {
+                return None;
+            }
+            let order = node
+                .expr
+                .iter()
+                .map(|sort| {
+                    let key = column(&sort.expr, node.input.schema(), "q")?;
+                    Some(format!(
+                        "{} {} NULLS {}",
+                        key,
+                        if sort.asc { "ASC" } else { "DESC" },
+                        if sort.nulls_first { "FIRST" } else { "LAST" }
+                    ))
+                })
+                .collect::<Option<Vec<_>>>()?
+                .join(", ");
+            let sql = format!(
+                "SELECT * FROM ({}) AS q ORDER BY {order} LIMIT {take}",
+                input.sql
+            );
             (input, sql)
         }
         LogicalPlan::Join(join) => {
@@ -508,7 +685,7 @@ impl UserDefinedLogicalNodeCore for NativePlan {
 }
 
 #[derive(Debug)]
-pub(super) struct Pushdown;
+pub(super) struct Pushdown(pub(super) bool);
 
 impl OptimizerRule for Pushdown {
     fn name(&self) -> &str {
@@ -524,7 +701,8 @@ impl OptimizerRule for Pushdown {
     ) -> DfResult<Transformed<LogicalPlan>> {
         if !matches!(
             plan,
-            LogicalPlan::Aggregate(_)
+            LogicalPlan::Sort(_)
+                | LogicalPlan::Aggregate(_)
                 | LogicalPlan::Filter(_)
                 | LogicalPlan::Projection(_)
                 | LogicalPlan::Join(_)
@@ -533,9 +711,63 @@ impl OptimizerRule for Pushdown {
         }
         let mut params = Vec::new();
         let Some(fragment) = compile(&plan, &mut params) else {
+            if self.0
+                && matches!(plan, LogicalPlan::Aggregate(_))
+                && std::env::var("KB_SQL_ADAPTIVE").as_deref() != Ok("off")
+                && let Some(reduced) = reduce::partial(&plan)
+            {
+                return Ok(Transformed::yes(reduced));
+            }
+            if self.0
+                && matches!(plan, LogicalPlan::Join(_))
+                && std::env::var("KB_SQL_ADAPTIVE").as_deref() != Ok("off")
+                && let Some(optimized) = order::enumerate(&plan)
+            {
+                return Ok(Transformed::yes(optimized));
+            }
+            // Only split AND at the outer boundary. Keep OR/NOT and unsupported
+            // expressions intact. A failed probe must not consume bind slots.
+            if let LogicalPlan::Filter(f) = &plan
+                && let Some(base) = compile(&f.input, &mut vec![])
+                && base.source.supports(Capability::IntegerFilter)
+            {
+                use datafusion::logical_expr::{
+                    Filter,
+                    utils::{conjunction, split_conjunction},
+                };
+                let (push, residual): (Vec<_>, Vec<_>) = split_conjunction(&f.predicate)
+                    .into_iter()
+                    .cloned()
+                    .partition(|e| {
+                        predicate(e, f.input.schema(), &base.source, &mut vec![]).is_some()
+                    });
+                if let (Some(push), Some(residual)) = (conjunction(push), conjunction(residual)) {
+                    let part = LogicalPlan::Filter(Filter::try_new(push, f.input.clone())?);
+                    let mut binds = vec![];
+                    if let Some(fragment) = compile(&part, &mut binds) {
+                        let query = NativeQuery {
+                            source: fragment.source,
+                            sql: fragment.sql,
+                            params: binds,
+                            lineage: lineage(&part),
+                        };
+                        let inner = LogicalPlan::Extension(Extension {
+                            node: Arc::new(NativePlan {
+                                query,
+                                schema: part.schema().clone(),
+                            }),
+                        });
+                        return Ok(Transformed::yes(LogicalPlan::Filter(Filter::try_new(
+                            residual,
+                            Arc::new(inner),
+                        )?)));
+                    }
+                }
+            }
             return Ok(Transformed::no(plan));
         };
         let query = NativeQuery {
+            lineage: lineage(&plan),
             source: fragment.source,
             sql: fragment.sql,
             params,

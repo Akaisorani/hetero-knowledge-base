@@ -37,7 +37,7 @@ details[open]>summary{margin-bottom:12px}#existing summary,#advanced summary{fon
 <label><input type="checkbox" id="notes">允许 Agent 保存个人记忆</label>
 <p>只写入选中的当前本机库或自己的远端个人库。不会自动发布到共享库。</p><p id="capture" hidden>本机项目的自动沉淀与手动保存分开管理。可在桌面端「Agent 接入 → 宿主自动沉淀」设置项目目录或关闭。</p>
 <div class="line"><div>默认检索方式<select id="mode"><option value="hybrid">混合检索</option><option value="lexical">关键词</option></select></div>
-<div>默认结果条数<input id="limit" type="number" min="1" max="20"></div></div></section>
+<small>根据问题和命中内容自动调整结果数量</small></div></section>
 <footer class="bar"><span id="msg" role="status"></span><button id="save" class="primary" disabled>保存设置</button></footer>
 <dialog id="key"><h2>请保存身份密钥</h2><p>仅显示一次。换设备时使用，请勿粘贴到聊天中。</p><input id="secret" readonly><button id="copy">复制密钥</button> <button id="close">已保存</button></dialog>
 <script>
@@ -50,6 +50,8 @@ const english={
  "已加入，请核对检索范围。": "Joined. Review your search scope.",
  "已保存。工具列表有变化时，请重新打开会话。": "Saved. Reopen the chat if tools changed.",
  "刷新": "Refresh",
+ "有未保存的更改": "Unsaved changes",
+ "保存后将暂停知识库检索": "Saving will pause knowledge retrieval",
  "请保存身份密钥 · 仅显示一次": "Save this identity key · Shown once",
  "复制密钥": "Copy key",
  "已保存": "Saved",
@@ -79,7 +81,7 @@ const english={
  "默认检索方式": "Default search",
  "混合检索": "Hybrid",
  "关键词": "Keyword",
- "默认结果条数": "Results per search",
+ "根据问题和命中内容自动调整结果数量": "Result count adapts to the question and evidence",
  "正在处理…": "Working…",
  "保存设置": "Save settings",
  "知识库": "Knowledge base",
@@ -150,13 +152,20 @@ async function load(){
  host=({codex:"Codex",claude:"Claude Code",dsh:"DeepSeek Harness"})[agent];$("title").textContent=host+t(" 插件设置");
  $("capture").hidden=agent==="claude"||!libraries.some(lib=>lib.local);
  list("libraries",libraries);$("notes").checked=p.notes??true;$("recall").checked=p.recall??true;
- $("limit").value=p.limit??10;$("mode").value=p.mode||"hybrid";$("save").disabled=false
+ $("mode").value=p.mode||"hybrid";$("save").disabled=false
 }
+for(const k of ["libraries","notes","recall","mode"])$(k).addEventListener("change",()=>{
+ msg(t($("libraries").querySelector("input")&&!selected("libraries").length?"保存后将暂停知识库检索":"有未保存的更改"))
+});
 async function save(){
- await call("save",{ids:selected("libraries"),notes:$("notes").checked,recall:$("recall").checked,mode:$("mode").value,limit:Number($("limit").value)});
+ await call("save",{ids:selected("libraries"),notes:$("notes").checked,recall:$("recall").checked,mode:$("mode").value});
  msg(t("已保存。若工具列表有变化，请重新打开会话。"))
 }
-run("save",save);
+run("save",async()=>{
+ const fields=[...document.querySelectorAll("#libraries input:enabled,#notes,#recall,#mode")];
+ for(const field of fields)field.disabled=true;
+ try{await save()}finally{for(const field of fields)field.disabled=false}
+});
 $("expand").onclick=()=>{$("join").hidden=!$("join").hidden;if(!$("join").hidden)$("sid").focus()};
 $("existing").ontoggle=()=>{$("userlabel").textContent=$("existing").open?t("用户名"):t("创建用户名");$("proof").value=""};
 for(const id of ["sid","code","gateway"])$(id).oninput=()=>{$("account").hidden=true;$("discover").hidden=false};

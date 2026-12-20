@@ -2,6 +2,7 @@
 mod dialect;
 mod fraud;
 mod knowledge;
+mod learning;
 mod memory;
 mod multimodal;
 
@@ -37,7 +38,7 @@ use datafusion::{
 use futures::TryStreamExt;
 use serde::Serialize;
 
-pub use fraud::{benchmark, init_fraud};
+pub use fraud::{benchmark, init_edges, init_fraud};
 pub use multimodal::catalog;
 pub use multimodal::catalog_with_external;
 
@@ -286,6 +287,7 @@ fn describe_plan(frame: DataFrame, physical: &dyn ExecutionPlan) -> Result<SqlPl
 }
 
 pub struct PreparedAgentQuery {
+    trial: Option<learning::Trial>,
     report: SqlPlan,
     physical: Arc<dyn ExecutionPlan>,
     task: Arc<TaskContext>,
@@ -297,23 +299,36 @@ pub struct PreparedAgentQuery {
 }
 
 impl PreparedAgentQuery {
+    pub fn output_columns(&self) -> &[String] {
+        &self.columns
+    }
+
     pub fn plan(&self) -> &SqlPlan {
         &self.report
     }
 
     pub async fn execute(self, max_rows: usize) -> Result<SqlReport> {
+        let started = Instant::now();
         let rows = tokio::time::timeout_at(self.cancel.0.deadline.into(), async {
             let stream = execute_stream(self.physical.clone(), self.task)?;
             collect_sql(stream, max_rows).await
         })
         .await
         .map_err(|_| anyhow::anyhow!("SQL query exceeded the Agent deadline"))??;
+        let multimodal = self.resources.stats();
+        if let Some(t) = self.trial {
+            let _ = t.record(
+                started.elapsed().as_micros() as u64,
+                rows.as_array().map_or(0, Vec::len),
+                multimodal.boundary_us(),
+            );
+        }
         Ok(SqlReport {
             elapsed_ms: self.start.elapsed().as_secs_f64() * 1000.0,
             columns: self.columns,
             rows,
             fraud: self.stats.snapshot(),
-            multimodal: self.resources.stats(),
+            multimodal,
             operator_metrics: operator_metrics(self.physical.as_ref()),
             executed_plan: None,
         })
@@ -339,7 +354,7 @@ pub async fn prepare_agent(
     timeout_ms: u64,
     params: &[serde_json::Value],
 ) -> Result<PreparedAgentQuery> {
-    prepare_scoped(data, fraud_data, sql, timeout_ms, params, false, None).await
+    prepare_scoped(data, fraud_data, sql, timeout_ms, params, false, None, true).await
 }
 
 pub async fn prepare_agent_remote(
@@ -348,7 +363,7 @@ pub async fn prepare_agent_remote(
     timeout_ms: u64,
     params: &[serde_json::Value],
 ) -> Result<PreparedAgentQuery> {
-    prepare_scoped(data, None, sql, timeout_ms, params, true, None).await
+    prepare_scoped(data, None, sql, timeout_ms, params, true, None, true).await
 }
 
 /// Only the MCP worker supplies already authorized current memory rows.
@@ -359,7 +374,72 @@ pub async fn prepare_agent_memory_view(
     params: &[serde_json::Value],
     memories: &[serde_json::Value],
 ) -> Result<PreparedAgentQuery> {
-    prepare_scoped(data, None, sql, timeout_ms, params, true, Some(memories)).await
+    prepare_scoped(
+        data,
+        None,
+        sql,
+        timeout_ms,
+        params,
+        true,
+        Some(memories),
+        true,
+    )
+    .await
+}
+
+/// Build at most two *equivalent* plans for a validated draft. No candidate
+/// is executed for scoring, and the original deadline covers both planners.
+pub async fn prepare_costed_agent(
+    data: &Path,
+    fraud: Option<&Path>,
+    sql: &str,
+    timeout_ms: u64,
+    params: &[serde_json::Value],
+) -> Result<(PreparedAgentQuery, serde_json::Value)> {
+    use multimodal::relational::estimate::estimate;
+    use serde_json::json;
+    let mut first = prepare_agent(data, fraud, sql, timeout_ms, params).await?;
+    let cost = estimate(first.physical.as_ref(), &first.resources);
+    let mut report = json!({"selected":"global","global":cost});
+    first.trial = learning::Trial::new(data, sql, params, first.plan(), &cost);
+    let score = learning::prediction(&first, cost.estimated_us, &mut report["global"]);
+    if (cost.has_alternative
+        || (cost.external_queries > 0 && sql.to_ascii_lowercase().contains("join")))
+        && cost.unknown == 0
+        && first.cancel.0.remaining_ms()? > 250
+        && let Ok(mut other) = prepare_scoped(
+            data,
+            fraud,
+            sql,
+            first.cancel.0.remaining_ms()?,
+            params,
+            false,
+            None,
+            false,
+        )
+        .await
+        && other.columns == first.columns
+    {
+        let baseline = estimate(other.physical.as_ref(), &other.resources);
+        report["native_only"] = json!(baseline);
+        other.trial = learning::Trial::new(data, sql, params, other.plan(), &baseline);
+        let alt = learning::prediction(&other, baseline.estimated_us, &mut report["native_only"]);
+        if baseline.unknown == 0
+            && first
+                .trial
+                .as_ref()
+                .zip(other.trial.as_ref())
+                .is_none_or(|_| first.plan().physical_text != other.plan().physical_text)
+            && learning::alternative(score, alt)
+            && baseline.boundary_bytes <= cost.boundary_bytes
+        {
+            report["selected"] = json!("native_only");
+            // Report both planning attempts regardless of which candidate won.
+            other.start = first.start;
+            return Ok((other, report));
+        }
+    }
+    Ok((first, report))
 }
 
 async fn prepare_scoped(
@@ -370,11 +450,16 @@ async fn prepare_scoped(
     params: &[serde_json::Value],
     remote: bool,
     memories: Option<&[serde_json::Value]>,
+    explore: bool,
 ) -> Result<PreparedAgentQuery> {
     let start = Instant::now();
     let control = Control::new(query_timeout(sql, timeout_ms)?);
     let cancel = CancelOnDrop(control.clone());
-    let resources = multimodal::Resources::scoped(data, fraud_data, control.clone(), true, remote)?;
+    let mut resources =
+        multimodal::Resources::scoped(data, fraud_data, control.clone(), true, remote)?;
+    Arc::get_mut(&mut resources)
+        .context("shared planning resources")?
+        .explore = explore;
     let deadline = control.deadline;
     let (ctx, stats) = if remote {
         (
@@ -392,6 +477,7 @@ async fn prepare_scoped(
         let physical = frame.clone().create_physical_plan().await?;
         let report = describe_plan(frame, physical.as_ref())?;
         Ok(PreparedAgentQuery {
+            trial: None,
             report,
             physical,
             task,
@@ -523,6 +609,8 @@ pub async fn benchmark_query(
         let mut trials=vec![];
         let mut expected=None;
         for _ in 0..=repeats {
+            // Keep the provider warm but never reuse previous trials' query results.
+            resources.vector_memo.lock().map_err(|_|anyhow::anyhow!("vector memo unavailable"))?.clear();
             let start=Instant::now();
             let rows=collect_sql(frame.clone().execute_stream().await?,100_000).await?;
             let elapsed_ms=start.elapsed().as_secs_f64()*1000.0;
@@ -614,6 +702,8 @@ fn integer(expr: &Expr, min: i64, max: i64, label: &str) -> DfResult<i64> {
 
 type Run = dyn Fn(Option<SendableRecordBatchStream>) -> SendableRecordBatchStream + Send + Sync;
 struct Stage {
+    apply_cost: Option<multimodal::ApplyCost>,
+    native: Option<multimodal::relational::NativeQuery>,
     name: &'static str,
     detail: String,
     props: Arc<PlanProperties>,
@@ -636,6 +726,8 @@ impl Stage {
             name,
             detail: detail.into(),
             child,
+            apply_cost: None,
+            native: None,
             run: Arc::new(run),
             metrics: None,
             props: Arc::new(PlanProperties::new(
@@ -692,6 +784,8 @@ impl ExecutionPlan for Stage {
             detail: self.detail.clone(),
             props: self.props.clone(),
             child: children.pop(),
+            apply_cost: self.apply_cost.clone(),
+            native: self.native.clone(),
             run: self.run.clone(),
             metrics: self.metrics.clone(),
         }))

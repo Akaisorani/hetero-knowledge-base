@@ -11,9 +11,8 @@ OUTPUT = dict(type="object",properties=dict(schema=dict(type="object"),values=di
 
 def fields(hub):
     props = dict(mode=dict(type="string",title="默认检索方式",enum=["hybrid","lexical"],
-                           description="hybrid 混合检索，lexical 关键词"),
-                 limit=dict(type="integer",title="默认结果条数",minimum=1,maximum=20))
-    values = dict(mode=hub.prefs.get("mode","hybrid"),limit=hub.prefs.get("limit",10))
+                           description="hybrid 混合检索，lexical 关键词"))
+    values = dict(mode=hub.prefs.get("mode","hybrid"))
     for flag,title in (("recall","检索相关记忆"),("notes","允许保存个人记忆")):
         if hub.grants.get(flag,True):
             props[flag]=dict(type="boolean",title=title)
@@ -47,8 +46,6 @@ def update(hub,changes):
     for field,value in changes.items():
         if field=="mode":
             require(value in ("hybrid","lexical"))
-        elif field=="limit":
-            require(type(value)==int and 1<=value<=20)
         else:
             require(type(value)==bool)
     values.update(changes)
@@ -96,7 +93,7 @@ PANEL="""<!doctype html><html lang="zh"><meta charset="utf-8">
 fieldset{border:1px solid #8886;border-radius:12px;margin:14px 0;padding:14px;min-width:0}
 legend{font-weight:600}label{display:flex;align-items:center;gap:12px;padding:8px 0;overflow-wrap:anywhere}
 small{display:block;opacity:.75}input,select,button{accent-color:#3957da;padding:7px;border-radius:8px;border:1px solid #8886}
-button{cursor:pointer;padding:8px 14px}#save{background:#3957da;color:white}
+select{max-width:100%}button{cursor:pointer;padding:8px 14px;margin:4px 0}button:disabled{opacity:.6;cursor:wait}#status{overflow-wrap:anywhere}#save{background:#3957da;color:white}
 </style><h2>知识库</h2><div id="items"></div><button id="save" disabled>保存设置</button> <button id="open">加入服务器与授权</button><p role="status" id="status"></p>
 <script>
 const $=id=>document.getElementById(id),pending=new Map(),inputs=new Map();
@@ -118,6 +115,7 @@ async function tool(name,args={}){
 }
 function render({schema,layout,values}){
  base=values;
+ $("items").replaceChildren();inputs.clear();
  for(const group of layout){
  const box=document.createElement("fieldset"),legend=document.createElement("legend");
  legend.textContent=group.title;box.append(legend);
@@ -132,17 +130,29 @@ function render({schema,layout,values}){
  else{el.type="number";el.min=1;el.max=20;el.value=values[k]}
  label.append(el,txt);box.append(label);inputs.set(k,el)
  }
+ if(!box.querySelector("input,select")){
+   const hint=document.createElement("p");hint.textContent="没有可用知识库。请先加入服务器，或在本机添加数据源。";box.append(hint)
+ }
  $("items").append(box)
  }
  $("save").disabled=false
 }
 const fail=e=>$("status").textContent=e.message;
+$("items").onchange=()=>{
+ const libraries=[...inputs].filter(([k])=>k.startsWith("library_"));
+ const enabled=libraries.filter(([,el])=>el.checked).length;
+ $("status").textContent="有未保存的更改"+(libraries.length ? (enabled?" · 已选择 "+enabled+" 个知识库":" · 保存后将暂停知识库检索"):"")
+};
 $("open").onclick=async()=>{try{const r=await tool("open_settings");$("status").textContent=r.command||"请在本机浏览器完成授权后重新打开面板"}catch(e){fail(e)}};
-$("save").onclick=async()=>{try{
+$("save").onclick=async()=>{
+ $("save").disabled=true;
+ $("status").textContent="正在保存…";
+ for(const el of inputs.values())el.disabled=true;
+ try{
  const set={};for(const [k,v] of inputs){const next=v.type==="checkbox"?v.checked:v.type==="number"?Number(v.value):v.value;if(next!==base[k])set[k]=next}
  if(Object.keys(set).length)base=(await tool("configure_retrieval",{set})).values;
  $("status").textContent="已保存"
-}catch(e){fail(e)}};
-rpc("ui/initialize",{protocolVersion:"2026-01-26",appInfo:{name:"HeteroKB",version:"1.3.0"},appCapabilities:{}})
+}catch(e){fail(e)}finally{$("save").disabled=false;for(const el of inputs.values())el.disabled=false}};
+rpc("ui/initialize",{protocolVersion:"2026-01-26",appInfo:{name:"HeteroKB",version:"1.4.0"},appCapabilities:{}})
 .then(()=>{send({method:"ui/notifications/initialized",params:{}});return tool("read_settings")}).then(render).catch(fail)
 </script></html>"""

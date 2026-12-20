@@ -46,6 +46,16 @@ try {
         # Keep its release inputs aligned with the tested development binary.
         if ($Bundle -or $Release) { Copy-Item -LiteralPath $path -Destination $bundleRuntime -Force }
     }
+    # Optional local OCR assets. Only stage three checksum-verified files.
+    # Ordinary builds never download weights.
+    $formulaSource = Join-Path $engineRuntime 'formula'
+    function Copy-FormulaAssets([string]$runtime) {
+        if (!$Online -and (Test-Path -LiteralPath $formulaSource -PathType Container)) {
+            & python (Join-Path $PSScriptRoot 'setup-formula-model.py') (Join-Path $runtime 'formula') --source $formulaSource
+            if ($LASTEXITCODE -ne 0) { throw 'Failed to verify formula recognition assets.' }
+        }
+    }
+    if ($Bundle) { Copy-FormulaAssets $bundleRuntime }
     $cloud = Join-Path $root 'target/cloud-helper/kb-storage'
     function Copy-KnowledgeStorageRuntime([string]$runtime) {
         $cloudDest = Join-Path $runtime 'cloud'
@@ -66,7 +76,7 @@ try {
     }
     if ($linkReady -and ($Bundle -or $Release)) { Copy-KnowledgeLinkRuntime $bundleRuntime }
     # Keep the DSH plugin archive beside the runtime so the GUI can reveal it.
-    $dshArchive = Join-Path $root '.local/releases/dsh-heterokb-1.3.0.tgz'
+    $dshArchive = Join-Path $root '.local/releases/dsh-heterokb-1.3.2.tgz'
     $pluginInput = Get-ChildItem -LiteralPath "$root/integrations/dsh" -File
     if (!(Test-Path -LiteralPath $dshArchive -PathType Leaf) -or
         ($pluginInput | Where-Object { $_.LastWriteTimeUtc -gt (Get-Item -LiteralPath $dshArchive).LastWriteTimeUtc })) {
@@ -173,6 +183,7 @@ tmp.replace(dest)
         Copy-Item -LiteralPath $dshArchive -Destination $developmentRuntime -Force
         # tauri-build copies its declared resources while building. Stage the current
         # CLI afterwards so a retained bundle cannot replace the development worker.
+        Copy-FormulaAssets $developmentRuntime
         if ($hasCloud) { Copy-KnowledgeStorageRuntime $developmentRuntime }
         if ($linkReady) { Copy-KnowledgeLinkRuntime $developmentRuntime }
         foreach ($name in $runtimeFiles) {
@@ -206,11 +217,10 @@ tmp.replace(dest)
             $bundleArgs = @('bundle', '--bundles', 'nsis')
             if (!$Release) { $bundleArgs += '--debug' }
             if ($Online) {
-                # null removes the offline resource mapping from Tauri's JSON merge patch.
-                $onlineRuntime = Join-Path $target 'runtime-online'
+                # Stage only this build's online resources, even after an offline bundle.
+                $onlineRuntime = Join-Path $target ("runtime-online-" + [guid]::NewGuid().ToString('N'))
                 New-Item -ItemType Directory -Path $onlineRuntime -Force | Out-Null
-                Move-PreviousDshPackages $onlineRuntime
-                Get-ChildItem -LiteralPath $bundleRuntime | Where-Object Name -ne 'model' | Copy-Item -Destination $onlineRuntime -Recurse -Force
+                Get-ChildItem -LiteralPath $bundleRuntime | Where-Object Name -NotIn 'model','formula' | Copy-Item -Destination $onlineRuntime -Recurse -Force
                 $config = Join-Path $target 'online-bundle.json'
                 $onlineResource = $onlineRuntime.Replace('\', '/') + '/'
                 @{bundle = @{
@@ -219,8 +229,14 @@ tmp.replace(dest)
                 }} | ConvertTo-Json -Depth 8 -Compress | Set-Content -LiteralPath $config -Encoding utf8
                 $bundleArgs += @('--config', $config)
             }
-            & node (Join-Path $cliRoot 'node_modules/@tauri-apps/cli/tauri.js') @bundleArgs
-            if ($LASTEXITCODE -ne 0) { throw 'NSIS packaging failed' }
+            try {
+                & node (Join-Path $cliRoot 'node_modules/@tauri-apps/cli/tauri.js') @bundleArgs
+                if ($LASTEXITCODE -ne 0) { throw 'NSIS packaging failed' }
+            } finally {
+                if ($Online -and (Split-Path -Parent (Resolve-Path -LiteralPath $onlineRuntime).Path) -eq $target.TrimEnd('\','/')) {
+                    Remove-Item -LiteralPath $onlineRuntime -Recurse -Force
+                }
+            }
             $packageVersion = (Get-Content -LiteralPath 'tauri.conf.json' -Raw | ConvertFrom-Json).version
             $nsis = Join-Path $target "$profile/bundle/nsis"
             $variant = if ($Online) { 'online' } else { 'offline' }

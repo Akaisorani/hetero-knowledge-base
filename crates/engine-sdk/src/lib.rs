@@ -23,6 +23,11 @@ pub enum Capability {
     Projection,
     IntegerFilter,
     Count,
+    CountDistinct,
+    IntegerExtrema,
+    CheckedIntegerSum,
+    ParameterizedKeys,
+    OrderedLimit,
     IntegerGroupBy,
     SameConnectionInnerEquiJoin,
 }
@@ -81,4 +86,39 @@ pub fn write_response(output: impl Write, rows: Vec<Vec<Option<i64>>>) -> io::Re
         },
     )?;
     Ok(())
+}
+
+/// Optional manifest statistics. Costs are calibrated microseconds, never raw
+/// PostgreSQL planner units. Only listed key columns permit incoming bindings.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct OptimizerProfile {
+    pub rows: u64,
+    pub scan_us: u64,
+    pub rtt_us: u64,
+    pub bandwidth_mib_s: u32,
+    pub max_bind_keys: u32,
+    pub keys: std::collections::BTreeMap<String, KeyProfile>,
+}
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct KeyProfile {
+    pub distinct: u64,
+    /// Omit if the remote optimizer does not offer an indexed access path.
+    pub lookup_us: Option<u64>,
+    #[serde(default)]
+    pub allow_bind: bool,
+}
+impl OptimizerProfile {
+    pub fn valid_for(&self, columns: &[String]) -> bool {
+        self.rows > 0
+            && self.scan_us > 0
+            && self.bandwidth_mib_s > 0
+            && (1..=8192).contains(&self.max_bind_keys)
+            && self.keys.iter().all(|(name, k)| {
+                columns.contains(name)
+                    && (1..=self.rows).contains(&k.distinct)
+                    && k.lookup_us != Some(0)
+            })
+    }
 }

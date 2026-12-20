@@ -329,6 +329,8 @@ fn inventory(
                 return Ok(());
             }
             let mut stamp = stamp(metadata);
+            if path.extension().is_some_and(|x|x.eq_ignore_ascii_case("pptx")) { stamp.push_str(":pptx-v3"); }
+            if path.extension().is_some_and(|x|x.eq_ignore_ascii_case("pdf")) { stamp.push_str(":pdf-v2"); }
             if matches!(crate::media::format(path), Some(crate::media::Format::Video(_) | crate::media::Format::Audio(_))) {
                 stamp.push(':');
                 stamp.push_str(crate::media::VIDEO_INDEX_REVISION);

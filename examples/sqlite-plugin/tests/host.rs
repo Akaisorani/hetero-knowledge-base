@@ -102,6 +102,50 @@ fn independent_plugin_pushes_supported_operations_and_federates() {
     );
     assert_eq!(pushed["multimodal"]["relational"]["native_requests"], 1);
 
+    // No plugin-specific code in the host. Both advertised execution support
+    // and a column opt-in are required to exchange a list of join keys.
+    let keyed = [
+        "sql",
+        "--query",
+        "SELECT COUNT(*) AS n FROM (VALUES (1),(1),(NULL)) AS d(id) JOIN sample.items i ON i.id=d.id",
+    ];
+    manifest["connections"][0]["tables"][0]["optimizer"] = json!({
+        "rows":5,"scan_us":1000,"bandwidth_mib_s":10,"rtt_us":500,"max_bind_keys":8,
+        "keys":{"id":{"distinct":5,"lookup_us":20,"allow_bind":true}}
+    });
+    fs::write(&path, manifest.to_string()).unwrap();
+    let unadvertised = report(cli(&exe, &path, true).args(keyed));
+    assert_eq!(unadvertised["multimodal"]["relational"]["output_rows"], 5);
+    let caps = &mut manifest["connections"][0]["plugin"]["capabilities"];
+    caps.as_array_mut()
+        .unwrap()
+        .push(json!("parameterized_keys"));
+    caps.as_array_mut().unwrap().push(json!("integer_extrema"));
+    fs::write(&path, manifest.to_string()).unwrap();
+    let bound = report(cli(&exe, &path, true).args(keyed));
+    assert_eq!(bound["rows"], json!([{"n":2}]));
+    assert_eq!(bound["multimodal"]["relational"]["output_rows"], 1);
+    assert_eq!(
+        bound["multimodal"]["relational"]["decisions"][0]["strategy"],
+        "bind"
+    );
+    let extrema = report(cli(&exe, &path, true).args([
+        "sql",
+        "--query",
+        "SELECT MIN(points) AS lo, MAX(points) AS hi FROM sample.items",
+    ]));
+    assert_eq!(extrema["rows"], json!([{"lo":12,"hi":40}]));
+    assert_eq!(extrema["multimodal"]["relational"]["output_rows"], 1);
+    let dense=report(cli(&exe,&path,true).args(["sql","--query","SELECT COUNT(*) AS n FROM (VALUES (1),(2),(3),(4),(5)) AS d(id) JOIN sample.items i ON i.id=d.id"]));
+    assert_eq!(
+        dense["multimodal"]["relational"]["decisions"][0]["strategy"],
+        "cost_scan"
+    );
+    manifest["connections"][0]["tables"][0]["optimizer"]["keys"]["id"]["allow_bind"] = json!(false);
+    fs::write(&path, manifest.to_string()).unwrap();
+    let blocked = report(cli(&exe, &path, true).args(keyed));
+    assert_eq!(blocked["multimodal"]["relational"]["output_rows"], 5);
+    assert_eq!(blocked["rows"], bound["rows"]);
     let fraud = dir.path().join("fraud");
     let fraud = fraud.to_str().unwrap();
     report(cli(&exe, &path, true).args(["fraud-init", "--fraud-dir", fraud, "--users", "256"]));

@@ -246,6 +246,8 @@ fn requires_write(name: &str) -> bool {
     matches!(
         name,
         "apply_knowledge_change"
+            | "save_task_step"
+            | "forget_task"
             | "report_retrieval_feedback"
             | "get_job"
             | "push_source_delta"
@@ -347,6 +349,10 @@ async fn invoke_tool(host: &Host, a: &Access, name: &str, args: &Value) -> Resul
 async fn query(State(host): State<Host>, h: HeaderMap, Json(req): Json<Query>) -> Reply {
     let name = match req.mode.as_str() {
         "catalog" => "get_catalog",
+        "save_task_step" => "save_task_step",
+        "list_active_tasks" => "list_active_tasks",
+        "forget_task" => "forget_task",
+        "resume_task" => "resume_task",
         "feedback" => "report_retrieval_feedback",
         "search" => "search_knowledge",
         "derived" => "search_derived_knowledge",
