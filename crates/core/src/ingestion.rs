@@ -45,6 +45,8 @@ pub struct ScanOptions {
 }
 
 pub const DEFAULT_MAX_FILES: usize = 1_000_000;
+const MAX_TEXT_BYTES: u64 = 16 * 1024 * 1024;
+pub(crate) const MAX_DOCUMENT_BYTES: u64 = 128 * 1024 * 1024;
 pub(crate) const MAX_WORKSPACE_OBJECTS: usize = 125_000;
 pub(crate) const MAX_WORKSPACE_TEXT_BYTES: usize = 128 * 1024 * 1024;
 
@@ -119,8 +121,8 @@ impl Default for ScanOptions {
             managed_shard: None,
             reuse_paths: None,
             max_files: DEFAULT_MAX_FILES,
-            max_file_bytes: 2 * 1024 * 1024,
-            max_pdf_bytes: 32 * 1024 * 1024,
+            max_file_bytes: MAX_TEXT_BYTES,
+            max_pdf_bytes: MAX_DOCUMENT_BYTES,
             max_total_bytes: 2 * 1024 * 1024 * 1024,
             extensions: None,
             im_conversations: None,
@@ -285,7 +287,7 @@ impl<'a> Inventory<'a> {
 
     fn file(&mut self, path: PathBuf, metadata: &fs::Metadata) -> Result<()> {
         self.report.discovered += 1;
-        let selected = self.extensions.as_ref().map_or_else(|| crate::media::format(&path).is_none(), |set| {
+        let selected = self.extensions.as_ref().is_none_or(|set| {
             set.contains(
                 &path
                     .extension()
@@ -426,11 +428,11 @@ fn candidates<'a>(root: &Path, options: &'a ScanOptions) -> Result<Inventory<'a>
     ensure!(
         options.max_files > 0
             && options.max_file_bytes > 0
-            && options.max_file_bytes <= 2 * 1024 * 1024
+            && options.max_file_bytes <= MAX_TEXT_BYTES
             && options.max_pdf_bytes > 0
-            && options.max_pdf_bytes <= 32 * 1024 * 1024
+            && options.max_pdf_bytes <= MAX_DOCUMENT_BYTES
             && options.max_total_bytes > 0,
-        "invalid scan limits (text <=2 MiB, PDF/Office <=32 MiB)"
+        "invalid scan limits (text <=16 MiB, PDF/Office <=128 MiB)"
     );
     let mut inventory = Inventory::new(options)?;
     validate_extensions(options)?;
@@ -1390,11 +1392,7 @@ pub(crate) fn verify_source_bytes(path: &Path, expected_hash: &str, root: &Path)
     );
     let mut reader = fs::File::open(path)?;
     use std::io::Read;
-    let limit = if is_document_container(path) {
-        32 * 1024 * 1024
-    } else {
-        2 * 1024 * 1024
-    };
+    let limit = file_limit(path, &ScanOptions::default());
     ensure!(
         reader.metadata()?.len() <= limit,
         "source exceeds indexed size budget"

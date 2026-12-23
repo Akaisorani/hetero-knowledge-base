@@ -124,7 +124,7 @@ pub async fn write_vectors(
     snapshot: &Arc<Snapshot>,
     previous: Option<&Path>,
 ) -> Result<VectorBuild> {
-    write_impl(path, snapshot, previous, None, false).await
+    write_impl(path, snapshot, previous, None, false, None).await
 }
 
 pub(crate) type ProviderCache = Arc<std::sync::Mutex<Option<crate::embedding::Provider>>>;
@@ -134,8 +134,9 @@ pub(crate) async fn write_vectors_using(
     snapshot: &Arc<Snapshot>,
     previous: Option<&Path>,
     provider: Option<ProviderCache>,
+    send: Option<fn(crate::ingestion::ScanProgress<'_>)>,
 ) -> Result<VectorBuild> {
-    write_impl(path, snapshot, previous, provider, true).await
+    write_impl(path, snapshot, previous, provider, true, send).await
 }
 
 async fn write_impl(
@@ -144,6 +145,7 @@ async fn write_impl(
     previous: Option<&Path>,
     provider: Option<ProviderCache>,
     allow_delta: bool,
+    send: Option<fn(crate::ingestion::ScanProgress<'_>)>,
 ) -> Result<VectorBuild> {
     let started = Instant::now();
     let input = Arc::clone(snapshot);
@@ -228,6 +230,9 @@ async fn write_impl(
             ..Default::default()
         };
         if !missing.is_empty() {
+            let mut progress = crate::ingestion::Progress::new(send);
+            let mut encoded = 0;
+            progress.update("embed", Path::new(""), encoded, Some(missing.len()));
             let mut slot = provider
                 .lock()
                 .map_err(|_| anyhow::anyhow!("embedding worker interrupted"))?;
@@ -246,6 +251,8 @@ async fn write_impl(
                     .collect::<Vec<_>>();
                 let vectors = encoder.passages(&texts)?;
                 ensure!(vectors.len() == chunk.len(), "incomplete embedding batch");
+                encoded += vectors.len();
+                progress.update("embed", Path::new(""), encoded, Some(missing.len()));
                 for (&i, v) in chunk.iter().zip(vectors) {
                     cached.insert(keys[i].clone(), v);
                 }
@@ -292,6 +299,7 @@ async fn write_impl(
     })
     .await??;
     let writing = Instant::now();
+    crate::ingestion::Progress::new(send).update("vectors", Path::new(""), 0, None);
     if let Some(plan) = delta {
         plan.commit(path, batch).await?;
     } else {

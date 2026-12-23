@@ -270,6 +270,8 @@ pub struct ScanReport {
     #[serde(default)]
     pub read_bytes: u64,
     pub indexed: usize,
+    #[serde(default)]
+    pub visual_files: usize,
     pub unchanged: usize,
     pub added: usize,
     pub updated: usize,

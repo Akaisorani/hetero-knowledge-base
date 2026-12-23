@@ -93,10 +93,7 @@ pub fn browse(
             .to_string_lossy()
             .to_lowercase();
         let eligible = ingestion::supported(&path)
-            && extensions.as_ref().map_or_else(
-                || crate::media::format(&path).is_none(),
-                |set| set.contains(&ext),
-            )
+            && extensions.as_ref().is_none_or(|set| set.contains(&ext))
             && info.len() <= ingestion::file_limit(&path, &ScanOptions::default());
         let state = if info.is_dir() {
             "folder"
@@ -200,7 +197,10 @@ pub async fn control(
             ..Default::default()
         };
         let report = crate::ingest(data, &src.root, opts).await?;
-        ensure!(report.scan.failed_paths == 0, "文件解析未完成，请检查原件");
+        if let Some(failure) = report.scan.failures.first() {
+            anyhow::bail!("文件解析未完成（{}）{}", relative.display(), failure.reason);
+        }
+        ensure!(report.scan.failed_paths == 0, "文件解析未完成（{}）", relative.display());
         return Ok(json!({"generation":report.generation,"done":true}));
     }
     let ws = Workspace::open(data, None, false)?;

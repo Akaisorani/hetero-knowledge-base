@@ -4,6 +4,7 @@ use std::ops::Range;
 use tree_sitter::{Language, Node, Parser};
 
 const LIMIT: usize = 2_000;
+pub(super) const STRUCTURED_TEXT_LIMIT: usize = 2 * 1024 * 1024;
 
 pub(super) struct Span {
     pub bytes: Range<usize>,
@@ -319,6 +320,12 @@ pub(super) fn split(
     office: &[(usize, u8)],
 ) -> Vec<Span> {
     let mut result = Vec::new();
+    // Generated sources can have hundreds of thousands of short declarations.
+    // Keep complete byte coverage without building a proportionally large AST.
+    if text.len() > STRUCTURED_TEXT_LIMIT {
+        write_spans(text, 0..text.len(), &[], "", false, &mut result);
+        return result;
+    }
     match extension {
         "xlsx" | "ipynb" | "csv" | "tsv" | "ris" | "bib" => {
             let mut start = 0;

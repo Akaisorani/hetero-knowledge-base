@@ -100,12 +100,13 @@ pub fn register(data: &Path, root: &Path, config: Configuration) -> Result<Strin
     let _lock = ws.lock()?;
     let id = ws.source_kind(&root, "sharded", Some(&serde_json::to_string(&config)?))?;
     let previous = registration(&ws,&id)?;
-    if previous.config.exclude != config.exclude {
+    if previous.config.exclude != config.exclude || previous.config.extensions != config.extensions {
         let db = plan_db(&previous.directory, true)?.context("missing inventory")?;
         let _guard = scan_lock(&previous.directory)?;
-        ensure!(matches!(status(&previous,Some(&db))?.phase.as_str(),"queued"|"idle"), "请在本轮分批扫描完成后修改排除规则");
+        ensure!(matches!(status(&previous,Some(&db))?.phase.as_str(),"queued"|"idle"), "请在本轮分批扫描完成后修改文件类型或排除规则");
         let mut next = previous.config;
         next.exclude = config.exclude;
+        next.extensions = config.extensions;
         ws.catalog()?.execute("UPDATE knowledge_state SET value=?1 WHERE key=?2",params![serde_json::to_string(&next)?,format!("large-source:{id}")])?;
     }
     Ok(id)
@@ -272,7 +273,7 @@ fn inventory(
     entry: &Registration,
     progress: Option<fn(ScanProgress<'_>)>,
 ) -> Result<()> {
-    let speech = if entry.config.extensions.as_ref().is_some_and(|set|set.iter().any(|ext|
+    let speech = if entry.config.extensions.as_ref().is_none_or(|set|set.iter().any(|ext|
         matches!(crate::media::format(Path::new(&format!("file.{ext}"))),Some(crate::media::Format::Video(_) | crate::media::Format::Audio(_))))) {
         crate::speech::Speech::configured()?
     } else {None};
@@ -317,13 +318,14 @@ fn inventory(
                 .to_str()
                 .context("non-Unicode source path")?;
             let bytes = metadata.len();
-            if bytes > ingestion::file_limit(path, &scan) {
+            let limit = ingestion::file_limit(path, &scan);
+            if bytes > limit {
                 oversized.oversized += 1;
                 oversized.failed_paths += 1;
                 if oversized.failures.len() < 1000 {
                     oversized.failures.push(ScanFailure {
                         path: path.into(),
-                        reason: "超过单文件大小限制".into(),
+                        reason: format!("超过单文件大小限制（{} MiB）", limit / MIB),
                     });
                 }
                 return Ok(());
@@ -344,7 +346,12 @@ fn inventory(
                 seen.execute(params![path_text, epoch, bytes as i64, stamp])?;
             } else {
                 let weight = estimate(path, bytes);
-                if count >= entry.config.files_per_part || weighted + weight > 64 * MIB {
+                // Publish an initial searchable sample sooner. Keep explicit
+                // partition sizes and the steady-state fan-out unchanged.
+                let first = part == 1 && entry.config.files_per_part == FILES_PER_PART;
+                if count >= entry.config.files_per_part || weighted + weight > 64 * MIB
+                    || first && count > 0 && (count >= 32 || weighted + weight > 16 * MIB)
+                {
                     part += 1;
                     count = 0;
                     weighted = 0;
@@ -438,6 +445,7 @@ fn commit_partition(
     })?;
     let mut report: ScanReport = serde_json::from_str(&raw)?;
     report.read_files += update.scan.read_files;
+    report.visual_files += update.scan.visual_files;
     report.speech_windows_inferred += update.scan.speech_windows_inferred;
     report.speech_windows_reused += update.scan.speech_windows_reused;
     report.speech_windows_silent += update.scan.speech_windows_silent;
@@ -511,9 +519,12 @@ pub async fn run(
     if let Some(model) = &model {
         model.verify()?;
     }
-    crate::cross_graph::refresh(data)?;
     let phase = status(&entry, Some(&db))?.phase;
     if refresh && phase == "idle" || matches!(phase.as_str(), "queued" | "planning") {
+        // Every commit below syncs its leaf. Rechecking *all* older leaves
+        // on every one-step continuation would make a pass quadratic.
+        ingestion::Progress::new(progress).update("reconcile", &entry.root, 0, None);
+        crate::cross_graph::refresh(data)?;
         inventory(&mut db, &entry, progress)?;
     }
     let mut finished = 0;
@@ -588,6 +599,7 @@ pub async fn run(
                 return Err(error).with_context(|| format!("partition {part} remains pending"));
             }
         };
+        ingestion::Progress::new(progress).update("commit", &entry.root, 0, None);
         crate::cross_graph::sync(&ws,&Workspace::open(&leaf,None,false)?,Some(id))?;
         commit_partition(&mut db, part, &leaf, update)?;
         finished += 1;

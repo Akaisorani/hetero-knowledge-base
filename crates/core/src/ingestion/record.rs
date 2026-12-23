@@ -115,7 +115,7 @@ pub(super) fn parse_file(
         static SYMBOL: LazyLock<Regex> = LazyLock::new(|| {
             Regex::new(r"^\s*(?:(?:pub(?:\([^)]*\))?|async|unsafe)\s+)*(fn|def|class)\s+([A-Za-z_][A-Za-z_0-9]*)").unwrap()
         });
-        if extension.eq_ignore_ascii_case("rs") || extension.eq_ignore_ascii_case("py") {
+        if text.len() <= crate::chunking::STRUCTURED_TEXT_LIMIT && matches!(extension.as_str(), "rs" | "py") {
             if extension.eq_ignore_ascii_case("py") {
                 crate::python_imports::declarations(text, &source, &mut objects);
             }
@@ -144,7 +144,12 @@ pub(super) fn parse_file(
             }
         }
     }
-    ensure!(objects.len() <= 2_000, "too many objects in a single file");
+    let limit = if text.len() > crate::chunking::STRUCTURED_TEXT_LIMIT && im_conversations.is_empty() {
+        26_000
+    } else {
+        2_000
+    };
+    ensure!(objects.len() <= limit, "too many objects in a single file");
     Ok(FileRecord {
         id: file_id.into(),
         source_id: source_id.into(),

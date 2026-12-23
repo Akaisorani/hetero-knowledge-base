@@ -139,7 +139,7 @@ pub fn query(data: &Path, scope: Option<&str>, question: &str) -> Result<Option<
         matches!(ext.as_str(), "csv" | "tsv" | "xlsx"),
         "invalid table source"
     );
-    let (bytes, _) = crate::ingestion::read_scan_file(path, root, 32 * 1024 * 1024)?;
+    let (bytes, _) = crate::ingestion::read_scan_file(path, root, crate::ingestion::MAX_DOCUMENT_BYTES)?;
     ensure!(
         hash(&bytes) == src.file_hash,
         "原表已修改，请重新扫描后再统计"

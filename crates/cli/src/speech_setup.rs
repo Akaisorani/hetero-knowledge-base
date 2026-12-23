@@ -16,7 +16,7 @@ const MODEL_REPO: &str =
     "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1";
 
 pub async fn prepare() -> Result<()> {
-    if let Some(speech) = speech::Speech::configured()? {
+    if let Some(speech) = speech::Speech::installed()? {
         println!(
             "{}",
             serde_json::json!({"model":speech.identity(),"reused":true})
@@ -28,6 +28,9 @@ pub async fn prepare() -> Result<()> {
         "configure KB_WHISPER_CLI and KB_WHISPER_MODEL for this platform"
     );
     let root = kb_core::embedding::desktop_model_root().context("missing model cache")?;
+    let mut transfer = crate::model_setup::Download::new(
+        "speech", speech::MODEL_BYTES + RUNTIME_BYTES as u64,
+    );
     let lock_path = root.clone();
     let _lock = tokio::task::spawn_blocking(move || -> Result<_> {
         fs::create_dir_all(&lock_path)?;
@@ -40,7 +43,8 @@ pub async fn prepare() -> Result<()> {
         Ok(writer)
     })
     .await??;
-    if let Some(speech) = speech::Speech::configured()? {
+    if let Some(speech) = speech::Speech::installed()? {
+        transfer.ready();
         println!(
             "{}",
             serde_json::json!({"model":speech.identity(),"reused":true})
@@ -60,6 +64,7 @@ pub async fn prepare() -> Result<()> {
         speech::MODEL,
         &model,
         speech::MODEL_BYTES,
+        &mut transfer,
     )
     .await?;
     if !speech::verify_pinned_model(&model)? {
@@ -74,7 +79,9 @@ pub async fn prepare() -> Result<()> {
             "speech runtime download too large"
         );
         bytes.extend_from_slice(&block);
+        transfer.received(bytes.len() as u64);
     }
+    transfer.verifying();
     ensure!(
         bytes.len() == RUNTIME_BYTES && kb_core::model::hash(&bytes) == RUNTIME_SHA,
         "speech runtime checksum mismatch"
@@ -98,7 +105,8 @@ pub async fn prepare() -> Result<()> {
         temporary.flush()?;
         temporary.persist(cache.join(file))?;
     }
-    let installed = speech::Speech::configured()?.context("speech installation incomplete")?;
+    let installed = speech::Speech::installed()?.context("speech installation incomplete")?;
+    transfer.ready();
     println!(
         "{}",
         serde_json::json!({"model":installed.identity(),"reused":false})

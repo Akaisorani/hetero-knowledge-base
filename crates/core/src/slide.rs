@@ -119,7 +119,7 @@ fn extract(
 ) -> Result<Vec<Picture>> {
     let mut bytes = Vec::new();
     fs::File::open(&src.path)?
-        .take(32 * 1024 * 1024 + 1)
+        .take(crate::ingestion::MAX_DOCUMENT_BYTES + 1)
         .read_to_end(&mut bytes)?;
     ensure!(hash(&bytes) == src.file_hash, "source changed");
     let mut out = Vec::new();

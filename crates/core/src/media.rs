@@ -10,6 +10,7 @@ use std::{
 };
 
 use anyhow::{Context, Result, ensure};
+use image::{DynamicImage, GenericImageView, ImageDecoder, ImageReader, imageops::FilterType};
 use serde_json::Value;
 
 use crate::{
@@ -270,10 +271,21 @@ pub(crate) fn input(command: &mut Command, format: Format) {
     }
 }
 
-fn locations(path: &Path, format: Format) -> Result<Vec<VisualLocation>> {
-    if matches!(format, Format::Audio(_)) {
-        return Ok(vec![]);
-    }
+fn builtin_image(format: Format) -> bool {
+    matches!(format, Format::Image("png_pipe" | "jpeg_pipe"))
+}
+
+fn image_decoder(path: &Path) -> Result<impl ImageDecoder> {
+    let decoder = ImageReader::open(path)?.with_guessed_format()?.into_decoder()
+        .context("无法解码 PNG / JPEG，请检查文件格式和完整性")?;
+    let (width, height) = decoder.dimensions();
+    ensure!(width > 0 && height > 0 && u64::from(width) * u64::from(height) <= PIXELS,
+        "图片超过 6400 万像素或尺寸无效");
+    ensure!(decoder.total_bytes() <= 256 * 1024 * 1024, "解码后的图片超过 256 MiB");
+    Ok(decoder)
+}
+
+fn probe_stream(path: &Path, format: Format) -> Result<Value> {
     let mut probe = tool("ffprobe", "KB_FFPROBE_PATH")?;
     input(&mut probe, format);
     probe
@@ -287,7 +299,18 @@ fn locations(path: &Path, format: Format) -> Result<Vec<VisualLocation>> {
             "-i",
         ])
         .arg(path);
-    let value: Value = serde_json::from_slice(&run(probe, 32 * 1024)?)?;
+    Ok(serde_json::from_slice(&run(probe, 32 * 1024)?)?)
+}
+
+fn locations(path: &Path, format: Format) -> Result<Vec<VisualLocation>> {
+    if matches!(format, Format::Audio(_)) {
+        return Ok(vec![]);
+    }
+    if builtin_image(format) {
+        let (width, height) = image_decoder(path)?.dimensions();
+        return Ok(image_locations(width, height));
+    }
+    let value = probe_stream(path, format)?;
     let stream = &value["streams"][0];
     let width = stream["width"].as_u64().unwrap_or_default();
     let height = stream["height"].as_u64().unwrap_or_default();
@@ -297,30 +320,7 @@ fn locations(path: &Path, format: Format) -> Result<Vec<VisualLocation>> {
     );
     let (width, height) = (width as u32, height as u32);
     Ok(match format {
-        Format::Image(_) => {
-            let mut all = vec![VisualLocation::Image {
-                width,
-                height,
-                tile: None,
-            }];
-            if width.max(height) > 2048 {
-                let w = width.div_ceil(2).saturating_add(width / 20).min(width);
-                let h = height.div_ceil(2).saturating_add(height / 20).min(height);
-                for y in [0, height - h] {
-                    for x in [0, width - w] {
-                        let location = VisualLocation::Image {
-                            width,
-                            height,
-                            tile: Some([x, y, w, h]),
-                        };
-                        if !all.contains(&location) {
-                            all.push(location);
-                        }
-                    }
-                }
-            }
-            all
-        }
+        Format::Image(_) => image_locations(width, height),
         Format::Video(_) => {
             let duration = [&stream["duration"], &value["format"]["duration"]]
                 .into_iter()
@@ -363,6 +363,23 @@ fn locations(path: &Path, format: Format) -> Result<Vec<VisualLocation>> {
         }
         Format::Audio(_) => Vec::new(),
     })
+}
+
+fn image_locations(width: u32, height: u32) -> Vec<VisualLocation> {
+    let mut all = vec![VisualLocation::Image { width, height, tile: None }];
+    if width.max(height) > 2048 {
+        let w = width.div_ceil(2).saturating_add(width / 20).min(width);
+        let h = height.div_ceil(2).saturating_add(height / 20).min(height);
+        for y in [0, height - h] {
+            for x in [0, width - w] {
+                let location = VisualLocation::Image { width, height, tile: Some([x, y, w, h]) };
+                if !all.contains(&location) {
+                    all.push(location);
+                }
+            }
+        }
+    }
+    all
 }
 
 fn shot_boundaries(path: &Path, format: Format, end: u64) -> Result<Vec<u64>> {
@@ -525,12 +542,44 @@ pub(crate) fn rgb(
     Ok(pixels)
 }
 
+fn render_image(
+    image: &DynamicImage,
+    location: &VisualLocation,
+    rgb: Option<(usize, usize)>,
+) -> Result<Vec<u8>> {
+    let VisualLocation::Image { width, height, tile } = location else {
+        anyhow::bail!("expected a still image");
+    };
+    ensure!(image.dimensions() == (*width, *height), "image dimensions changed");
+    let crop;
+    let frame = if let Some([x, y, w, h]) = *tile {
+        ensure!(w > 0 && h > 0 && w <= *width && h <= *height
+            && x <= width - w && y <= height - h, "invalid image tile");
+        crop = image.crop_imm(x, y, w, h);
+        &crop
+    } else {
+        image
+    };
+    if let Some((w, h)) = rgb {
+        return Ok(frame.resize_exact(w.try_into()?, h.try_into()?, FilterType::CatmullRom)
+            .into_rgb8().into_raw());
+    }
+    let preview = frame.thumbnail(frame.width().min(1024), frame.height().min(1024)).into_rgb8();
+    let mut bytes = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut bytes, 85).encode_image(&preview)?;
+    ensure!(bytes.len() as u64 <= JPEG_BYTES, "image preview exceeds size limit");
+    Ok(bytes)
+}
+
 fn render_frame(
     path: &Path,
     format: Format,
     location: &VisualLocation,
     rgb: Option<(usize, usize)>,
 ) -> Result<Vec<u8>> {
+    if builtin_image(format) {
+        return render_image(&DynamicImage::from_decoder(image_decoder(path)?)?, location, rgb);
+    }
     let mut command = tool("ffmpeg", "KB_FFMPEG_PATH")?;
     input(&mut command, format);
     command.args([
@@ -613,8 +662,24 @@ pub(crate) fn extract(
     let title = path.file_name().unwrap_or(OsStr::new("")).to_string_lossy();
     let mut results = Vec::new();
     let mut error = None;
-    for location in locations(path, format)? {
-        match render(path, format, &location) {
+    // Decode once, even for tiled images. PNG and JPEG work on a clean OS
+    // without either ffprobe or ffmpeg installed.
+    let image = if builtin_image(format) {
+        Some(DynamicImage::from_decoder(image_decoder(path)?)?)
+    } else {
+        None
+    };
+    let positions = match &image {
+        Some(image) => image_locations(image.width(), image.height()),
+        None => locations(path, format)?,
+    };
+    for location in positions {
+        let rendered = match &image {
+            Some(_) if ocr.is_none() => Ok(Vec::new()),
+            Some(image) => render_image(image, &location, None),
+            None => render(path, format, &location),
+        };
+        match rendered {
             Ok(jpg) => {
                 let mut text = format!("{title}\n{}", location.label());
                 if let Some(ocr) = ocr {

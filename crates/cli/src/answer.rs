@@ -21,6 +21,7 @@ pub async fn run(command: &str, args: &[OsString]) -> Result<()> {
     let mut learn = false;
     let mut disable = false;
     let mut hits = None;
+    let mut links_home = None;
     let mut options = crate::llm::Options::default();
     let mut it = args.iter();
     while let Some(option) = it.next() {
@@ -42,6 +43,7 @@ pub async fn run(command: &str, args: &[OsString]) -> Result<()> {
             "--revision" if methods => revision = Some(value.parse::<i64>()?),
             "--question" if !methods => question = Some(value),
             "--hits" if !methods => hits = Some(serde_json::from_str::<Vec<(String, i64)>>(value)?),
+            "--links-home" if !methods => links_home = Some(Path::new(value)),
             "--source" => {
                 sources.insert(value);
             }
@@ -54,6 +56,18 @@ pub async fn run(command: &str, args: &[OsString]) -> Result<()> {
         }
     }
     ensure!(!(disable && learn) && sources.len() <= 16, "{USAGE}");
+    if let Some(home) = links_home {
+        ensure!(sources.is_empty() && !learn && disable, "{USAGE}");
+        let client = crate::llm::Client::new(options, 180_000)?;
+        let result = linked::answer(
+            &client,
+            home,
+            question.context(USAGE)?,
+            &hits.context(USAGE)?,
+        ).await?;
+        println!("{result}");
+        return Ok(());
+    }
     let data = data.context(USAGE)?.canonicalize()?;
     ensure!(
         !methods || (!learn && !disable && withdraw.is_some() == revision.is_some()),
@@ -266,6 +280,7 @@ fn restore_quote_only_from_original() {
 
 mod arithmetic;
 mod composition;
+mod linked;
 mod records;
 use composition::{anchored, compose};
 

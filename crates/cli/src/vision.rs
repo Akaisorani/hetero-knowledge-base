@@ -31,6 +31,9 @@ pub(super) async fn prepare(path: Option<PathBuf>, install: bool) -> Result<Path
     if !install || vision::verify_assets(&cache).is_ok() {
         return Ok(cache);
     }
+    let mut transfer = crate::model_setup::Download::new(
+        "vision", vision::ASSETS.iter().map(|asset| asset.2).sum(),
+    );
     let _lock = tokio::task::spawn_blocking(move || {
         fs::create_dir_all(&root)?;
         let lock = OpenOptions::new()
@@ -43,6 +46,7 @@ pub(super) async fn prepare(path: Option<PathBuf>, install: bool) -> Result<Path
     })
     .await??;
     if vision::verify_assets(&cache).is_ok() {
+        transfer.ready();
         return Ok(cache);
     }
     fs::create_dir_all(&cache)?;
@@ -57,15 +61,18 @@ pub(super) async fn prepare(path: Option<PathBuf>, install: bool) -> Result<Path
             name,
             &cache.join(vision::asset_name(name)),
             size,
+            &mut transfer,
         )
         .await?;
     }
+    transfer.verifying();
     if let Err(error) = vision::verify_assets(&cache) {
         for (name, _, _) in vision::ASSETS {
             fs::remove_file(cache.join(vision::asset_name(name)))?;
         }
         return Err(error);
     }
+    transfer.ready();
     Ok(cache)
 }
 

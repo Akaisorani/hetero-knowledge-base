@@ -661,6 +661,8 @@ pub(crate) async fn dispatch(
                                     | "contextual"
                                     | "guided"
                                     | "prepared"
+                                    | "vision"
+                                    | "multimodal"
                             )
                         })
                         .ok_or(Fault("invalid_arguments"))
@@ -681,18 +683,22 @@ pub(crate) async fn dispatch(
             {
                 return Err(Fault("invalid_arguments").into());
             }
-            let bounded = matches!(mode, Some("contextual" | "guided" | "prepared"));
+            let media = matches!(mode, Some("vision" | "multimodal"));
+            if media && !p.native_read() {
+                return Err(Fault("permission_denied").into());
+            }
+            let bounded = media || matches!(mode, Some("contextual" | "guided" | "prepared"));
             let limit = a["limit"].as_i64().unwrap_or(10);
             if !(1..=30).contains(&limit) {
                 return Err(Fault("invalid_arguments").into());
             }
             let limit = limit as usize;
-            let mut rows = if focus.is_some() {
+            let mut rows = if focus.is_some() || media {
                 Vec::new()
             } else {
                 records::search(p, query, limit + 1)?
             };
-            let memory_truncated = if focus.is_none() && p.allow_memory {
+            let memory_truncated = if focus.is_none() && !media && p.allow_memory {
                 let memory_limit = if p.native_read() { (limit / 3).max(1) } else { limit };
                 let (matches, truncated) = organized(p, kb, &view, query, memory_limit, None).await?;
                 rows.extend(matches);
@@ -700,7 +706,7 @@ pub(crate) async fn dispatch(
             } else {
                 false
             };
-            if focus.is_none() {
+            if focus.is_none() && !media {
                 rows.extend(crate::snapshots::search(p, query, limit + 1)?);
             }
             let mut generation = Value::Null;
@@ -718,7 +724,7 @@ pub(crate) async fn dispatch(
                     "search".into(),
                     query.into(),
                     "--data-dir".into(),
-                    data,
+                    data.clone(),
                     "--top-k".into(),
                     native_limit.to_string(),
                     "--limit".into(),
@@ -737,6 +743,20 @@ pub(crate) async fn dispatch(
                 }
                 if let Some(focus) = focus {
                     args.extend(["--focus-object".into(), focus.into()]);
+                }
+                // Use the same authorized workspace and citation filter as text search.
+                // No images or excerpts are sent to a model by a federated query.
+                if media {
+                    args = vec![
+                        if mode == Some("vision") { "vision-search" } else { "multimodal-search" }.into(),
+                        "--query".into(), query.into(), "--data-dir".into(), data,
+                    ];
+                    if mode == Some("vision") {
+                        args.extend(["--top-k".into(), native_limit.to_string()]);
+                    } else {
+                        let depth = if graph == Some(true) { "media" } else { "off" };
+                        args.extend(["--graph".into(), depth.into(), "--llm".into(), "off".into()]);
+                    }
                 }
                 let results = worker(p, kb, args, None).await?;
                 generation = results["generation"].clone();
@@ -775,7 +795,7 @@ pub(crate) async fn dispatch(
                     }
                 }
             }
-            if focus.is_none() && p.allow_excerpts {
+            if focus.is_none() && !media && p.allow_excerpts {
                 let votes=crate::feedback::votes(&p.data_dir,&crate::feedback::scope(p),query).unwrap_or_default();
                 crate::feedback::rank(&mut rows,&votes);
                 // Never evict evidence referenced by a compiled context.

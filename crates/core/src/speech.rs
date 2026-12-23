@@ -38,6 +38,16 @@ pub struct Speech {
 
 impl Speech {
     pub fn configured() -> Result<Option<Self>> {
+        // Re-read on every scan, including jobs served by an already warm desktop worker.
+        if std::env::var_os("KB_DESKTOP_WORK").is_some()
+            && crate::embedding::desktop_model_root().is_some_and(|p| p.join("speech.disabled").is_file())
+        {
+            return Ok(None);
+        }
+        Self::installed()
+    }
+
+    pub fn installed() -> Result<Option<Self>> {
         let explicit = std::env::var_os("KB_WHISPER_CLI")
             .zip(std::env::var_os("KB_WHISPER_MODEL"))
             .map(|(exe, model)| (PathBuf::from(exe), PathBuf::from(model), false));

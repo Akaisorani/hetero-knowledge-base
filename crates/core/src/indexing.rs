@@ -48,7 +48,8 @@ pub(crate) async fn ingest_with_verified_model(
 ) -> Result<IngestReport> {
     let data = data.to_owned();
     let root = authorized_root.to_owned();
-    let mut progress = ingestion::Progress::new(options.progress);
+    let send = options.progress;
+    let mut progress = ingestion::Progress::new(send);
     let progress_root = root.clone();
     let verified = provider.is_some();
     let (workspace, _writer, snapshot, generation, mut report) =
@@ -63,6 +64,7 @@ pub(crate) async fn ingest_with_verified_model(
             snapshot,
             false,
             provider,
+            send,
         )
         .await?;
         if let Err(error) = cross_graph::refresh_base(&workspace) {
@@ -248,7 +250,13 @@ fn scan_and_stage(
         .filter(|f| f.source_id == source_id)
         .cloned()
         .collect::<Vec<_>>();
-    let (new_files, scan) = ingestion::scan(root, source_id, &old_files, &options)?;
+    let (new_files, mut scan) = ingestion::scan(root, source_id, &old_files, &options)?;
+    use crate::model::VisualLocation::{Image, VideoFrame};
+    scan.visual_files = new_files.iter().filter(|file| {
+        file.objects.iter().any(|object| {
+            matches!(object.source.visual, Some(Image { .. } | VideoFrame { .. }))
+        })
+    }).count();
     drop(old_files);
     im::reconcile(&mut previous, source_id, &new_files)?;
     let changed = scan.added + scan.updated + scan.moved + scan.deleted + scan.metadata_updated > 0
@@ -312,7 +320,7 @@ pub(crate) async fn build_generation(
     snapshot: Snapshot,
     repair_facts: bool,
 ) -> Result<()> {
-    build_generation_using(workspace, generation, snapshot, repair_facts, None).await
+    build_generation_using(workspace, generation, snapshot, repair_facts, None, None).await
 }
 
 async fn build_generation_using(
@@ -321,6 +329,7 @@ async fn build_generation_using(
     snapshot: Snapshot,
     repair_facts: bool,
     provider: Option<engines::ProviderCache>,
+    send: Option<fn(ingestion::ScanProgress<'_>)>,
 ) -> Result<()> {
     let root = workspace.root.clone();
     tokio::task::spawn_blocking(move || -> Result<()> {
@@ -348,6 +357,7 @@ async fn build_generation_using(
             &visible,
             previous.as_deref(),
             provider,
+            send,
         )
         .await?;
         std::fs::write(
@@ -359,11 +369,14 @@ async fn build_generation_using(
             let workspace = Workspace::open(&root, None, false)?;
             workspace.job(generation, "lance", "succeeded", None)?;
             workspace.job(generation, "ladybug", "running", None)?;
+            let mut progress = ingestion::Progress::new(send);
+            progress.update("graph", Path::new(""), 0, None);
             engines::write_graph(
                 &workspace.generation_dir(generation).join("graph.lbdb"),
                 &visible,
             )?;
             workspace.job(generation, "ladybug", "succeeded", None)?;
+            progress.update("lexical", Path::new(""), 0, None);
             lexical::build(&workspace.generation_dir(generation), &visible)?;
             facts::carry_forward(&workspace, generation, &snapshot, repair_facts)?;
             workspace.publish(generation, &snapshot)?;

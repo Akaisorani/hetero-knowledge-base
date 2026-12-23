@@ -121,6 +121,32 @@ async fn run(command: &str, args: &[std::ffi::OsString]) -> Result<()> {
             println!("{}",serde_json::json!({"changed_objects":kb_core::cross_graph::refresh(Path::new(&args[1]))?}));
         }
         "visual-evidence" | "visual-answer" | "audio-evidence" => sql::run(command, &args[1..]).await?,
+        "model-install" => {
+            ensure!(args.len() == 2, "usage: kb model-install e5|vision|speech|status");
+            match args[1].to_str() {
+                Some("status") => {
+                    let vision = vision::prepare(None, false).await?;
+                    let ready = serde_json::json!({
+                        "e5": kb_core::embedding::desktop_model_candidates()
+                            .any(|dir| kb_core::embedding::verify_assets(&dir).is_ok()),
+                        "vision": kb_core::vision::verify_assets(&vision).is_ok(),
+                        "speech": kb_core::speech::Speech::installed().is_ok_and(|s| s.is_some()),
+                    });
+                    println!("{ready}");
+                }
+                Some("e5") => {
+                    let directory = model_setup::prepare(None, None, true).await?;
+                    println!("{}", serde_json::json!({"directory":directory}));
+                }
+                Some("vision") => {
+                    let directory = vision::prepare(None, true).await?;
+                    kb_core::vision::verify_assets(&directory)?;
+                    println!("{}", serde_json::json!({"directory":directory}));
+                }
+                Some("speech") => speech_setup::prepare().await?,
+                _ => anyhow::bail!("usage: kb model-install e5|vision|speech|status"),
+            }
+        }
         "speech-prepare" => {
             ensure!(args.len()==1,"usage: kb speech-prepare");
             speech_setup::prepare().await?;
@@ -221,7 +247,7 @@ async fn run(command: &str, args: &[std::ffi::OsString]) -> Result<()> {
             println!("{}", sql::CONTEXT_HELP);
             println!("{}", plugins::HELP);
             println!("kb llm-auth login|status|refresh|revoke|forget");
-            println!("kb speech-prepare\nkb audio-evidence --data-dir PATH --object-id ID --file-version N");
+            println!("kb model-install e5|vision|speech|status\nkb speech-prepare\nkb audio-evidence --data-dir PATH --object-id ID --file-version N");
             println!("kb vision-index --data-dir PATH [--model-dir PATH] [--profile fixed|naflex-int8] [--source-id ID]\nkb vision-search --query TEXT --data-dir PATH [--model-dir PATH] [--profile fixed|naflex-int8] [--source-id ID] [--top-k N]\nkb visual-answer --data-dir PATH --references JSON --question TEXT --share-visual yes");
             println!("kb cross-links WORKSPACE\nkb visual-evidence --data-dir PATH --object-id ID --file-version N\nkb visual-answer --data-dir PATH --object-id ID --file-version N --question TEXT --share-visual yes");
             println!("kb multimodal-search --query TEXT --data-dir PATH [--source-id ID] [--top-k N] [--graph off|media|all] [--llm off|plan|text|visual]");
