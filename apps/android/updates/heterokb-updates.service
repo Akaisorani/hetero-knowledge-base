@@ -1,0 +1,25 @@
+[Unit]
+Description=Hetero KB Android package distribution
+After=network-online.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=heterokb-updates
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/heterokb-updates
+ExecStart=/opt/heterokb-venv/bin/python -IB /opt/heterokb-updates/server.py
+Restart=always
+RestartSec=5
+UMask=0077
+MemoryMax=256M
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

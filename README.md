@@ -16,7 +16,7 @@ Hetero Knowledge Base 是一个本地优先的多引擎知识库。把工作文�
 
 ![统一 SQL 工作台展示实际执行的跨引擎查询、计划树和 GraphApplyExec 详情](docs/screenshots/query-plan.png)
 
-v1.4.0 提供[跨库计划优化、营销数据摘要和原表核验示例](docs/federated-cost-optimizer.md)。 [多跳图、同题多份 SQL、自动洞察与事件回放验收](docs/multimodal-planning-validation.md) [公开数据改编测试、跨会话反馈及增量汇总](docs/modal-public-validation.md) [长任务接续、计划反馈与多模引用验收](docs/long-task-validation.md)
+v1.5.0 提供[跨库计划优化、营销数据摘要和原表核验示例](docs/federated-cost-optimizer.md)。 [多跳图、同题多份 SQL、自动洞察与事件回放验收](docs/multimodal-planning-validation.md) [公开数据改编测试、跨会话反馈及增量汇总](docs/modal-public-validation.md) [长任务接续、计划反馈与多模引用验收](docs/long-task-validation.md)
 
 两张截图均来自 Windows 开发版，使用合成数据。第一张使用模拟模型演示引文交互，第二张展示本机实际执行的计划。
 
@@ -46,9 +46,15 @@ v1.4.0 提供[跨库计划优化、营销数据摘要和原表核验示例](docs
 
 默认知识库位于当前 Windows 用户的 AppData 中。普通检索和手写 SQL 无需配置 LLM。配置外部模型后，查询或维护可能将资料节选发给该模型。启用自然语言查询后，桌面文本检索默认请求模型生成回答，可在「知识检索 → 回答设置」关闭。使用宿主插件时，宿主可用自己的模型处理检索结果。
 
+## 下载与更新
+
+[最新发布](https://github.com/Akaisorani/hetero-knowledge-base/releases/latest) 包含 Windows x64 在线和离线安装程序、Linux x86_64 完整包和 Android APK。Windows 独立版首次升级到 1.5.0 请手动覆盖安装一次，此后在「通用设置 → 应用更新」检查或下载安装。Microsoft Store 安装的应用通过商店更新。
+
+Linux 在独立目录解包后运行 `./kb update`，仅装连接包时用 `./kb-link update`。Android 在「设置 → 应用更新」操作。自动模式优先 sas207，也可选 GitHub Releases。[更新说明与故障排查](docs/updates.md)
+
 ## 跨设备连接与插件配置
 
-以下步骤对应 [GitHub v1.4.0](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.4.0)。商店版按商店进度更新。
+以下步骤对应 [GitHub v1.5.0](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.5.0)。商店版按商店进度更新。
 
 1. **在资料所在电脑上**，打开「跨设备连接 → 共享本机知识库」，勾选要共享的库，点「共享并生成加入码」。保持应用运行，私下发送完整邀请。共享按整库生效，私人文件请留在未共享的库中。
 2. **在另一台电脑上**，打开「跨设备连接 → 加入服务器」，粘贴邀请，选择库并创建用户名。保存只显示一次的身份密钥，换机时使用「已有身份」。在「知识检索 → 知识库范围」选择「全部已选知识库」即可联合检索。

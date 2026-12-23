@@ -16,7 +16,7 @@ The example reads user IDs from SQLite and finds shortest paths in LadybugDB. Se
 
 ![An executed cross-engine query and its interactive plan with GraphApplyExec selected](docs/screenshots/query-plan.png)
 
-See the [v1.4.0 federated planner, aggregate summaries and source verification examples](docs/federated-cost-optimizer.md) (Chinese). [Graph, NL2SQL, automatic insights and event replay validation](docs/multimodal-planning-validation.md) (Chinese) [Adapted public workloads, retrieval feedback and incremental rollups (Chinese)](docs/modal-public-validation.md) [Long-running tasks, plan feedback and multimodal citations (Chinese)](docs/long-task-validation.md)
+See the [v1.5.0 federated planner, aggregate summaries and source verification examples](docs/federated-cost-optimizer.md) (Chinese). [Graph, NL2SQL, automatic insights and event replay validation](docs/multimodal-planning-validation.md) (Chinese) [Adapted public workloads, retrieval feedback and incremental rollups (Chinese)](docs/modal-public-validation.md) [Long-running tasks, plan feedback and multimodal citations (Chinese)](docs/long-task-validation.md)
 
 Both screenshots show the Windows development build with synthetic data. The first uses a mock model to demonstrate citation navigation. The second shows an executed query plan.
 
@@ -44,9 +44,15 @@ The application also supports resumable indexing for large folders, image and au
 
 The default workspace is under the current Windows user's AppData folder. Local search and SQL work without an LLM. Features configured to use a remote model may send authorized excerpts to that model. Desktop text searches request an answer by default when a model is configured and natural language queries are enabled. Turn this off in the workspace’s answer settings to keep ordinary searches local. A host plugin can use the host's existing model to process retrieved results.
 
+## Downloads and updates
+
+The [latest release](https://github.com/Akaisorani/hetero-knowledge-base/releases/latest) includes Windows x64 online and offline installers, the full Linux x86_64 bundle and an Android APK. Upgrade standalone Windows installations to 1.5.0 manually once. Then use General settings → App updates. Store installations update through Microsoft Store.
+
+Extract Linux into a dedicated directory and run `./kb update`, or `./kb-link update` for the client alone. Android updates are under Settings. Automatic mode tries sas207 first and falls back to GitHub Releases. [Update instructions in Chinese](docs/updates.md)
+
 ## Connect devices and configure agents
 
-These steps apply to [GitHub v1.4.0](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.4.0). The Store version can differ.
+These steps apply to [GitHub v1.5.0](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.5.0). The Store version can differ.
 
 1. **On the host**, open **Device sharing → Share local libraries**, choose libraries, and select **Share and create code**. Keep the app running. Share the invitation privately. Sharing includes entire libraries. Keep sensitive files in a separate unshared library.
 2. **On another computer**, choose **Device sharing → Join server**. Paste the invitation, select libraries and create a username. Keep the one-time display of your identity key safe. Choose **Use existing identity** on later devices. Select **Search → Libraries → All selected libraries** to search across devices.

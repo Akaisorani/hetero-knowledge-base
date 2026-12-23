@@ -47,11 +47,36 @@
         </div>
       </header>
       <div id="notice" class="notice" role="status" hidden></div>
+      <div id="update-notice" class="notice" role="status" hidden>
+        <strong id="update-summary"></strong>
+        <button type="button" id="update-view" class="text-button">查看更新</button>
+        <button type="button" id="update-later" class="text-button">稍后提醒</button>
+      </div>
       <section id="general-page" hidden>
         <div class="page-head"><h1>通用设置</h1></div>
         <section class="card settings"><label for="language">界面语言 / Language</label>
           <select id="language"><option value="zh-CN">简体中文</option><option value="en">English</option></select>
           <small id="language-status" role="status">切换语言将刷新窗口，请先保存未提交的修改。</small>
+        </section>
+        <section class="card settings" id="updates">
+          <div class="link-bar"><h2>应用更新</h2><strong id="update-version"></strong></div>
+          <label class="check"><input type="checkbox" id="update-auto" checked>自动检查更新并提醒</label>
+          <small>启动时和运行期间每六小时检查一次，仅在确认后下载安装。</small>
+          <div id="update-origin" hidden>Microsoft Store</div>
+          <label for="update-source" id="update-source-label">更新源</label>
+          <select id="update-source">
+            <option value="auto">自动（优先 sas207）</option>
+            <option value="sas207">sas207</option>
+            <option value="github">GitHub Releases</option>
+          </select>
+          <p role="status" id="update-state"></p>
+          <small id="update-description"></small>
+          <progress id="update-progress" hidden></progress>
+          <div class="actions">
+            <button id="update-check" type="button" class="secondary">检查更新</button>
+            <button id="update-install" type="button" class="primary" hidden></button>
+            <button id="update-store" type="button" class="secondary" hidden>打开 Microsoft Store</button>
+          </div>
         </section>
       </section>
       <section id="sql-page" hidden>
@@ -217,6 +242,39 @@
           <div class="actions"><button class="primary" id="link-new">＋ 新建知识库</button><button class="secondary" id="link-register">打开已有知识库</button></div>
           <p role="status" id="link-library-status"></p>
         </section>
+        <details class="card settings lifecycle-card" id="server-panel">
+          <summary>云端知识库 <span class="subtle" id="server-badge">共享管理与自动同步</span></summary>
+          <output role="status" id="server-message"></output>
+          <fieldset id="server-fields" hidden>
+            <div class="section-head"><strong id="server-title"></strong><select id="server-picker" aria-label="选择服务器" hidden></select>
+              <div class="actions"><button class="text-button" id="server-refresh">刷新</button><button class="secondary" id="server-invite">查看邀请</button><button class="primary" id="server-new">＋ 新建云端库</button></div>
+            </div>
+            <div id="server-spaces"></div>
+            <div class="subtle" id="server-connection"></div>
+            <div class="actions"><button id="server-oss" class="text-button">设置对象存储连接</button><button id="server-rotate" class="text-button">轮换加入码</button></div>
+            <details><summary>成员与设备授权 <span id="server-count" class="subtle"></span></summary><div id="server-devices"></div></details>
+            <details><summary>服务器磁盘与归档 <span id="server-usage" class="subtle"></span></summary>
+              <p class="subtle">记忆先加密保存在服务器，超限后将较早的记录批量归档到 OSS。未归档记忆依赖服务器磁盘，请定期备份。索引和原件缓存可随时清理。</p>
+              <div class="cloud-grid">
+                <label>本地记忆上限（GiB）<input type="number" id="server-memory" min="0" max="64" step="0.25"></label>
+                <label>索引与原件缓存上限（GiB）<input type="number" id="server-cache" min="0" max="64" step="0.25"></label>
+              </div>
+              <p class="subtle" id="server-capacity"></p>
+              <div class="actions"><button id="server-save-limits" class="secondary">保存上限</button><button id="server-trim" class="text-button">清理服务器缓存</button></div>
+            </details>
+          </fieldset>
+          <button class="secondary" id="server-retry" hidden>重新连接</button>
+        </details>
+        <dialog id="server-dialog">
+          <form id="server-form">
+            <h2 id="server-heading"></h2>
+            <label>知识库名称<input required maxlength="40" id="server-name" autocomplete="off"></label>
+            <label class="check"><input type="checkbox" id="server-shared">允许持加入码的成员加入</label>
+            <label class="check"><input type="checkbox" id="server-write">允许成员从共享原文发布记忆</label>
+            <p class="subtle">停用共享将撤销该库的设备授权。重新启用后，成员需要再次加入。</p>
+            <div class="actions"><button type="button" class="secondary" id="server-cancel">取消</button><button class="primary" id="server-save">保存</button></div>
+          </form>
+        </dialog>
         <section class="card settings lifecycle-card">
           <h2>存储与性能</h2>
           <p class="subtle">这里保存索引和知识记录。一个知识库可以登记多个原件目录。</p>
@@ -251,7 +309,7 @@
             <section class="card settings"><div class="section-head"><h2>索引状态</h2><button id="repair" type="button" class="secondary">重试 / 修复</button></div><div id="index-status"><p class="empty">新知识库需先选择数据源目录并扫描。已有知识库可点击「刷新状态」。</p></div></section>
         <details class="card settings lifecycle-card" id="storage-panel">
           <summary>对象存储 <span class="subtle">可选 · 阿里云 OSS / 兼容 S3</span></summary>
-          <p class="subtle">将资料和索引发布到私有桶，其他计算节点按需读取。仅保存配置不会上传文件。每个知识库建议使用独立前缀。</p>
+          <p class="subtle">保存一次连接即可供多个库使用。云端知识库自动分配独立目录，保存连接不会上传文件。</p>
           <fieldset id="cloud-fields" disabled>
             <form id="cloud-form" autocomplete="off">
               <div class="cloud-grid">
@@ -263,7 +321,7 @@
               <label>服务端点<input id="cloud-endpoint" type="url" required readonly></label>
               <label class="check" id="cloud-internal-label"><input id="cloud-internal" type="checkbox">使用同地域 ECS 内网端点</label>
               <div class="cloud-grid">
-                <label>对象前缀<input id="cloud-prefix" required value="heterokb/project"></label>
+                <input id="cloud-prefix" type="hidden" value="hkb-libraries">
                 <label>本地缓存上限（MiB）<input id="cloud-cache" type="number" value="512" min="0" max="65536" required></label>
                 <label>AccessKey ID<input id="cloud-access" type="password" autocomplete="off" maxlength="128"></label>
                 <label>AccessKey Secret<input id="cloud-secret" type="password" autocomplete="new-password" maxlength="256"></label>
@@ -277,6 +335,8 @@
               <div class="section-head"><h3>资源用量</h3><button class="text-button" id="cloud-usage">刷新云端用量</button></div>
               <div class="cloud-grid" id="cloud-stats"></div>
               <div class="actions"><p class="subtle">本机统计仅包含桌面端该连接的请求和对象正文，不代表账单。云端统计每次最多列举 1 万项。</p><button class="text-button" id="cloud-clear">清理本地缓存</button></div>
+              <details id="cloud-manual"><summary>高级操作 · 独立快照与历史版本</summary>
+              <p class="subtle">这里的快照独立保存，不会更新云端共享库。自动更新请使用上方「云端知识库」。</p>
               <div class="section-head"><h3>云端快照</h3><button class="secondary" id="cloud-publish">发布当前知识库</button></div>
               <p class="subtle" id="cloud-current"></p>
               <label>选择历史版本或粘贴可信的快照摘要<input id="cloud-pin" list="cloud-history" placeholder="64 位 SHA-256"></label>
@@ -288,6 +348,7 @@
                 <label class="check" id="cloud-adaptive-label" hidden><input type="checkbox" id="cloud-adaptive">智能选片（节省流量，可能漏掉部分结果）</label>
               </form>
               <div id="cloud-results"></div>
+              </details>
             </div>
           </fieldset>
           <output role="status" id="cloud-message"></output>
@@ -431,7 +492,7 @@
               <label>服务器 ID<input id="link-host" required autocomplete="off" placeholder="粘贴 ID 或整段邀请"></label>
               <label>加入码<input id="link-code" type="password" required autocomplete="off" placeholder="由共享方提供"></label>
             </div>
-            <details><summary>使用其他网关</summary><label>网关地址<input id="link-gateway" value="akaisora.tech:38763"></label><p class="subtle">只有对方提供了其他地址时才需修改。</p></details>
+            <details><summary>使用其他网关</summary><label>网关地址<input id="link-gateway" value="hkb.akaisora.tech:38763"></label><p class="subtle">只有对方提供了其他地址时才需修改。</p></details>
             <div><button id="link-discover" class="primary">查看可加入的知识库</button></div>
             <section id="link-account" hidden>
               <h2>选择知识库</h2><div id="link-space"></div>
@@ -451,7 +512,7 @@
             <p class="subtle" id="link-network"></p>
             <div id="link-devices"></div>
             <details><summary>网络设置</summary>
-              <div class="link-fields"><label>网关地址<input id="link-origin" value="akaisora.tech:38763"></label><label>本机端口<input id="link-port" type="number" value="38763" min="1024" max="65535"></label></div>
+              <div class="link-fields"><label>网关地址<input id="link-origin" value="hkb.akaisora.tech:38763"></label><label>本机端口<input id="link-port" type="number" value="38763" min="1024" max="65535"></label></div>
               <label class="check"><input type="checkbox" checked id="link-lan">同时允许局域网连接</label>
               <button class="secondary" id="link-apply">应用网络设置</button>
             </details>

@@ -1,0 +1,255 @@
+{
+  "version": "0.6.0",
+  "device": "Android API35 x86_64 AVD",
+  "gpu": "RTX 4060 Laptop",
+  "base": "fb70c49",
+  "apk_sha256": "d6a70adaed55b7c0da545b5f2e36863c0558006ed7c077f912ce99e8cbece829",
+  "development": {
+    "round": {
+      "previous": {
+        "words": 325,
+        "edits": 43,
+        "terms_found": 22,
+        "terms": 25
+      },
+      "offline": {
+        "words": 325,
+        "edits": 48,
+        "terms_found": 18,
+        "terms": 25
+      },
+      "hybrid": {
+        "words": 325,
+        "edits": 40,
+        "terms_found": 23,
+        "terms": 25
+      }
+    },
+    "external": {
+      "previous": {
+        "words": 148,
+        "edits": 31,
+        "terms_found": 8,
+        "terms": 15
+      },
+      "offline": {
+        "words": 148,
+        "edits": 36,
+        "terms_found": 5,
+        "terms": 15
+      },
+      "hybrid": {
+        "words": 148,
+        "edits": 21,
+        "terms_found": 11,
+        "terms": 15
+      }
+    },
+    "bonus": {
+      "previous": {
+        "words": 85,
+        "edits": 34,
+        "terms_found": 9,
+        "terms": 17
+      },
+      "offline": {
+        "words": 85,
+        "edits": 36,
+        "terms_found": 7,
+        "terms": 17
+      },
+      "hybrid": {
+        "words": 85,
+        "edits": 15,
+        "terms_found": 15,
+        "terms": 17
+      }
+    },
+    "icde": {
+      "previous": {
+        "words": 152,
+        "edits": 19,
+        "terms_found": 15,
+        "terms": 19
+      },
+      "offline": {
+        "words": 152,
+        "edits": 22,
+        "terms_found": 13,
+        "terms": 19
+      },
+      "hybrid": {
+        "words": 152,
+        "edits": 19,
+        "terms_found": 15,
+        "terms": 19
+      }
+    }
+  },
+  "models": {
+    "sdm": {
+      "clips": 128,
+      "units": 1187,
+      "edits": {
+        "phone": 476,
+        "cpu": 514,
+        "gpu": 466
+      }
+    },
+    "ihm": {
+      "clips": 128,
+      "units": 1187,
+      "edits": {
+        "phone": 172,
+        "cpu": 196,
+        "gpu": 154
+      }
+    },
+    "other": {
+      "clips": 128,
+      "units": 2272,
+      "edits": {
+        "phone": 91,
+        "cpu": 140,
+        "gpu": 90
+      }
+    },
+    "cmn": {
+      "clips": 128,
+      "units": 4908,
+      "edits": {
+        "phone": 357,
+        "cpu": 358,
+        "gpu": 363
+      }
+    }
+  },
+  "mobile": {
+    "mobile-en": {
+      "clips": 24,
+      "units": 266,
+      "windows": 22,
+      "gpu": 18,
+      "initial_edits": 99,
+      "text_edits": 95
+    },
+    "mobile-zh": {
+      "clips": 24,
+      "units": 797,
+      "windows": 38,
+      "gpu": 2,
+      "initial_edits": 61,
+      "text_edits": 57
+    }
+  },
+  "diarization": {
+    "ES2004b": {
+      "standard": {
+        "speakers": 4,
+        "seconds": 135.03,
+        "miss": 0.0815,
+        "false_alarm": 0.1704,
+        "confusion": 0.076,
+        "der": 0.3278
+      },
+      "dialogue": {
+        "speakers": 4,
+        "seconds": 135.03,
+        "miss": 0.0738,
+        "false_alarm": 0.0828,
+        "confusion": 0.0768,
+        "der": 0.2334
+      }
+    },
+    "IS1009a": {
+      "standard": {
+        "speakers": 6,
+        "seconds": 127.37,
+        "miss": 0.0488,
+        "false_alarm": 0.2555,
+        "confusion": 0.1365,
+        "der": 0.4408
+      },
+      "dialogue": {
+        "speakers": 6,
+        "seconds": 127.37,
+        "miss": 0.064,
+        "false_alarm": 0.0743,
+        "confusion": 0.0487,
+        "der": 0.1871
+      }
+    },
+    "TS3003a": {
+      "standard": {
+        "speakers": 2,
+        "seconds": 160.93,
+        "miss": 0.085,
+        "false_alarm": 0.1296,
+        "confusion": 0.0248,
+        "der": 0.2394
+      },
+      "dialogue": {
+        "speakers": 5,
+        "seconds": 160.93,
+        "miss": 0.1299,
+        "false_alarm": 0.0241,
+        "confusion": 0.0992,
+        "der": 0.2532
+      }
+    },
+    "EN2002b": {
+      "standard": {
+        "speakers": 6,
+        "seconds": 149.69,
+        "miss": 0.2564,
+        "false_alarm": 0.0318,
+        "confusion": 0.2047,
+        "der": 0.493
+      },
+      "dialogue": {
+        "speakers": 9,
+        "seconds": 149.69,
+        "miss": 0.2719,
+        "false_alarm": 0.0308,
+        "confusion": 0.195,
+        "der": 0.4978
+      }
+    },
+    "ES2004c": {
+      "standard": {
+        "speakers": 2,
+        "seconds": 126.03,
+        "miss": 0.0637,
+        "false_alarm": 0.2,
+        "confusion": 0.0238,
+        "der": 0.2875
+      },
+      "dialogue": {
+        "speakers": 3,
+        "seconds": 126.03,
+        "miss": 0.1356,
+        "false_alarm": 0.0723,
+        "confusion": 0.0405,
+        "der": 0.2484
+      }
+    },
+    "TS3003b": {
+      "standard": {
+        "speakers": 3,
+        "seconds": 157.2,
+        "miss": 0.0325,
+        "false_alarm": 0.0986,
+        "confusion": 0.0173,
+        "der": 0.1484
+      },
+      "dialogue": {
+        "speakers": 6,
+        "seconds": 157.2,
+        "miss": 0.1213,
+        "false_alarm": 0.0724,
+        "confusion": 0.0778,
+        "der": 0.2716
+      }
+    }
+  }
+}

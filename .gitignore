@@ -5,6 +5,11 @@
 /.tools/
 /.local/
 /.codex/
+/.codex-attachments/
+*.dpapi
+*.jks
+*.keystore
+*.apk
 /.claude/
 /.dsh/
 .env

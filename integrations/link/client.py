@@ -41,7 +41,7 @@ def respond(hub, msg):
     if hub.agent=="codex":
         caps["extensions"]=caps["experimental"]=panel.EXTENSION
     if method=="server/discover":
-        return dict(capabilities=caps,_meta={"io.modelcontextprotocol/serverInfo":dict(name="HeteroKB",version="1.4.0")})
+        return dict(capabilities=caps,_meta={"io.modelcontextprotocol/serverInfo":dict(name="HeteroKB",version="1.5.0")})
     if method=="resources/list" and graphical:
         return dict(resources=[panel.RESOURCE])
     if method=="resources/templates/list" and graphical:
@@ -52,7 +52,7 @@ def respond(hub, msg):
         version=msg["params"].get("protocolVersion")
         if version not in ("2024-11-05","2025-03-26","2025-06-18","2025-11-25"):
             version="2025-11-25"
-        return dict(protocolVersion=version,capabilities=caps,serverInfo=dict(name="HeteroKB",version="1.4.0"))
+        return dict(protocolVersion=version,capabilities=caps,serverInfo=dict(name="HeteroKB",version="1.5.0"))
     if method=="ping":
         return {}
     if method=="tools/list":
@@ -96,9 +96,26 @@ def rpc(root,runtime,agent):
 
 
 def main():
+    if sys.argv[1:2] == ["update"]:
+        import updates
+        return updates.run(sys.argv[2:])
+    if sys.platform.startswith("linux") and sys.argv[1:2] == ["serve"]:
+        import threading
+        import time
+        import updates
+
+        def monitor():
+            while True:
+                updates.notify()
+                time.sleep(21600)
+
+        threading.Thread(target=monitor, daemon=True).start()
+    elif sys.platform.startswith("linux") and sys.stderr.isatty() and sys.argv[1:2] not in (["mcp"], ["desktop"], ["--help"]):
+        import updates
+        updates.notify()
     base=Path(os.getenv("LOCALAPPDATA", str(Path.home()/".local/share")))/"com.heterokb.desktop"
-    parser=argparse.ArgumentParser()
-    parser.add_argument("command",choices=["configure","install","desktop","mcp","tunnel","setup","serve","join","catalog","create","share","invite","devices","unshare","revoke","select"])
+    parser=argparse.ArgumentParser(epilog="kb-link update [--check] [--source auto|sas207|github]")
+    parser.add_argument("command",choices=["admin","configure","install","desktop","mcp","tunnel","setup","serve","join","catalog","create","share","invite","devices","unshare","revoke","select"])
     for flag in ("name","id"):
         parser.add_argument("--"+flag)
     for flag in ("write","managed","no-lan"):
@@ -131,7 +148,10 @@ def main():
             input("按回车退出 > ")
         return
     args=parser.parse_args()
-    if args.command=="configure":
+    if args.command=="admin":
+        from cloud_admin_client import console
+        console(args)
+    elif args.command=="configure":
         from settings import configure
         configure(args)
     elif args.command=="install":
@@ -155,7 +175,7 @@ def main():
                 raise Problem("请先启动共享服务并等待网络连接")
             invitation=hub.admin("join-code",{})
             result=dict(server_id=invitation.get("alias",status["server_id"]),join_code=invitation["join_code"],expires=invitation["expires"])
-            if not status.get("online") or status["gateway"]!="akaisora.tech:38763":
+            if not status.get("online") or status["gateway"]!="hkb.akaisora.tech:38763":
                 result["gateway"]=status["gateway"] if status.get("online") else status["lan"]
         elif args.command=="select":
             ids=set((args.id or "").split(","))
@@ -172,6 +192,12 @@ def main():
             action={"catalog":"libraries","create":"register" if args.directory else "new"}.get(args.command,args.command)
             result=hub.dispatch(dict(action=action,name=args.name or "",path=str(args.directory),
                 library=args.id,workspace_id=args.id,device_id=args.id,write=args.write),True)
+        if args.command == "catalog":
+            from hub import peer_versions
+            versions = peer_versions(hub.sources)
+            for lib in result["libraries"]:
+                if lib["id"] in versions:
+                    lib["remote"] = versions[lib["id"]]
         print(json.dumps(result,ensure_ascii=False,indent=2))
     elif args.command=="desktop":
         try:

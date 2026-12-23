@@ -74,6 +74,13 @@ module.exports=async function verifyLinks(page,scratch,runtime,env){
     await click("join");
     await click("cancel");
     await page.waitForFunction(()=>document.querySelectorAll("#link-list input:checked").length===4);
+    await page.waitForFunction(() => {
+      const peers = [...document.querySelectorAll("#link-connections [data-peer]")];
+      return peers.length === 3 && peers.every(e => /^HKB [0-9.]+ · 协议 1 兼容$/.test(e.textContent));
+    }, null, {timeout:30000}).catch(async error => {
+      console.log(await page.locator("#link-connections [data-peer]").allTextContents());
+      throw error;
+    });
     await click("offer");
     assert.equal(await page.locator("#link-choices input").count(),0,"no remote resharing");
     await page.locator("#link-devices button").filter({hasText:"停止共享"}).first().click();

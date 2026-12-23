@@ -25,7 +25,7 @@ import hmac
 from link import offload, Relay, Direct, connect, negotiate, control
 from setup_link import identity
 
-DEFAULT = "akaisora.tech:38763"
+DEFAULT = "hkb.akaisora.tech:38763"
 
 
 def point(key):

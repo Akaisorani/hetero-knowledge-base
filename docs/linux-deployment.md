@@ -1,21 +1,19 @@
 # Linux 无桌面知识库
 
-开发版 Linux 服务包集成了 kb-link。共享、发放加入码、独立插件安装与多库选择见[跨设备使用指南](remote-link.md)。下面的 0.9.x 命令仅供维护旧部署时参考。
+[GitHub Release](https://github.com/Akaisorani/hetero-knowledge-base/releases/latest) 的完整包适用于 Ubuntu 24.04 x86_64、glibc 2.39，依赖系统 OpenSSL 3、C++ 标准库、Python 3 和 python3-cryptography。包含 CLI、Agent 桥、连接工具、LadybugDB、PDFium、ONNX Runtime 和多语言 E5。
 
-
-
-Ubuntu 24.04.5 x86-64、glibc 2.39 已通过端到端验收。运行端需要系统 OpenSSL 3 和 C++ 标准库。完整包包含查询 CLI、轻量 Agent 桥、LadybugDB、PDFium、ONNX Runtime 和固定版多语言 E5。顶层 `kb` 启动器负责加载随包原生库。如手头没有 Linux 压缩包，可以按下文从源码打包。
-
-```sh
-tar xzf heterokb-linux-x86_64-0.9.5.tar.gz
-cd heterokb-0.9.5
+~~~sh
+mkdir "$HOME/heterokb"
+tar xzf heterokb-linux-x86_64-1.5.0.tar.gz -C "$HOME/heterokb"
+cd "$HOME/heterokb"
 sha256sum -c SHA256SUMS --quiet
 ./kb --version
+./kb update --check
 ./kb ingest --root "$HOME/project-docs" --data-dir "$HOME/kb-data" --model-dir "$PWD/model"
 ./kb search "最近如何调整重试策略" --data-dir "$HOME/kb-data" --top-k 3
-```
+~~~
 
-首条摄取命令使用用户已授权的资料目录。来源与工作区应位于不同的目录树中。首次登记的模型位置会保存到工作区。只需从 Linux 访问其他主机的设备可解压较小的 `heterokb-client-linux-x86_64-0.9.5.tar.gz`，直接运行其中的 `kb-agent-bridge`。该二进制不需要模型文件。主机监听回环地址，跨机使用经身份校验的 SSH 通道和单次邀请配对，再由主机授权来源范围和写操作。[实际注册、配对和撤销步骤](validation-agent-integrations.md)
+程序、授权来源和工作区应放在不同目录。首次登记的模型位置会保存到工作区。只需访问远端时可选择 heterokb-agent-linux.tar.gz，解压到独立目录，运行 ./kb-link。参见[更新与回退](updates.md)和[跨设备使用指南](remote-link.md)。下文旧版服务配置示例需按实际路径调整。
 
 ## 随主机启动
 

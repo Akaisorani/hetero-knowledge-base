@@ -21,6 +21,8 @@ for name in [
     "h5py",
     "numpy",
     "wasmtime",
+    "cryptography",
+    "cffi",
 ]:
     package = metadata.distribution(name)
     for path in package.files:
@@ -49,6 +51,8 @@ subprocess.run(
         "--log-level",
         "WARN",
         "--onedir",
+        "--paths",
+        str(root / "integrations" / "link"),
         "--collect-binaries",
         "wasmtime",
         "--additional-hooks-dir",

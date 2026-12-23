@@ -4,7 +4,9 @@
 
 ## Windows 桌面
 
-一个 Windows 用户保存一个当前连接。账号备注便于辨认，认证使用 AccessKey ID 和 Secret，不要填控制台密码。密钥通过标准输入交给随包组件，使用 Windows 通用凭据保存。切换桶、地域、端点或前缀时重新输入密钥。阿里云端点按地域生成，兼容 S3 使用 HTTPS 路径式端点。HTTP 仅供 127.0.0.1 模拟器。连接测试只验证前缀列举权限，不验证写权限。发布还需要读取和创建对象的权限。
+使用 Linux 共享服务器时，在「知识库管理 → 云端知识库」关联本机库并开启[自动增量同步](cloud-server.md)。默认目录为 `hkb-libraries/<库名>-<工作区 UUID>/`，无需填写前缀和摘要。下文的桌面快照属于「对象存储 → 高级操作」，单独保存历史版本，不切换共享库。新连接按本机工作区名和路径标识分配独立目录，已保存的自定义前缀继续沿用。资源统计仅计入独立存储操作，不包括自动同步或服务器请求。
+
+一个 Windows 用户保存一个当前连接。账号备注便于辨认，认证使用 AccessKey ID 和 Secret，不要填控制台密码。密钥通过标准输入交给随包组件，使用 Windows 通用凭据保存。切换桶、地域或端点时重新输入密钥。阿里云端点按地域生成，兼容 S3 使用 HTTPS 路径式端点。HTTP 仅供 127.0.0.1 模拟器。连接测试只验证前缀列举权限，不验证写权限。发布还需要读取和创建对象的权限。
 
 资源统计按本机连接累计，包含 SDK 调用次数、成功上传与下载的对象正文和磁盘缓存。不包含 MCP、其他设备的请求、HTTP 头、网络重试和云厂商账单。云端容量按当前前缀列举，每次最多 10 页、10,000 项，超出时显示下限。不包括非当前版本、未完成分片和已删标记。切换凭据或前缀前可先清缓存。移除连接不会删除本地统计、缓存和远端对象。
 
@@ -197,6 +199,6 @@ python integrations/s3/cloud_admin.py @options --snapshot-file $pin collect --re
 
 ## 构建 Windows 连接组件
 
-在仓库根目录准备 Python 3.13 x64 隔离环境，安装 `botocore==1.44.23 pywin32==312 pyinstaller==6.22.3 h5py==3.15.1 numpy==2.3.5 wasmtime==51.0.0`，运行 `python scripts/pack-cloud-helper.py`，再运行桌面打包脚本。连接组件、[本地大文件清单工具](metadata-catalog.md)和许可信息从 `target/cloud-helper` 写入两个 Windows 安装包。运行 `scripts/verify-storage-desktop.py` 需要测试环境的 Moto、Playwright 和仓库根目录，默认启动 Release 桌面并使用隔离的本地模拟桶。
+在仓库根目录准备 Python 3.13 x64 隔离环境，安装 `botocore==1.44.23 pywin32==312 pyinstaller==6.22.3 h5py==3.15.1 numpy==2.3.5 wasmtime==51.0.0 cryptography==51.0.1`，运行 `python scripts/pack-cloud-helper.py`，再运行桌面打包脚本。连接组件、[本地大文件清单工具](metadata-catalog.md)和许可信息从 `target/cloud-helper` 写入两个 Windows 安装包。运行 `scripts/verify-storage-desktop.py` 需要测试环境的 Moto、Playwright 和仓库根目录，默认启动 Release 桌面并使用隔离的本地模拟桶。
 
 运行 `python -B scripts/verify-cloud-resident.py --soak --report .local/soak.json` 复测真实 E5 的自适应选片、点名多证据、并发查询、快照切换和本地回收。此测试仅访问回环模拟服务。

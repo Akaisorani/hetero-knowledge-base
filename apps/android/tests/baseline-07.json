@@ -1,0 +1,45 @@
+{
+  "version": "0.7.0",
+  "frozen": "2026-12-22",
+  "base": "fb70c49d436cf824ae495f223c7c6d409a13039c",
+  "scope": "Local Android source snapshot including uncommitted files. Not a repository release.",
+  "apk": {
+    "file": "HeteroKB-0.7.0-debug.apk",
+    "package": "com.heterokb.mobile",
+    "version_code": 7,
+    "min_sdk": 29,
+    "target_sdk": 35,
+    "abis": ["arm64-v8a", "x86_64"],
+    "size_bytes": 66975605,
+    "sha256": "c53d8f5ac62625222ddb9a7b9cac2cbd28aa93b3d7264f82474bad5c5e502179",
+    "debug_signer_sha256": "a9a29cd43662695eec3806886850cf7dad4204fbeac08d184aaeffd77f202c2e",
+    "signature_v3_verified": true
+  },
+  "source": {
+    "file": "android-source-0.7.0.zip",
+    "includes": ["apps/android", "docs/tasks/mobile.md", "integrations/link/cloud_host.py", "integrations/link/test_cloud_host.py"],
+    "cloud_host_sha256": "b785798fb2b1caa400734d50fa3513303c72d18089ba9ed6d91f68920a35683c",
+    "requires": "JDK 17, Android SDK 35, pinned dependencies. Existing debug key required for in-place upgrades. Full 06B server environment separate.",
+    "rebuild_payload_entries_equal": 27,
+    "rebuild_payload_differences": 0
+  },
+  "acceptance": {
+    "environment": "Android 15 API 35 x86_64 AVD, isolated sas207 service, synthetic fixtures",
+    "sources": ["calendar", "contacts", "images", "videos", "notes", "chat", "sms"],
+    "uploaded_sources": ["calendar", "images", "notes"],
+    "local_items": 8,
+    "cloud_versions": 4,
+    "code_messages_skipped": 2,
+    "repeat_local_changes": 0,
+    "repeat_uploads": 0,
+    "tested": ["manual and forced background sync", "image and video frame OCR", "metered network deferral", "permission revocation", "cloud readback and recall", "local sharing and search", "source clearing", "disconnect", "upgrade from 0.6.0"],
+    "not_measured": ["physical ARM device", "battery life", "vendor background scheduling"]
+  },
+  "freeze_checks": {
+    "android_unit": 6,
+    "android_cloud_unit": 2,
+    "link_cloud_host_unit": 17,
+    "other": ["DomainTest", "terms.test.js", "node --check", "ruff check"]
+  },
+  "speech_reference": "baseline-06.json"
+}

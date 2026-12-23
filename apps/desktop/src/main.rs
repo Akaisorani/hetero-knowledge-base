@@ -14,6 +14,7 @@ use tauri_plugin_dialog::DialogExt;
 use tokio::sync::oneshot;
 
 mod agent_setup;
+mod updates;
 mod background_scan;
 mod cloud;
 mod mcp_server;
@@ -1380,6 +1381,7 @@ fn main() {
         .manage(background_scan::BackgroundScan::default())
         .invoke_handler(tauri::generate_handler![
             defaults,
+            updates::software_update,
             scheduler::resource_policy,
             compute::compute_device,
             library_ui::activity_options,

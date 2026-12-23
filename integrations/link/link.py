@@ -23,7 +23,8 @@ async def offload(fn, *args):
 MAX_FRAME = 4 * 1024 * 1024
 MAX_BODY = 1024 * 1024
 ALLOWED = {("POST", "/mcp"), ("GET", "/mcp"), ("GET", "/v1/workspaces"),
-           ("GET", "/v1/info"), ("POST", "/v1/enroll"), ("POST", "/v1/transfer")}
+           ("GET", "/v1/info"), ("POST", "/v1/enroll"), ("POST", "/v1/transfer"),
+           ("POST", "/v1/admin")}
 HEADERS = {"authorization", "mcp-protocol-version", "x-heterokb-host", "x-heterokb-version", "accept"}
 
 

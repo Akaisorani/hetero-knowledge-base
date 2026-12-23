@@ -137,13 +137,47 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
         button(tr("切换"),run(()=>openLibrary(l.path))),rename));
     }
   }
+  let probe, lastProbe = 0;
+  const peerState = new Map();
+  function versionLabel(peer) {
+    if (!peer) return tr("正在核对远端版本…");
+    if (peer.state === "unreachable") return tr("远端不可达，无法核对版本");
+    if (peer.state === "identity") return tr("服务器身份已变化，请核对连接");
+    const name = peer.version ? "HKB " + peer.version : tr("远端未报告软件版本");
+    if (peer.state === "incompatible") return name + " · " + tr("无法连接，远端协议 @ 与本机协议 1 不兼容，请更新较旧的一端",peer.api);
+    return name + " · " + (peer.api ? tr("协议 @ 兼容",peer.api) : tr("协议未知"));
+  }
+  function showPeers() {
+    for (const el of document.querySelectorAll("[data-peer]")) {
+      const peer = peerState.get(el.dataset.peer);
+      el.textContent = versionLabel(peer);
+      el.classList.toggle("peer-error",peer?.state==="incompatible");
+    }
+  }
+  function probePeers(remote,force=false) {
+    if (!remote.length || probe) return;
+    if (!force && Date.now()-lastProbe < 60000 && remote.every(l=>peerState.has(l.id))) return;
+    probe = request("versions").then(({versions})=>{
+      for (const l of remote) peerState.set(l.id,versions[l.id] || {state:"unknown"});
+    }).catch(()=>{
+      for (const l of remote) peerState.set(l.id,{state:"unreachable"});
+    }).finally(()=>{lastProbe=Date.now();probe=null;showPeers();});
+  }
   function renderConnections(remote) {
     const out=$("link-connections");out.replaceChildren();
     $("link-search").hidden=!remote.length;
     if(!remote.length)out.append(node("p",tr("尚未加入其他服务器。"),"subtle"));
     for(const id of new Set(remote.map(l=>l.server_id))){
       const libs=remote.filter(l=>l.server_id===id);
-      out.append(row(libs[0].username+" · "+id,libs.map(l=>l.name).join("、"),
+      for (const lib of libs) {
+        const peer = node("small");
+        peer.dataset.peer=lib.id;
+        const r=row(lib.name,lib.username+" · "+id);
+        r.firstChild.append(peer);
+        out.append(r);
+      }
+      out.append(row(tr("服务器")+" · "+id,"",
+        button(tr("核对版本"),()=>probePeers(remote,true)),
         button(tr("检索范围"),()=>{choosePage("search");$("link-range").hidden=false;}),button(tr("断开"),run(async()=>{
           if(!await ask(tr("断开此服务器？"),tr("将移除此服务器在本机的所有连接。请先确认已保存身份密钥。"),tr("断开"))) return;
           await request("forget",{library:libs[0].id});await refresh();
@@ -167,6 +201,11 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
     if(!catalog.libraries.length) list.append(node("p",tr("尚无可检索的知识库。请先添加数据源，或加入一台服务器。"),"subtle"));
     for(const lib of catalog.libraries){
       const label=option(lib,lib.enabled&&!lib.paused,lib.local?(lib.paused?tr("已暂停 · "):tr("本机 · "))+display(lib.path):lib.username+" · "+lib.server_id+" · "+(lib.personal?tr("仅自己可见"):lib.write?tr("共享读写"):tr("共享只读")));
+      if (!lib.local) {
+        const peer=node("small");
+        peer.dataset.peer=lib.id;
+        label.lastChild.append(peer);
+      }
       const box=label.querySelector("input");
       box.disabled=!!lib.paused;
       box.onchange=run(async()=>{
@@ -177,6 +216,8 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
       list.append(label);
     }
     renderLocal(locals);renderConnections(catalog.libraries.filter(l=>!l.local));
+    showPeers();
+    if (app.page==="remote" || !$("link-range").hidden) probePeers(catalog.libraries.filter(l=>!l.local));
     if(initial || (app.page==="remote" && !$("link-share").hidden)) await admin(locals);
   }
   function tab(share) {
@@ -207,7 +248,7 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
     const parts=/^(?:服务器 ID|Server ID) ([A-Z2-7]{26}|[\d -]{12,15})\r?\n(?:加入码|Join code) ([A-Z2-9 -]{16,19}|[a-f0-9]{64})(?:\r?\n(?:网关地址|Gateway) ([\w.:-]+))?$/i.exec(e.clipboardData.getData("text").trim());
     if(!parts)return;
     e.preventDefault();$("link-host").value=parts[1];$("link-code").value=parts[2];
-    $("link-gateway").value=parts[3]||"akaisora.tech:38763";
+    $("link-gateway").value=parts[3]||"hkb.akaisora.tech:38763";
     $("link-host").dispatchEvent(new Event("input"));
     tell(tr("已填入邀请信息。"));
   };
@@ -241,7 +282,7 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
     if(r.recovery_key)await secret(tr("请保存身份密钥，仅显示一次"),r.recovery_key);
     $("link-user").value="";$("link-existing").open=false;
     $("link-host").value="";
-    $("link-gateway").value="akaisora.tech:38763";
+    $("link-gateway").value="hkb.akaisora.tech:38763";
     tell(tr("已加入 ")+ids.length+tr(" 个共享知识库和你的个人知识库。"));await refresh();
   });
   bind("codex",async()=>{
@@ -254,7 +295,7 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
   });
   const netKey="kb.network.v2";
   const settings=()=>({port:Number(value("port")),gateway:value("origin"),lan:$("link-lan").checked});
-  const prefs=()=>JSON.parse(localStorage.getItem(netKey)||"null")||{port:38763,gateway:"akaisora.tech:38763",lan:true};
+  const prefs=()=>{const p=JSON.parse(localStorage.getItem(netKey)||"null")||{port:38763,gateway:"hkb.akaisora.tech:38763",lan:true};if(p.gateway==="akaisora.tech:38763")p.gateway="hkb.akaisora.tech:38763";return p;};
   $("link-port").value=prefs().port;$("link-origin").value=prefs().gateway;$("link-lan").checked=prefs().lan;
   const grouped=s=>s?.replace(/(.{4})(?=.)/g,"$1 ");
   function showNetwork(state) {
@@ -321,7 +362,7 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
     if(!state.online&&!state.lan)throw Error(tr("暂时无法连接网关，请检查网络或在网络设置中更改端口。"));
     const r=await request("join-code");
     const gateway=state.online?state.gateway:state.lan;
-    const extra=gateway==="akaisora.tech:38763"?"":tr("\n网关地址 ")+gateway;
+    const extra=gateway==="hkb.akaisora.tech:38763"?"":tr("\n网关地址 ")+gateway;
     tell(state.online?tr("已生成新加入码。旧码已失效，已加入的设备不受影响。"):tr("默认网关不可达。请将本机网关地址一起发给对方，仅在对方能访问此地址时可用。"));
     await secret(state.online?tr("加入码长期有效 · 仅发送给受信任的人"):tr("请同时复制本机网关地址"),tr("服务器 ID ")+(grouped(r.alias)||state.server_id)+tr("\n加入码 ")+grouped(r.join_code)+extra);
   }

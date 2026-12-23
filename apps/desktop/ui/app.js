@@ -9,8 +9,10 @@ import { bindSynthesis } from "./synthesis.js";
 import { initAppearance, showPageTitle } from "./appearance.js";
 import { decorateResult } from "./result-format.js";
 import { bindStorage } from "./storage.js";
+import { bindCloudServer } from "./cloud-server.js";
 
 import { bindKnowledgeGraph } from "./knowledge-graph.js";
+import { bindUpdates } from "./updates.js";
 import { bindLinks } from "./links.js";
 import { bindMarket } from "./market.js";
 const api = window.__TAURI__?.core;
@@ -548,6 +550,7 @@ function saveSettings() {
   }
   app.settings = next;
   if (workspaceChanged) app.resetCloud?.();
+  if (workspaceChanged) app.refreshServer?.();
   if (workspaceChanged) renderSources([]);
   localStorage.setItem(storage, JSON.stringify(next));
   showSettings();
@@ -587,6 +590,7 @@ async function refreshStatus() {
     ? (await perform({ action: "large_sources", workspace })).map(source => [source.id, source]) : []);
   renderSources(sources);
   statusCard(status);
+  app.syncSoon?.();
   return status;
 }
 const skipReasons = {
@@ -2032,6 +2036,7 @@ function bind() {
     }
   });
   bindStorage({ $, api, app, node, button, clipboard, confirmProject });
+  bindCloudServer({ $, api, app, node, button, clipboard, confirmProject });
   app.refreshLinks = bindLinks({ $, api, app, node, button, clipboard, choosePage });
   app.resetGuides = bindGuides($);
   app.memoryTopics = bindMemoryTopics({ $, app, api, node, button, previewEvidence });
@@ -2536,6 +2541,9 @@ async function start() {
   } finally {
     setBusy(false);
     document.body.dataset.ready = "true";
+    void bindUpdates({app,api,$,choosePage}).catch(()=>{
+      $("update-state").textContent = tr("检查失败，请检查网络或稍后重试。");
+    });
     void startLibraryTools().catch(e=>notify(String(e),true));
     resumeLargeScans();
   }

@@ -1,0 +1,33 @@
+[Unit]
+Description=HeteroKB OSS workspace server
+Wants=network-online.target heterokb-gateway.service
+After=network-online.target heterokb-gateway.service
+
+[Service]
+User=heterokb
+StateDirectory=heterokb
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/heterokb
+LoadCredential=cloud.json:/etc/heterokb/cloud.json
+ExecStart=/opt/heterokb-venv/bin/python -EBs /opt/heterokb-cloud/cloud_host.py /var/lib/heterokb %d/cloud.json
+Restart=always
+RestartSec=4
+Environment=OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=2 RAYON_NUM_THREADS=2 TOKIO_WORKER_THREADS=2 LANCE_CPU_THREADS=2
+MemoryHigh=2200M
+MemoryMax=2700M
+TasksMax=128
+LimitCORE=0
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

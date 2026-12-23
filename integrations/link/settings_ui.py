@@ -25,7 +25,7 @@ details[open]>summary{margin-bottom:12px}#existing summary,#advanced summary{fon
 <section id="join" hidden><h2>加入服务器</h2><p>可将完整邀请粘贴到服务器 ID 栏。</p>
 <div class="line"><div>服务器 ID<input id="sid" aria-label="服务器 ID" placeholder="0000 0000 0000" autocomplete="off"></div>
 <div>加入码<input id="code" aria-label="加入码" type="password" autocomplete="off"></div></div>
-<details id="advanced"><summary>使用自建网关</summary><input id="gateway" aria-label="网关" placeholder="akaisora.tech:38763"></details>
+<details id="advanced"><summary>使用自建网关</summary><input id="gateway" aria-label="网关" placeholder="hkb.akaisora.tech:38763"></details>
 <button id="discover">查看共享知识库</button>
 <div id="account" hidden><div id="spaces"></div>
 <span id="userlabel">创建用户名</span><input id="user" aria-labelledby="userlabel" autocomplete="off">

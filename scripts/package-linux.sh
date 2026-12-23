@@ -31,18 +31,12 @@ cp "$ladybug" "$stage/bin/$soname"
 for file in model.onnx tokenizer.json manifest.json LICENSE; do cp "$KB_MODEL_DIR/$file" "$stage/model/"; done
 (cd "$stage/model" && echo 'ca456c06b3a9505ddfd9131408916dd79290368331e7d76bb621f1cba6bc8665  model.onnx
 0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39  tokenizer.json' | sha256sum -c -)
-cat > "$stage/kb" <<'LAUNCH'
-#!/bin/sh
-set -eu
-base=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
-export LD_LIBRARY_PATH="$base/bin${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-exec "$base/bin/kb" "$@"
-LAUNCH
+cp scripts/launch-linux.sh "$stage/kb"
 chmod +x "$stage/kb"
 python3 scripts/pack-link-linux.py
 cp target/link-linux/kb-link target/link-linux/dsh-heterokb.tgz "$stage/"
 # Local profiles also need the bridge with the same loader path as the engine.
-sed 's|/bin/kb"|/bin/kb-agent-bridge"|' "$stage/kb" > "$stage/kb-agent-bridge"
+sed '/kb-link/d; s|/bin/kb"|/bin/kb-agent-bridge"|' "$stage/kb" > "$stage/kb-agent-bridge"
 chmod +x "$stage/kb-link" "$stage/kb-agent-bridge"
 "$stage/kb-link" --help >/dev/null
 deps=$(LD_LIBRARY_PATH="$stage/bin" ldd "$stage/bin/kb")

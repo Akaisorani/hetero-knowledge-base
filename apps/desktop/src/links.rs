@@ -87,7 +87,8 @@ pub async fn knowledge_links(
         }
         return Ok(json!({"stopped":true}));
     }
-    let _lock = state.operation.lock().await;
+    // Read-only network probes must not serialize local settings and searches.
+    let _lock = if action == "versions" { None } else { Some(state.operation.lock().await) };
     let (_guard, receiver) = oneshot::channel();
     run_worker(
         &exe,

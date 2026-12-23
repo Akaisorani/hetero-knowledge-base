@@ -38,6 +38,8 @@ def validate(raw):
         k: str(raw.get(k, "")).strip()
         for k in ("account", "provider", "endpoint", "bucket", "region", "prefix")
     }
+    if not data["prefix"]:
+        data["prefix"] = "hkb-libraries"
     require(
         len(data["account"]) <= 100 and data["provider"] in ("oss", "s3"),
         "请检查账号备注和服务类型。",
@@ -144,6 +146,9 @@ def perform(req, data, kb):
     data.mkdir(parents=True, exist_ok=True)
     target = "HeteroKB/Storage/" + key(str(data).casefold())[:24]
     saved = read_credential(target)
+    if action == "cloud_admin":
+        from cloud_sync import perform as admin
+        return admin(req, data, kb, saved)
     if action == "forget":
         if saved:
             win32cred.CredDelete(target, win32cred.CRED_TYPE_GENERIC)
@@ -183,6 +188,9 @@ def perform(req, data, kb):
     config = saved["config"]
     workspace = Path(req["workspace"]).resolve()
     scope = key(json.dumps(identity(config) + [saved["access"]]))
+    if config["prefix"] == "hkb-libraries":
+        from cloud_sync import prefix_for
+        config = dict(config, prefix=prefix_for(workspace.name,key(str(workspace).casefold())[:16]), automatic=True)
     home = data / scope
     home.mkdir(exist_ok=True)
     location = home / (key(str(workspace).casefold()) + ".json")

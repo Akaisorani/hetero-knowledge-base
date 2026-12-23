@@ -1,0 +1,30 @@
+[Unit]
+Description=Hetero KB local ASR worker
+[Service]
+User=heterokb
+RuntimeDirectory=hkb-speech
+RuntimeDirectoryMode=0700
+WorkingDirectory=/opt/hkb-asr08
+ExecStart=/usr/bin/python3 -Bs /opt/hkb-asr08/speech_worker.py /run/hkb-speech/asr.sock /opt/hkb-asr08/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25
+Environment=PYTHONPATH=/opt/hkb-asr08/lib OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=2 MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=131072
+MemoryMax=2150M
+CPUQuota=160%
+Nice=10
+OOMScoreAdjust=500
+Restart=always
+RestartSec=1
+LimitCORE=0
+NoNewPrivileges=true
+PrivateNetwork=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX
+[Install]
+WantedBy=multi-user.target
+

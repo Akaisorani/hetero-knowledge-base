@@ -10,7 +10,7 @@ source = root / "integrations"
 out = root / "target/link-linux"
 out.mkdir(exist_ok=True, parents=True)
 with tempfile.TemporaryDirectory() as scratch:
-    for mod in ["client","agent_settings","settings","settings_ui","network","gateway","install","hub","join","portable","setup_link","link"]:
+    for mod in ["client","updates","cloud_admin_client","agent_settings","settings","settings_ui","network","gateway","install","hub","join","portable","setup_link","link"]:
         shutil.copyfile(source/"link"/(mod+".py"),Path(scratch)/(mod+".py"))
     # Force the distro interpreter even on hosts where PATH points to conda.
     (Path(scratch)/"__main__.py").write_text("""import os, sys
@@ -22,6 +22,7 @@ import client
 client.entry()
 """,encoding="utf8")
     zipapp.create_archive(scratch, out/"kb-link", interpreter="/usr/bin/python3 -I")
+    (out/"kb-link").chmod(0o755)
 with tarfile.open(out/"dsh-heterokb.tgz","w:gz") as package:
     for name in ("package.json","index.js","client.js","cordis.patch.yml","README.md"):
         package.add(source/"dsh"/name,"package/"+name)

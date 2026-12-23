@@ -33,6 +33,8 @@ export function bindStorage({ $, api, app, node, button, clipboard, confirmProje
       field("form").reset();
       if (configured) {
         for (const key of configKeys) field(key).value = data.config[key];
+        if (data.config.automatic) field("prefix").value="hkb-libraries";
+        field("manual").open = data.config.provider==="s3";
         field("internal").checked = data.config.internal;
       }
       field("access").placeholder = data.access_hint || tr("请输入 AccessKey ID");
@@ -87,6 +89,7 @@ export function bindStorage({ $, api, app, node, button, clipboard, confirmProje
       }
       loaded = workspace;
       render(data, action);
+      if (action==="save" || action==="forget") app.refreshServer?.();
       const p = data.published;
       message(({status:configured ? tr("已载入保存的连接，尚未访问云端。") : tr("尚未配置。"), save:tr("连接已保存到本机，可测试连接。"),forget:tr("已移除凭据。云端对象和本地缓存均保留。"),test:tr("连接成功，可列举指定前缀。"),usage:tr("云端用量已更新。"),clear_cache:tr("本地缓存已清理。"),select:tr("快照已切换。"),publish:p && (tr("发布完成，更新 ") + p.changed_shards + tr(" 片，复用 ") + p.unchanged_shards + tr(" 片，新上传 ") + p.uploaded + tr(" 个对象。")),search:tr("找到 ") + (data.hits?.length || 0) + tr(" 条证据。") + (data.approximate ? tr("本次仅查部分分片，取消智能选片可全搜。") : ""),read:tr("已核对原件摘要和引用版本。")})[action]);
       return data;

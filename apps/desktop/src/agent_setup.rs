@@ -14,7 +14,7 @@ use crate::{app_data, message, worker};
 const QUERY_SKILL: &[u8] = include_bytes!("../../../integrations/skills/heterokb-query/SKILL.md");
 static CONNECTION_LOCK: Mutex<()> = Mutex::new(());
 
-fn has_package_identity() -> bool {
+pub(crate) fn has_package_identity() -> bool {
     #[link(name = "kernel32")]
     unsafe extern "system" {
         fn GetCurrentPackageFullName(length: *mut u32, name: *mut u16) -> i32;

@@ -1,0 +1,20 @@
+// Runs locally with Node. Only the pure matching function is exercised.
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const vm=require("node:vm");
+const src=fs.readFileSync(path.join(__dirname,"../assets/meetings.js"),"utf8");
+const context={document:{addEventListener(){}}};
+const match=vm.runInNewContext(src+"\ntermCandidates",context);
+const text="Agreed to use HTTPS and an ODCB driver with a transection log.";
+const suggestions=match(text,"transaction, HTTPS, ODBC, <unsafe>");
+assert.equal(suggestions.length,1);
+assert.equal(suggestions[0].from,"transection");
+assert.equal(suggestions[0].to,"transaction");
+assert.equal(text.slice(suggestions[0].start,suggestions[0].end),suggestions[0].from);
+assert.equal(match("Use SSH or HTPS","HTTPS")[0].from,"HTPS");
+assert.equal(match("a normal conversation","NLP, CPU, xyz").length,0);
+assert.equal(match("Re. Trying this.","retrying").length,0);
+console.log("PASS offline glossary suggestions");
+const related=vm.runInNewContext("relatedTerms",context);
+assert.deepEqual([...related([{title:"DBMS course",excerpt:"DBMS · HeteroKB and 《编译原理》 ABC12345 <script>"}],"course")],["DBMS","HeteroKB","编译原理"]);

@@ -76,6 +76,8 @@ def fetch(url, path, token, body=None, host=None):
     if url.startswith("kb://"):
         import network
         msg=network.request(url,path,headers,body)
+        if path == "/v1/admin" and msg["status"] == 409:
+            raise Problem("云端版本或库名冲突，请刷新后再试。")
         require(msg["status"]==200,{403:"请核对加入码、身份密钥或访问权限",409:"此用户名已登记，请输入身份密钥或换一个用户名",401:"设备已撤销"}.get(msg["status"],"远端服务暂不可用"))
         return json.loads(msg["body"])
     conn=endpoint(url)
@@ -91,6 +93,36 @@ def fetch(url, path, token, body=None, host=None):
         return json.loads(raw)
     finally:
         conn.close()
+
+
+def compatibility(info):
+    api = info.get("api_version")
+    app = info.get("app_version")
+    if not isinstance(app, str) or not re.fullmatch(r"[0-9]{1,6}(?:\.[0-9]{1,6}){2}", app):
+        app = None
+    if api is None:
+        return dict(state="legacy", version=app)
+    if type(api) is not int or not 0 < api < 1000000:
+        return dict(state="unknown", version=app)
+    return dict(state="compatible" if api == 1 else "incompatible", version=app, api=api)
+
+
+def peer_versions(sources):
+    def inspect(pair):
+        url, host = pair
+        try:
+            info = fetch(url, "/v1/info", "")
+            if info["host_id"] != host:
+                return dict(state="identity")
+            return compatibility(info)
+        except Exception:
+            return dict(state="unreachable")
+
+    keys = {k: (s["url"], s["host_id"]) for k, s in sources.items()}
+    servers = list(dict.fromkeys(keys.values()))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        states = dict(zip(servers, pool.map(inspect, servers)))
+    return {k: states[pair] for k, pair in keys.items()}
 
 
 def worker(exe, args, body=None):
@@ -318,6 +350,10 @@ class Hub:
                 require(not self.path.stat().st_mode & 0o077)
             self.data = json.loads(protect(self.path.read_bytes(),True))
         self.sources = self.data["sources"]
+        for source in self.sources.values():
+            if source.get("url", "").startswith("kb://akaisora.tech:38763/"):
+                from network import DEFAULT
+                source["url"] = "kb://" + DEFAULT + "/" + source["url"].split("/", 3)[3]
         self.local = self.root/"agent-connection.json"
         self.grants=self.data.get("agents",{}).get(agent,{})
         self.filters=self.data.get("filters",{}).get(agent,{})
@@ -530,6 +566,8 @@ class Hub:
                           record_id=rid,expected_revision=0,idempotency_key=rid,visibility="private",
                           memory_kind="handoff",title=a["title"],text=a["text"],evidence=[]))
         require(trusted,"只能由本人在客户端操作")
+        if op == "versions":
+            return dict(versions=peer_versions(self.sources))
         if op=="dsh":
             if marker.exists():
                 marker.unlink()
@@ -558,6 +596,9 @@ class Hub:
                     require(proof.get("expires")==-1 or proof.get("expires",0)>time.time(),"加入码已过期，请重新获取")
                     require(bool(re.fullmatch("[A-Z2-9]{16}",a["code"])) and hmac.compare_digest(
                         proof.get("tag",""),binding(a["code"],url.rsplit("/",1)[1])),"请核对服务器 ID 和加入码")
+                peer = compatibility(info)
+                require(peer["state"] != "incompatible",
+                        f"远端 {peer['version'] or '未知版本'} 使用协议 {peer.get('api')}，本机协议 1 不兼容，请更新较旧的一端")
                 host=info["host_id"]
                 a["server_id"]=ident
             else:

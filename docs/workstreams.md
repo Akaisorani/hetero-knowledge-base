@@ -13,12 +13,13 @@
 | [05 记忆与长期任务](tasks/memory.md) | 自动捕获、整理、反馈、恢复和迁移 | 测未见任务族、过期证据与撤权 |
 | [06 GUI 与插件](tasks/desktop.md) | 桌面动线、图谱、国际化、插件与连接入口 | 对照首次使用流程和异常状态 |
 | [07 独立验收](tasks/qa.md) | 样本、预期、留出集、回归与失败归因 | 先固定 03 与 04 的新边界题和真值 |
+| [08 手机 APP](tasks/mobile.md) | Android、移动问答、图谱、会议转写与随身采集 | 在模拟器离线验转写，用隔离的 06B 服务验证权限、证据与入库 |
 
 06 有两个可单独接手的子任务，[06A 插件与宿主](tasks/plugins.md) 和 [06B 跨设备连接](tasks/remote.md)。[表格专项](table-query.md) 由 02、03、04、06 和 07 共用。按故障所在环节选卡即可，无需同时开启全部会话。
 
 ## 基线与接手顺序
 
-跨机器接手以 `main` 的 [v1.4.0](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.4.0) 为发布基线。旧卡中 `f269e9f` 加未提交改动指整合前的工作目录。先核对 `git status --short --branch`、`git rev-parse --short HEAD` 和相关差异。仅看 `git diff` 会漏掉新文件。
+跨机器接手以 `main` 的 [v1.5.0](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.5.0) 为发布基线。旧卡中 `f269e9f` 加未提交改动指整合前的工作目录。先核对 `git status --short --branch`、`git rev-parse --short HEAD` 和相关差异。仅看 `git diff` 会漏掉新文件。
 
 - 建议先开 01 和 07。01 核对源码和共享接口，07 在隔离目录准备验收。再按需开实现会话，最后由 01 复测组合后的版本。
 - 同一工作目录的文件修改即时共享，对话与决策不会自动同步。先读对应卡末尾的交接记录，注明当前负责范围与要改的文件。两个会话需要同一文件时指定一方修改，另一方提供测试或接口要求。

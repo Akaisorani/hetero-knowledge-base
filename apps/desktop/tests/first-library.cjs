@@ -343,6 +343,20 @@ async function main() {
   };
   try {
     await launch();
+    if (process.argv.includes("--updates-live")) {
+      await clickNav("general");
+      await page.waitForFunction(() => document.querySelector("#update-version").textContent.startsWith("HKB "));
+      const source = page.locator("#update-source");
+      for (const name of ["sas207", "github"]) {
+        await source.selectOption(name, {timeout:45000});
+        await page.waitForFunction(() => !document.querySelector("#update-check").disabled, null, {timeout:45000});
+        const state = await page.locator("#update-state").innerText();
+        console.log(name, state);
+        assert.match(state, /当前已是最新版本|发现新版本|up to date|new version|available/i);
+      }
+      assert.deepEqual(errors, []);
+      return;
+    }
     if (process.argv.includes("--languages")) {
       page.setDefaultTimeout(14000);
       const out=path.join(repo,".local","v13-ui");
