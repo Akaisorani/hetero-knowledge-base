@@ -230,7 +230,8 @@ textarea#sql {color:#284167; background:#f6f8fd; border-block:1px solid var(--li
 #scope-home {min-width:0;overflow:hidden}
 #scope-home svg {flex-shrink:0}
 #scope-list button.current {font-weight:600}
-#link-scope {max-width:min(42vw,360px)}
+#link-summary {min-width:0;overflow-wrap:anywhere}
+#scope-control[hidden] {display:none}
 html:lang(en) .nav-item[data-page] {padding-block:9px;margin-block:0}
 html:lang(en) .rail-heading {margin-top:12px}
 html:lang(en) #rail-projects button {padding-inline:8px}
@@ -265,6 +266,9 @@ html:lang(en) :is(.card,.settings,.link-row) {overflow-wrap:anywhere}
 #large-scan-stage { display:grid; gap:8px; overflow-wrap:anywhere; line-height:1.55 }
 #large-scan-stage > span { font-size:14px }
 #large-scan-result .primary { margin-top:12px }
+#type-choices fieldset { display:flex; flex-wrap:wrap; gap:6px 14px; border:0; padding:4px 0 10px; min-width:0 }
+#type-choices label.check { margin:0; min-width:68px; font-size:13px; display:flex; align-items:center; gap:6px }
+#type-choices legend { padding:0; font-size:13px; font-weight:600 }
 .evidence-item:focus { outline:2px solid #445ee9; outline-offset:-2px; border-radius:10px }
 #graph-canvas { cursor:move }
 #graph-canvas.on-node { cursor:crosshair }

@@ -22,7 +22,7 @@
 
 - 在隔离配置安装、打开、保存、刷新、重启和卸载。分别用 Codex、Claude Code、DSH 查询同一合成标记并回读原件。宿主间设置不串用，无重复注册，禁用记忆后不读写。
 - 只读授权、关闭选项、任意库 ID 和跨来源请求全部按授权拒绝。插件不替用户申请新权限。设置页不可访问时保留本机诊断和终端入口。
-- 本轮跑了设置策略测试，包含默认值、宿主隔离、授权和面板契约。没有在日用宿主安装或升级。真实宿主差异见[历史验收](../validation-remote-link.md)。
+- `fb70c49` 记录的复测覆盖设置策略，包含默认值、宿主隔离、授权和面板契约。没有在日用宿主安装或升级。真实宿主差异见[历史验收](../validation-remote-link.md)。
 
 ```powershell
 python -B -m unittest discover -s integrations/link -p 'test_agent_settings.py'

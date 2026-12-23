@@ -174,11 +174,11 @@ export function bindInsights({ $, app, perform, pathKey, databaseSources, storag
     }
   };
   setInterval(tick,60000);
-  for (const id of ["link-scope","search-source","retrieval-mode"]) {
+  for (const id of ["search-source","retrieval-mode"]) {
     $(id)?.addEventListener("change",()=>{$("analytic-result").hidden=true;});
   }
   function tryRoute(query) {
-    if ($("link-scope")?.value) return false;
+    if (app.libraryRange && !$("search-source").value) return false;
     const route=routeMetric(query,views().filter(v=>enabled(v)&&source(v)?.enabled));
     if(!route || active)return false;
     app.synthesis?.reset();

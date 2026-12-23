@@ -157,14 +157,14 @@ def inspect_file(path, info, stats, budget):
 
 
 def data_only(ext, size):
-    # Keep in sync with kb_core::ingestion::file_limit. Opt-in media,
+    # Keep in sync with kb_core::ingestion::file_limit. Media,
     # ignored paths and credentials must not leak through this fallback.
     if ext in HDF | GROUP | {"rds", "rdata", "mtx", "mtx.gz", "feather", "arrow", "zarr"}:
         return True
-    if ext in {"docx", "pptx", "xlsx", "pdf"}:
-        return size > 32 * LIMIT
-    if ext in "txt md markdown csv tsv ipynb json jsonl sql tex bib ris rs py c cpp cc h hpp java js ts".split():
-        return size > 2 * LIMIT
+    if ext in {"docx", "pptx", "xlsx", "pdf", "csv", "tsv"}:
+        return size > 128 * LIMIT
+    if ext in "txt md markdown ipynb json jsonl sql tex bib ris rs py c cpp cc h hpp java js ts".split():
+        return size > 16 * LIMIT
     return False
 
 

@@ -1229,7 +1229,17 @@ async function main() {
       await clickNav("sources");
       await page.locator("#watch-field").uncheck();
       await page.locator("#source-field").fill(alpha);
-      await page.locator("#ext-field").fill(vision ? "png,md" : "png");
+      await page.locator("#file-types summary").click();
+      const png = page.locator('#type-choices input[value="png"]');
+      assert.ok(await png.isChecked());
+      await png.uncheck();
+      for (const ext of ["txt","docx","pptx"]) assert.ok(await page.locator('#type-choices input[value="'+ext+'"]').isChecked());
+      await png.check();
+      assert.equal(await page.locator("#ext-field").inputValue(), "");
+      await page.locator("#ext-field").fill(vision ? "md" : "txt");
+      await png.check();
+      assert.equal(await page.locator("#ext-field").inputValue(), vision ? "md,png" : "txt,png");
+      await page.locator("#file-types summary").click();
       await page.locator("#ingest").click();
       await finishScan();
       await page.locator("#retrieval-mode").selectOption("lexical");
@@ -1246,7 +1256,6 @@ async function main() {
       if (vision) {
         await page.locator("#evidence-dialog").getByRole("button", { name: "关闭" }).click();
         await clickNav("sources");
-        await page.locator("#vision-index").click();
         await page.locator("#vision-index-status").filter({ hasText: /新增 6 项.*失败 0 项/ }).waitFor();
         await waitIdle();
         await clickNav("search");
@@ -1264,7 +1273,7 @@ async function main() {
         await page.locator("#retrieval-mode").selectOption("multimodal");
         assert.equal(await page.locator("#multimodal-llm").inputValue(), "off");
         await search("archived status console supporting screenshot");
-        await page.locator(".evidence-item").filter({ hasText: /VISUAL_MATCH|引用媒体/ }).filter({ hasText: "aurora-other.png" }).first().waitFor();
+        await page.locator(".evidence-item").filter({ hasText: /画面匹配|引用媒体/ }).filter({ hasText: "aurora-other.png" }).first().waitFor();
         assert.equal(multimodalPayload, undefined);
         await page.locator("#multimodal-llm").selectOption("text");
         await search("archived status console supporting screenshot");
@@ -1724,6 +1733,53 @@ async function main() {
         source_unchanged: true, workspace_domain_context: true}));
       return;
     }
+    if (process.argv.includes("--scan-queue")) {
+      await clickNav("library");
+      await page.locator("#workspace-field").fill(workspace);
+      await page.locator("#model-field").fill("");
+      await page.locator("#test-model").check();
+      await page.locator("#save-settings").click();
+      await waitIdle();
+      await clickNav("sources");
+      await page.locator("#watch-field").uncheck();
+      const large = path.join(scratch, "large");
+      await fs.mkdir(large);
+      for (let i = 0; i < 2048; i += 64) {
+        await Promise.all(Array.from({length:64}, (_, n) => fs.writeFile(path.join(large,(i+n)+".txt"), "Synthetic article " + (i+n))));
+      }
+      await page.evaluate(async () => {
+        window.phases = [];
+        window.batches = [];
+        await window.__TAURI__.event.listen("large-scan-progress", ({payload}) => window.phases.push(payload.stage));
+        await window.__TAURI__.event.listen("large-scan-status", ({payload}) => window.batches.push([payload.root,payload.published,payload.remaining,payload.files]));
+      });
+      async function addBatch(root) {
+        await page.locator("#source-field").fill(root);
+        await page.locator("#large-directory").check();
+        await page.locator("#ingest").click();
+        await waitIdle();
+        await page.locator("#large-scan-dialog[open]").waitFor({timeout:10000});
+      }
+      await addBatch(large);
+      await page.locator("#large-scan-background").click();
+      await addBatch(beta);
+      const stage = page.locator("#large-scan-stage");
+      await stage.filter({hasText:"扫描完成"}).waitFor({timeout:120000});
+      assert.match(await stage.innerText(), /1 个文件已入库/);
+      const {phases, batches} = await page.evaluate(() => ({phases:window.phases,batches:window.batches}));
+      assert.ok(phases.includes("embed") && phases.includes("graph") && phases.includes("commit"));
+      const checkpoints = batches.filter(([root]) => root === large);
+      assert.equal(checkpoints.find(([,published]) => published === 1)[3], 32);
+      assert.ok(checkpoints.every(([, , remaining]) => remaining > 0), "small folder should finish before large folder");
+      await page.locator("#large-scan-background").click();
+      await clickNav("search");
+      await page.locator("#retrieval-mode").selectOption("lexical");
+      await search("BETA_DOCUMENT");
+      await page.locator(".evidence-item").filter({hasText:"eight retries"}).first().waitFor();
+      assert.deepEqual(errors, []);
+      console.log("PASS searchable small folder between large-folder batches", checkpoints.at(-1).slice(1));
+      return;
+    }
     if (process.argv.includes("--large-source")) {
       assert.equal(await page.locator("#retrieval-mode").inputValue(), "hybrid");
       assert.equal(await page.getByRole("button", { name: "LLM 配置" }).count(), 1);
@@ -1773,7 +1829,7 @@ async function main() {
       await launch();
       await page.waitForSelector('body[data-ready="true"]');
       await clickNav("sources");
-      await row(large).getByText(/扫描完成.*已发布 12 批/).waitFor({timeout:180000});
+      await row(large).getByText(/扫描完成.*已发布 13 批/).waitFor({timeout:180000});
       assert.equal(status().files,count);
       await clickNav("search");
       await page.locator("#retrieval-mode").selectOption("lexical");
@@ -1812,12 +1868,21 @@ async function main() {
       await page.locator("#search-source").selectOption({ label:large });
       assert.match(await openPreview("WATCHEDBULK",path.basename(file(502)),"source directory watcher"),/版本 2/);
       assert.deepEqual(errors,[]);
-      console.log(JSON.stringify({status:"PASS", files:count, checkpoint:stopped.published, resumed_partitions:12-stopped.published,
+      console.log(JSON.stringify({status:"PASS", files:count, checkpoint:stopped.published, resumed_partitions:stopped.remaining,
         searched_while_running:true, background_changed_files:final.report.read_files, watched_changed_files:1, citation_version:2}));
       return;
     }
     if (onlineFirst) {
       assert.equal(modelRequests, 0);
+      await page.evaluate(() => {
+        const panel = document.querySelector("#scan-dialog .model-transfers");
+        window.modelProgressSeen = false;
+        new MutationObserver(() => {
+          const bar = panel.querySelector("progress");
+          if (bar?.getClientRects().length && bar.value > 0 && bar.value < bar.max &&
+              panel.textContent.includes("E5") && panel.textContent.includes("%")) window.modelProgressSeen = true;
+        }).observe(panel,{childList:true,subtree:true});
+      });
       assert.equal(await page.locator("#model-field").inputValue(), "");
       await page.locator("#source-field").fill(alpha);
       await page.locator("#preview-source").click(); await waitIdle();
@@ -1826,6 +1891,8 @@ async function main() {
       await finishScan("search", 120000);
       await waitIdle();
       assert.ok(modelRequests > 1);
+      assert.equal(await page.evaluate(() => window.modelProgressSeen), true, "E5 byte progress must be visible during first import");
+      assert.ok(await page.locator("#model-downloads").isHidden());
       const downloads = modelRequests;
       assert.match(await openPreview("ALPHA_DOCUMENT", "decision.txt", "three attempts"), /版本 1/);
       assert.equal(modelRequests, downloads);

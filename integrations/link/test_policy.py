@@ -1,13 +1,26 @@
 """Negative controls exercise the coordinator boundary without models or sockets."""
 import unittest
 from unittest.mock import patch
-from hub import Problem, search, proposal, publish
+from hub import Problem, search, proposal, publish, answer_evidence
 
 LIBS = {"local":{"id":"local","name":"me","profile":"local"},
         "team":{"id":"team","name":"team","write":True}}
 
 
 class Policy(unittest.TestCase):
+    def test_linked_answers_recheck_library_and_version(self):
+        hits = [['linked:["team","same"]', 1], ['linked:["local","same"]', 1]]
+        def fake(source, name, args):
+            self.assertEqual(name, "get_evidence")
+            return dict(object_id="same", file_version=1, excerpt=source["name"])
+        with patch("hub.invoke", side_effect=fake):
+            self.assertEqual(answer_evidence(LIBS, hits)["texts"], ["team","me"])
+            with self.assertRaises(Problem):
+                answer_evidence({"local": LIBS["local"]}, hits)
+            hits[0][1] = 2
+            with self.assertRaises(Problem):
+                answer_evidence(LIBS, hits)
+
     def test_private_data_never_becomes_an_outbound_prompt(self):
         sent=[]
         def fake(source,name,args):

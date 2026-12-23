@@ -1198,9 +1198,14 @@ async fn unpublished_delta_preserves_active_rows_and_scope_changes_rebuild() -> 
     let staging = tmp.path().join("stage");
     fs::create_dir(&staging)?;
     let fresh = staging.join("vectors");
-    let build =
-        engines::write_vectors_using(&fresh, &std::sync::Arc::new(modified), Some(&old), None)
-            .await?;
+    let build = engines::write_vectors_using(
+        &fresh,
+        &std::sync::Arc::new(modified),
+        Some(&old),
+        None,
+        None,
+    )
+    .await?;
     assert!(build.incremental);
     let changed = engines::archive_sample(&fresh, &original.model, original.dimensions()).await?;
     assert_eq!(before.len(), changed.len() + 1);

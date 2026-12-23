@@ -165,6 +165,12 @@ pub(super) async fn read_worker_errors(
                 );
             }
         } else if let Some(app) = progress
+            && let Some(json) = line.strip_prefix(b"KB_MODEL_PROGRESS ")
+        {
+            if let Ok(update) = serde_json::from_slice::<serde_json::Value>(json) {
+                let _ = app.emit("model-progress", update);
+            }
+        } else if let Some(app) = progress
             && let Some(json) = line.strip_prefix(b"KB_LARGE_SCAN_STATUS ")
         {
             if let Ok(update) = serde_json::from_slice::<serde_json::Value>(json) {

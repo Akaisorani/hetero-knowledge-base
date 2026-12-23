@@ -201,16 +201,27 @@ def select_evidence(ranked, query, budget, breadth):
     return picked
 
 
-def lookup(source, query, scope, mode, candidates):
+def lookup(source, query, scope, mode, candidates, focus=None):
     results, warnings = [], []
     if source.get("personal") and scope=="documents":
         return [],[]
     if scope != "memory" and not source.get("personal"):
-        try:
+        if focus:
+            hits = invoke(source, "search_knowledge", dict(query=query, retrieval_mode="guided",
+                          graph=True, limit=candidates, focus_object=focus))
+        elif mode in ("vision", "multimodal"):
             hits = invoke(source, "search_knowledge", dict(query=query, retrieval_mode=mode, graph=True, limit=candidates))
-        except Exception:
-            hits = invoke(source, "search_knowledge", dict(query=query, retrieval_mode="lexical",graph=False,limit=candidates))
-            warnings.append("仅关键词检索")
+            # Older servers can ignore retrieval_mode. Do not present plain
+            # keyword results as image matches.
+            if mode == "vision":
+                require(all((h.get("retrieval") or {}).get("relation") == "VISUAL_MATCH"
+                            for h in hits["citations"]), "该知识库不支持画面检索")
+        else:
+            try:
+                hits = invoke(source, "search_knowledge", dict(query=query, retrieval_mode=mode, graph=True, limit=candidates))
+            except Exception:
+                hits = invoke(source, "search_knowledge", dict(query=query, retrieval_mode="lexical",graph=False,limit=candidates))
+                warnings.append("仅关键词检索")
         results.extend(h for h in hits["citations"] if scope != "documents"
                        or not str(h.get("object_id","")).startswith("memory:"))
     if scope != "documents":
@@ -231,8 +242,13 @@ def search(sources, args):
         require(not re.search(r"(?i)(bearer\s+[\w.-]{12,}|(?:password|token|api[_ -]?key|密码|密钥)\s*[:=]|身份证号|我叫|我住在|[a-f0-9]{48,})",query),
                 "搜索词可能涉及个人信息，请改用本地检索或删去敏感内容")
     mode = args.get("mode", "hybrid")
-    require(mode in ("lexical","hybrid","prepared","guided","contextual"))
+    require(mode in ("lexical","vector","hybrid","prepared","guided","contextual","vision","multimodal"))
+    focus = args.get("focus_object")
+    if focus:
+        require(len(sources) == 1 and args.get("scope") == "documents")
     scope = args.get("scope", "all")
+    if mode in ("vision","multimodal"):
+        scope = "documents"
     require(scope in ("all","documents","memory"))
     terms = set(re.findall(r"[a-z0-9_]{2,}|[\u4e00-\u9fff]",query.lower()))
     ranked, errors, warnings = [], [], {}
@@ -247,7 +263,7 @@ def search(sources, args):
         __import__("network")
     # Each source receives exactly the user's query. Never forward local snippets, memory or IDs.
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-        futures = {key:pool.submit(lookup, src, query, scope, mode, candidates) for key,src in sources.items()}
+        futures = {key:pool.submit(lookup, src, query, scope, mode, candidates, focus) for key,src in sources.items()}
         for key, future in futures.items():
             try:
                 items, notes = future.result()
@@ -264,14 +280,19 @@ def search(sources, args):
                     if not text and str(oid).startswith("file-"):
                         continue
                     score = 1/(4+i) + 0.18*sum(t in text.lower() for t in terms)/max(1,len(terms))
-                    ranked.append((score,dict(library=key, name=sources[key]["name"],
-                        object_id=oid,file_version=rev,excerpt=text,
-                        visibility=item.get("visibility"),rank=i+1)))
+                    hit = dict(library=key, name=sources[key]["name"],
+                               object_id=oid,file_version=rev,excerpt=text,
+                               visibility=item.get("visibility"),rank=i+1)
+                    if args.get("_desktop"):
+                        for field in ("file_name","page","start_line","end_line","kind","retrieval"):
+                            if field in item:
+                                hit[field] = item[field]
+                    ranked.append((score,hit))
             except Exception:
                 errors.append(key)
     # Only a public, syntactically bounded issue number can trigger a follow-up.
     # Direction is always remote -> personal, never the reverse. No extra writes.
-    if "local" in sources and scope != "memory" and "local" not in errors:
+    if "local" in sources and scope != "memory" and mode not in ("vision","multimodal") and "local" not in errors:
         have_local = {(item["object_id"],item["file_version"]) for _,item in ranked if item["library"]=="local"}
         anchors = dict.fromkeys(code for _,item in ranked if item["library"]!="local"
             and ":" not in item["object_id"] and item["excerpt"]
@@ -311,6 +332,28 @@ def search(sources, args):
 
 def evidence(source, args):
     return invoke(source,"get_evidence",dict(object_id=args["object_id"], file_version=args["file_version"]))
+
+
+def answer_evidence(group, hits):
+    """Only resolve object identities, never accept excerpts from the webview."""
+    require(1 <= len(hits) <= 24)
+    refs = []
+    for value, version in hits:
+        require(value.startswith("linked:") and type(version) is int and version > 0)
+        key, oid = json.loads(value[len("linked:"):])
+        require(key in group and isinstance(oid, str) and 0 < len(oid) <= 160,
+                "检索范围已变化，请重新检索")
+        refs.append((group[key], dict(object_id=oid, file_version=version)))
+
+    def read(pair):
+        source, ref = pair
+        item = evidence(source, ref)
+        require(item.get("object_id") == ref["object_id"] and
+                item.get("file_version") == ref["file_version"], "引用版本已变化，请重新检索")
+        return (item.get("excerpt") or item.get("text") or "")[:1600]
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        return dict(texts=list(pool.map(read, refs)))
 
 
 def proposal(source, args):
@@ -540,6 +583,12 @@ class Hub:
                         item["paused"]=(self.root/"host-access-paused").exists()
             return dict(local="local" in group,local_available="local" in self.local_list(),libraries=items,dsh=marker.is_file())
         if op == "search":
+            if trusted:
+                a = dict(a, _desktop=True)
+                if "libraries" in a:
+                    require(set(a["libraries"]) == set(group), "检索范围已变化，请重新检索")
+            else:
+                require("_desktop" not in a and "focus_object" not in a)
             if key:
                 require(key in group)
                 group = {key:group[key]}
@@ -566,6 +615,8 @@ class Hub:
                           record_id=rid,expected_revision=0,idempotency_key=rid,visibility="private",
                           memory_kind="handoff",title=a["title"],text=a["text"],evidence=[]))
         require(trusted,"只能由本人在客户端操作")
+        if op == "answer_evidence":
+            return answer_evidence(group, a["hits"])
         if op == "versions":
             return dict(versions=peer_versions(self.sources))
         if op=="dsh":

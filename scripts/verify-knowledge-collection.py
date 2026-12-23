@@ -1,8 +1,10 @@
 """Verify checkpointed shards, Office locations, and federated citation replay."""
 import argparse
+import base64
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import zipfile
@@ -82,6 +84,32 @@ def exercise(kb):
         assert run(*args)["finished"]
         assert run("federate",collection,"search","Chromium verification")["citations"]
         print("PASS sharded resume, Office page/slide citations, federated SQL and refresh.")
+
+        # Isolate the mixed-folder inputs from the index, prior fixtures and assertions.
+        folder = root / "mixed-input"
+        folder.mkdir()
+        for name in ("proposal.docx", "plan.pptx", "decision.txt"):
+            shutil.copyfile(source / name, folder / name)
+        with zipfile.ZipFile(folder / "plan.pptx", "a") as package:
+            package.writestr("ppt/media/padding.bin", bytes(45 * 1024**2))
+        (folder / "sample.png").write_bytes(base64.b64decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="))
+        preview = run("preview", "--root", folder)
+        assert preview["selected_files"] == 4 and not preview["oversized"], preview
+        scan = run("ingest", "--root", folder, "--data-dir", root / "ordinary", "--embedding", "test")["scan"]
+        assert (scan["indexed"], scan["visual_files"], scan["failed_paths"]) == (4, 1, 0), scan
+        (folder / "gram.cpp").write_text("// example\n" * 300000 + "int CEDARTAIL = 1;\n", encoding="utf-8", newline="\n")
+        db = root / "batch"
+        def register(types):
+            return run("large-source", "register", db, folder, types, "test")["source_id"]
+        sid = register("txt")
+        assert run("large-source", "scan", db, sid)["files"] == 1
+        assert register("all") == sid
+        report = run("large-source", "scan", db, sid, "--refresh")
+        assert report["files"] == 5 and not report["report"]["failed_paths"], report
+        for term in ("CEDARTAIL", "Omega milestone", "sample.png"):
+            assert run("search", term, "--data-dir", db, "--retrieval-mode", "lexical")["evidence"], term
+        print("PASS default PNG, 45 MiB slide deck, 3.1 MiB code tail and batch type expansion.")
 
 
 if __name__=="__main__":

@@ -38,24 +38,24 @@ The application also supports resumable indexing for large folders, image and au
 ## Install and use on Windows
 
 1. Install **Hetero Knowledge Base** from Microsoft Store, or choose the Windows x64 online or full offline installer from GitHub Releases.
-2. Add a folder you already use for documents or code. Preview the files, then scan and index them. The online edition downloads the local E5 model when it first builds a semantic index and reuses the verified model on later runs.
-3. Search for a topic and open a result's source. Use the query page to run SQL and inspect its execution plan.
-4. To switch languages, open **通用设置 → 界面语言 / Language** and select **English**. For large datasets, choose **Add folder → Advanced scan settings → Index metadata only**, then **Scan and index**. This excludes document text throughout that folder.
+2. The Windows online installer selects E5, vision and speech by default. E5 is required. Install or disable optional models later under **General**. Preview a folder and scan it. All supported types are included by default. Use the file type checklist in advanced scan settings to adjust the selection.
+3. Folders take turns after each batch. Search as soon as a batch is published. Use **Choose libraries** to select the libraries to search. Inspect the graph and check the sources cited in a synthesized answer.
+4. To switch languages, open **通用设置 → 界面语言 / Language** and select **English**. Metadata handling for large datasets applies per file. Text and code files can be up to 16 MiB. PDF, Office, CSV and TSV files can be up to 128 MiB. Code above 2 MiB is split as text with line numbers.
 
 The default workspace is under the current Windows user's AppData folder. Local search and SQL work without an LLM. Features configured to use a remote model may send authorized excerpts to that model. Desktop text searches request an answer by default when a model is configured and natural language queries are enabled. Turn this off in the workspace’s answer settings to keep ordinary searches local. A host plugin can use the host's existing model to process retrieved results.
 
 ## Downloads and updates
 
-The [latest release](https://github.com/Akaisorani/hetero-knowledge-base/releases/latest) includes Windows x64 online and offline installers, the full Linux x86_64 bundle and an Android APK. Upgrade standalone Windows installations to 1.5.0 manually once. Then use General settings → App updates. Store installations update through Microsoft Store.
+The [latest release](https://github.com/Akaisorani/hetero-knowledge-base/releases/latest) includes Windows x64 online and offline installers, the full Linux x86_64 bundle and an Android APK. Standalone Windows builds from 1.5.0 onward support General settings → App updates. For older builds, install the current release manually once. Store installations update through Microsoft Store.
 
 Extract Linux into a dedicated directory and run `./kb update`, or `./kb-link update` for the client alone. Android updates are under Settings. Automatic mode tries sas207 first and falls back to GitHub Releases. [Update instructions in Chinese](docs/updates.md)
 
 ## Connect devices and configure agents
 
-These steps apply to [GitHub v1.5.0](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.5.0). The Store version can differ.
+These steps apply to [GitHub v1.6.0](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.6.0). The Store version can differ.
 
 1. **On the host**, open **Device sharing → Share local libraries**, choose libraries, and select **Share and create code**. Keep the app running. Share the invitation privately. Sharing includes entire libraries. Keep sensitive files in a separate unshared library.
-2. **On another computer**, choose **Device sharing → Join server**. Paste the invitation, select libraries and create a username. Keep the one-time display of your identity key safe. Choose **Use existing identity** on later devices. Select **Search → Libraries → All selected libraries** to search across devices.
+2. **On another computer**, choose **Device sharing → Join server**. Paste the invitation, select libraries and create a username. Keep the one-time display of your identity key safe. Choose **Use existing identity** on later devices. Select **Search → Choose libraries** to search across devices.
 3. **Agent only** works without the desktop app. In DSH, remove earlier versions, add `dsh-heterokb-1.3.2-windows-x64.tgz`, restart, then go to **Settings → 知识库** and select English. For Codex or Claude Code, extract the matching `heterokb-agent` archive into a permanent folder. Run the following there. Replace codex with claude for Claude Code. Use `.\kb-link.exe` on Windows. Add `--terminal` to the second command on headless Linux. Linux needs Python 3 and cryptography.
 
 ```sh

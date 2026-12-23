@@ -33,4 +33,4 @@ python -B scripts/verify-event-knowledge.py $kb target/debug/kb-sqlite-plugin.ex
 python -B apps/desktop/tests/table_limits.py $kb
 ```
 
-本轮第一条通过，覆盖本地事件批次、网页快照、手册、公告更新与重复冲突。使用已有 debug 示例插件和 release CLI。第二条结果见[上轮记录](../table-query.md)。PostgreSQL 仅用[隔离实验库](../federated-cost-optimizer.md)，按[复测清单](../multimodal-planning-validation.md)回放。增量脚本需要测试账户、专用连接和合成基础表，本轮未执行。
+`fb70c49` 记录的复测中，第一条通过，覆盖本地事件批次、网页快照、手册、公告更新与重复冲突。使用已有 debug 示例插件和 release CLI。第二条结果见[上轮记录](../table-query.md)。PostgreSQL 仅用[隔离实验库](../federated-cost-optimizer.md)，按[复测清单](../multimodal-planning-validation.md)回放。增量脚本需要测试账户、专用连接和合成基础表，`fb70c49` 记录的复测中，未执行。

@@ -1,10 +1,10 @@
 import { tr } from "./language.js";
 export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) {
   const request = (action, args = {}) => api.invoke("knowledge_links", {request:{action, ...args}});
-  const scope = $("link-scope"), status = $("link-status"), dialog = $("link-dialog");
+  const status = $("link-status"), dialog = $("link-dialog");
   document.body.append(dialog);
   const value = name => $("link-"+name).value.trim();
-  let sequence = 0, catalog;
+  let sequence = 0, catalog, enabled = [];
   const run = fn => async (...args) => {
     try { await fn(...args); }
     catch (e) { tell(String(e)); }
@@ -34,14 +34,32 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
   async function secret(title,text) {
     if (await ask(title,text,tr("复制"))) await clipboard(text,tr("已复制，请通过安全渠道传递。"));
   }
-  function view() {
-    sequence++;
-    $("search-page").classList.toggle("linked-search",!!scope.value);
-    $("link-results").hidden=!scope.value;
-    $("link-hits").replaceChildren();
-    $("link-summary").textContent=scope.value==="local"?tr("只在本机知识库检索。"):tr("将向所选知识库发送搜索词。结果仅在本机合并，不自动发送给模型。");
+  function updateRange() {
+    enabled = catalog.libraries.filter(lib=>lib.enabled && !lib.paused);
+    const ids = enabled.map(lib=>lib.id).sort();
+    // With no link component or no published profile, ordinary desktop
+    // search remains available. Explicitly clearing every checkbox is different.
+    const range = !catalog.libraries.length || (ids.length===1 && ids[0]==="local") ? "" : JSON.stringify(ids);
+    const previous = app.libraryRange || "";
+    app.libraryRange = range;
+    const source = $("search-source");
+    const allowFilter = !range || ids.includes("local");
+    if (!allowFilter) source.value = "";
+    $("scope-control").hidden = !allowFilter;
+    $("search-form").classList.toggle("without-filter",!allowFilter);
+    if (range!==previous) {
+      source.value = "";
+      source.dispatchEvent(new Event("change"));
+    }
+    if (range!==previous || !$("link-summary").textContent) summary();
   }
-  scope.onchange=view;
+  function summary() {
+    $("link-summary").textContent = !app.libraryRange || $("search-source").value ? "" :
+      enabled.length ? enabled.map(lib=>lib.name).join(" · ") +
+        (enabled.some(lib=>!lib.local) ? tr(" · 搜索词会发送到已选服务器") : "") :
+        tr("请先选择一个知识库。");
+  }
+  $("search-source").addEventListener("change",summary);
   function tell(text) {
     const id={plugins:"link-plugin-status",library:"link-library-status",search:"link-summary"}[app.page];
     (id?$(id):status).textContent=text;
@@ -186,16 +204,12 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
   }
   async function refresh(initial=false) {
     if(initial)await request("devices");
-    catalog=await request("libraries");
-    const current=scope.value;
+    const ticket=++sequence;
+    const next=await request("libraries");
+    if(ticket!==sequence) return;
+    catalog=next;
     const locals=catalog.libraries.filter(l=>l.local);
-    const enabled=catalog.libraries.filter(x=>x.enabled&&!x.paused);
-    scope.replaceChildren(new Option(tr("当前知识库"),""));
-    if(enabled.length)scope.add(new Option(tr("全部已选知识库（")+enabled.length+"）","all"));
-    for (const s of enabled) if(s.id!=="local") scope.add(new Option(s.name+" · "+(s.local?tr("本机"):s.username),s.id));
-    scope.value=current;
-    if (scope.selectedIndex<0) scope.selectedIndex=0;
-    if (scope.value!==current) view();
+    updateRange();
     const list=$("link-list");
     list.replaceChildren();
     if(!catalog.libraries.length) list.append(node("p",tr("尚无可检索的知识库。请先添加数据源，或加入一台服务器。"),"subtle"));
@@ -240,8 +254,9 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
   };
   bind("search",async()=>{
     await refresh();
-    if(![...scope.options].some(o=>o.value==="all")) throw Error(tr("请先选择一个知识库。"));
-    scope.value="all";view();choosePage("search");$("question").focus();
+    choosePage("search");
+    if(!enabled.length) $("link-range").hidden=false;
+    $("question").focus();
   });
   const connection=()=>({gateway:value("gateway"),server_id:value("host"),code:value("code")});
   $("link-host").onpaste=e=>{
@@ -386,38 +401,73 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
   bind("rotate",async()=>{
     if(await ask(tr("重新生成加入码？"),tr("新码长期有效，旧加入码将立即失效。已加入的设备不受影响。"),tr("生成")))await invite();
   });
-  $("search-form").addEventListener("submit",event=>{
-    if(!scope.value) return;
-    event.preventDefault();event.stopImmediatePropagation();
-    const num=++sequence;
-    $("link-hits").replaceChildren();
-    $("link-summary").textContent=tr("正在分别检索并合并引用…");
-    void run(async()=>{
-      const result=await request("search",{library:scope.value==="all"?null:scope.value,query:$("question").value});
-      if (num!==sequence) return;
-      const names=result.unavailable.map(id=>catalog.libraries.find(l=>l.id===id)?.name||tr("本机知识库"));
-      $("link-summary").textContent=result.citations.length+tr(" 条结果")+(names.length?tr(" · 未能访问 ")+names.join("、"):"")+
-        (Object.keys(result.warnings).length?tr(" · 部分知识库仅返回可用的检索结果"):"");
-      for (const hit of result.citations) {
-        const ref={library:hit.library,object_id:hit.object_id,file_version:hit.file_version};
-        const row=node("article",undefined,"link-result");
-        row.append(node("strong",hit.name+" · v"+hit.file_version+(hit.visibility==="private"?tr(" · 仅自己可见"):"")),
-          node("p",hit.excerpt||hit.object_id),button(tr("核对原文"),run(async()=>{
-            const r=await request("evidence",ref);
-            if (await ask(hit.name+tr(" · 原文"),r.excerpt||r.text||tr("未提供摘录"),tr("复制引用"))) await clipboard(JSON.stringify(ref),tr("已复制带来源的引用。"));
-          })));
-        if(!hit.object_id.includes(":") && catalog.libraries.some(l=>l.id===hit.library&&l.write&&!l.personal)) {
-          row.append(button(tr("提取共享记忆"),run(async()=>{
-            const p=await request("proposal",ref);
-            if(await ask(tr("向 ")+hit.name+tr(" 的成员共享以下摘录？"),p.quote,tr("确认发布"))) {
-              await request("publish",{...ref,confirmed:p.digest});
-              $("link-summary").textContent=tr("已保存共享记忆及原始引用。");
-            }
-          })));
+  function reference(id,file_version) {
+    const [library,object_id]=JSON.parse(id.slice("linked:".length));
+    if(!enabled.some(lib=>lib.id===library)) throw Error(tr("范围已变更。"));
+    return {library,object_id,file_version};
+  }
+  function location(lib,hit,version) {
+    const path = [lib.name,hit.file_name || hit.object_id].filter(Boolean).join(" · ");
+    return {path,version,page:hit.page,start_line:hit.start_line,end_line:hit.end_line};
+  }
+  function record(hit) {
+    const lib=enabled.find(lib=>lib.id===hit.library);
+    if(!lib) throw Error(tr("范围已变更。"));
+    const key=id=>id && "linked:"+JSON.stringify([lib.id,id]);
+    const r=hit.retrieval || {};
+    const path=(Array.isArray(r.path)?r.path:[]).map(step=>({
+      from_id:key(step.from_id || step.from),from_version:step.from_version,
+      to_id:key(step.to_id || step.to),to_version:step.to_version,
+      evidence_id:key(step.evidence_id),evidence_version:step.evidence_version,
+      relation:step.relation,confidence:step.confidence,
+    }));
+    const item={
+      object_id:key(hit.object_id),source:location(lib,hit,hit.file_version),
+      excerpt:hit.excerpt,kind:hit.kind,depth:r.depth || 0,relation:r.relation || "MATCH",
+      root_id:key(r.root_object_id),root_version:r.root_file_version,path,
+      relation_evidence_id:key(r.relation_evidence_id),relation_evidence_version:r.relation_evidence_version,
+      detail:hit.excerpt,linked:true,
+    };
+    if(hit.visibility==="private") item.source.path+=tr(" · 仅自己可见");
+    if(hit.object_id.startsWith("memory:")) {item.role="memory";item.virtual=true;}
+    if(lib.write && !lib.personal && !hit.object_id.includes(":")) {
+      item.share=run(async()=>{
+        const ref=reference(item.object_id,hit.file_version);
+        const p=await request("proposal",ref);
+        if(await ask(tr("向 ")+lib.name+tr(" 的成员共享以下摘录？"),p.quote,tr("确认发布"))) {
+          await request("publish",{...ref,confirmed:p.digest});
+          tell(tr("已保存共享记忆及原始引用。"));
         }
-        $("link-hits").append(row);
+      });
+    }
+    return item;
+  }
+  app.links={
+    async search(query,mode,limit,focus) {
+      if(!enabled.length) throw Error(tr("请先选择一个知识库。"));
+      const range=app.libraryRange;
+      const args={query,mode:mode==="hybrid"?"guided":mode,limit,libraries:enabled.map(lib=>lib.id)};
+      if(focus) {
+        const ref=reference(focus.id,focus.version);
+        await this.verify(focus.id,focus.version);
+        Object.assign(args,{library:ref.library,focus_object:ref.object_id,scope:"documents"});
       }
-    })();
-  },true);
+      const result=await request("search",args);
+      if(range!==app.libraryRange) throw Error(tr("范围已变更。"));
+      const names=result.unavailable.map(id=>enabled.find(l=>l.id===id)?.name||tr("本机知识库"));
+      summary();
+      if(names.length) $("link-summary").textContent+=tr(" · 未能访问 ")+names.join("、");
+      if(Object.keys(result.warnings).length) $("link-summary").textContent+=tr(" · 部分知识库仅返回可用的检索结果");
+      return {evidence:result.citations.map(record)};
+    },
+    async verify(id,version) {
+      const ref=reference(id,version);
+      const proof=await request("evidence",ref);
+      const lib=enabled.find(lib=>lib.id===ref.library);
+      if(!lib || proof.object_id!==ref.object_id || proof.file_version!==version)
+        throw Error(tr("引用版本已变更，请重新检索。"));
+      return {text:proof.excerpt || proof.text,source:location(lib,proof,version)};
+    },
+  };
   return run(refresh);
 }

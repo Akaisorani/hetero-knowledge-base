@@ -26,9 +26,11 @@ mod resident;
 mod process_worker;
 use process_worker::{run_worker,WorkerOptions};
 mod compute;
+mod local_models;
 
 #[derive(Serialize)]
 struct Defaults {
+    local_models: serde_json::Value,
     version: &'static str,
     workspace: PathBuf,
     example_workspace: PathBuf,
@@ -79,6 +81,7 @@ fn app_defaults(app: &AppHandle) -> Result<Defaults, String> {
             model.join("model.onnx").is_file().then_some(model)
         });
     Ok(Defaults {
+        local_models: local_models::preferences(&app_data.join("models")),
         version: env!("CARGO_PKG_VERSION"),
         workspace: app_data.join("knowledge"),
         example_workspace: example_directory(app)?.join("knowledge-v1"),
@@ -1055,7 +1058,7 @@ impl Request {
 }
 
 #[derive(Default)]
-struct Running(Mutex<Option<Job>>, Mutex<Option<Job>>);
+struct Running(Mutex<Option<Job>>, Mutex<Option<Job>>, Mutex<Option<Job>>);
 struct Job {
     cancellable: bool,
     cancel: Option<oneshot::Sender<()>>,
@@ -1126,6 +1129,14 @@ async fn perform(
         .transpose()?;
     let filterable=matches!(&request,Request::Ingest{..}|Request::Preview{..}|Request::LargeRegister{..});
     let query = matches!(&request, Request::Search { .. } | Request::Related { .. });
+    // The webview supplies references only. Resolve the link catalog relative
+    // to the application, never from a path supplied with a search hit.
+    let link_home = match &request {
+        Request::GroundedAnswer { hits, .. } if hits.iter().any(|(id, _)| id.starts_with("linked:")) => {
+            Some(app_data(&app)?)
+        }
+        _ => None,
+    };
     let maintenance = matches!(
         &request,
         Request::Ingest { .. } | Request::Insights { .. }
@@ -1142,7 +1153,15 @@ async fn perform(
             | Request::Sources { .. }
             | Request::LargeSources { .. }
     );
-    let slot = if maintenance { &state.1 } else { &state.0 };
+    // Vision writes a separate, versioned side index under reader leases.
+    // Its download/inference must not reserve the folder maintenance slot.
+    let slot = if matches!(&request, Request::Vision { query: None, .. }) {
+        &state.2
+    } else if maintenance {
+        &state.1
+    } else {
+        &state.0
+    };
     let cancellable = matches!(
         &request,
         Request::Sql { .. }
@@ -1238,6 +1257,9 @@ async fn perform(
         other => match other.args() {
             Ok((args, _)) if query => resident::search(&executable, args, receiver).await,
             Ok((mut args, _)) => {
+                if let Some(home) = link_home {
+                    args.extend(["--links-home".into(), home.into()]);
+                }
                 if filterable && let Some(pattern)=scan_exclude.filter(|s|!s.trim().is_empty()) {
                     args.extend(["--exclude".into(),pattern.into()]);
                 }
@@ -1381,6 +1403,8 @@ fn main() {
         .manage(background_scan::BackgroundScan::default())
         .invoke_handler(tauri::generate_handler![
             defaults,
+            local_models::prepare_local_model,
+            local_models::set_local_model_enabled,
             updates::software_update,
             scheduler::resource_policy,
             compute::compute_device,

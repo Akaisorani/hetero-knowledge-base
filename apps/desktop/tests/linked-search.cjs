@@ -1,0 +1,110 @@
+// Offline smoke test for the unified search page. No shared server, real
+// model, desktop profile or external network is used.
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+
+async function test(page) {
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.route("**/*", route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== "http://localhost" || !/^\/[\w.-]+\.(html|css|js)$/.test(url.pathname))
+      return route.abort();
+    return route.fulfill({path:path.join(__dirname, "../ui", path.basename(url.pathname))});
+  });
+  await page.addInitScript(() => {
+    const libraries = [
+      {id:"local",name:"Local",path:"C:\\fixture",enabled:true,local:true},
+      {id:"team",name:"Team",username:"person",server_id:"server",enabled:true,write:true}
+    ];
+    const hit = lib => ({library:lib.id,name:lib.name,file_name:"note.txt",
+      object_id:"same",file_version:1,excerpt:lib.name+" evidence"});
+    window.calls = [];
+    localStorage.setItem("hetero-kb.settings.v03", JSON.stringify({watch:false,testModel:true}));
+    window.__TAURI__ = {event:{listen:async()=>{}},core:{invoke:async (name,params={})=>{
+      const r = params.request || {};
+      window.calls.push([name,r]);
+      if(name==="defaults")return {workspace:"C:\\fixture",version:"test",model:"C:\\model",fraud:""};
+      if(name==="perform"){
+        if(r.action==="status")return {active_generation:1,files:1,objects:1};
+        if(r.action==="sources")return {sources:[]};
+        if(r.action==="related")return {matches:[{object_id:"only-local",excerpt:"Local evidence",source:{path:"note.txt",version:1},depth:0,relation:"MATCH"}],related:[],generation:1};
+        if(r.action==="llm_config")return {protocol:"openai",has_key:true,model:"test",api_url:"http://localhost"};
+        if(r.action==="grounded_answer")return {claims:[{
+          statement:"Combined.",status:"supported",evidence:r.hits.map(([object_id,file_version])=>{
+            const [library]=JSON.parse(object_id.slice("linked:".length));
+            return {object_id,file_version,quote:hit(libraries.find(l=>l.id===library)).excerpt};
+          })
+        }]};
+      }
+      if(name==="knowledge_links"){
+        if(r.action==="devices")return {workspaces:[],devices:[]};
+        if(r.action==="libraries")return {libraries:structuredClone(libraries)};
+        if(r.action==="versions")return {versions:{}};
+        if(r.action==="toggle")libraries.find(l=>l.id===r.library).enabled=r.enabled;
+        if(r.action==="search")return {citations:libraries.filter(l=>l.enabled).map(hit),warnings:{},unavailable:[]};
+        if(r.action==="evidence")return hit(libraries.find(lib=>lib.id===r.library));
+      }
+      return {};
+    }}};
+  });
+  page.setDefaultTimeout(5000);
+  const calls = action => page.evaluate(a=>window.calls.filter(([,r])=>r.action===a).map(([,r])=>r), action);
+  try {
+    await page.goto("http://localhost/index.html");
+    await page.waitForSelector('body[data-ready="true"]');
+    await page.locator('.nav-item[data-page="search"]').click();
+    await page.locator("#link-summary").filter({hasText:"Team"}).waitFor();
+    assert.equal(await page.locator("#link-scope").count(),0);
+    await page.fill("#question","evidence");
+    await page.click("#search-form button[type=submit]");
+    await page.locator("#evidence article").nth(1).waitFor();
+    assert.deepEqual((await calls("search")).at(-1).libraries,["local","team"]);
+    assert.equal(await page.locator("#graph-node-picker option").count(),2);
+    assert.equal((await calls("grounded_answer")).length,0);
+    await page.click("#answer-go");
+    await page.locator("#answer-output").filter({hasText:"Combined."}).waitFor();
+    const answer = (await calls("grounded_answer")).at(-1);
+    assert.deepEqual(answer.hits,[['linked:["local","same"]',1],['linked:["team","same"]',1]]);
+    assert.equal(answer.learn,false);
+    assert.equal(answer.use_procedures,false);
+    assert.equal(await page.locator("#graph-node-picker option[data-role=answer]").count(),1);
+    await page.locator(".cite-chip").nth(1).click();
+    await page.locator("#evidence-text").filter({hasText:"Team evidence"}).waitFor();
+    assert.equal((await calls("evidence")).at(-1).library,"team");
+    await page.locator("#evidence-dialog button[autofocus]").click();
+    await page.click("#link-manage");
+    await page.locator('#link-list input[value=local]').uncheck();
+    await page.waitForFunction(()=>document.querySelector("#synthesis").hidden);
+    await page.click("#search-form button[type=submit]");
+    await page.locator("#evidence article").first().waitFor();
+    assert.deepEqual((await calls("search")).at(-1).libraries,["team"]);
+    assert.equal(await page.locator("#evidence article").count(),1);
+    assert.equal(await page.locator("#graph-node-picker option").count(),1);
+    await page.locator('#link-list input[value=team]').uncheck();
+    await page.waitForFunction(()=>!document.querySelector("#evidence article"));
+    const count=(await calls("search")).length;
+    await page.click("#search-form button[type=submit]");
+    assert.equal((await calls("search")).length,count);
+    assert.equal((await calls("related")).length,0);
+    await page.locator('#link-list input[value=local]').check();
+    await page.waitForFunction(()=>!document.querySelector("#scope-control").hidden);
+    assert.ok(await page.locator("#answer-auto").isChecked());
+    await page.click("#search-form button[type=submit]");
+    await page.locator("#evidence article").filter({hasText:"Local evidence"}).waitFor();
+    assert.equal((await calls("related")).length,1);
+    assert.equal((await calls("search")).length,count);
+    assert.deepEqual(errors,[]);
+    console.log("Unified search, graph, answer, citation verification and scope reset passed.");
+  } catch (error) {
+    console.error(errors,await page.locator("#notice").textContent(),await page.evaluate(()=>window.calls.map(([n,r])=>r.action||n)));
+    throw error;
+  }
+}
+
+(async()=>{
+  const browser=await chromium.launch({headless:true,channel:process.platform==="win32"?"msedge":undefined});
+  try { await test(await browser.newPage()); }
+  finally { await browser.close(); }
+})().catch(error=>{console.error(error);process.exitCode=1;});

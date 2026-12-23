@@ -1,24 +1,19 @@
 #link-connections small,#link-list small {display:block;margin-top:4px;color:var(--muted)}
 #link-connections .peer-error,#link-list .peer-error {color:var(--danger,#bc3629);font-weight:600}
 #link-form, #link-account, #link-list, #link-devices {display:grid;gap:12px}
-#link-form[hidden],#link-account[hidden],#link-results[hidden]{display:none}
+#link-form[hidden],#link-account[hidden]{display:none}
 #link-list-panel summary, #link-share summary {cursor:pointer}
-.link-row,.link-bar,.link-bar label {display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.link-row,.link-bar {display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .link-bar {justify-content:space-between;margin:0 0 14px}
-.link-bar label {flex-direction:row}
-.link-bar select {width:auto;max-width:360px}
 .link-row {padding:10px 0;border-bottom:1px solid var(--line,#e1e5ea);overflow-wrap:anywhere}
 .link-row > :first-child {margin-right:auto}
 .link-row label.check {width:fit-content}
-.link-result {padding:16px 0;border-top:1px solid var(--line,#e1e5ea);overflow-wrap:anywhere}
-.link-result button+button {margin-left:14px}
-.link-result p,#link-info {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}
+#link-info {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}
 #link-dialog {width:min(500px,85vw);border-radius:16px;border:1px solid var(--line,#e1e5ea);padding:24px}
 #link-dialog::backdrop {background:rgba(17,28,49,.35)}
 #link-info {max-height:50vh;overflow:auto}
 #link-dialog .actions {justify-content:flex-end}
-#search-page.linked-search #scope-control,#search-page.linked-search #search-repair,#search-page.linked-search #link-results ~ * {display:none!important}
-#search-page.linked-search #search-form {grid-template-columns:minmax(0,1fr) auto}
+#search-form.without-filter {grid-template-columns:minmax(0,1fr) auto}
 
 #link-panel [hidden], #link-panel[hidden]{display:none!important}
 #link-panel .plugin-tabs{margin:0 0 20px}
@@ -39,7 +34,6 @@ label.check.link-choice strong,.link-row strong{font-size:14px;font-weight:600}
 #library-current{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #scope-home svg{flex-shrink:0}
 
-#search-page.linked-search .page-head .actions,#search-page.linked-search #fix-note{display:none!important}
 
 #link-create {width:min(540px,92vw);border:1px solid var(--line,#dde3f0);border-radius:16px;padding:26px;color:inherit;background:var(--surface,#fff)}
 #link-create::backdrop{background:rgba(17,28,49,.35)}

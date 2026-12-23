@@ -229,7 +229,8 @@ pub async fn index(
     match args.first()?.to_str()? {
         "ingest" | "vision-index" => {}
         "large-source" if args.get(1).is_some_and(|a| a == "scan") => {}
-        "model-prepare" if args.iter().any(|a| a == "--for-index") => {}
+        "model-prepare" if args.iter().any(|a| a == "--for-index")
+            && !args.iter().any(|a| a == "--model-dir") => {}
         _ => return None,
     }
     INDEX

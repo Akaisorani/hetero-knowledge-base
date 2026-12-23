@@ -6,6 +6,7 @@
   <title>Hetero KB</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="clarity.css">
+  <link rel="stylesheet" href="local-models.css">
   <link rel="stylesheet" href="memory-topics.css">
   <link rel="stylesheet" href="links.css">
   <script type="module" src="app.js"></script>
@@ -47,6 +48,7 @@
         </div>
       </header>
       <div id="notice" class="notice" role="status" hidden></div>
+      <div id="model-downloads" class="notice model-transfers" hidden></div>
       <div id="update-notice" class="notice" role="status" hidden>
         <strong id="update-summary"></strong>
         <button type="button" id="update-view" class="text-button">查看更新</button>
@@ -57,6 +59,11 @@
         <section class="card settings"><label for="language">界面语言 / Language</label>
           <select id="language"><option value="zh-CN">简体中文</option><option value="en">English</option></select>
           <small id="language-status" role="status">切换语言将刷新窗口，请先保存未提交的修改。</small>
+        </section>
+        <section class="card settings" id="local-models">
+          <h2>本地模型</h2>
+          <small>已下载的文件会保留。关闭可选模型后，后续扫描将跳过对应处理。语音转写需要 FFmpeg，启用后请重新扫描已有音视频。</small>
+          <div id="local-model-list"></div>
         </section>
         <section class="card settings" id="updates">
           <div class="link-bar"><h2>应用更新</h2><strong id="update-version"></strong></div>
@@ -139,10 +146,10 @@
       <section id="search-page" hidden>
         <div class="page-head"><h1>知识检索</h1><div class="actions"><span class="subtle" id="coverage-note"></span><button type="button" id="coverage-jump" class="text-button">查看覆盖范围</button><button type="button" class="text-button" id="fix-search" hidden>纠正漏召</button></div></div>
         <p id="fix-note" class="subtle" role="status" hidden></p>
-        <div class="link-bar"><label>知识库范围 <select id="link-scope"><option value="">当前知识库</option></select></label><button id="link-manage" type="button" class="text-button">设置检索范围</button></div>
+        <div class="link-bar"><span id="link-summary" class="subtle" role="status"></span><button id="link-manage" type="button" class="text-button" aria-controls="link-range">设置检索范围</button></div>
         <section id="link-range" class="card settings lifecycle-card" hidden>
-          <h2>桌面联合检索范围</h2>
-          <p class="subtle">选择桌面端联合检索时使用的知识库。各 Agent 可在自己的插件设置中单独选择。</p>
+          <h2>设置检索范围</h2>
+          <p class="subtle">检索会向勾选的知识库发送搜索词。综合回答会将相关摘录发送给配置的模型。各 Agent 的检索范围单独设置。</p>
           <div id="link-list"></div>
           <div class="actions"><button id="link-connect" class="text-button">＋ 加入服务器</button><button id="link-local" class="text-button">管理本机知识库</button></div>
         </section>
@@ -156,12 +163,11 @@
           <button id="search-repair" type="button" class="secondary" hidden>补建关键词索引并重试</button>
         </form>
         <section class="card" id="analytic-result" hidden aria-live="polite"></section>
-        <section class="card settings" hidden id="link-results"><h2>跨库结果</h2><p class="subtle" role="status" id="link-summary"></p><div id="link-hits"></div></section>
         <div id="search-tools">
         <button id="answer-go" type="button" aria-describedby="answer-disclosure" title="使用已配置的模型综合回答，会发送问题和相关资料节选">综合回答<span id="auto-badge" hidden>自动</span></button>
         <details class="card project-panel" id="answer-panel">
           <summary>回答设置</summary>
-          <label class="check"><input type="checkbox" id="answer-auto"> 在此知识库检索后自动生成综合回答</label>
+          <label class="check"><input type="checkbox" id="answer-auto"> 检索后自动生成综合回答</label>
           <p class="subtle" id="auto-hint" hidden>配置模型并启用自然语言查询后，此功能默认开启。</p>
           <p class="subtle" id="answer-disclosure">生成回答会将问题、当前范围内的原文节选、领域知识和匹配的方法发给配置的模型。仅对桌面文本检索生效。</p>
           <div class="actions">
@@ -173,7 +179,7 @@
             <button id="method-list" type="button" class="secondary">查看已学方法</button>
             <button type="button" class="text-button" data-page="llm">配置模型</button>
           </div>
-          <small>仅学习有多份原件支持、通过复核的方法，保存在当前知识库，按来源组合隔离。原件失效时停用。模型判断仍可能出错。</small>
+          <small id="answer-method-note"></small>
           <p id="answer-learning" class="subtle" hidden></p>
           <div id="method-output" aria-live="polite"></div>
         </details>
@@ -209,7 +215,7 @@
         <div id="answer-quotes" hidden></div>
         <section class="card search-results" id="all-hits">
           <div class="section-head"><div><h2>搜索结果<span id="hit-count"></span></h2><small id="evidence-generation" class="subtle"></small></div><div class="actions"><button id="multi-visual-open" type="button" class="secondary" hidden>用多张图提问</button><button id="copy-context" type="button" class="secondary" disabled>复制所选引用</button></div></div>
-          <p id="match-status" class="subtle" role="status" hidden></p><div id="evidence"><p class="empty">输入问题，搜索当前知识库。</p></div>
+          <p id="match-status" class="subtle" role="status" hidden></p><div id="evidence"><p class="empty">输入问题，搜索已选范围。</p></div>
           <button type="button" class="secondary" id="more-related" hidden>加载更多相关实体</button>
         </section>
         <section class="card search-results" id="memory-topics" hidden>
@@ -374,6 +380,7 @@
             <h2>数据源管理</h2>
             <details><summary>最近活动</summary><ol id="local-activity"></ol></details>
             <div id="source-list" aria-live="polite"></div>
+            <p id="vision-index-status" role="status" class="subtle"></p>
             <label class="check"><input type="checkbox" id="watch-field" checked> 打开应用期间自动维护已启用数据源</label>
             <div id="watch-options" class="maintenance-options" hidden>
               <label>维护方式<select id="watch-mode"><option value="events">文件变化时增量扫描（推荐）</option><option value="scan">定时增量扫描</option></select></label>
@@ -393,18 +400,25 @@
             <textarea id="exclude-field" spellcheck="false" maxlength="8192" rows="4" placeholder="每行一条，例如&#10;archive/&#10;**/generated/*.ts&#10;*.draft.md"></textarea>
             <small>相对于数据源目录。支持 *、?、**，开头 / 限定根目录，# 表示注释。只支持排除，不支持 ! 反选。更改后请重新扫描。</small>
             <details id="rules-help"><summary>默认跳过哪些内容？</summary><p>跳过 .git、.venv、node_modules、__pycache__、target、build、dist、常用缓存、私钥和认证文件。其他隐藏目录会参与普通扫描。</p>
-            <p>普通扫描只收录 .env 的变量名和 .ssh/config、.ssh/ssh_config 的主机别名。Codex 说明和技能文档可检索，认证文件和会话缓存排除。敏感内容也可能写在普通文档里，建议先预览并排除私人资料。</p></details><label for="ext-field">导入文件类型</label><input id="ext-field" placeholder="例如 pdf,docx,png,mp4,wav,mp3"><small>留空扫描常用文档。媒体需填写扩展名并安装 FFmpeg。同目录同名的 SRT / VTT 会随视频导入。</small>
+            <p>普通扫描只收录 .env 的变量名和 .ssh/config、.ssh/ssh_config 的主机别名。Codex 说明和技能文档可检索，认证文件和会话缓存排除。敏感内容也可能写在普通文档里，建议先预览并排除私人资料。</p></details>
+            <details id="file-types">
+              <summary>导入文件类型 · <span id="type-summary"></span></summary>
+              <div class="actions"><button type="button" id="all-types" class="text-button">恢复全选</button></div>
+              <div id="type-choices"></div>
+            </details>
+            <label for="ext-field">仅导入指定类型（可选）</label>
+            <input id="ext-field" placeholder="全部支持的类型">
+            <small>展开上方列表可增减类型。直接填写会替换选择，用逗号分隔，清空即全选。PNG 和 JPEG 可直接导入，音视频和 WebP 需要 FFmpeg。</small>
             <label class="check"><input type="checkbox" id="large-directory"> 分批建索引（适用于大目录，支持断点续扫）</label>
-            <div class="actions"><button id="vision-index" type="button" class="secondary">更新视觉索引</button></div>
-            <small>扫描图片或视频后更新视觉索引，即可按画面内容搜索。首次使用约下载 412 MB 的本地模型。</small>
-            <p id="vision-index-status" role="status"></p>
+            <small>启用视觉模型后，图片和视频会自动在后台建立视觉索引。首次使用约下载 412 MB。</small>
+            <div class="actions"><button id="vision-index" type="button" class="secondary">重新检查视觉索引</button></div>
             <button id="speech-prepare" type="button" class="secondary">准备本地语音转写</button>
             <small>用于录音和无字幕视频，首次下载约 64 MB。准备后扫描数据源。</small>
             <p id="speech-status" role="status"></p>
             </div>
             </details>
             <label class="check"><input type="checkbox" id="discover-formats" checked> 自动分析未知格式</label>
-            <small>添加目录且文件类型留空时生效。另建「格式发现」来源，索引可读片段或元数据。开启主动维护且已配置模型时，只向模型提供脱敏结构。片段可被检索、分享和发布。已有来源单独管理。</small>
+            <small>添加目录且文件类型全选时生效。另建「格式发现」来源，索引可读片段或元数据。开启主动维护且已配置模型时，只向模型提供脱敏结构。片段可被检索、分享和发布。已有来源单独管理。</small>
             <div class="actions settings-actions"><button id="preview-source" type="button" class="secondary">预览文件</button><button id="ingest" type="button" class="primary">扫描并索引</button></div>
             <div id="source-preview" aria-live="polite"></div>
           </section>
@@ -633,6 +647,7 @@
     <div class="section-head"><h2 id="scan-title">扫描数据源</h2><button type="button" id="scan-close" class="secondary">收起</button></div>
     <p id="scan-root" class="subtle"></p>
     <p id="scan-stage" role="status"></p>
+    <div class="model-transfers" hidden></div>
     <p id="scan-estimate" class="subtle"></p><progress id="scan-meter" value="0" max="100" aria-label="预计总体进度"></progress>
     <p id="scan-current" class="subtle"></p>
     <div id="scan-result"></div>
@@ -641,6 +656,7 @@
     <div class="section-head"><h2 id="large-scan-title">分批扫描目录</h2><button type="button" id="large-scan-background" class="secondary">转到后台</button></div>
     <p id="large-scan-root" class="subtle"></p>
     <p id="large-scan-stage" role="status"></p>
+    <div class="model-transfers" hidden></div>
     <button type="button" id="large-pause" class="text-button" hidden>暂停</button><progress value="0" id="large-scan-meter" aria-label="分批扫描进度"></progress>
     <div id="large-scan-result"></div>
   </dialog>

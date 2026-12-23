@@ -3,10 +3,16 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from metadata_catalog import LIMIT, build
+from metadata_catalog import LIMIT, build, data_only
 
 
 class FilePolicy(unittest.TestCase):
+    def test_size_boundaries(self):
+        for ext, mib in (("txt", 16), ("py", 16), ("pdf", 128), ("csv", 128), ("tsv", 128)):
+            with self.subTest(ext=ext):
+                self.assertFalse(data_only(ext, mib * LIMIT))
+                self.assertTrue(data_only(ext, mib * LIMIT + 1))
+
     def test_mixed_directory(self):
         with TemporaryDirectory() as scratch:
             root = Path(scratch) / "source"
@@ -20,12 +26,12 @@ class FilePolicy(unittest.TestCase):
                     handle.write(b"PRIVATE_CONTENT_CANARY")
                     handle.truncate(size)
 
-            sized("lecture.pptx", 32 * LIMIT)
-            sized("notes.txt", 2 * LIMIT)
-            sized("book.pdf", 32 * LIMIT + 1)
-            sized("table.csv", 2 * LIMIT + 1)
+            sized("lecture.pptx", 128 * LIMIT)
+            sized("notes.txt", 16 * LIMIT)
+            sized("book.pdf", 128 * LIMIT + 1)
+            sized("table.csv", 128 * LIMIT + 1)
             sized("samples.parquet", 100)
-            sized("credentials.csv", 3 * LIMIT)
+            sized("credentials.csv", 129 * LIMIT)
             sized("unrecognized.xyz", 50)
             result = scan()
             cards = Path(result["directory"])

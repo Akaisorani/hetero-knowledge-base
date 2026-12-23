@@ -34,6 +34,9 @@ pub async fn scan_large_source(
         "scan".into(),
         workspace.into(),
         source_id.into(),
+        // Yield at the durable checkpoint so another folder can take its turn.
+        "--steps".into(),
+        "1".into(),
     ];
     if refresh {
         args.push("--refresh".into());

@@ -7,11 +7,12 @@ export function bindSynthesis({ $, app, storage, pathKey, node, button, choosePa
   let revision = 0, lastSearch, lastScope, generating=false;
   const question = () => $("question").value.trim();
   const mode = () => $("retrieval-mode").value;
+  const linked = () => !scope.value && app.libraryRange;
   const members = () => {
     return app.sources.filter(s => s.enabled && (!scope.value || s.source_id === scope.value));
   };
   function scopeKey() {
-    return JSON.stringify([app.settings.workspace,scope.value,members().map(s=>[s.source_id,s.last_success_generation])]);
+    return JSON.stringify([app.settings.workspace,scope.value,linked() || "",members().map(s=>[s.source_id,s.last_success_generation])]);
   }
   function showCitations(visible) {
     quotes.hidden = !visible;
@@ -38,17 +39,24 @@ export function bindSynthesis({ $, app, storage, pathKey, node, button, choosePa
     $("answer-sources").setAttribute("aria-expanded","false");
     $("answer-sources").lastChild.textContent=tr("展开引文");
   }
-  const autoKey = () => storage+".auto-answer."+pathKey(app.settings.workspace);
+  // A local auto-answer preference must never silently authorize forwarding
+  // a newly enabled library's excerpts to the configured model.
+  const autoKey = () => storage+".auto-answer."+pathKey(app.settings.workspace)+(linked()?".libraries."+linked():"");
   function available() {
     return app.settings.agentQuery && (app.llm?.has_key || app.llm?.key_source==="enterprise");
   }
   function showPreference() {
     automatic.disabled = !available();
-    automatic.checked = !automatic.disabled && localStorage.getItem(autoKey()) !== "false";
+    const saved = localStorage.getItem(autoKey());
+    automatic.checked = !automatic.disabled && (linked() ? saved==="true" : saved!=="false");
+    method.disabled = $("method-list").disabled = !!linked();
+    $("answer-method-note").textContent=linked()
+      ? tr("仅使用本次选中范围内的检索结果，按知识库核对引文。不会跨库读写已学方法。")
+      : tr("仅学习有多份原件支持、通过复核的方法，保存在当前知识库，按来源组合隔离。原件失效时停用。模型判断仍可能出错。");
     $("auto-hint").hidden = !automatic.disabled;
     $("answer-go").classList.toggle("automatic",automatic.checked);
     $("answer-go").title = automatic.checked
-      ? tr("此知识库已启用自动回答。点击可重新生成，或在回答设置中关闭。")
+      ? tr("已启用自动回答。点击可重新生成，或在回答设置中关闭。")
       : tr("发送问题和相关资料节选给配置的模型，逐条核对引文");
     $("auto-badge").hidden = !automatic.checked;
   }
@@ -183,13 +191,14 @@ export function bindSynthesis({ $, app, storage, pathKey, node, button, choosePa
     if (!app.evidence?.length) return message(tr("未检索到可引用的原文，请换个关键词或扩大搜索范围。"));
     if (["vision","multimodal"].includes(mode())) return message(tr("当前模式可在结果中选择图片提问。综合回答适用于文本检索。"));
     const active = members();
-    if (!active.length) return message(tr("当前范围没有可用来源。"));
+    if (!linked() && !active.length) return message(tr("当前范围没有可用来源。"));
     if (!available())
       return message(tr("请启用自然语言查询并配置模型。下方的本地检索结果仍可使用。"),true);
     const sources = scope.value ? active.map(s=>s.source_id) : [];
-    const policy = method.value;
-    const mixed = active.some(s=>s.sharded);
+    const policy = linked() ? "off" : method.value;
+    const mixed = linked() || active.some(s=>s.sharded);
     const hits = mixed ? app.evidence.filter(r=>r.excerpt?.trim()).slice(0,24).map(r=>[r.object_id,r.source.version]) : [];
+    if (mixed && !hits.length) return message(tr("未检索到可引用的原文，请换个关键词或扩大搜索范围。"));
     await readTask("",async()=>{
       message(mixed ? tr("正在根据本次检索结果回答并核对引文…") : tr("正在整理原文、核对引文，必要时会补搜。"));
       const stop = button(tr("停止生成"),async()=>{

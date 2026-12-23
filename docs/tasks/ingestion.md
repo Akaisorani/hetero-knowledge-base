@@ -32,4 +32,4 @@ python -B apps/desktop/tests/slide_evidence.py $kb
 python -B apps/desktop/tests/windows_long_paths.py $kb
 ```
 
-本轮以上通过。最长索引路径 449 字符，覆盖刷新、重启、标题、回读。课件用例覆盖空单元格、外链隔离和过期图片。未重测真实课程、GPU 或公网对象存储。
+`fb70c49` 记录的复测中，以上命令通过。最长索引路径 449 字符，覆盖刷新、重启、标题、回读。课件用例覆盖空单元格、外链隔离和过期图片。未重测真实课程、GPU 或公网对象存储。
