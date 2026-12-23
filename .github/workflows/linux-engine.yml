@@ -1,0 +1,44 @@
+name: Linux engine
+on:
+  workflow_dispatch:
+  push:
+    branches: ['codex/linux-engine-*']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      CARGO_BUILD_JOBS: 4
+      CMAKE_BUILD_PARALLEL_LEVEL: 3
+      CARGO_INCREMENTAL: 0
+      RUSTUP_TOOLCHAIN: 1.91.0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare native dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y protobuf-compiler libssl-dev cmake
+          rustup toolchain install 1.91.0 --profile minimal
+          df -h .
+      - name: Build locked engine and bridge
+        run: |
+          cargo build --locked -p kb-cli -p kb-agent-bridge
+          mkdir -p engine/bin
+          cp target/debug/{kb,kb-agent-bridge} engine/bin/
+          lib=$(find target/debug/build -type f -name 'liblbug.so*' -print -quit)
+          soname=$(readelf -d "$lib" | awk -F '[][]' '/SONAME/ {print $2}')
+          test -n "$soname"
+          cp "$lib" "engine/bin/$soname"
+          strip --strip-debug engine/bin/*
+          LD_LIBRARY_PATH="$PWD/engine/bin" engine/bin/kb --version
+          readelf -d engine/bin/kb | awk -F '[][]' '/NEEDED/ {print $2}' > engine/native-dependencies.txt
+          tar czf engine.tar.gz -C engine bin native-dependencies.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x86_64-engine
+          path: engine.tar.gz
+          retention-days: 5

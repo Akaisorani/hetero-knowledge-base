@@ -270,7 +270,7 @@ fn exposed(a: &Access, name: &str) -> bool {
     a.write || !requires_write(name)
 }
 async fn info(State(host): State<Host>, headers: HeaderMap) -> Reply {
-    let mut v = json!({"api_version":1,"host_id":host.id});
+    let mut v = json!({"api_version":1,"app_version":env!("CARGO_PKG_VERSION"),"host_id":host.id});
     if headers.contains_key("authorization") {
         let a = access(&host, &headers, false)?;
         v["workspace_id"] = json!(a.p.workspace_id);
