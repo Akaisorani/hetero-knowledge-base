@@ -1,6 +1,6 @@
 # 01　总体设计与集成
 
-[协作索引](../workstreams.md) · 负责公共接口、构建和发布。基线为主程序 v1.6.1 和联邦组件 federation-v1.0.0。后续从标签或更新的 `main` 建立分支。
+[协作索引](../workstreams.md) · 负责公共接口、构建和发布。基线为HKB v1.7.0。从标签或 `main` 建分支。
 
 **下一步** 在干净 Windows 账户补测安装程序自动重启和商店分发。协作工具按卡号读取摘要，维护时跑 `python scripts/context.py --check`。
 
@@ -26,8 +26,8 @@
 
 ## 发布边界
 
-- [联邦组件](../federation.md)独立发版，保留签名更新入口。
-- v1.6.1 同发 Windows 在线、离线包，Linux 完整包及连接包。Android 0.8.5（18）沿用原签名。Linux 引擎和桥基于 `34bb7d3`。商店 MSIX 单独构建，未提交商店。独立安装程序无 Authenticode 签名。安装件以发布页 `SHA256SUMS.txt` 为准。在线包隔离暂存，防止带入离线模型。
+- Windows 和 Linux 完整包内置[联邦](../federation.md)，轻量包供查询端使用。
+- v1.7.0 同发 Windows 在线、离线包，Linux 完整包及连接包。Android 0.8.5（18）沿用原签名。Linux 引擎和桥基于 `7e0d70d`。商店 MSIX 单独构建，未提交商店。独立安装程序无 Authenticode 签名。安装件以发布页 `SHA256SUMS.txt` 为准。在线包隔离暂存，防止带入离线模型。
 - [客户端和发布约定](../updates.md)。独立版更新接口为 /desktop/updates.json 与 /desktop/文件哈希，GitHub 最新稳定版提供同一签名清单。Android 使用独立的 android.json、heterokb-android.apk 和原签名。本次仅同步 sas207 更新包，未重新部署云端主机。云端 v1.5.0 与新版仍使用协议 1。应用版本与协议独立。桌面按服务器探测、逐库显示，接口缺失、网络不可达、身份变化与协议冲突分开处理。
 
 | 模块 | 后续验证 |
@@ -38,12 +38,13 @@
 
 ## 构建与复测
 
-从仓库根运行，原生依赖见 [Windows 说明](../windows-development.md)。连接与存储分别用对应的 PyInstaller 环境。离线安装包构建可能联网下载 WebView2。
+从仓库根运行，原生依赖见 [Windows 说明](../windows-development.md)。用独立 PyInstaller 环境，完整连接加装 requirements-federation.txt。离线安装包构建可能联网下载 WebView2。
 
 ```powershell
 . ./scripts/enter-dev.ps1
 ./scripts/build.ps1 -Release -ExecutablesOnly
 python scripts/pack-link-helper.py
+python scripts/pack-link-helper.py --engines
 python scripts/pack-cloud-helper.py
 python scripts/pack-link-linux.py
 ./scripts/build-desktop.ps1 -Release -SkipEngineBuild -Bundle -Online
@@ -67,10 +68,10 @@ $env:KB_DESKTOP_EXE = Join-Path $offline kb-desktop.exe
 node apps/desktop/tests/first-library.cjs
 ```
 
-## 验收结果与缺口 · 2026-12-23
+## 验收结果与缺口 · 2026-12-24
 
-- 从 e23907a 集成分批索引、文件类型选择、本地模型管理和跨库综合回答。Windows 隔离目录执行 cargo test --workspace --locked --offline，81 通过、6 忽略。独立桌面 10 通过。首轮向量写入测试缺少可选进度回调，已补 None。S3 旧样例仍按 2/32 MiB 分界，改为覆盖 16/128 MiB 上限与多一个字节，保留凭据排除测试。
-- python -B -m unittest discover -s 分别测试 integrations/link（34 通过、1 Linux 专用跳过）、integrations/s3（5 通过）、apps/android/updates（2 通过）。Linux test_updates 6 通过。scripts/verify-knowledge-collection.py --kb 指向 Release CLI，课件、代码尾部、分片恢复、跨库 SQL 与引用回读通过。verify-scan-policy.py、slide_evidence.py 和 windows_long_paths.py（索引路径最长 449 字符）通过。
+- Windows 隔离目录执行 cargo test --workspace --locked --offline，81 通过、6 忽略。独立桌面 10 通过。首轮向量写入测试缺少可选进度回调，已补 None。S3 旧样例仍按 2/32 MiB 分界，改为覆盖 16/128 MiB 上限与多一个字节，保留凭据排除测试。
+- python -B -m unittest discover -s 分别测试 integrations/link（50 通过、1 Linux 专用跳过）、integrations/s3（5 通过）、apps/android/updates（2 通过）。sas207 连接单测 51 通过。scripts/verify-knowledge-collection.py --kb 指向 Release CLI，课件、代码尾部、分片恢复、跨库 SQL 与引用回读通过。verify-scan-policy.py、slide_evidence.py 和 windows_long_paths.py（索引路径最长 449 字符）通过。
 - node apps/desktop/tests/ 下分别跑 updates.mjs、local-models.mjs、linked-search.cjs。解包后 first-library.cjs 分别传 --languages、--links、--scan-queue、--format-only --graph-roles、--format-only --table-trial 通过。表格回归先核验 table_oracle.py --check，只导入 inputs。scripts/verify-windows-runtime.py 验证两包引擎、桥与合成证据一致。
 - 共用隔离的 LOCALAPPDATA、APPDATA 和 KB_GUI_UPGRADE_DIR。分别用 1.5.0、1.6.0 离线包解出的桌面运行 --upgrade-prepare 和 --upgrade-check，核对代际、原文哈希、旧引文及向量和关键词检索。未在用户日常安装上运行安装程序，未实测商店分发。
 - Linux 完整包在 sas207 临时目录执行 python3 scripts/verify-linux-package.py BUNDLE，E5 384 维，三个引擎共返回 4 行，PDF 第 2 页、5 条检索证据、备份恢复后引文均通过。用 1.5.0 的连接包回验签名清单，windows、linux、client 的版号、哈希与大小匹配。复测更新用单独的旧版解包目录，库和原始输入放在目录外。

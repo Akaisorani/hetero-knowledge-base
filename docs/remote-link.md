@@ -1,6 +1,6 @@
-# 跨设备使用知识库 · v1.6.1
+# 跨设备使用知识库 · v1.7.0
 
-安装联邦组件 1.0.0 的完整节点支持[单中心混合联邦](federation.md)。资料所在机器加入中心时可以主动提供本机共享库，默认同步、禁止中心写入。下文保留 v1.6.1 的单向连接行为。
+Windows 和 Linux 完整包内置[单中心混合联邦](federation.md)。资料所在机器加入中心时可以主动提供本机共享库，默认同步、禁止中心写入。下文介绍仅访问远程库的用法。
 
 要让另一台电脑访问资料，先在保存资料的电脑上共享，再在使用资料的电脑上加入。Agent 可以直接用独立连接包，也可以沿用桌面版的知识库列表。主机与客户端可以是同一台电脑。
 
@@ -33,7 +33,7 @@
 3. 可选混合或关键词检索，并分别设置是否检索记忆、是否允许保存个人记忆。返回条数根据问题和命中内容自动调整。点「保存设置」。项目自动沉淀另由桌面端「Agent 接入 → 宿主自动沉淀」按目录授权。ChatGPT 本机插件不使用这个多库设置页。
 4. 旧版 dsh-heterokb 0.9.10 有三种互斥的连接入口和一项记忆组件。若旧版提示「请在运行 DSH 的本机打开设置」，这是 1.2.2 对桌面转发的误判。升级时先在 DSH 移除旧版 dsh-heterokb，再添加 1.3.2 的 tgz 文件并重启会话。新版只有一个组件。使用独立 Windows 插件包时，无需安装桌面版。
 
-- 没有桌面版时，优先从[项目发布页](https://github.com/Akaisorani/hetero-knowledge-base/releases)选择 v1.6.1 或更新版本。Windows 需完整解压 heterokb-agent-windows-x64.zip，双击 kb-link.exe 进行交互式加入。Linux 解压 heterokb-agent-linux.tar.gz，保留 kb-link 和配套 DSH 包在同一个目录。放在固定目录，移动后需重新注册。
+- 没有桌面版时，优先从[项目发布页](https://github.com/Akaisorani/hetero-knowledge-base/releases)选择 v1.7.0 或更新版本。Windows 需完整解压 heterokb-agent-windows-x64.zip，双击 kb-link.exe 进行交互式加入。Linux 解压 heterokb-agent-linux.tar.gz，保留 kb-link 和配套 DSH 包在同一个目录。放在固定目录，移动后需重新注册。
 - Linux 轻量包使用系统 /usr/bin/python3 3.8+ 和 cryptography，缺少 aiortc 时自动使用加密中继。无需安装 HeteroKB 引擎或模型。Agent 可帮忙解压、安装和设置范围。加入码和密钥在你自己的终端输入，勿写入对话或命令历史。
 
 在解压目录运行下列命令。Windows 使用 .\kb-link.exe 代替 ./kb-link。按实际宿主选择一条 install 命令，DSH 的 profile 需与平时启动的一致。已有同名连接时请先核对路径。
@@ -51,7 +51,7 @@
 
 在同地域 OSS 配合 Linux 云主机时，可使用[云端部署与本机管理](cloud-server.md)。管理员在桌面「知识库管理 → 云端知识库」创建工作区，关联本机库后自动增量同步。成员按邀请加入一次，同库更新后沿用原授权。下文的完整引擎方案继续用于 Linux 本地原件。
 
-需要本开发版 Linux 引擎包。旧版 0.9.x 不含多库服务。源码构建见 [Linux 部署](linux-deployment.md)。服务器需要系统 Python 3.11+、cryptography 和 aiohttp。以下命令在包目录运行，使用同一个非 root 系统用户。用 kb ingest 将数据源加入指定目录，定时重复该命令可增量维护。
+使用 [Linux 完整包](linux-deployment.md)，已包含 Python 和服务依赖。以下命令在包目录运行，使用同一个非 root 系统用户。用 kb ingest 将数据源加入指定目录，定时重复该命令可增量维护。
 
 ```sh
 ./kb ingest --root ~/repo --data-dir ~/kb/engineering --model-dir ./model
@@ -72,7 +72,7 @@
 
 ## 从源码生成离线插件包
 
-在包含本次改动的 GitHub 版本或离线源码目录中执行。使用 Linux 客户端无需编译 Rust。Linux 运行 `python3 scripts/pack-link-linux.py` 生成 `target/link-linux/heterokb-agent-linux.tar.gz`。Windows 在隔离环境安装 `integrations/link/requirements.txt` 中的依赖及 PyInstaller，运行 `python scripts/pack-link-helper.py`，分发整个 `target/link-helper/kb-link` 目录。请保留其内部文件的相对位置。构建桌面安装程序前也要生成这一目录。
+在包含本次改动的 GitHub 版本或离线源码目录中执行。使用 Linux 客户端无需编译 Rust。Linux 运行 `python3 scripts/pack-link-linux.py` 生成 `target/link-linux/heterokb-agent-linux.tar.gz`。Windows 在隔离环境安装 `integrations/link/requirements.txt` 中的依赖及 PyInstaller，运行 `python scripts/pack-link-helper.py`，分发整个 `target/link-helper/kb-link` 目录。请保留其内部文件的相对位置。构建 Windows 桌面安装程序时，使用另一个环境额外安装 requirements-federation.txt 中的依赖，运行 `python scripts/pack-link-helper.py --engines` 生成 target/link-engines/kb-link。
 
 管理员可将以下配置保存为用户级 systemd 服务，替换两个路径。登录后启动服务，注销后需要持续运行时，按服务器策略配置用户服务生命周期。
 

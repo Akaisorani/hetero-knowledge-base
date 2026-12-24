@@ -1,6 +1,7 @@
 """Finish an Actions engine artifact on the signing machine (Python 3.12+).
 
-Run stage-linux-runtime.py --out STAGE/bin and pack-link-linux.py first.
+Run stage-linux-runtime.py --out STAGE/bin, pack-link-linux.py, and
+stage-linux-link.py --out STAGE --cache CACHE first.
 Verify the result with verify-linux-package.py on Linux before publishing.
 """
 import argparse
@@ -14,7 +15,6 @@ parser.add_argument("engine", type=Path)
 parser.add_argument("stage", type=Path)
 parser.add_argument("model", type=Path)
 parser.add_argument("output", type=Path)
-parser.add_argument("--client", type=Path, default=Path("target/link-linux"))
 args = parser.parse_args()
 root = args.stage
 
@@ -32,8 +32,9 @@ for name in ("kb", "kb-agent-bridge", "libonnxruntime.so", "libpdfium.so"):
 (root / "model").mkdir(exist_ok=True)
 for name in ("model.onnx", "tokenizer.json", "manifest.json", "LICENSE"):
     shutil.copyfile(args.model / name, root / "model" / name)
-for name in ("kb-link", "dsh-heterokb.tgz"):
-    shutil.copyfile(args.client / name, root / name)
+for name in ("kb-link", "dsh-heterokb.tgz", "python/bin/python3.12", "federation-packages/lance/__init__.py"):
+    if not (root / name).is_file():
+        raise ValueError(f"Missing full Linux runtime file {name}. Run stage-linux-link.py first.")
 launch = Path(__file__).with_name("launch-linux.sh").read_text()
 (root / "kb").write_text(launch, newline="\n")
 bridge = "".join(line for line in launch.splitlines(keepends=True) if "kb-link" not in line)
@@ -50,7 +51,7 @@ with tarfile.open(args.output, "x:gz", compresslevel=3) as archive:
         path = root / name
         meta = tarfile.TarInfo(name)
         meta.size = path.stat().st_size
-        meta.mode = 0o755 if name.startswith("bin/") or name in ("kb", "kb-link", "kb-agent-bridge") else 0o644
+        meta.mode = 0o755 if name.startswith("bin/") or name in ("kb", "kb-link", "kb-agent-bridge", "python/bin/python3.12") else 0o644
         with path.open("rb") as file:
             archive.addfile(meta, file)
 print(digest(args.output), args.output)

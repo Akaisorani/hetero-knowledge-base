@@ -66,9 +66,10 @@ try {
     $hasCloud = Test-Path -LiteralPath (Join-Path $cloud 'kb-storage.exe')
     if ($Bundle -and !$hasCloud) { throw 'Build the storage helper first using scripts/pack-cloud-helper.py (see docs/object-storage.md).' }
     if ($hasCloud -and ($Bundle -or $Release)) { Copy-KnowledgeStorageRuntime $bundleRuntime }
-    $link = Join-Path $root 'target/link-helper/kb-link'
+    # The desktop can host replicas. Only the standalone Agent uses link-helper.
+    $link = Join-Path $root 'target/link-engines/kb-link'
     $linkReady = Test-Path -LiteralPath (Join-Path $link 'kb-link.exe')
-    if ($Bundle -and !$linkReady) { throw 'Run scripts/pack-link-helper.py before bundling.' }
+    if ($Bundle -and !$linkReady) { throw 'Run scripts/pack-link-helper.py --engines before bundling.' }
     function Copy-KnowledgeLinkRuntime([string]$runtime) {
         $linkDest = Join-Path $runtime 'link'
         New-Item -ItemType Directory -Force -Path $linkDest | Out-Null

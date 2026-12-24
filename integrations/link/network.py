@@ -137,9 +137,14 @@ async def exchange(url, msg):
     if url not in _sessions:
         _sessions[url]=Session(url)
     # A cached channel may have been closed by a sleeping device. Replay safe reads only.
-    call = json.loads(msg["body"]) if msg["path"] == "/mcp" and msg["body"] else {}
-    tool = call.get("params",{}).get("name")
-    read_only = msg["method"]=="GET" or tool in {"search_knowledge","get_evidence","recall_memories"}
+    read_only = msg["method"] == "GET"
+    if msg["method"] == "POST" and msg["body"]:
+        if msg["path"] == "/mcp":
+            tool = json.loads(msg["body"]).get("params", {}).get("name")
+            read_only = tool in {"search_knowledge", "get_evidence", "recall_memories"}
+        elif msg["path"] == "/v1/federation":
+            # The center also uses POST for discovery and versioned evidence.
+            read_only = json.loads(msg["body"]).get("op") in {"list", "query", "traverse", "notes"}
     try:
         return await asyncio.wait_for(_sessions[url].send(msg),45)
     except (EOFError,ConnectionResetError,BrokenPipeError):
@@ -214,6 +219,25 @@ async def publish_status(status, result):
     return False
 
 
+def configure_models(home, runtime):
+    """Follow the desktop's online, bundled and preserved model locations."""
+    models = home / "models"
+    if os.name == "nt" and os.environ.get("LOCALAPPDATA"):
+        models = Path(os.environ["LOCALAPPDATA"]) / "com.heterokb.desktop/models"
+    candidates = {
+        "HKB_E5_MODEL": (models / "e5-614241f6", runtime / "model", models / "legacy-e5-614241f6"),
+        "HKB_VISION_MODEL": (runtime / "vision-model", runtime / "siglip2-ba1f3b0", models / "siglip2-ba1f3b0"),
+        "HKB_NAFLEX_MODEL": (runtime / "siglip2-naflex-int8", models / "siglip2-naflex-int8"),
+    }
+    for key, folders in candidates.items():
+        if key == "HKB_VISION_MODEL" and (models / "vision.disabled").exists():
+            continue
+        for folder in folders:
+            if (folder / "tokenizer.json").is_file() and (key != "HKB_E5_MODEL" or (folder / "model.onnx").is_file()):
+                os.environ.setdefault(key, str(folder))
+                break
+
+
 async def service(home,runtime,public,lan_port,managed=False,lan=True):
     home.mkdir(parents=True,exist_ok=True,mode=0o700)
     folder=home/"server-identity"
@@ -261,9 +285,7 @@ async def service(home,runtime,public,lan_port,managed=False,lan=True):
         tasks.append(asyncio.create_task(drain()))
         args=options(folder,apiport)
         from federation import Center, maintain
-        for key,name in (("HKB_E5_MODEL","model"),("HKB_VISION_MODEL","siglip2-ba1f3b0"),("HKB_NAFLEX_MODEL","siglip2-naflex-int8")):
-            if (runtime/name/"tokenizer.json").is_file():
-                os.environ.setdefault(key,str(runtime/name))
+        configure_models(home, runtime)
         args.center=Center(home)
         tasks.append(asyncio.create_task(maintain(home)))
         def start(address,n):

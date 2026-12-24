@@ -4,7 +4,7 @@
 
 Hetero Knowledge Base is a local-first, multi-engine knowledge base for documents, code, and chat history. You and your agents can retrieve related records across sources and verify findings against the originals.
 
-[Federation 1.0.0 for HKB v1.6.1](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/federation-v1.0.0) adds read-only upstream sharing, offline replicas, hybrid search and cross-library evidence paths. [Deployment and verification (Chinese)](docs/federation.md)
+Full Windows and Linux packages include federation with read-only upstream sharing, offline replicas, hybrid search and cross-library evidence paths. [Deployment and verification (Chinese)](docs/federation.md)
 
 ## Trace an answer to its sources
 
@@ -54,7 +54,7 @@ Extract Linux into a dedicated directory and run `./kb update`, or `./kb-link up
 
 ## Connect devices and configure agents
 
-These steps apply to [GitHub v1.6.1](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.6.1). The Store version can differ.
+These steps apply to [GitHub v1.7.0](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.7.0). The Store version can differ.
 
 1. **On the host**, open **Device sharing → Share local libraries**, choose libraries, and select **Share and create code**. Keep the app running. Share the invitation privately. Sharing includes entire libraries. Keep sensitive files in a separate unshared library.
 2. **On another computer**, choose **Device sharing → Join server**. Paste the invitation, select libraries and create a username. Keep the one-time display of your identity key safe. Choose **Use existing identity** on later devices. Select **Search → Choose libraries** to search across devices.

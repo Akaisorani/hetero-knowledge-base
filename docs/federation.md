@@ -12,25 +12,11 @@
 
 ## 建立中心 A
 
-[联邦组件 1.0.0](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/federation-v1.0.0) 配合 [HKB v1.6.1 完整包](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.6.1) 使用。A、资料提供方 B 和查询端都需更新 `kb-link`。A、B 使用完整引擎包，Agent 所在电脑只需连接包。Linux 完整节点需要 Python 3.11+、带 FTS5 和 JSON 的 SQLite、cryptography 和 aiohttp。使用同一非 root 系统账号。默认数据目录为 `~/.local/share/com.heterokb.desktop`，可给该节点的每条命令传相同的 `--home /srv/hkb` 指向大磁盘。
+[HKB v1.7.0](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.7.0) 完整包已内置联邦。中心 A 和资料提供方 B 各装一份完整包。只查询的电脑可用同一发布页的轻量 Agent 包。升级前退出旧程序和共享进程，备份身份与数据目录。使用过独立联邦预览包的节点请切换到干净的完整包，保留原数据目录，避免两个实例同时访问它。
 
-### 增强引擎安装
-
-查询端仍可使用轻量连接包。要使用向量、图谱及画面检索，A 使用增强连接程序。建议 B 也使用增强程序，以便从本机已发布的 Lance 数据集直接导出向量，支持暂停同步时在线检索。已启用的库默认同步，来源端写入仍须单独开启。
-
-- 从 GitHub 下载对应平台的压缩包并核对 SHA256SUMS。退出 HKB 和后台共享进程，把 v1.6.1 完整安装目录复制到独立位置。仅在副本中安装组件，保留原安装目录。组件包不含完整引擎和模型，也不会改变主程序的版本号或自动更新渠道。
-- Windows 使用独立版。把 ZIP 中的 kb-desktop.exe 放在副本根目录，用 ZIP 里的 runtime/link 完整替换副本中的同名目录，从副本启动。旧连接程序的依赖请勿混用。Linux 将联邦压缩包解到完整包副本根目录，安装下述依赖后从副本启动 kb-link。保留数据和身份目录的备份，避免新旧实例同时使用同一目录。
-- 从源码打包时，在仓库根目录运行 `python scripts/pack-link-linux.py`，构建下述 Windows 增强连接程序，并按 Windows 构建说明在 target/desktop 下构建当前桌面 release。最后运行 `python scripts/pack-federation.py` 生成两个平台的压缩包和校验清单。
-- Linux 使用 Python 3.12 和完整引擎目录。用同一 Python 版本准备依赖，可以在构建机使用 pip download 准备离线安装包。运行包只在旁边有 kb 和 bin/kb 时才加载同目录的 federation-packages。依赖目录、引擎和模型应由节点管理员管理。
-- Windows 用独立环境安装 integrations/link/requirements.txt、requirements-federation.txt 和 PyInstaller，运行 `python scripts/pack-link-helper.py --engines`。增强程序在 target/link-engines/kb-link 下，整个目录一起使用。用 `--runtime` 指向包含 kb.exe、桥接程序和运行库的完整引擎目录。原有轻量包构建命令不变。
-- 中心只加载本机固定版本模型并校验 SHA-256。设置 HKB_E5_MODEL 为多语 E5 small 模型目录，HKB_VISION_MODEL 为固定尺寸 SigLIP 2 目录，HKB_NAFLEX_MODEL 为可选的 NaFlex INT8 目录。未指定时依次查找运行时目录内的 model、siglip2-ba1f3b0 和 siglip2-naflex-int8。中心只需对应文本编码器。B 建立视觉索引还需要图像编码器。Windows 原包 ONNX Runtime 1.22 不支持 NaFlex INT8 所需的算子，实测在独立引擎目录使用 1.32 CPU 版本通过。固定尺寸模型可在原运行时建索引。
-
-Linux 完整包目录安装示例，基础网络依赖若已在系统 Python 安装，可省略命令中最后两个包名。
-
-```sh
-/usr/bin/python3 -m pip install --target ./federation-packages -r requirements-federation.txt aiohttp cryptography
-export HKB_E5_MODEL="$PWD/model"
-```
+- Linux 解压 heterokb-linux-x86_64-1.7.0.tar.gz，按 [Linux 部署](linux-deployment.md)核对 SHA256SUMS。包内含独立 Python 3.12、联邦依赖及多语 E5。使用同一非 root 系统账号。默认数据目录为 `~/.local/share/com.heterokb.desktop`，可给该节点的每条命令传相同的 `--home /srv/hkb` 指向大磁盘。
+- Windows 在线版和离线版均含联邦引擎。在线版安装时下载 E5，离线版随包提供。命令行使用安装目录下的 `runtime\link\kb-link.exe`，用 `--runtime` 指向包含 kb.exe 的 runtime 目录。
+- 中心只加载本机固定版本模型并校验 SHA-256。可设置 HKB_E5_MODEL 指向多语 E5 small 目录，HKB_VISION_MODEL 指向固定尺寸 SigLIP 2 目录，HKB_NAFLEX_MODEL 指向可选的 NaFlex INT8 目录。默认依次查找用户模型缓存、随包 E5 和旧版保留的 E5。中心只需对应文本编码器。B 建立视觉索引还需要图像编码器。Windows 原包 ONNX Runtime 1.22 不支持 NaFlex INT8 所需的算子，实测在独立引擎目录使用 1.32 CPU 版本通过。固定尺寸模型可在原运行时建索引。
 
 ### 启动
 
@@ -101,7 +87,15 @@ node apps/desktop/tests/linked-search.cjs
 
 桌面测试需要 Playwright 和本机浏览器。新建中心、来源、客户端和网关全部使用临时目录。跨网带宽、大目录首次解析、满盘恢复需在目标环境单独评测。
 
-### 2026-12-24 Windows 与 sas207 原生 Linux 验收
+### HKB v1.7.0 完整包验收
+
+在 sas207 的隔离目录用 v1.6.1 更新器安装 v1.7.0 Linux 完整包。使用非特权账号、仅回环网络和合成资料。完整包内置 Python 3.12，测试驱动仅在云存储单测时额外加载 botocore。连接模块 51 项通过。Windows 通过 50 项，跳过 Linux 专用的目录交换。Windows 和 Linux 均通过四来源、一中心、两成员联邦验收。
+
+首轮 Linux 复测在来源离线后触发中继管道断开，客户端未取到中心目录，回读引用时报“请指定来源知识库”。现对联邦目录、查询、路径和关联记忆读取在管道断开后重连一次。写入、撤回和删除不重放。见 test_link.py 的 FederationReconnect。原场景和重新打包后的升级复测均通过。
+
+Linux 完整包的 42 题中，副本全文找齐证据 24 题，副本向量、混合及原生混合各 34 题。12,000 条向量增量更新复用 15/16 个分区。测试后内部 SHA256SUMS 和目录文件数仍匹配。
+
+### 2026-12-24 联邦独立包及开发阶段验收
 
 Windows 源码版与 sas207 的 Linux 连接包均通过一个中心、四个来源、两名成员的联合检索和单库撤回。源端开关、离线回读、重启恢复、个人隔离、共享纠错和过期引用拒绝均通过。Windows 单测 44 项通过，Linux 目录交换 1 项跳过。桌面检索和三种宿主设置页已通过浏览器回归。
 

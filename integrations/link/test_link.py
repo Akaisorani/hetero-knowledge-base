@@ -5,11 +5,31 @@ from pathlib import Path
 import ssl
 import tempfile
 import unittest
+from unittest.mock import AsyncMock, patch
 
 from gateway import Gateway
 from join import endpoint
 from link import connect, Relay
 from setup_link import create
+
+
+class FederationReconnect(unittest.IsolatedAsyncioTestCase):
+    async def test_only_safe_center_reads_retry_a_broken_pipe_once(self):
+        import network
+
+        for op in ("list", "query", "traverse", "notes", "contribute", "withdraw", "drop", "other"):
+            with self.subTest(op=op):
+                session = AsyncMock()
+                session.send.side_effect = [BrokenPipeError(), "ok"]
+                msg = dict(path="/v1/federation", method="POST", body=json.dumps(dict(op=op)))
+                with patch.dict(network._sessions, {"test": session}):
+                    if op in {"list", "query", "traverse", "notes"}:
+                        self.assertEqual(await network.exchange("test", msg), "ok")
+                        self.assertEqual(session.send.await_count, 2)
+                    else:
+                        with self.assertRaises(BrokenPipeError):
+                            await network.exchange("test", msg)
+                        self.assertEqual(session.send.await_count, 1)
 
 
 class LinkTests(unittest.IsolatedAsyncioTestCase):

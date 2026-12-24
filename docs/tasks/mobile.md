@@ -1,6 +1,6 @@
 # 08　手机 APP
 
-Android 0.8.5（versionCode 18）随 v1.6.1 发布，包含 0.8.4 的全部拍照与图片检索改动。13 留给本地试用包 0.9.0。[使用与构建](../../apps/android/README.md) · [更新](../../apps/android/updates/README.md) · [06B 连接](remote.md)
+Android 0.8.5（versionCode 18）在 v1.7.0 沿用原签名包，包含 0.8.4 的全部拍照与图片检索改动。13 留给本地试用包 0.9.0。[使用与构建](../../apps/android/README.md) · [更新](../../apps/android/updates/README.md) · [06B 连接](remote.md)
 
 **下一步用真机复测密集柜架、倾斜书脊与会议投屏，以及不同运营商的两源直连、弱网续传和安装权限。** 模拟器直连仍有 DNS、TLS 问题。手机资料与语音使用各自的冻结样本。
 

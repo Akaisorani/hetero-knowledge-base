@@ -1,10 +1,10 @@
 # Linux 无桌面知识库
 
-[GitHub Release](https://github.com/Akaisorani/hetero-knowledge-base/releases/latest) 的完整包适用于 Ubuntu 24.04 x86_64、glibc 2.39，依赖系统 OpenSSL 3、C++ 标准库、Python 3 和 python3-cryptography。包含 CLI、Agent 桥、连接工具、LadybugDB、PDFium、ONNX Runtime 和多语言 E5。
+[GitHub Release](https://github.com/Akaisorani/hetero-knowledge-base/releases/latest) 的完整包适用于 Ubuntu 24.04 x86_64、glibc 2.39，依赖系统 OpenSSL 3、C++ 标准库。完整包内置 Python 3.12 和联邦依赖。只有轻量 Agent 包依赖系统 Python 3 和 python3-cryptography。完整包包含 CLI、Agent 桥、连接工具、LadybugDB、PDFium、ONNX Runtime 和多语言 E5。
 
 ~~~sh
 mkdir "$HOME/heterokb"
-tar xzf heterokb-linux-x86_64-1.6.1.tar.gz -C "$HOME/heterokb"
+tar xzf heterokb-linux-x86_64-1.7.0.tar.gz -C "$HOME/heterokb"
 cd "$HOME/heterokb"
 sha256sum -c SHA256SUMS --quiet
 ./kb --version
@@ -27,7 +27,7 @@ After=network.target
 [Service]
 User=kbowner
 WorkingDirectory=/home/kbowner
-ExecStart=/home/kbowner/heterokb-0.9.5/kb remote serve --state /home/kbowner/kb-devices --listen 127.0.0.1:8787
+ExecStart=/home/kbowner/heterokb-1.7.0/kb remote serve --state /home/kbowner/kb-devices --listen 127.0.0.1:8787
 Restart=on-failure
 
 [Install]
@@ -36,12 +36,12 @@ WantedBy=multi-user.target
 
 ## 从源码构建及复验
 
-开发机使用 Rust 1.91.0、C/C++ 编译器、CMake、OpenSSL 开发包、protobuf 编译器和 Python 3.11 或更高版本。构建锁定在 Cargo.lock；原生归档下载后校验 SHA-256。缓存齐备后可设置 `KB_OFFLINE=1` 和 `KB_DOWNLOAD_CACHE` 离线打包。模型可复用 Windows 包中的模型文件。
+开发机使用 Rust 1.91.0、C/C++ 编译器、CMake、OpenSSL 开发包、protobuf 编译器和 Python 3.12 和 pip。构建锁定在 Cargo.lock；原生归档下载后校验 SHA-256。缓存齐备后可设置 `KB_OFFLINE=1` 和 `KB_DOWNLOAD_CACHE` 离线打包。模型可复用 Windows 包中的模型文件。
 
 ```sh
 export KB_MODEL_DIR="$HOME/models/multilingual-e5-small"
-sh scripts/package-linux.sh "$PWD/.local/heterokb-0.9.5"
-python3 scripts/verify-linux-package.py "$PWD/.local/heterokb-0.9.5"
+sh scripts/package-linux.sh "$PWD/.local/heterokb-1.7.0"
+python3 scripts/verify-linux-package.py "$PWD/.local/heterokb-1.7.0"
 ```
 
 打包目标须为新目录。发布前先用真实 CLI 创建工作区并核对来源表；验收脚本再使用 E5 和合成文本、聊天、代码及 PDF 检查三引擎和恢复。其他架构和发行版需要独立验收。[Ubuntu 实测](measurements/linux-v095.json)
