@@ -153,6 +153,6 @@ $("save").onclick=async()=>{
  if(Object.keys(set).length)base=(await tool("configure_retrieval",{set})).values;
  $("status").textContent="已保存"
 }catch(e){fail(e)}finally{$("save").disabled=false;for(const el of inputs.values())el.disabled=false}};
-rpc("ui/initialize",{protocolVersion:"2026-01-26",appInfo:{name:"HeteroKB",version:"1.6.1"},appCapabilities:{}})
+rpc("ui/initialize",{protocolVersion:"2026-01-26",appInfo:{name:"HeteroKB",version:"1.7.0"},appCapabilities:{}})
 .then(()=>{send({method:"ui/notifications/initialized",params:{}});return tool("read_settings")}).then(render).catch(fail)
 </script></html>"""
