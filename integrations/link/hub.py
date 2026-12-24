@@ -727,7 +727,7 @@ class Hub:
     def dispatch(self, a, trusted=False):
         op = a["action"]
         key = a.get("library")
-        group = self.enabled() if op in ("libraries","search","evidence","private","contribute","dsh","answer_evidence") else {}
+        group = self.enabled() if op in ("libraries","search","evidence","original","private","contribute","dsh","answer_evidence") else {}
         marker=self.root/"knowledge-links-dsh.json"
         if op == "libraries":
             items=[{k:v for k,v in src.items() if k in ("id","name","username","write","enabled","workspace_id","device_id","personal","server_id","local","center","federated","sync","updated","status","parent_id") or trusted and k=="path"}
@@ -763,6 +763,9 @@ class Hub:
                     require(a.get("scope")!="memory","该宿主已关闭记忆检索")
                     a["scope"]="documents"
             return search(group,a)
+        if op == "original":
+            require(key in group and group[key].get("federated"),"请选择已同步的联邦库")
+            return center_call(group[key],"original",{k:a[k] for k in ("object_id","file_version","offset")})
         if op == "evidence":
             require(key in group,"请指定来源知识库")
             require(self.recall or not a["object_id"].startswith("memory:"),"该宿主已关闭记忆检索")
@@ -789,6 +792,10 @@ class Hub:
                           record_id=rid,expected_revision=0,idempotency_key=rid,visibility="private",
                           memory_kind="handoff",title=a["title"],text=a["text"],evidence=[]))
         require(trusted,"只能由本人在客户端操作")
+        if op=="center-management":
+            src=self.sources[key]
+            require(src.get("center") and not src.get("personal"))
+            return center_call(src,"manage",a["request"])
         if op=="publication":
             require(a["sync"] in ("on","paused","off") and type(a["write"])==bool)
             require(key in {x["workspace_id"] for x in self.admin("devices",{})["workspaces"]})

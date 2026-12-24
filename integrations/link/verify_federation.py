@@ -1,6 +1,7 @@
 """Real CLI engines, TLS rendezvous and MCP with isolated app homes, no public traffic."""
 
 from contextlib import ExitStack
+import base64
 import json
 import os
 from pathlib import Path
@@ -157,6 +158,18 @@ def verify(tmp, stack):
     )
     ref = {k: hit[k] for k in ("object_id", "file_version")}
     assert "30 seconds" in rpc("get_evidence", library=key, **ref)["excerpt"]
+    from center_storage import authorize
+    admin = node("Carol").sources[local]
+    authorize(tmp / "A", admin["device_id"])
+    info = center_call(admin, "manage", dict(action="status"))
+    assert not info["connected"] and len(info["devices"]) == 6
+    denied(lambda: center_call(node("B").sources[device], "manage", dict(action="status")))
+    denied(lambda: node("Carol").dispatch(dict(action="center-management",library=local,request={"action":"status"})))
+    first = rpc("read_original_block", library=key, offset=0, **ref)
+    raw = base64.b64decode(first["data"])
+    last = rpc("read_original_block", library=key, offset=len(raw), **ref)
+    assert last["end"] and raw + base64.b64decode(last["data"]) == (tmp / "B-inputs/design.md").read_bytes()
+    print("PASS device-bound management and versioned original blocks", flush=True)
     print("PASS one enrollment, dynamic discovery, MCP search and versioned evidence", flush=True)
     args = dict(
         target=key,

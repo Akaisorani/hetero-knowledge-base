@@ -235,6 +235,11 @@ async def serve_host(tunnel, port, directory=None, center=None):
                     listing=json.loads(response["body"])
                     listing["federation"]=1
                     response["body"]=json.dumps(listing)
+                if center and msg["path"]=="/v1/info" and response["status"]==200:
+                    from updates import VERSION
+                    info=json.loads(response["body"])
+                    info.update(engine_version=info.get("app_version"), app_version=VERSION)
+                    response["body"]=json.dumps(info)
                 if directory and msg["path"]=="/v1/info" and response["status"]==200:
                     path=directory.parent/"invite-binding.json"
                     if path.exists():

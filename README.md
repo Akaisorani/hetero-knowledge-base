@@ -56,6 +56,8 @@ Linux 在独立目录解包后运行 `./kb update`，仅装连接包时用 `./kb
 
 ## 跨设备连接与插件配置
 
+v1.8.0 将成员、共享、同步和存储放在「知识库管理 → 知识库中心管理」。[配置中心与 OSS 冷存储](docs/center-storage.md)后，成员仍用原来的中心身份和检索入口。纯本地中心也可以直接使用。
+
 Windows 和 Linux 完整包均已内置[单中心混合联邦](docs/federation.md)。来源电脑可以向中心提供共享库，默认增量同步原件、文本和可用的向量、图谱及视听索引，禁止中心反向写入。中心支持离线混合检索和跨库多跳引用。仅需查询的 Agent 可用轻量包加入中心。
 
 以下步骤对应 [GitHub v1.7.0](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.7.0)。商店版按商店进度更新。

@@ -1,3 +1,4 @@
+import { bindCenter } from "./center.js";
 import { tr } from "./language.js";
 export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) {
   const request = (action, args = {}) => api.invoke("knowledge_links", {request:{action, ...args}});
@@ -5,6 +6,7 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
   document.body.append(dialog);
   const value = name => $("link-"+name).value.trim();
   let sequence = 0, catalog, enabled = [];
+  bindCenter({$, node, button, request, choosePage, ask, secret, refresh, libraries:()=>catalog?.libraries || []});
   const run = fn => async (...args) => {
     try { await fn(...args); }
     catch (e) { tell(String(e)); }

@@ -1,0 +1,444 @@
+"""Center-only storage policy. Search, permissions and sync cursors always stay local."""
+
+import asyncio
+import base64
+from hashlib import sha256
+import json
+import logging
+import os
+import shutil
+from pathlib import Path
+import sys
+import time
+import tempfile
+from types import SimpleNamespace
+
+from federated_index import BLOCK, Index, db
+from hub import Hub, encode, protect, require, save
+
+# In source checkouts the S3 adapter is a sibling. Frozen builds bundle it.
+if not getattr(sys, "frozen", False) and Path(__file__).is_file():
+    sys.path.append(str(Path(__file__).resolve().parents[1] / "s3"))
+
+MIB = 1024**2
+DEFAULT = dict(capacity_mib=20480, high=80, low=60, cache_mib=1024, enabled=True)
+SECRET = "center-oss.bin"
+POLICY = "center-policy.bin"
+
+
+def load(home, name):
+    path = home / name
+    return json.loads(protect(path.read_bytes(), True)) if path.exists() else {}
+
+
+def configure(home, settings):
+    values = {k: settings[k] for k in DEFAULT}
+    require(type(values["enabled"]) is bool)
+    require(
+        all(
+            type(values[k]) is int for k in ("capacity_mib", "high", "low", "cache_mib")
+        )
+    )
+    require(1 <= values["low"] < values["high"] <= 100)
+    require(
+        1 <= values["capacity_mib"] <= 2**32
+        and 0 <= values["cache_mib"] <= values["capacity_mib"]
+    )
+    save(home / POLICY, values)
+
+
+def connect(home, cfg):
+    from kb_s3 import Bucket, storage_client
+
+    options = SimpleNamespace(
+        bucket=cfg["bucket"],
+        oss_region=cfg["region"],
+        oss_internal=cfg["internal"],
+        endpoint=None,
+        no_retry=True,
+        oss_windows_credential=False,
+        prefix="hkb-server/" + cfg["namespace"] + "/cold",
+        index_cache=None,
+    )
+    return Bucket(options, storage_client(options, cfg["credentials"]))
+
+
+def provision(home, data):
+    # Never copy unrelated settings (model keys, invitations, legacy identities).
+    old = load(home, SECRET)
+    require(
+        not old or (old["bucket"], old["region"]) == (data["bucket"], data["region"]),
+        "禁止直接替换已有冷存储桶或区域",
+    )
+    credentials = {
+        k: data["credentials"][k]
+        for k in ("aws_access_key_id", "aws_secret_access_key")
+    }
+    require(all(isinstance(v, str) and v for v in credentials.values()))
+    cfg = dict(
+        credentials=credentials,
+        bucket=data["bucket"],
+        region=data["region"],
+        internal=data.get("internal", True),
+        namespace=old.get("namespace", os.urandom(16).hex()),
+        secret=old.get("secret", os.urandom(32).hex()),
+    )
+    require(type(cfg["internal"]) is bool and cfg["region"])
+    connect(home, cfg)
+    save(home / SECRET, cfg)
+
+
+def cache(home, size):
+    from index_cache import IndexCache
+
+    return IndexCache(home / "cold-cache", size * MIB)
+
+
+class Archive:
+    def __init__(self, home, store=None):
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+        cfg = load(home, SECRET)
+        self.store = store or connect(home, cfg)
+        self.cipher = AESGCM(bytes.fromhex(cfg["secret"]))
+        settings = load(home, POLICY) or DEFAULT
+        self.cache = cache(home, settings["cache_mib"])
+
+    def seal(self, key, offset, raw):
+        nonce = os.urandom(12)
+        encrypted = nonce + self.cipher.encrypt(nonce, raw, encode([key, offset]))
+        oid = self.store.put(encrypted)
+        require(self.store.get(oid) == encrypted, "OSS 回读校验失败")
+        return [offset, len(raw), oid]
+
+    def read(self, key, part):
+        offset, n, oid = part
+        encrypted = self.cache.read(oid, self.store.get)
+        raw = self.cipher.decrypt(encrypted[:12], encrypted[12:], encode([key, offset]))
+        require(len(raw) == n)
+        return raw
+
+
+def archive_file(path, key, archive):
+    # No network IO while holding a SQLite transaction. Re-check every block
+    # and the live generation before freeing any pages.
+    with db(path, True) as c:
+        row = c.execute(
+            "SELECT sha,size FROM files WHERE key=? AND path IS NULL", (key,)
+        ).fetchone()
+    if not row:
+        return 0
+    sha, skip = row
+    offset = 0
+    parts = []
+    original, payload = sha256(), sha256(sha.encode())
+    while True:
+        with db(path, True) as c:
+            rows = c.execute(
+                "SELECT offset,data FROM blobs WHERE key=? AND offset>=? ORDER BY offset LIMIT 16",
+                (key, offset),
+            ).fetchall()
+        if not rows:
+            break
+        raw = bytearray()
+        for pos, block in rows:
+            require(pos == offset + len(raw))
+            raw.extend(block)
+        n = max(0, skip - offset)
+        payload.update(raw[:n])
+        original.update(raw[n:])
+        parts.append(archive.seal(key, offset, bytes(raw)))
+        offset += len(raw)
+    require(
+        offset >= skip and original.hexdigest() == sha and payload.hexdigest() == key
+    )
+    with db(path, existing=True) as c:
+        c.execute("BEGIN IMMEDIATE")
+        if not c.execute(
+            "SELECT 1 FROM files WHERE key=? AND sha=? AND path IS NULL", (key, sha)
+        ).fetchone():
+            return 0
+        if (
+            c.execute(
+                "SELECT sum(length(data)) FROM blobs WHERE key=?", (key,)
+            ).fetchone()[0]
+            != offset
+        ):
+            return 0
+        c.execute(
+            "INSERT OR REPLACE INTO cold VALUES(?,?,?,?,?)",
+            (key, sha, skip, json.dumps(parts), int(time.time())),
+        )
+        c.execute("DELETE FROM blobs WHERE key=?", (key,))
+    return offset
+
+
+def read_original(home, path, args, archive=None):
+    offset = args.get("offset", 0)
+    require(type(offset) is int and 0 <= offset < 2**62)
+    with db(path, True) as c:
+        row = c.execute(
+            """SELECT f.key,f.sha,f.size,d.blocks FROM files f JOIN refs r USING(key)
+            LEFT JOIN cold d USING(key) WHERE f.path IS NULL AND r.oid=?
+            AND json_extract(r.value,'$.file_version')=?""",
+            (args["object_id"], args["file_version"]),
+        ).fetchone()
+        require(row and type(args["file_version"]) is int, "原件版本不可用")
+        key, sha, skip, manifest = row
+        start = skip + offset
+        if manifest:
+            parts = json.loads(manifest)
+            total = parts[-1][0] + parts[-1][1]
+        else:
+            total = c.execute(
+                "SELECT max(offset+length(data)) FROM blobs WHERE key=?", (key,)
+            ).fetchone()[0]
+            parts = c.execute(
+                """SELECT offset,length(data),data FROM blobs WHERE key=? AND offset<?
+                AND offset+length(data)>? ORDER BY offset""",
+                (key, start + BLOCK, start),
+            ).fetchall()
+    require(total and (start < total or start == total == skip))
+    result = bytearray()
+    for part in parts:
+        pos, size, data = part
+        if pos < start + BLOCK and pos + size > start:
+            if manifest:
+                archive = archive or Archive(home)
+                data = archive.read(key, part)
+            result.extend(data[max(0, start - pos) : start + BLOCK - pos])
+    require(len(result) == min(BLOCK, total - start))
+    with db(path, existing=True) as c:
+        require(c.execute("SELECT 1 FROM files WHERE key=?", (key,)).fetchone())
+        c.execute("INSERT OR REPLACE INTO heat VALUES(?,?)", (key, int(time.time())))
+    return dict(
+        sha256=sha,
+        size=total - skip,
+        offset=offset,
+        data=base64.b64encode(result).decode(),
+        end=start + len(result) == total,
+    )
+
+
+def volume(root):
+    return sum(
+        p.stat().st_size for p in root.rglob("*") if p.is_file() and not p.is_symlink()
+    )
+
+
+def inventory(center, candidates=False):
+    files = []
+    used, cold, history, reclaimable = 0, 0, 0, 0
+    with db(center.registry, True) as directory:
+        keys = [
+            k
+            for (k,) in directory.execute("SELECT id FROM libraries WHERE mode!='off'")
+        ]
+    for lib in keys:
+        path = center.path(lib)
+        if not path.exists():
+            continue
+        # Upgrade an existing v1.7 replica before the first maintenance pass.
+        with db(path, True) as c:
+            exists = c.execute(
+                "SELECT 1 FROM sqlite_master WHERE name='cold'"
+            ).fetchone()
+        if not exists:
+            Index(path, existing=True)
+        with db(path, True) as c:
+            page = c.execute("PRAGMA page_size").fetchone()[0]
+            free = c.execute("PRAGMA freelist_count").fetchone()[0]
+            used += page * (c.execute("PRAGMA page_count").fetchone()[0] - free)
+            reclaimable += page * free
+            count, live = c.execute(
+                "SELECT count(*),count(f.key) FROM cold LEFT JOIN files f USING(key)"
+            ).fetchone()
+            cold += live
+            history += count - live
+            if candidates:
+                files.extend(
+                    (age, path, key)
+                    for key, age in c.execute("""
+                    SELECT f.key,coalesce(h.accessed,0) FROM files f LEFT JOIN heat h USING(key)
+                    WHERE f.path IS NULL AND NOT EXISTS(SELECT 1 FROM cold d WHERE d.key=f.key)
+                    ORDER BY 2 LIMIT 128""")
+                )
+        used += volume(path.with_suffix(".engines"))
+    cached = volume(center.home / "cold-cache")
+    policy = load(center.home, POLICY) or DEFAULT
+    return dict(
+        policy=policy,
+        connected=(center.home / SECRET).is_file(),
+        used=used + cached,
+        cached=cached,
+        reusable=reclaimable,
+        free=shutil.disk_usage(center.home).free,
+        cold=cold,
+        history=history,
+        **load(center.home, "center-run.bin"),
+    ), sorted(files)
+
+
+def maintain(center, archive=None):
+    home = center.home
+    state, files = inventory(center, True)
+    policy = state["policy"]
+    if not state["connected"] or not policy["enabled"]:
+        return
+    cap = policy["capacity_mib"] * MIB
+    used = state["used"]
+    target = cap * policy["low"] // 100
+    trigger = target if state.get("draining") else cap * policy["high"] // 100
+    changed = set()
+    if used >= trigger and used > target:
+        if state["cached"]:
+            cache(home, 0)
+            used -= state["cached"]
+        for _, path, key in files[:32]:
+            if used <= target:
+                break
+            archive = archive or Archive(home)
+            used -= archive_file(path, key, archive)
+            changed.add(path)
+    for path in changed:
+        with db(path, existing=True) as c:
+            c.execute("PRAGMA incremental_vacuum(4096)").fetchall()
+    save(
+        home / "center-run.bin",
+        dict(
+            checked=int(time.time()),
+            failed=False,
+            draining=bool(changed and used > target),
+            pinned=not files and used >= cap * policy["high"] // 100,
+        ),
+    )
+
+
+async def scheduler(center):
+    while True:
+        if (center.home / SECRET).is_file():
+            try:
+                await asyncio.to_thread(maintain, center)
+            except Exception as exc:
+                logging.warning("Center storage retry (%s)", type(exc).__name__)
+                try:
+                    save(
+                        center.home / "center-run.bin",
+                        dict(checked=int(time.time()), failed=True, draining=True),
+                    )
+                except OSError:
+                    pass
+        await asyncio.sleep(30)
+
+
+def authorize(home, device):
+    from federation import state
+
+    if device != "none":
+        with db(state(home), True) as c:
+            require(
+                c.execute(
+                    """SELECT 1 FROM devices d JOIN enrollments e ON d.id=e.device
+                WHERE d.id=? AND d.active AND e.share NOT LIKE 'private:%'""",
+                    (device,),
+                ).fetchone(),
+                "请选择有效的中心共享库设备",
+            )
+    save(home / "center-admin.bin", dict(device=device))
+
+
+def manage(center, device, args):
+    from federation import state
+
+    home = center.home
+    require(
+        device and device == load(home, "center-admin.bin").get("device"),
+        "需要中心管理员设备",
+    )
+    op = args["action"]
+    if op == "limits":
+        configure(home, args["policy"])
+        cache(home, args["policy"]["cache_mib"])
+    elif op == "trim":
+        cache(home, 0)
+    elif op in ("revoke", "join-code"):
+        hub = Hub(home, center.runtime)
+        if op == "join-code":
+            return hub.admin(op, {})
+        require(args["device_id"] != device)
+        hub.admin(op, dict(device_id=args["device_id"]))
+    else:
+        require(op == "status")
+    result = inventory(center)[0]
+    with db(state(home), True) as c:
+        result["devices"] = [
+            dict(
+                device_id=d,
+                username=u,
+                workspace_id=s,
+                write=bool(w),
+                admin=d == device,
+            )
+            for d, u, s, w in c.execute("""SELECT d.id,m.name,e.share,d.can_write FROM devices d
+                JOIN enrollments e ON d.id=e.device JOIN members m ON e.principal=m.principal WHERE d.active""")
+        ]
+    return result
+
+
+def recover(home, path, key, directory, archive=None):
+    """Local administrator only. Never use filenames supplied by an origin."""
+    with db(path, True) as c:
+        record = c.execute(
+            "SELECT sha,size,blocks FROM cold WHERE key=?", (key,)
+        ).fetchone()
+    require(record and directory and directory.is_dir())
+    sha, skip, manifest = record
+    archive = archive or Archive(home)
+    h = sha256()
+    offset = 0
+    with tempfile.NamedTemporaryFile(dir=directory, delete=False) as tmp:
+        try:
+            for part in json.loads(manifest):
+                require(offset == part[0])
+                data = archive.read(key, part)
+                body = data[max(0, skip - offset) :]
+                tmp.write(body)
+                h.update(body)
+                offset += len(data)
+            require(offset >= skip and h.hexdigest() == sha)
+            tmp.close()
+            # No overwrite, even on a race with another local export.
+            os.link(tmp.name, directory / (sha + ".original"))
+            return sha
+        finally:
+            tmp.close()
+            Path(tmp.name).unlink(missing_ok=True)
+
+
+def command(args):
+    from federation import Center
+
+    center = Center(args.home)
+    if args.admin_device:
+        authorize(args.home, args.admin_device)
+    if args.oss_config:
+        provision(args.home, json.loads(args.oss_config.read_bytes()))
+    if args.policy:
+        configure(args.home, json.loads(args.policy.read_bytes()))
+    if args.run:
+        maintain(center)
+    result = inventory(center)[0]
+    result["admin_device"] = load(args.home, "center-admin.bin").get("device")
+    if args.recover:
+        require(args.id and args.directory, "需指定 --id 和 --directory")
+        result["restored_sha256"] = recover(
+            args.home, center.path(args.id), args.recover, args.directory
+        )
+    elif args.id:
+        with db(center.path(args.id), True) as c:
+            result["archives"] = [
+                dict(key=k, sha256=h, archived=t, current=bool(live))
+                for k, h, t, live in c.execute("""SELECT d.key,d.sha,d.archived,f.key FROM cold d
+                    LEFT JOIN files f USING(key) ORDER BY d.archived DESC""")
+            ]
+    print(json.dumps(result, ensure_ascii=False, indent=2))

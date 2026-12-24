@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import os
 import sqlite3
 import json
 from pathlib import Path
@@ -276,6 +277,8 @@ class Center:
         self.root = folder(home)
         self.registry = self.root / "directory.sqlite"
         self.peers = {}
+        self.relay_rate = max(0, int(os.environ.get("HKB_RELAY_SYNC_KIB", "0"))) * 1024
+        self.relay_next = 0.0
         with db(self.registry) as c:
             c.execute("""CREATE TABLE IF NOT EXISTS libraries(
                 id TEXT PRIMARY KEY, device TEXT, sid TEXT,name TEXT,mode TEXT,writable INTEGER)""")
@@ -360,12 +363,24 @@ class Center:
         with idx.receiving():
             await self.receive(peer, key, ref, idx)
 
+    async def transfer(self, peer, op, **args):
+        """Pace bulk relay traffic without holding the peer lock during sleep."""
+        from link import Relay
+
+        value = await peer.call(op, **args)
+        if self.relay_rate and isinstance(peer.pipe, Relay):
+            now = time.monotonic()
+            cost = len(encode(value)) + len(encode(args)) + 128
+            self.relay_next = max(self.relay_next, now) + cost / self.relay_rate
+            await asyncio.sleep(self.relay_next - now)
+        return value
+
     async def receive(self, peer, key, ref, idx):
         after = ""
         while True:
-            page = await peer.call("manifest", after=after, **ref)
+            page = await self.transfer(peer, "manifest", after=after, **ref)
             missing = await offload(idx.stage, page, not after)
-            await peer.call("delta", keys=missing, **ref)
+            await self.transfer(peer, "delta", keys=missing, **ref)
             if not page:
                 break
             require(page[-1][0] > after)
@@ -378,7 +393,7 @@ class Center:
             while cursor < len(pending):
                 self.library(key)
                 batch = pending[cursor : cursor + 512]
-                packets = await peer.call("blocks", files=batch, **ref)
+                packets = await self.transfer(peer, "blocks", files=batch, **ref)
                 require(key in peer.live)
                 count, resume = await offload(idx.accept_many, batch, packets)
                 cursor += count
@@ -489,6 +504,24 @@ class Center:
                 require(not scope.startswith("private:"))
             if op == "list":
                 value = self.catalog()
+            elif op == "manage":
+                from center_storage import manage
+
+                require(not key and not scope.startswith("private:"))
+                value = await offload(manage, self, device, args)
+            elif op == "original":
+                from center_storage import read_original
+
+                require(key)
+                _, ref, _ = self.library(key)
+                path = self.path(key)
+                require(path.is_file() and (not ref or ref["stamp"] == Index(path).status()[0]))
+                try:
+                    value = await offload(read_original, self.home, path, args)
+                except Exception:
+                    raise Problem("原件不可用") from None
+                self.library(key)
+                grants(self.home, header[7:])
             elif op == "withdraw":
                 self.drop(device)
                 value = True

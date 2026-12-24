@@ -25,7 +25,7 @@ async function test(page) {
     window.addFederation=()=>{
       libraries[1].center=true;
       libraries.push({id:"person",name:"Personal",server_id:"server",username:"person",personal:true,center:true,write:true,enabled:true},
-        {id:"origin",name:"Remote",server_id:"server",username:"person",center:true,federated:"origin",enabled:true,status:"synced"});
+        {id:"origin",name:"Remote",server_id:"server",username:"person",center:true,federated:"origin",parent_id:"team",enabled:true,status:"synced"});
     };
     localStorage.setItem("hetero-kb.settings.v03", JSON.stringify({watch:false,testModel:true}));
     window.__TAURI__ = {event:{listen:async()=>{}},core:{invoke:async (name,params={})=>{
@@ -45,6 +45,9 @@ async function test(page) {
         }]};
       }
       if(name==="knowledge_links"){
+        if(r.action==="center-management")return {connected:true,used:1048576,cached:0,free:1073741824,cold:3,history:1,
+          policy:r.request.policy||{enabled:true,capacity_mib:20480,cache_mib:1024,high:80,low:60},
+          devices:[{device_id:"adminDevice",username:"person",workspace_id:"Team",admin:true}]};
         if(r.action==="devices")return {workspaces:[],devices:[]};
         if(r.action==="libraries")return {libraries:structuredClone(libraries)};
         if(r.action==="versions")return {versions:{}};
@@ -123,6 +126,18 @@ async function test(page) {
     await page.waitForFunction(()=>window.calls.some(([,r])=>r.action==="contribute"));
     const saved=(await calls("contribute")).at(-1);
     assert.deepEqual([saved.library,saved.target,saved.relation,saved.shared],["team","origin","correct",true]);
+    await page.locator('.nav-item[data-page="library"]').click();
+    await page.click("#center-panel > summary");
+    await page.locator("#center-fields").waitFor();
+    assert.match(await page.textContent("#center-sources"),/Remote/);
+    assert.equal(await page.inputValue("#center-capacity"),"20");
+    await page.fill("#center-low","90");
+    await page.click("#center-save");
+    assert.match(await page.textContent("#center-status"),/低水位/);
+    await page.fill("#center-low","55");
+    await page.click("#center-save");
+    assert.equal((await calls("center-management")).at(-1).request.policy.low,55);
+    assert.equal((await calls("cloud_admin")).length,0);
     assert.deepEqual(errors,[]);
     console.log("Unified search, graph, answer, citation verification and scope reset passed.");
   } catch (error) {

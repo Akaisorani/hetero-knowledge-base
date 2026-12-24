@@ -681,7 +681,7 @@ class Host:
             if path == "/v1/info":
                 return dict(
                     api_version=1,
-                    app_version="1.7.1",
+                    app_version="1.8.0",
                     host_id=host,
                     invitation=dict(
                         tag=network.binding(invite, self.route), expires=-1

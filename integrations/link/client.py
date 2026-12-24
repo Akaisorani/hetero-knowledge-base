@@ -29,6 +29,9 @@ TOOLS = {
     "search_knowledge": ("search",schema("search_knowledge",
         "Search enabled libraries or one library. Only send user-approved query terms. Never send private details from one library to another. Use mode hybrid, lexical, vector, vision or multimodal. Graph paths with SHARED_IDENTIFIER are leads to verify. Retain library, object_id, file_version for citations.",
         dict(query="string",library="string",limit="integer",mode="string",scope="string",graph="boolean"),["query"])),
+    "read_original_block": ("original",schema("read_original_block",
+        "Read up to 384 KiB of a synced original by citation only on explicit request. Start at byte offset zero, advance by decoded length until end and verify sha256.",
+        dict(library="string",object_id="string",file_version="integer",offset="integer"),["library","object_id","file_version","offset"])),
     "get_evidence": ("evidence",schema("get_evidence","Read the original in the cited library.",
         dict(library="string", object_id="string",file_version="integer"),["library","object_id","file_version"])),
     "save_private_memory": ("private",schema("save_private_memory",
@@ -46,7 +49,7 @@ def respond(hub, msg):
     if hub.agent=="codex":
         caps["extensions"]=caps["experimental"]=panel.EXTENSION
     if method=="server/discover":
-        return dict(capabilities=caps,_meta={"io.modelcontextprotocol/serverInfo":dict(name="HeteroKB",version="1.7.1")})
+        return dict(capabilities=caps,_meta={"io.modelcontextprotocol/serverInfo":dict(name="HeteroKB",version="1.8.0")})
     if method=="resources/list" and graphical:
         return dict(resources=[panel.RESOURCE])
     if method=="resources/templates/list" and graphical:
@@ -57,13 +60,14 @@ def respond(hub, msg):
         version=msg["params"].get("protocolVersion")
         if version not in ("2024-11-05","2025-03-26","2025-06-18","2025-11-25"):
             version="2025-11-25"
-        return dict(protocolVersion=version,capabilities=caps,serverInfo=dict(name="HeteroKB",version="1.7.1"))
+        return dict(protocolVersion=version,capabilities=caps,serverInfo=dict(name="HeteroKB",version="1.8.0"))
     if method=="ping":
         return {}
     if method=="tools/list":
         group=hub.enabled()
         return dict(tools=[v[1] for k,v in TOOLS.items()
-            if (k!="add_contribution" or hub.allow_notes and hub.recall and any(v.get("federated") for v in group.values()))
+            if (k!="read_original_block" or any(v.get("federated") for v in group.values()))
+            and (k!="add_contribution" or hub.allow_notes and hub.recall and any(v.get("federated") for v in group.values()))
             and (k!="save_private_memory" or hub.allow_notes and any(i=="local" or v.get("personal") for i,v in group.items()))]+panel.tools(hub))
     if method=="tools/call":
         params=msg["params"]
@@ -123,7 +127,14 @@ def main():
         updates.notify()
     base=Path(os.getenv("LOCALAPPDATA", str(Path.home()/".local/share")))/"com.heterokb.desktop"
     parser=argparse.ArgumentParser(epilog="kb-link update [--check] [--source auto|sas207|github]")
-    parser.add_argument("command",choices=["admin","configure","install","desktop","mcp","tunnel","setup","serve","join","catalog","create","share","invite","devices","unshare","revoke","select","provide","publication","center"])
+    from updates import VERSION
+    parser.add_argument("--version", action="version", version="HKB Link "+VERSION)
+    parser.add_argument("--recover",help="Recover a cold file key into --directory (storage --id LIB)")
+    parser.add_argument("command",choices=["admin","configure","install","desktop","mcp","tunnel","setup","serve","join","catalog","create","share","invite","devices","unshare","revoke","select","provide","publication","center","storage"])
+    parser.add_argument("--admin-device",help="Central administrator device ID or none")
+    parser.add_argument("--oss-config",type=Path,help="Server-local OSS configuration JSON")
+    parser.add_argument("--policy",type=Path,help="Storage policy JSON")
+    parser.add_argument("--run",action="store_true",help="Run a storage maintenance pass")
     parser.add_argument("--sync",choices=["on","paused","off"],default="on")
     parser.add_argument("--withdraw",action="store_true")
     for flag in ("name","id"):
@@ -158,7 +169,10 @@ def main():
             input("按回车退出 > ")
         return
     args=parser.parse_args()
-    if args.command=="admin":
+    if args.command=="storage":
+        import center_storage
+        center_storage.command(args)
+    elif args.command=="admin":
         from cloud_admin_client import console
         console(args)
     elif args.command=="configure":
@@ -178,7 +192,7 @@ def main():
         connect(args)
     elif args.command=="center":
         hub=Hub(args.home,args.runtime)
-        local=hub.register(dict(action="new",name=args.name or "Team"))
+        local=hub.register(dict(action="new",name=args.name or "知识库中心共享库"))
         result=hub.admin("share",dict(library=local["id"],write=True))
         print(json.dumps(result,ensure_ascii=False,indent=2))
     elif args.command in ("catalog","create","share","invite","devices","revoke","unshare","select","provide","publication"):

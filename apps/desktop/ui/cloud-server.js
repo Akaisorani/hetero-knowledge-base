@@ -4,7 +4,7 @@ export function bindCloudServer({ $, api, app, node, button, clipboard, confirmP
   const el = name => $("server-" + name);
   const panel = el("panel"), form = el("dialog");
   document.body.append(form);
-  let server = "", current, editing, busy = false, enabled = true, timer, refreshPending = false;
+  let server = "", current, editing, busy = false, enabled = false, timer, refreshPending = false;
   const call = (op, args = {}) => api.invoke("object_storage", {
     request: { action: "cloud_admin", op, server, ...args }
   });
@@ -153,7 +153,7 @@ export function bindCloudServer({ $, api, app, node, button, clipboard, confirmP
     }
   }
 
-  panel.ontoggle=()=>{ if(panel.open) void run(); };
+  panel.ontoggle=()=>{ if(panel.open) { enabled=true; void run(); } };
   app.refreshServer=()=>{ if(panel.open) void run(); };
   el("refresh").onclick=el("retry").onclick=()=>run();
   el("picker").onchange=()=>{ server=el("picker").value;void run(); };

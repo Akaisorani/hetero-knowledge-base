@@ -1,0 +1,87 @@
+import { tr } from "./language.js";
+
+export function bindCenter({ $, node, button, request, choosePage, ask, secret, refresh, libraries }) {
+  const el = key => $("center-"+key);
+  const picker = el("picker"), fields = el("fields"), status = el("status");
+  const gib = bytes => (bytes/1073741824).toLocaleString(undefined,{maximumFractionDigits:2})+" GiB";
+  const states = {offline:"来源离线",live:"仅在线",paused:"暂停同步",syncing:"同步中",synced:"已同步",partial:"首次同步未完成，仅检索已校验的文件"};
+  const call = (action, args) => request("center-management",{library:picker.value, request:{action,...args}});
+  let busy = false;
+
+  function render(data) {
+    fields.hidden = false;
+    el("mode").textContent = data.connected ? tr("本地 + OSS") : tr("仅本地");
+    el("usage").textContent = tr("本地 @ · 其中缓存 @ · 磁盘剩余 @ · 已归档 @ 个原件 · @ 个历史版本",
+      gib(data.used), gib(data.cached), gib(data.free), data.cold, data.history);
+    el("enabled").checked = data.connected && data.policy.enabled;
+    el("enabled").disabled = !data.connected;
+    el("capacity").value = data.policy.capacity_mib / 1024;
+    el("cache").value = data.policy.cache_mib / 1024;
+    for(const key of ["high","low"]) el(key).value = data.policy[key];
+    status.textContent = !data.connected ? tr("可在中心服务器运行 kb-link storage --oss-config <文件> 接入 OSS。") :
+      data.failed ? tr("归档失败，已保留本地原件，将自动重试。") :
+      data.pinned ? tr("索引占用已达高水位，请增加预算或扩容。") :
+      data.draining ? tr("正在归档") : data.checked ? tr("上次检查 @",new Date(data.checked*1000).toLocaleString()) : "";
+    el("devices").replaceChildren();
+    for (const d of data.devices) {
+      const row = node("div",undefined,"server-line");
+      row.append(node("span",d.username+" · "+(d.workspace_id.startsWith("private:") ? tr("个人库") : d.workspace_id)+
+        " · "+d.device_id.slice(0,8)+" · "+tr(d.admin?"管理员":d.write?"读写":"只读")));
+      if (!d.admin) row.append(button(tr("撤销授权"), async()=>{
+        if(await ask(tr("撤销授权"),d.username+" · "+d.workspace_id+" · "+d.device_id)) {
+          await run("revoke",{device_id:d.device_id});
+        }
+      }));
+      el("devices").append(row);
+    }
+  }
+
+  async function run(action="status", args={}) {
+    if (busy) return;
+    busy = fields.disabled = picker.disabled = true;
+    status.textContent = tr("正在处理…");
+    try {
+      if (action==="status") {
+        fields.hidden = true;
+        el("sources").replaceChildren();
+        await refresh();
+        const previous = picker.value;
+        picker.replaceChildren();
+        for (const l of libraries().filter(l=>l.center&&!l.personal&&!l.federated)) {
+          picker.add(new Option(l.name+" · "+l.server_id, l.id,false,l.id===previous));
+        }
+        picker.hidden = !picker.length;
+        if (!picker.value) {
+          status.textContent = tr("请先通过「连接与共享」加入知识库中心。");
+          return;
+        }
+        for(const l of libraries().filter(l=>l.parent_id===picker.value)) {
+          el("sources").append(node("p",l.name+" · "+tr(states[l.status])+" · "+tr(l.write?"读写":"只读"),"subtle"));
+        }
+      }
+      const data = await call(action,args);
+      if(action==="join-code") {
+        const server = libraries().find(l=>l.id===picker.value);
+        await secret(tr("复制邀请"), tr("服务器 ID ")+(data.alias||server.server_id)+tr("\n加入码 ")+data.join_code);
+        status.textContent="";
+      } else render(data);
+    } catch (e) {
+      status.textContent = String(e)+(action==="status" ? tr(" · 管理操作需由服务器通过 kb-link storage --admin-device 授权。") : "");
+    } finally { busy = fields.disabled = picker.disabled = false; }
+  }
+  el("links").onclick=()=>choosePage("remote");
+  el("panel").ontoggle=()=>{ if(el("panel").open) void run(); };
+  picker.onchange=el("refresh").onclick=()=>run();
+  el("trim").onclick=()=>run("trim");
+  el("invite").onclick=()=>run("join-code");
+  el("save").onclick=()=>{
+    if(!["capacity","cache","high","low"].every(k=>el(k).reportValidity())) return;
+    const policy={capacity_mib:Number(el("capacity").value)*1024,cache_mib:Number(el("cache").value)*1024,
+      high:Number(el("high").value),low:Number(el("low").value),enabled:el("enabled").disabled||el("enabled").checked};
+    if(policy.high<=policy.low || policy.cache_mib>policy.capacity_mib) {
+      status.textContent=tr("低水位必须小于高水位，缓存上限不能超过预算。");
+      return;
+    }
+    void run("limits",{policy});
+  };
+}

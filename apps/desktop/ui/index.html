@@ -248,8 +248,32 @@
           <div class="actions"><button class="primary" id="link-new">＋ 新建知识库</button><button class="secondary" id="link-register">打开已有知识库</button></div>
           <p role="status" id="link-library-status"></p>
         </section>
-        <details class="card settings lifecycle-card" id="server-panel">
-          <summary>云端知识库 <span class="subtle" id="server-badge">共享管理与自动同步</span></summary>
+        <details class="card settings lifecycle-card" id="center-panel">
+          <summary>知识库中心管理 <span class="subtle">成员、共享与存储</span></summary>
+          <div class="actions">
+            <select id="center-picker" aria-label="选择知识库中心"></select>
+            <button class="secondary" id="center-refresh">刷新状态</button>
+            <button class="secondary" id="center-links">连接与共享</button>
+          </div>
+          <div id="center-sources"></div>
+          <p role="status" id="center-status"></p>
+          <fieldset id="center-fields" hidden>
+            <div class="section-head"><strong>中心存储</strong><span id="center-mode"></span></div>
+            <p id="center-usage" class="subtle"></p>
+            <p class="subtle">原件优先保存在中心。达到高水位时先清理缓存，再将较少使用的原件加密归档到 OSS，直到低水位。检索索引保留在本地。</p>
+            <label class="check"><input type="checkbox" id="center-enabled">自动归档到 OSS</label>
+            <div class="cloud-grid">
+              <label>副本与缓存预算（GiB）<input type="number" id="center-capacity" min="0.25" step="0.25" required></label>
+              <label>回读缓存上限（GiB）<input type="number" id="center-cache" min="0" step="0.25" required></label>
+              <label>高水位（%）<input type="number" id="center-high" min="2" max="100" required></label>
+              <label>低水位（%）<input type="number" id="center-low" min="1" max="99" required></label>
+            </div>
+            <div class="actions"><button class="primary" id="center-save">保存存储策略</button><button class="text-button" id="center-trim">清理回读缓存</button></div>
+            <div class="section-head"><strong>成员与设备授权</strong><button class="secondary" id="center-invite">生成加入码</button></div>
+            <div id="center-devices"></div>
+          </fieldset>
+          <details id="server-panel">
+          <summary>旧版 OSS 服务兼容工具 <span class="subtle" id="server-badge"></span></summary>
           <output role="status" id="server-message"></output>
           <fieldset id="server-fields" hidden>
             <div class="section-head"><strong id="server-title"></strong><select id="server-picker" aria-label="选择服务器" hidden></select>
@@ -270,6 +294,7 @@
             </details>
           </fieldset>
           <button class="secondary" id="server-retry" hidden>重新连接</button>
+          </details>
         </details>
         <dialog id="server-dialog">
           <form id="server-form">
@@ -315,7 +340,7 @@
             <section class="card settings"><div class="section-head"><h2>索引状态</h2><button id="repair" type="button" class="secondary">重试 / 修复</button></div><div id="index-status"><p class="empty">新知识库需先选择数据源目录并扫描。已有知识库可点击「刷新状态」。</p></div></section>
         <details class="card settings lifecycle-card" id="storage-panel">
           <summary>对象存储 <span class="subtle">可选 · 阿里云 OSS / 兼容 S3</span></summary>
-          <p class="subtle">保存一次连接即可供多个库使用。云端知识库自动分配独立目录，保存连接不会上传文件。</p>
+          <p class="subtle">此连接仅用于手动快照和旧版服务。中心的 OSS 凭据保存在服务器上。</p>
           <fieldset id="cloud-fields" disabled>
             <form id="cloud-form" autocomplete="off">
               <div class="cloud-grid">
@@ -342,7 +367,7 @@
               <div class="cloud-grid" id="cloud-stats"></div>
               <div class="actions"><p class="subtle">本机统计仅包含桌面端该连接的请求和对象正文，不代表账单。云端统计每次最多列举 1 万项。</p><button class="text-button" id="cloud-clear">清理本地缓存</button></div>
               <details id="cloud-manual"><summary>高级操作 · 独立快照与历史版本</summary>
-              <p class="subtle">这里的快照独立保存，不会更新云端共享库。自动更新请使用上方「云端知识库」。</p>
+              <p class="subtle">这里的快照独立保存。自动同步请使用「知识库中心管理」中的「连接与共享」。</p>
               <div class="section-head"><h3>云端快照</h3><button class="secondary" id="cloud-publish">发布当前知识库</button></div>
               <p class="subtle" id="cloud-current"></p>
               <label>选择历史版本或粘贴可信的快照摘要<input id="cloud-pin" list="cloud-history" placeholder="64 位 SHA-256"></label>

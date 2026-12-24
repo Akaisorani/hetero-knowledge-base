@@ -144,10 +144,12 @@ async def exchange(url, msg):
             read_only = tool in {"search_knowledge", "get_evidence", "recall_memories"}
         elif msg["path"] == "/v1/federation":
             # The center also uses POST for discovery and versioned evidence.
-            read_only = json.loads(msg["body"]).get("op") in {"list", "query", "traverse", "notes"}
+            req = json.loads(msg["body"])
+            read_only = req.get("op") in {"list", "query", "traverse", "notes", "original"} or (
+                req.get("op") == "manage" and (req.get("args") or {}).get("action") == "status")
     try:
         return await asyncio.wait_for(_sessions[url].send(msg),45)
-    except (EOFError,ConnectionResetError,BrokenPipeError):
+    except (EOFError,ssl.SSLEOFError,ConnectionResetError,BrokenPipeError):
         if not read_only:
             raise
         return await asyncio.wait_for(_sessions[url].send(msg),20)
@@ -287,6 +289,9 @@ async def service(home,runtime,public,lan_port,managed=False,lan=True):
         from federation import Center, maintain
         configure_models(home, runtime)
         args.center=Center(home)
+        args.center.runtime=runtime
+        from center_storage import scheduler
+        tasks.append(asyncio.create_task(scheduler(args.center)))
         tasks.append(asyncio.create_task(maintain(home)))
         def start(address,n):
             cfg=dict(automatic=True,route=server_id,private=private,role="host",gateway=address,port=n,online=False)

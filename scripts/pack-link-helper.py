@@ -17,7 +17,7 @@ if enhanced:
         engine_options.extend(["--collect-all",name])
 out.mkdir(exist_ok=True,parents=True)
 source = root/"integrations/link"
-subprocess.run([sys.executable, "-m", "PyInstaller", "--onedir", "--noconfirm", "--noupx", "--clean",
+subprocess.run([sys.executable, "-m", "PyInstaller", "--onedir", "--paths", str(root/"integrations/s3"), "--noconfirm", "--noupx", "--clean",
                 "--distpath", str(out), "--name", "kb-link", "--specpath", str(out),
                 "--workpath", str(out/"temp"), "--log-level", "WARN", *engine_options, str(source/"client.py")], check=True)
 bundle=out/"kb-link"

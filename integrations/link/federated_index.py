@@ -23,12 +23,12 @@ def digest(data):
 
 
 @contextmanager
-def db(path, readonly=False, *, worker=False):
+def db(path, readonly=False, *, worker=False, existing=False):
     # Rust canonicalize returns Windows extended-length paths (\\?\D:\...).
     resolved = path.resolve()
     if str(resolved).startswith("\\\\?\\") and str(resolved)[5:7] == ":\\":
         resolved = Path(str(resolved)[4:])
-    url = resolved.as_uri() + ("?mode=ro" if readonly else "")
+    url = resolved.as_uri() + ("?mode=ro" if readonly else "?mode=rw" if existing else "")
     # Lance consumes the Arrow stream on a worker while the caller waits.
     with closing(sqlite3.connect(url, uri=True, timeout=10, check_same_thread=not worker)) as c, c:
         if readonly:
@@ -125,6 +125,8 @@ CREATE VIRTUAL TABLE IF NOT EXISTS words USING fts5(terms);
 CREATE TABLE IF NOT EXISTS pending(fid TEXT PRIMARY KEY, key TEXT UNIQUE);
 CREATE TABLE IF NOT EXISTS blobs(key TEXT, offset INTEGER, data BLOB, PRIMARY KEY(key,offset));
 CREATE TABLE IF NOT EXISTS ready(key TEXT PRIMARY KEY, sha TEXT, size INTEGER);
+CREATE TABLE IF NOT EXISTS cold(key TEXT PRIMARY KEY, sha TEXT, size INTEGER, blocks TEXT, archived INTEGER);
+CREATE TABLE IF NOT EXISTS heat(key TEXT PRIMARY KEY, accessed INTEGER);
 """
 
 
@@ -164,16 +166,18 @@ def sweep(c):
     c.execute(
         "DELETE FROM words WHERE rowid IN (SELECT rowid FROM refs WHERE key NOT IN (SELECT key FROM files))"
     )
-    for table in ("refs", "blobs", "ready"):
+    for table in ("refs", "blobs", "ready", "heat"):
         c.execute(f"DELETE FROM {table} WHERE key NOT IN (SELECT key FROM files)")
 
 
 class Index:
-    def __init__(self, path):
+    def __init__(self, path, *, existing=False):
         self.path = path
         self.verified = {}
         self.receiver = None
-        with db(path) as c:
+        with db(path, existing=existing) as c:
+            if not c.execute("PRAGMA page_count").fetchone()[0]:
+                c.execute("PRAGMA auto_vacuum=INCREMENTAL")
             c.execute("PRAGMA journal_mode=WAL")
             c.executescript(SCHEMA)
 
@@ -350,6 +354,8 @@ class Index:
             if sha == packet["sha"] and digest(sha.encode() + payload) == key:
                 add(c, key, payload)
                 c.execute("INSERT INTO ready VALUES(?,?,?)", (key, sha, size))
+                c.execute("INSERT OR REPLACE INTO heat VALUES(?,?)", (key, int(time.time())))
+                c.execute("DELETE FROM cold WHERE key=?", (key,))
                 return 0
             c.execute("DELETE FROM blobs WHERE key=?", (key,))
             c.commit()

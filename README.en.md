@@ -4,6 +4,8 @@
 
 Hetero Knowledge Base is a local-first, multi-engine knowledge base for documents, code, and chat history. You and your agents can retrieve related records across sources and verify findings against the originals.
 
+In v1.8.0, open Library management → Knowledge center to manage members and storage. [Optional OSS archiving (Chinese)](docs/center-storage.md) uses the same center identity and search interface.
+
 Full Windows and Linux packages include federation with read-only upstream sharing, offline replicas, hybrid search and cross-library evidence paths. [Deployment and verification (Chinese)](docs/federation.md)
 
 ## Trace an answer to its sources

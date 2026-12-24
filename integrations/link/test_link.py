@@ -17,19 +17,35 @@ class FederationReconnect(unittest.IsolatedAsyncioTestCase):
     async def test_only_safe_center_reads_retry_a_broken_pipe_once(self):
         import network
 
-        for op in ("list", "query", "traverse", "notes", "contribute", "withdraw", "drop", "other"):
+        for op in ("list", "query", "traverse", "notes", "original", "manage", "contribute", "withdraw", "drop", "other"):
             with self.subTest(op=op):
                 session = AsyncMock()
                 session.send.side_effect = [BrokenPipeError(), "ok"]
                 msg = dict(path="/v1/federation", method="POST", body=json.dumps(dict(op=op)))
                 with patch.dict(network._sessions, {"test": session}):
-                    if op in {"list", "query", "traverse", "notes"}:
+                    if op in {"list", "query", "traverse", "notes", "original"}:
                         self.assertEqual(await network.exchange("test", msg), "ok")
                         self.assertEqual(session.send.await_count, 2)
                     else:
                         with self.assertRaises(BrokenPipeError):
                             await network.exchange("test", msg)
                         self.assertEqual(session.send.await_count, 1)
+
+
+    async def test_relay_pacing_never_delays_direct_or_interactive_calls(self):
+        from federation import Center, Peer
+        with tempfile.TemporaryDirectory() as tmp:
+            center = Center(Path(tmp))
+            center.relay_rate = 128 * 1024
+            peer = Peer(Relay(None))
+            peer.call = AsyncMock(return_value="x"*1024)
+            with patch("federation.asyncio.sleep", new_callable=AsyncMock) as wait:
+                await center.transfer(peer, "blocks")
+                self.assertGreater(wait.await_args.args[0], 1024/center.relay_rate)
+                peer.pipe = None
+                await center.transfer(peer, "manifest")
+                await peer.call("query")
+                wait.assert_awaited_once()
 
 
 class LinkTests(unittest.IsolatedAsyncioTestCase):
