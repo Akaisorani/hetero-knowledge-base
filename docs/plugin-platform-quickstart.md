@@ -1,5 +1,9 @@
 # 企业模型与插件市场开发版
 
+## 模型认证插件
+
+Windows 1.7.1 支持从 ZIP 安装独立登录插件。[安装、授权和进程协议](model-auth-plugins.md)。下文的企业连接是独立的全局配置，有全局配置时需先停用它才能启用插件。
+
 ## 企业模型
 
 Windows 开发版从 `%LOCALAPPDATA%/com.heterokb.desktop/enterprise-model.json` 读取企业模型配置。也可设 `KB_ENTERPRISE_MODEL_CONFIG` 指向另一份 JSON。安装到默认位置后，桌面内置查询与主动维护自动选择企业连接。使用命令行登录后重新打开桌面即可更新连接状态。临时使用 API Key 时，CLI 可显式传入 `--api-url`、`--model` 和 `--key-file`。已有 API Key 连接的配置和凭据仍由 `kb llm-config` 管理。
@@ -12,7 +16,7 @@ Windows 开发版从 `%LOCALAPPDATA%/com.heterokb.desktop/enterprise-model.json`
 {
   "api_url": "https://model.example.com/v1",
   "model": "company-model",
-  "user_agent": "codeagent",
+  "user_agent": "example-model-client",
   "stream": true,
   "auth": {
     "type": "session_exchange",
@@ -51,7 +55,7 @@ kb llm-auth revoke
   "release": "1.0.1",
   "source_protocol": 1,
   "entry": "kb-demo-virtual-source.exe",
-  "requires_host": ">=0.9.9, <1.1.0",
+  "requires_host": ">=0.9.9, <2.0.0",
   "permission": "trusted_current_user"
 }
 ```

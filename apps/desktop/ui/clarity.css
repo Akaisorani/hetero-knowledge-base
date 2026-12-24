@@ -324,3 +324,19 @@ input::selection,textarea::selection { background:#2342ad; color:white; -webkit-
 .table-values span {max-width:100%}
 @media (max-width:900px) {.table-stat {grid-template-columns:minmax(0,1fr)}}
 .table-analysis details pre {max-height:18rem; overflow:auto}
+
+#provider-settings {margin-block:14px}
+#provider-panel,#provider-feedback {grid-column:1/-1; min-width:0}
+#provider-settings .settings {padding:0}
+#provider-settings .actions {flex-wrap:wrap; gap:8px}
+#provider-signed:not([hidden]) {display:grid; gap:10px}
+#provider-settings p {margin-block:0; overflow-wrap:anywhere}
+#provider-settings #provider-profile {font-weight:600}
+#provider-prompt {display:block; width:100%; min-height:80px; margin-block:10px}
+#provider-output {white-space:pre-wrap; max-height:16rem; overflow:auto}
+#provider-logout {margin-top:12px}
+#provider-settings summary {cursor:pointer}
+@media (min-width:1120px) {
+  #provider-settings,#provider-fields {grid-template-columns:140px minmax(0,1fr); align-items:center}
+  #provider-fields .check {grid-column:2}
+}

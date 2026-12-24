@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 
 use distribution::{Catalog, Release};
 
-pub const HELP: &str = "kb plugin search CATALOG [QUERY]\nkb plugin install HOME CATALOG ID VERSION [EXPECTED_SHA256]\nkb plugin list HOME\nkb plugin authorize HOME ID WORKSPACE --trust-current-user\nkb plugin revoke HOME ID WORKSPACE\nkb plugin rollback HOME ID\nkb plugin enumerate HOME ID WORKSPACE SOURCE\nkb plugin changes HOME ID WORKSPACE SOURCE SNAPSHOT\nkb plugin open HOME ID WORKSPACE SOURCE OBJECT REVISION\nkb plugin snapshot HOME ID WORKSPACE SOURCE DESTINATION";
+pub const HELP: &str = "kb plugin search CATALOG [QUERY]\nkb plugin install HOME CATALOG ID VERSION [EXPECTED_SHA256]\nkb plugin install-local HOME ZIP\nkb plugin uninstall HOME ID\nkb plugin list HOME\nkb plugin authorize HOME ID WORKSPACE --trust-current-user\nkb plugin revoke HOME ID WORKSPACE\nkb plugin rollback HOME ID\nkb plugin enumerate HOME ID WORKSPACE SOURCE\nkb plugin changes HOME ID WORKSPACE SOURCE SNAPSHOT\nkb plugin open HOME ID WORKSPACE SOURCE OBJECT REVISION\nkb plugin snapshot HOME ID WORKSPACE SOURCE DESTINATION";
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -24,7 +24,10 @@ struct Package {
     version: u32,
     id: String,
     release: semver::Version,
-    source_protocol: u32,
+    source_protocol: Option<u32>,
+    model_auth_protocol: Option<u32>,
+    name: Option<String>,
+    platform: Option<String>,
     entry: String,
     requires_host: semver::VersionReq,
     permission: String,
@@ -34,6 +37,8 @@ struct Package {
 struct Installed {
     directory: String,
     executable: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    model_auth_protocol: Option<u32>,
     source: Release,
     files: BTreeMap<String, String>,
 }
@@ -138,8 +143,18 @@ impl Home {
             digest.is_none_or(|expected| expected == selected.sha256),
             "catalog entry changed after selection"
         );
-        let plugin = self.state.plugins.entry(id.to_owned()).or_default();
-        if let Some(old) = plugin.versions.get(version) {
+        self.install_release(selected, None).await
+    }
+
+    async fn install_release(
+        &mut self,
+        selected: Release,
+        local: Option<Vec<u8>>,
+    ) -> Result<Value> {
+        let id = selected.id.clone();
+        let version = selected.release.clone();
+        let plugin = self.state.plugins.entry(id.clone()).or_default();
+        if let Some(old) = plugin.versions.get(&version) {
             ensure!(
                 old.source == selected,
                 "installed version differs from the pinned catalog entry"
@@ -149,7 +164,10 @@ impl Home {
                 plugin.versions.len() < 16,
                 "plugin has too many retained versions"
             );
-            let bytes = distribution::download(&selected).await?;
+            let bytes = match local {
+                Some(bytes) => bytes,
+                None => distribution::download(&selected).await?,
+            };
             let stage = tempfile::Builder::new()
                 .prefix("package-")
                 .tempdir_in(&self.root)?;
@@ -166,16 +184,49 @@ impl Home {
                 Installed {
                     directory,
                     executable: package.entry,
+                    model_auth_protocol: package.model_auth_protocol,
                     source: selected,
                     files,
                 },
             );
         }
-        if plugin.active.as_ref() != Some(version) {
+        if plugin.active.as_ref() != Some(&version) {
             plugin.previous = plugin.active.replace(version.clone());
         }
         self.save()?;
         Ok(json!({"id":id,"active":version,"authorization_required":true}))
+    }
+
+    fn uninstall(&mut self, id: &str) -> Result<Value> {
+        let plugin = self
+            .state
+            .plugins
+            .get(id)
+            .context("plugin is not installed")?;
+        let mut dirs = Vec::new();
+        for version in plugin.versions.values() {
+            ensure!(
+                component(&version.directory) && version.directory.starts_with("package-"),
+                "invalid package directory"
+            );
+            let directory = self.root.join(&version.directory);
+            ensure!(
+                !kb_core::ingestion::is_link(&fs::symlink_metadata(&directory)?),
+                "linked plugin directory"
+            );
+            distribution::check_files(&directory, &version.files)?;
+            dirs.push((directory, version.files.keys().cloned().collect::<Vec<_>>()));
+        }
+        self.state.plugins.remove(id);
+        self.save()?;
+        // Never recurse into a package directory. Only remove verified package files.
+        for (directory, files) in dirs {
+            for file in files {
+                fs::remove_file(directory.join(file))?;
+            }
+            fs::remove_dir(directory)?;
+        }
+        Ok(json!({"removed":id}))
     }
 
     fn local(&mut self, id: &str) -> Result<&mut LocalPlugin> {
@@ -287,6 +338,19 @@ pub(crate) async fn run(args: &[OsString]) -> Result<()> {
     let mut home = Home::open(path(1)?)?;
     let report = match (command, args.len()) {
         ("list", 2) => serde_json::to_value(&home.state.plugins)?,
+        ("install-local", 3) => {
+            let (release, bytes) = distribution::local(path(2)?)?;
+            home.install_release(release, Some(bytes)).await?
+        }
+        ("uninstall", 3) => home.uninstall(text(2)?)?,
+        ("model-entry", 5) => {
+            let (installed, dir) = home.current(text(2)?, path(3)?)?;
+            ensure!(
+                installed.model_auth_protocol == Some(1) && installed.source.sha256 == text(4)?,
+                "model provider version changed or incompatible"
+            );
+            json!({"entry":dir.join(&installed.executable)})
+        }
         ("install", 5 | 6) => {
             home.install(
                 Catalog::read(text(2)?).await?,

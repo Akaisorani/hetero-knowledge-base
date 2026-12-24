@@ -13,6 +13,7 @@ use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 use tokio::sync::oneshot;
 
+mod model_provider;
 mod agent_setup;
 mod updates;
 mod background_scan;
@@ -506,6 +507,8 @@ enum MarketOperation {
         query: String,
     },
     List,
+    InstallLocal { path: PathBuf },
+    Uninstall { id: String },
     Install {
         catalog: String,
         id: String,
@@ -532,6 +535,8 @@ fn market_args(app: &AppHandle, operation: MarketOperation) -> Result<Vec<OsStri
         MarketOperation::Search { catalog, query } => {
             vec!["search".into(), catalog.into(), query.into()]
         }
+        MarketOperation::InstallLocal { path } => vec!["install-local".into(), home.into(), path.into()],
+        MarketOperation::Uninstall { id } => vec!["uninstall".into(), home.into(), id.into()],
         MarketOperation::List => vec!["list".into(), home.into()],
         MarketOperation::Install {
             catalog,
@@ -1250,9 +1255,18 @@ async fn perform(
             ];
             run_worker(&executable, args, text, None, receiver).await
         }
-        Request::Market { operation } => match market_args(&app, operation) {
-            Ok(args) => run_worker(&executable, args, None, None, receiver).await,
-            Err(error) => Err(error),
+        Request::Market { operation } => {
+            match &operation {
+                MarketOperation::InstallLocal { .. } => model_provider::stop(None).await,
+                MarketOperation::Uninstall {id} | MarketOperation::Revoke {id,..}
+                | MarketOperation::Rollback {id} | MarketOperation::Install {id,..} =>
+                    model_provider::stop(Some(id)).await,
+                _ => {}
+            }
+            match market_args(&app, operation) {
+                Ok(args) => run_worker(&executable, args, None, None, receiver).await,
+                Err(error) => Err(error),
+            }
         },
         other => match other.args() {
             Ok((args, _)) if query => resident::search(&executable, args, receiver).await,
@@ -1403,6 +1417,7 @@ fn main() {
         .manage(background_scan::BackgroundScan::default())
         .invoke_handler(tauri::generate_handler![
             defaults,
+            model_provider::model_provider,
             local_models::prepare_local_model,
             local_models::set_local_model_enabled,
             updates::software_update,

@@ -46,6 +46,8 @@ The application also supports resumable indexing for large folders, image and au
 
 The default workspace is under the current Windows user's AppData folder. Local search and SQL work without an LLM. Features configured to use a remote model may send authorized excerpts to that model. Desktop text searches request an answer by default when a model is configured and natural language queries are enabled. Turn this off in the workspace’s answer settings to keep ordinary searches local. A host plugin can use the host's existing model to process retrieved results.
 
+Starting with Windows desktop 1.7.1, install a trusted [model authentication plugin](docs/model-auth-plugins.md) from a ZIP in the plugin market. Verify the publisher and digest, authorize the workspace, then select the plugin in LLM settings. You can switch back to your existing API key.
+
 ## Downloads and updates
 
 The [latest release](https://github.com/Akaisorani/hetero-knowledge-base/releases/latest) includes Windows x64 online and offline installers, the full Linux x86_64 bundle and an Android APK. Standalone Windows builds from 1.5.0 onward support General settings → App updates. For older builds, install the current release manually once. Store installations update through Microsoft Store.

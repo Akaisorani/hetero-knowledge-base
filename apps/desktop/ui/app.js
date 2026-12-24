@@ -15,6 +15,7 @@ import { bindKnowledgeGraph } from "./knowledge-graph.js";
 import { bindUpdates } from "./updates.js";
 import { bindLocalModels } from "./local-models.js";
 import { bindLinks } from "./links.js";
+import { bindModelProviders } from "./model-providers.js";
 import { bindMarket } from "./market.js";
 const api = window.__TAURI__?.core;
 const $ = (id) => document.getElementById(id);
@@ -63,6 +64,7 @@ function choosePage(page) {
   showPageTitle(page);
   if (page === "library") void app.refreshComputeDevice?.();
   if (page === "general") void app.localModels?.refresh();
+  if (page === "llm") void app.providers?.refresh();
   if (page === "llm" && app.domainWorkspace !== app.settings.workspace) void loadDomainContext();
   if (page === "plugins" && app.settings.workspace) void refreshHostConnection(true);
   if (["plugins","library","remote","search"].includes(page)) void app.refreshLinks?.();
@@ -578,6 +580,7 @@ function saveSettings() {
     clearWorkspaceOutput();
   }
   app.settings = next;
+  if (workspaceChanged) void app.providers?.reset().catch(error=>notify(String(error),true));
   if (workspaceChanged) app.resetCloud?.();
   if (workspaceChanged) app.refreshServer?.();
   if (workspaceChanged) renderSources([]);
@@ -2366,7 +2369,10 @@ function bind() {
   });
   for (const field of ["search-form","search-options"]) $(field).addEventListener("input", () => setRelatedSearch());
   document.querySelectorAll("[data-page]").forEach((item) => item.addEventListener("click", () => choosePage(item.dataset.page)));
+  app.providers = bindModelProviders({api,$,app,showLlmConfig,pathKey,
+    registry: () => afterPreviousTask(() => perform({ action:"market", operation:{kind:"list"} }))});
   app.refreshMarket = bindMarket({ perform, task, afterPreviousTask,
+    resetProvider: op => app.providers.reset(op),
     workspace: () => app.settings.workspace, locateCatalog: () => api.invoke("choose_file"), notify, pathKey });
   document.querySelectorAll("[data-output]").forEach((item) => item.addEventListener("click", () => chooseOutput(item.dataset.output)));
   document.querySelectorAll("[data-folder]").forEach((item) => item.addEventListener("click", async () => {

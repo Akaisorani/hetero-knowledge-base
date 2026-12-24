@@ -56,7 +56,7 @@ class Mock(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         state = self.server.auth
         body = self.rfile.read(int(self.headers["Content-Length"]))
-        assert self.headers.get("User-Agent") == "codeagent"
+        assert self.headers.get("User-Agent") == "example-model-client"
         body = (json.loads(body) if self.headers["Content-Type"] == "application/json"
                 else dict(urllib.parse.parse_qsl(body.decode())))
         state["requests"].append(self.path)
@@ -130,7 +130,7 @@ def verify_auth(kb, root, server, url, env):
                      reject_next=True, device_pending=False, truncate=False, lifetime=60)
         server.auth = state
         config = dict(api_url=url + "/v1", model="enterprise-test", stream=True,
-                      user_agent="codeagent", auth=dict(type=mode, **auth))
+                      user_agent="example-model-client", auth=dict(type=mode, **auth))
         path.write_text(json.dumps(config), encoding="utf-8")
         try:
             assert not invoke(kb, env, "llm-auth", "status")["signed_in"]
@@ -167,7 +167,7 @@ def package(example, version, snapshot, bad_entry=False):
     entry = example.name
     memory = io.BytesIO()
     manifest = dict(version=1, id="demo.handbook", release=version, source_protocol=1,
-                    entry=entry, requires_host=">=0.9.9, <1.1.0", permission="trusted_current_user")
+                    entry=entry, requires_host=">=0.9.9, <2.0.0", permission="trusted_current_user")
     with zipfile.ZipFile(memory, "w") as archive:
         archive.writestr("plugin.json", json.dumps(manifest))
         archive.writestr("snapshot.json", json.dumps(snapshot))
@@ -202,7 +202,7 @@ def verify_market(kb, example, root, server, url, env, desktop):
         tag = f"v{version}"
         asset = f"handbook-{version}.zip"
         catalog.append(dict(id="demo.handbook", name="Handbook", release=version, platform=catalog_platform,
-                            requires_host=">=0.9.9, <1.1.0",
+                            requires_host=">=0.9.9, <2.0.0",
                             repository="demo/handbook", tag=tag, asset=asset, sha256=digest))
         routes[f"{roots}/releases/tags/{tag}"] = dict(
             tag_name=tag, draft=False, assets=[dict(id=index, name=asset, state="uploaded",
@@ -276,6 +276,54 @@ def verify_market(kb, example, root, server, url, env, desktop):
         subprocess.run(["node", "apps/desktop/tests/first-library.cjs", "--market"], check=True, env=env, timeout=120)
 
 
+def verify_model_packages(kb, root, env):
+    home, workspace = root / "model-plugins", root / "model-workspace"
+    workspace.mkdir()
+    name = "demo.model"
+    binary = "sample.exe"
+    archive = root / "sample.zip"
+    manifest = dict(version=1, id=name, name="Demo login", release="0.1.0", model_auth_protocol=1,
+                    platform=f"{platform.system().lower()}-{platform.machine().lower().replace('amd64', 'x86_64')}",
+                    requires_host=">=1.7.1, <2.0.0", permission="trusted_current_user", entry=binary)
+
+    def package_model(**extra):
+        with zipfile.ZipFile(archive, "w") as files:
+            files.writestr("plugin.json", json.dumps(dict(manifest, **extra)))
+            files.writestr(binary, b"inert")
+        return hashlib.sha256(archive.read_bytes()).hexdigest()
+
+    def plugin(command, *args, **kwargs):
+        return invoke(kb, env, "plugin", command, home, *args, **kwargs)
+
+    package_model(source_protocol=1)
+    plugin("install-local", archive, fail="incompatible")
+    package_model(platform="other")
+    plugin("install-local", archive, fail="incompatible")
+    digest = package_model()
+    assert plugin("install-local", archive)["authorization_required"]
+    assert plugin("list")[name]["versions"]["0.1.0"]["model_auth_protocol"] == 1
+    plugin("model-entry", name, workspace, digest, fail="authorization")
+    plugin("authorize", name, workspace, "--trust-current-user")
+    plugin("model-entry", name, root, digest, fail="authorization")
+    plugin("model-entry", name, workspace, "0"*64, fail="version changed")
+    plugin("enumerate", name, workspace, "test", fail="expected a source plugin")
+    entry = Path(plugin("model-entry", name, workspace, digest)["entry"])
+    if os.name == "nt":
+        entry.write_bytes(b"changed")
+        plugin("model-entry", name, workspace, digest, fail="file changed")
+        entry.write_bytes(b"inert")
+    new = package_model(release="0.2.0")
+    plugin("install-local", archive)
+    plugin("model-entry", name, workspace, new, fail="authorization")
+    plugin("rollback", name)
+    assert Path(plugin("model-entry", name, workspace, digest)["entry"]) == entry
+    plugin("revoke", name, workspace)
+    plugin("model-entry", name, workspace, digest, fail="authorization")
+    plugin("uninstall", name)
+    assert not entry.exists() and name not in plugin("list")
+    print("PASS local model package, protocol, permissions, digest, upgrade, rollback and uninstall")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--kb", type=Path, required=True)
@@ -293,6 +341,7 @@ def main():
         thread.start()
         try:
             kb = opts.kb.resolve(strict=True)
+            verify_model_packages(kb, root, env)
             verify_auth(kb, root, server, url, env)
             verify_market(kb, opts.example.resolve(strict=True), root, server, url, env,
                           opts.desktop.resolve(strict=True) if opts.desktop else None)

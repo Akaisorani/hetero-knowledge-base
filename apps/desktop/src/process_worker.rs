@@ -27,6 +27,7 @@ pub(super) async fn run_worker(
     mut cancel: oneshot::Receiver<()>,
 ) -> Result<serde_json::Value, String> {
     let mut command = Command::new(executable);
+    let provider = super::model_provider::configure(&mut command, executable, &args).await?;
     compute::configure(
         &mut command,
         args.first().and_then(|v| v.to_str()).unwrap_or(""),
@@ -41,7 +42,7 @@ pub(super) async fn run_worker(
             && args[1..]
                 .chunks_exact(2)
                 .any(|pair| pair[0] == "--mode" && pair[1] == "analyzed"));
-    if interactive
+    if interactive && !provider
         && !background
         && input.is_none()
         && let Some(paths) = options.as_ref().and_then(|o| o.manifests)
@@ -50,7 +51,7 @@ pub(super) async fn run_worker(
         return result;
     }
     if background {
-        if !parser
+        if !parser && !provider
             && input.is_none()
             && options
                 .as_ref()

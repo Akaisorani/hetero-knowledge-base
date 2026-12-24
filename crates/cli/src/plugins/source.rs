@@ -63,6 +63,10 @@ impl<'a> Source<'a> {
     fn new(home: &'a Home, plugin: &str, workspace: &Path, name: &'a str) -> Result<Self> {
         ensure!(component(name), "invalid virtual source name");
         let (installed, directory) = home.current(plugin, workspace)?;
+        anyhow::ensure!(
+            installed.model_auth_protocol.is_none(),
+            "expected a source plugin"
+        );
         Ok(Self {
             installed,
             directory,

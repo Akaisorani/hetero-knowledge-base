@@ -236,6 +236,43 @@ pub(super) fn hash(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 
+pub(super) fn local(path: &Path) -> Result<(Release, Vec<u8>)> {
+    let bytes = read_bounded(path, PACKAGE_LIMIT)?;
+    let package: Package = {
+        let mut archive = zip::ZipArchive::new(Cursor::new(&bytes))?;
+        let manifest = archive.by_name("plugin.json")?;
+        ensure!(manifest.size() <= 16384, "manifest too large");
+        serde_json::from_reader(manifest.take(16385))?
+    };
+    ensure!(
+        component(&package.id) && package.id == package.id.to_ascii_lowercase(),
+        "invalid plugin ID"
+    );
+    let name = package.name.context("local package requires name")?;
+    ensure!(
+        !name.trim().is_empty() && name.len() <= 160 && !name.chars().any(char::is_control),
+        "invalid plugin name"
+    );
+    let release = Release {
+        id: package.id,
+        name,
+        tag: package.release.to_string(),
+        release: package.release,
+        platform: package
+            .platform
+            .context("local package requires platform")?,
+        requires_host: package.requires_host,
+        repository: "local".into(),
+        asset: "package.zip".into(),
+        sha256: hash(&bytes),
+    };
+    ensure!(
+        release.compatible(),
+        "incompatible plugin platform or host version"
+    );
+    Ok((release, bytes))
+}
+
 pub(super) fn unpack(
     bytes: Vec<u8>,
     target: &Path,
@@ -294,7 +331,14 @@ pub(super) fn unpack(
         package.id == entry.id
             && package.release == entry.release
             && package.version == 1
-            && package.source_protocol == kb_engine_sdk::source::VERSION
+            && matches!(
+                (package.source_protocol, package.model_auth_protocol),
+                (Some(kb_engine_sdk::source::VERSION), None) | (None, Some(1))
+            )
+            && package
+                .platform
+                .as_ref()
+                .is_none_or(|p| p == &entry.platform)
             && package.requires_host == entry.requires_host
             && package.requires_host.matches(&host)
             && package.permission == "trusted_current_user"
@@ -305,7 +349,7 @@ pub(super) fn unpack(
     #[cfg(windows)]
     ensure!(
         package.entry.to_ascii_lowercase().ends_with(".exe"),
-        "Windows source plugins must be .exe files"
+        "Windows plugins must be .exe files"
     );
     #[cfg(unix)]
     {

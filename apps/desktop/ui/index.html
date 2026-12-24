@@ -554,6 +554,7 @@
       <section id="market-page" hidden>
         <div class="page-head"><div><h1>插件市场</h1><p>搜索信任的目录，下载指定版本的 GitHub Release 插件。</p></div></div>
         <form id="market-form" class="card settings">
+          <button id="market-local" type="button" class="secondary">从 ZIP 安装</button>
           <label for="market-catalog">插件目录</label>
           <div class="field-row"><input id="market-catalog" required placeholder="目录 JSON 的 HTTPS 地址或本机路径"><button id="market-choose" type="button" class="secondary">选择文件</button></div>
           <label for="market-query">关键词</label>
@@ -566,6 +567,12 @@
           <label class="check"><input type="checkbox" id="market-trust"> 我信任该发布者，允许选中的插件以当前 Windows 用户权限运行</label>
           <div id="market-installed"></div>
         </section>
+        <dialog id="market-remove" aria-labelledby="market-remove-text">
+          <p id="market-remove-text"></p>
+          <form method="dialog" class="actions">
+            <button value="cancel" autofocus>取消</button><button value="remove">确认卸载</button>
+          </form>
+        </dialog>
         <p id="market-status" role="status"></p>
       </section>
       <section id="llm-page" hidden>
@@ -582,6 +589,39 @@
           <button type="button" id="memory-handbook">查看项目手册</button></div>
           <p id="memory-curate-status" class="subtle" role="status"></p>
           <div id="memory-digest" hidden></div>
+        </section>
+        <section id="provider-settings" class="card settings llm-card" hidden>
+          <label for="provider-mode">认证方式</label>
+          <select id="provider-mode"><option value="">API Key / 原有连接</option></select>
+          <div id="provider-panel" hidden>
+            <form id="provider-login" class="settings">
+              <div id="provider-fields" class="settings"></div>
+              <p id="provider-hint" class="subtle"></p>
+              <div class="actions"><button class="primary" type="submit">登录并获取模型</button>
+                <button id="provider-restore" type="button" hidden>使用已保存账号</button></div>
+            </form>
+            <div id="provider-signed" hidden>
+              <p id="provider-profile"></p>
+              <div class="actions"><button type="button" id="provider-refresh">刷新目录</button>
+                <button type="button" id="provider-status">查看调用状态</button></div>
+              <p class="subtle" id="provider-info"></p>
+              <label for="provider-list">账号模型</label>
+              <select id="provider-list"></select>
+              <p class="subtle" id="provider-description"></p>
+              <label for="provider-model">模型 ID</label><input id="provider-model" maxlength="128" autocomplete="off" spellcheck="false">
+              <label for="provider-effort">推理强度</label>
+              <select id="provider-effort"><option value="">服务默认</option><option>none</option><option>low</option><option>medium</option><option>high</option><option>xhigh</option></select>
+              <label class="check" id="provider-warning" hidden><input type="checkbox" id="provider-confirm">我确认可以向此外部或手填模型发送知识库内容</label>
+              <p class="subtle">启用后，问答和主动维护可能向此插件及模型发送知识库节选。</p>
+              <div class="actions"><button class="primary" type="button" id="provider-activate">测试并启用</button></div>
+              <details><summary>试聊 · 流式预览</summary>
+                <textarea id="provider-prompt" aria-label="试聊内容" maxlength="2000" placeholder="输入简短问题，不附带知识库内容"></textarea>
+                <button type="button" id="provider-preview">发送</button><p id="provider-output" aria-live="polite"></p>
+              </details>
+            </div>
+            <button type="button" id="provider-logout" class="text-button" hidden>退出并删除已保存凭据</button>
+          </div>
+          <p class="subtle llm-field-note" role="status" id="provider-feedback" hidden></p>
         </section>
         <form id="llm-form" class="card settings llm-card">
           <label for="llm-protocol">接口协议</label>

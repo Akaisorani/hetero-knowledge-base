@@ -1,5 +1,5 @@
 import { tr } from "./language.js";
-export function bindMarket({ perform, task, afterPreviousTask, workspace, locateCatalog, notify, pathKey }) {
+export function bindMarket({ perform, task, afterPreviousTask, workspace, locateCatalog, notify, pathKey, resetProvider }) {
   const get = (id) => document.getElementById(id);
   const call = (operation) => perform({ action: "market", operation });
   const status = get("market-status");
@@ -58,8 +58,20 @@ export function bindMarket({ perform, task, afterPreviousTask, workspace, locate
       ];
       if (state.previous) buttons.push(control(tr("回滚至 ") + state.previous,
         () => change(tr("正在回滚…"), { kind: "rollback", id }, tr("已切回上一版本。"))));
-      return row(id + " · " + state.active,
-        (active?.repository || "") + " · " + (granted ? tr("当前知识库已授权") : tr("等待知识库授权")), buttons);
+      buttons.push(control(tr("卸载插件"), () => {
+        const dialog = get("market-remove");
+        get("market-remove-text").textContent = tr("卸载 @ 的所有版本和授权？插件保存的账号请先在 LLM 配置中退出。",id);
+        dialog.returnValue = "";
+        dialog.onclose = () => {
+          if (dialog.returnValue === "remove")
+            change(tr("正在卸载…"), {kind:"uninstall",id},tr("插件已卸载。"));
+        };
+        dialog.showModal();
+      }));
+      const model = state.versions[state.active]?.model_auth_protocol === 1;
+      return row((model ? tr("模型认证") + " · " + active.name + " · " : "") + id + " · " + state.active,
+        (active?.repository || "") + " · " + (granted ? tr("当前知识库已授权") : tr("等待知识库授权")) +
+        (active ? " · SHA-256 " + active.sha256 : ""), buttons);
     });
     get("market-workspace").textContent = workspace();
     get("market-installed").replaceChildren(...(rows.length ? rows : [empty(tr("尚未安装插件。"))]));
@@ -67,13 +79,23 @@ export function bindMarket({ perform, task, afterPreviousTask, workspace, locate
 
   function change(label, operation, confirmation) {
     task(label, async () => {
-      await call(operation);
+      await resetProvider?.(operation);
+      // Retry only when the desktop rejected the request before starting a worker.
+      await afterPreviousTask(() => call(operation));
       trust.checked = false;
-      installed(await call({ kind: "list" }));
+      installed(await afterPreviousTask(() => call({ kind: "list" })));
       status.textContent = confirmation;
       notify("");
     });
   }
+
+  get("market-local").addEventListener("click", async () => {
+    try {
+      const path = await locateCatalog();
+      if (path) change(tr("正在校验本机插件…"), {kind:"install_local",path},
+        tr("安装完成。请检查发布者并为当前知识库授权。"));
+    } catch (error) { notify(String(error), true); }
+  });
 
   get("market-choose").addEventListener("click", async () => {
     try {
