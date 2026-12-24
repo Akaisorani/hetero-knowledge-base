@@ -7,12 +7,19 @@ import sys
 import tarfile
 
 root = Path(__file__).resolve().parents[1]
-out = root/"target/link-helper"
+enhanced = "--engines" in sys.argv[1:]
+out = root/("target/link-engines" if enhanced else "target/link-helper")
+engine_options=[]
+if enhanced:
+    for name in ("lance","pyarrow","real_ladybug","onnxruntime","tokenizers","numpy"):
+        metadata.version({"lance":"pylance"}.get(name,name))
+    for name in ("lance","real_ladybug","onnxruntime"):
+        engine_options.extend(["--collect-all",name])
 out.mkdir(exist_ok=True,parents=True)
 source = root/"integrations/link"
 subprocess.run([sys.executable, "-m", "PyInstaller", "--onedir", "--noconfirm", "--noupx", "--clean",
                 "--distpath", str(out), "--name", "kb-link", "--specpath", str(out),
-                "--workpath", str(out/"temp"), "--log-level", "WARN", str(source/"client.py")], check=True)
+                "--workpath", str(out/"temp"), "--log-level", "WARN", *engine_options, str(source/"client.py")], check=True)
 bundle=out/"kb-link"
 licenses=bundle/"notices"
 licenses.mkdir(exist_ok=True)

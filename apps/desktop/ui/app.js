@@ -1981,6 +1981,7 @@ function renderEvidence(data, append = false) {
     }
     if (item.excerpt?.trim()) actions.append(button(tr("复制引用"), () => copyContext([index])));
     if (item.share) actions.append(button(tr("提取共享记忆"),item.share));
+    if (item.contribute) actions.append(button(tr("添加关联记忆"),item.contribute));
     if (app.feedbackTask && !$("search-source").value && !catalog) feedbackButtons(actions,item,app.feedbackTask);
     row.append(include, details, actions);
     return row;

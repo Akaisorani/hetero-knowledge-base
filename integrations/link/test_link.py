@@ -55,6 +55,26 @@ class LinkTests(unittest.IsolatedAsyncioTestCase):
         _, result = await asyncio.gather(Relay(a).send(item), Relay(b).recv())
         self.assertEqual(item, result)
 
+    async def test_cancel_idle_relay_releases_worker(self):
+        import threading
+        a, _ = await asyncio.gather(self.peer("host"), self.peer("client"))
+        entered, finished = threading.Event(), threading.Event()
+
+        class IdleRelay(Relay):
+            def read(self):
+                entered.set()
+                try:
+                    return super().read()
+                finally:
+                    finished.set()
+
+        waiting = asyncio.create_task(IdleRelay(a).recv())
+        self.assertTrue(await asyncio.to_thread(entered.wait, 2))
+        waiting.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await waiting
+        self.assertTrue(await asyncio.to_thread(finished.wait, 2))
+
     async def test_windows_status_sharing_violation(self):
         from network import publish_status
         import os

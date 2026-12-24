@@ -13,17 +13,22 @@ from hub import Hub, Problem, encode
 
 def schema(name, description, fields, required):
     return dict(name=name, description=description,
-                annotations={"readOnlyHint":name not in ("save_private_memory","open_settings"),"destructiveHint":False},
+                annotations={"readOnlyHint":name not in ("save_private_memory","add_contribution","open_settings"),"destructiveHint":False},
                 inputSchema=dict(type="object", properties={
         k:dict(type=v) for k,v in fields.items()},required=required,additionalProperties=False))
 
 
 TOOLS = {
+    "add_contribution": ("contribute",schema("add_contribution",
+        "Attach a note to a federated citation. Pass its library ID as target. Use cite, supplement, correct, verify, conflict or supersede for relation. Defaults to your personal library. Only if explicitly asked to share, set shared=true and library to a writable center library. Never infer an upstream write. Use a stable UUID request_id.",
+        dict(target="string",object_id="string",file_version="integer",title="string",text="string",relation="string",
+             request_id="string",library="string",shared="boolean"),
+        ["target","object_id","file_version","title","text","relation","request_id"])),
     "open_settings": ("open_settings",schema("open_settings","Only at the user's explicit request, open the local HeteroKB settings window. Never ask for credentials in chat.",{},[])),
     "list_libraries": ("libraries", schema("list_libraries","List available knowledge libraries. Only enabled libraries are searched.",{},[])),
     "search_knowledge": ("search",schema("search_knowledge",
-        "Search enabled libraries or one library. Only send user-approved query terms. Never send private details from one library to another. Retain library, object_id, file_version for citations.",
-        dict(query="string",library="string",limit="integer",mode="string",scope="string"),["query"])),
+        "Search enabled libraries or one library. Only send user-approved query terms. Never send private details from one library to another. Use mode hybrid, lexical, vector, vision or multimodal. Graph paths with SHARED_IDENTIFIER are leads to verify. Retain library, object_id, file_version for citations.",
+        dict(query="string",library="string",limit="integer",mode="string",scope="string",graph="boolean"),["query"])),
     "get_evidence": ("evidence",schema("get_evidence","Read the original in the cited library.",
         dict(library="string", object_id="string",file_version="integer"),["library","object_id","file_version"])),
     "save_private_memory": ("private",schema("save_private_memory",
@@ -56,7 +61,10 @@ def respond(hub, msg):
     if method=="ping":
         return {}
     if method=="tools/list":
-        return dict(tools=[v[1] for k,v in TOOLS.items() if k!="save_private_memory" or hub.allow_notes and any(i=="local" or v.get("personal") for i,v in hub.enabled().items())]+panel.tools(hub))
+        group=hub.enabled()
+        return dict(tools=[v[1] for k,v in TOOLS.items()
+            if (k!="add_contribution" or hub.allow_notes and hub.recall and any(v.get("federated") for v in group.values()))
+            and (k!="save_private_memory" or hub.allow_notes and any(i=="local" or v.get("personal") for i,v in group.items()))]+panel.tools(hub))
     if method=="tools/call":
         params=msg["params"]
         name=params["name"]
@@ -115,7 +123,9 @@ def main():
         updates.notify()
     base=Path(os.getenv("LOCALAPPDATA", str(Path.home()/".local/share")))/"com.heterokb.desktop"
     parser=argparse.ArgumentParser(epilog="kb-link update [--check] [--source auto|sas207|github]")
-    parser.add_argument("command",choices=["admin","configure","install","desktop","mcp","tunnel","setup","serve","join","catalog","create","share","invite","devices","unshare","revoke","select"])
+    parser.add_argument("command",choices=["admin","configure","install","desktop","mcp","tunnel","setup","serve","join","catalog","create","share","invite","devices","unshare","revoke","select","provide","publication","center"])
+    parser.add_argument("--sync",choices=["on","paused","off"],default="on")
+    parser.add_argument("--withdraw",action="store_true")
     for flag in ("name","id"):
         parser.add_argument("--"+flag)
     for flag in ("write","managed","no-lan"):
@@ -166,7 +176,12 @@ def main():
     elif args.command=="join":
         from portable import connect
         connect(args)
-    elif args.command in ("catalog","create","share","invite","devices","revoke","unshare","select"):
+    elif args.command=="center":
+        hub=Hub(args.home,args.runtime)
+        local=hub.register(dict(action="new",name=args.name or "Team"))
+        result=hub.admin("share",dict(library=local["id"],write=True))
+        print(json.dumps(result,ensure_ascii=False,indent=2))
+    elif args.command in ("catalog","create","share","invite","devices","revoke","unshare","select","provide","publication"):
         from network import service_state
         hub=Hub(args.home,args.runtime,args.agent)
         if args.command=="invite":
@@ -191,7 +206,7 @@ def main():
         else:
             action={"catalog":"libraries","create":"register" if args.directory else "new"}.get(args.command,args.command)
             result=hub.dispatch(dict(action=action,name=args.name or "",path=str(args.directory),
-                library=args.id,workspace_id=args.id,device_id=args.id,write=args.write),True)
+                library=args.id,workspace_id=args.id,device_id=args.id,write=args.write,sync=args.sync,enabled=not args.withdraw),True)
         if args.command == "catalog":
             from hub import peer_versions
             versions = peer_versions(hub.sources)

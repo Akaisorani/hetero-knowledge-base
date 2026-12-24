@@ -2,6 +2,7 @@
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 import agent_settings as panel
@@ -22,6 +23,23 @@ class AgentSettings(unittest.TestCase):
 
     def hub(self,agent="codex"):
         return Hub(self.home,self.home,agent)
+
+    def test_federated_child_can_be_selected_alone(self):
+        hub=self.hub()
+        hub.sources["first"].update(center=True,host_id="team",personal=False)
+        save(hub.path,hub.data)
+        child="fed-"+"a"*40
+        item=dict(workspace_id=child,name="Shared",write=False,sync="on",status="synced",updated=1,
+                  profile="not-a-local-profile",bridge="not-an-executable",token="not-a-credential")
+        with patch("hub.center_call",return_value=[item]):
+            hub.preferences([child],True,True,"hybrid")
+            group=self.hub().enabled()
+            self.assertEqual(list(group),[child])
+            self.assertNotIn("profile",group[child])
+            self.assertNotIn("bridge",group[child])
+            self.assertEqual(group[child]["token"],"fakeSecret")
+            panel.update(self.hub(),{"library_"+child.replace("-","_"):False})
+            self.assertEqual(self.hub().enabled(),{})
 
     def test_default_and_isolation(self):
         hub=self.hub()

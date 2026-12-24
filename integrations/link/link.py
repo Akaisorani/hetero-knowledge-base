@@ -95,7 +95,16 @@ class Relay:
         return json.loads(exact(self.sock, size))
 
     async def recv(self):
-        return await offload(self.read)
+        try:
+            return await offload(self.read)
+        except asyncio.CancelledError:
+            # Cancelling the Future does not interrupt its worker's blocking
+            # SSL read on Linux. Wake it before the socket context is closed.
+            try:
+                self.sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            raise
 
     async def send(self, item):
         await offload(self.sock.sendall, encode(item))
@@ -112,8 +121,21 @@ class Direct:
         self.channel = channel
         channel.on("open", self.ready.set)
         channel.on("message", self.feed)
+        channel.on("close", self.closed)
         if channel.readyState == "open":
             self.ready.set()
+
+    def closed(self):
+        if not self.queue.full():
+            self.queue.put_nowait(None)
+
+    async def close(self):
+        # The ICE monitor can already have begun closing this connection.
+        # Never strand the managed host on a second close after a peer exits.
+        try:
+            await asyncio.wait_for(self.pc.close(),1.5)
+        except asyncio.TimeoutError:
+            pass
 
     def feed(self, data):
         if not isinstance(data, bytes) or len(self.buffer) + len(data) > MAX_FRAME + 4:
@@ -138,7 +160,10 @@ class Direct:
             self.channel.send(payload[i:i + 16384])
 
     async def recv(self):
-        return json.loads(await asyncio.wait_for(self.queue.get(), 65))
+        data=await asyncio.wait_for(self.queue.get(), 65)
+        if data is None:
+            raise EOFError()
+        return json.loads(data)
 
 
 async def negotiate(relay, args, host):
@@ -194,14 +219,22 @@ async def forward(session, port, item):
         return {"status": response.status, "body": data.decode()}
 
 
-async def serve_host(tunnel, port, directory=None):
+async def serve_host(tunnel, port, directory=None, center=None):
     async with ClientSession(timeout=ClientTimeout(total=45), trust_env=False) as session:
         while True:
             msg = await tunnel.recv()
             if msg == "ping":
                 await tunnel.send("pong")
+            elif center and msg.get("path")=="/v1/federation":
+                if msg.get("method")=="ATTACH":
+                    return await center.attach(tunnel,msg)
+                await tunnel.send(await center.request(msg))
             else:
                 response=await forward(session, port, msg)
+                if center and msg["path"]=="/v1/workspaces" and response["status"]==200:
+                    listing=json.loads(response["body"])
+                    listing["federation"]=1
+                    response["body"]=json.dumps(listing)
                 if directory and msg["path"]=="/v1/info" and response["status"]==200:
                     path=directory.parent/"invite-binding.json"
                     if path.exists():
@@ -269,12 +302,12 @@ async def session(cfg, args):
             if isinstance(tunnel, Direct):
                 sock.close()
             print("host", type(tunnel).__name__, "ready", flush=True)
-            await serve_host(tunnel, args.port,args.directory if cfg.get("automatic") else None)
+            await serve_host(tunnel, args.port,args.directory if cfg.get("automatic") else None,getattr(args,"center",None))
     except Exception as exc:
         print("session disconnected", type(exc).__name__, flush=True)
     finally:
         if isinstance(tunnel, Direct):
-            await tunnel.pc.close()
+            await tunnel.close()
 
 
 async def control(cfg, args):
@@ -311,6 +344,12 @@ async def control(cfg, args):
                         task.add_done_callback(active.discard)
                 if not pong:
                     raise TimeoutError()
+        except asyncio.CancelledError:
+            children=list(active)
+            for task in children:
+                task.cancel()
+            await asyncio.gather(*children,return_exceptions=True)
+            raise
         except Exception as exc:
             print("control disconnected", type(exc).__name__, flush=True)
         finally:
@@ -351,7 +390,7 @@ async def run(args):
             print("link disconnected", type(exc).__name__, flush=True)
         finally:
             if isinstance(tunnel, Direct):
-                await tunnel.pc.close()
+                await tunnel.close()
         await asyncio.sleep(delay)
         delay = min(delay * 2, 15)
 

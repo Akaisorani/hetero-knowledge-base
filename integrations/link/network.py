@@ -122,7 +122,7 @@ class Session:
     async def close(self):
         pipe,self.pipe=self.pipe,None
         if isinstance(pipe,Direct):
-            await pipe.pc.close()
+            await pipe.close()
         elif pipe:
             pipe.sock.close()
 
@@ -162,8 +162,7 @@ def request(url,path,headers,body):
 
 
 async def close_all():
-    for item in list(_sessions.values()):
-        await item.close()
+    await asyncio.gather(*(item.close() for item in list(_sessions.values())),return_exceptions=True)
     _sessions.clear()
     # aiortc may enqueue a second close when the peer disconnects.
     await asyncio.sleep(0)
@@ -237,8 +236,21 @@ async def service(home,runtime,public,lan_port,managed=False,lan=True):
     loop=asyncio.get_running_loop()
     if managed:
         def watch():
-            os.read(sys.stdin.fileno(),1)
-            loop.call_soon_threadsafe(stop.set)
+            try:
+                # A synchronous ReadFile on the managed stdin pipe blocks
+                # native DLL initialization (notably NumPy). Poll for data or
+                # parent disconnect without pinning the handle in a read.
+                if os.name=="nt":
+                    import _winapi, msvcrt
+                    handle=msvcrt.get_osfhandle(sys.stdin.fileno())
+                    while not _winapi.PeekNamedPipe(handle,0)[0]:
+                        time.sleep(.2)
+                else:
+                    os.read(sys.stdin.fileno(),1)
+            except OSError:
+                pass
+            finally:
+                loop.call_soon_threadsafe(stop.set)
         threading.Thread(target=watch,daemon=True).start()
     try:
         line=await asyncio.wait_for(child.stderr.readline(),20)
@@ -248,6 +260,12 @@ async def service(home,runtime,public,lan_port,managed=False,lan=True):
                 pass
         tasks.append(asyncio.create_task(drain()))
         args=options(folder,apiport)
+        from federation import Center, maintain
+        for key,name in (("HKB_E5_MODEL","model"),("HKB_VISION_MODEL","siglip2-ba1f3b0"),("HKB_NAFLEX_MODEL","siglip2-naflex-int8")):
+            if (runtime/name/"tokenizer.json").is_file():
+                os.environ.setdefault(key,str(runtime/name))
+        args.center=Center(home)
+        tasks.append(asyncio.create_task(maintain(home)))
         def start(address,n):
             cfg=dict(automatic=True,route=server_id,private=private,role="host",gateway=address,port=n,online=False)
             tasks.append(asyncio.create_task(control(cfg,args)))

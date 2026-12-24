@@ -132,7 +132,25 @@ def worker(exe, args, body=None):
     return result.stdout
 
 
+def center_call(src,op,args=None):
+    return fetch(src["url"],"/v1/federation",src["token"],
+                 dict(op=op,key=src.get("federated"),args=args or {}),src["host_id"])
+
+
 def invoke(source, name, args):
+    if name=="get_evidence" and args["object_id"].startswith("memory:link-"):
+        data=center_call(source,"notes",args)
+        require(data,"引用不可用")
+        return data[0]
+    if source.get("federated"):
+        require(name in ("search_knowledge","recall_memories","get_evidence"),"联邦库不接受直接写入")
+        if name=="recall_memories":
+            return dict(citations=[])
+        data=center_call(source,"query",args)
+        if name=="get_evidence":
+            require(data,"引用已过期")
+            return data[0]
+        return dict(citations=data)
     msg = dict(jsonrpc="2.0", method="tools/call", id=2, params=dict(name=name, arguments=args))
     if "profile" in source:
         init = dict(jsonrpc="2.0", method="initialize", id=1, params=dict(protocolVersion="2025-11-25"))
@@ -189,7 +207,7 @@ def select_evidence(ranked, query, budget, breadth):
             continue
         # Keep a competitive first result from another authorized library.
         alternative=row["library"] not in covered and score>=ranked[0][0]*.45
-        if not alternative and picked and (score<floor or (focused and exact not in text)):
+        if not alternative and not row.get("via") and not row.get("reference") and picked and (score<floor or (focused and exact not in text)):
             continue
         cost=len(text.encode())+116
         if picked and cost>budget:
@@ -203,6 +221,10 @@ def select_evidence(ranked, query, budget, breadth):
 
 def lookup(source, query, scope, mode, candidates, focus=None):
     results, warnings = [], []
+    if source.get("federated"):
+        if source["status"]!="synced":
+            warnings.append({"offline":"来源离线，使用最后同步的版本","syncing":"同步中，在线补查","partial":"首次同步未完成，仅检索已校验的文件",
+                             "paused":"暂停同步","live":"仅在线查询"}[source["status"]])
     if source.get("personal") and scope=="documents":
         return [],[]
     if scope != "memory" and not source.get("personal"):
@@ -219,9 +241,21 @@ def lookup(source, query, scope, mode, candidates, focus=None):
         else:
             try:
                 hits = invoke(source, "search_knowledge", dict(query=query, retrieval_mode=mode, graph=True, limit=candidates))
+                if mode=="vector" and source.get("federated"):
+                    require(all((h.get("retrieval") or {}).get("relation")=="VECTOR_MATCH" for h in hits["citations"]))
             except Exception:
-                hits = invoke(source, "search_knowledge", dict(query=query, retrieval_mode="lexical",graph=False,limit=candidates))
-                warnings.append("仅关键词检索")
+                if mode=="vector":
+                    raise
+                try:
+                    hits = invoke(source, "search_knowledge", dict(query=query, retrieval_mode="lexical",graph=False,limit=candidates))
+                    warnings.append("仅关键词检索")
+                except Exception:
+                    # A newly created team library can hold contributions before
+                    # its first document generation exists. Recheck the grant.
+                    if not source.get("center") or source.get("federated") or scope=="documents":
+                        raise
+                    results.extend(center_call(source,"notes",dict(query=query)))
+                    return results,["文档索引不可用，已查询关联记忆"]
         results.extend(h for h in hits["citations"] if scope != "documents"
                        or not str(h.get("object_id","")).startswith("memory:"))
     if scope != "documents":
@@ -229,10 +263,53 @@ def lookup(source, query, scope, mode, candidates, focus=None):
             data = invoke(source,"recall_memories",dict(query=query, limit=candidates))
             results.extend(data["citations"])
         except Exception:
-            if scope == "memory":
+            if scope == "memory" and not source.get("center"):
                 raise
             warnings.append("记忆不可用")
+        if source.get("center"):
+            try:
+                results.extend(center_call(source,"notes",dict(query=query)))
+            except Exception:
+                if scope=="memory" and not results:
+                    raise
+                warnings.append("关联记忆不可用")
     return results, warnings
+
+
+def expand_graph(sources,ranked,warnings,errors,focus):
+    # Never send IDs to another host, an origin node or a personal library.
+    groups={}
+    for key,src in sources.items():
+        if src.get("federated") and src.get("status") in ("synced","offline") and key not in errors:
+            groups.setdefault(src["host_id"],[]).append(key)
+    for keys in groups.values():
+        roots=sorted(((s,h) for s,h in ranked if h["library"] in keys and
+                      not h["object_id"].startswith("memory:") and
+                      (not focus or h["object_id"]==focus)),key=lambda pair:-pair[0])
+        if not roots:
+            continue
+        score=roots[0][0]
+        seeds=[[h["library"],h["object_id"],h["file_version"]] for s,h in roots[:4] if s>=score*.8]
+        first=keys[0]
+        try:
+            results=center_call(sources[first],"traverse",dict(libraries=keys,seeds=seeds))
+            for item in results:
+                lib=item["library"]
+                r=item["retrieval"]
+                require(lib in keys and r["root_library"] in keys and
+                        all(step[k] in keys for step in r["path"] for k in ("from_library","to_library","evidence_library")))
+                pair=(lib,item["object_id"])
+                prior=next((p for p in ranked if (p[1]["library"],p[1]["object_id"])==pair),None)
+                if prior:
+                    if prior[1]["file_version"]!=item["file_version"]:
+                        continue
+                    if prior[1].get("retrieval",{}).get("channels"):
+                        r["channels"]=prior[1]["retrieval"]["channels"]
+                    ranked.remove(prior)
+                hit=dict(item,name=sources[lib]["name"],visibility=None,rank=len(ranked)+1)
+                ranked.append((max(score*(.78**r["depth"]),prior[0] if prior else 0),hit))
+        except Exception:
+            warnings.setdefault(first,[]).append("联邦图谱不可用")
 
 
 def search(sources, args):
@@ -283,13 +360,17 @@ def search(sources, args):
                     hit = dict(library=key, name=sources[key]["name"],
                                object_id=oid,file_version=rev,excerpt=text,
                                visibility=item.get("visibility"),rank=i+1)
-                    if args.get("_desktop"):
-                        for field in ("file_name","page","start_line","end_line","kind","retrieval"):
+                    if oid.startswith("memory:link-"):
+                        hit.update({k:item[k] for k in ("author","relation","reference","created","title")})
+                    if args.get("_desktop") or sources[key].get("federated"):
+                        for field in ("file_name","page","start_line","end_line","kind","retrieval","visual"):
                             if field in item:
                                 hit[field] = item[field]
                     ranked.append((score,hit))
             except Exception:
                 errors.append(key)
+    if mode in ("guided","prepared","contextual","hybrid") and scope!="memory" and args.get("graph",True):
+        expand_graph(sources,ranked,warnings,errors,focus)
     # Only a public, syntactically bounded issue number can trigger a follow-up.
     # Direction is always remote -> personal, never the reverse. No extra writes.
     if "local" in sources and scope != "memory" and mode not in ("vision","multimodal") and "local" not in errors:
@@ -311,6 +392,26 @@ def search(sources, args):
                     break
             except Exception:
                 warnings.setdefault("local",[]).append("未完成本地补查")
+    if scope=="all":
+        # A correction need not repeat the search terms. Send only public IDs
+        # back to their own center, and only to selected contribution stores.
+        for key,src in sources.items():
+            if not src.get("center") or key in errors:
+                continue
+            refs={(s["federated"],hit["object_id"],hit["file_version"]):score
+                  for score,hit in ranked for s in [sources[hit["library"]]]
+                  if s.get("federated") and s["host_id"]==src["host_id"] and not hit["object_id"].startswith("memory:")}
+            if not refs:
+                continue
+            try:
+                related=center_call(src,"notes",dict(refs=list(refs)[:64]))
+                for row in related:
+                    ref=row["reference"]
+                    score=refs[ref["workspace_id"],ref["object_id"],ref["file_version"]]
+                    ranked=[p for p in ranked if (p[1]["library"],p[1]["object_id"])!=(key,row["object_id"])]
+                    ranked.append((score*.99,dict(row,library=key,name=src["name"],excerpt=preview(row),rank=1)))
+            except Exception:
+                warnings.setdefault(key,[]).append("关联记忆不可用")
     ranked.sort(key=lambda pair:-pair[0])
     if limit is None:
         chosen=select_evidence(ranked,query,budget,breadth)
@@ -406,6 +507,36 @@ class Hub:
             self.prefs[key]=self.grants.get(key,True) and self.filters.get(key,True)
         self.allow_notes=self.prefs.get("notes",True)
         self.recall=self.prefs.get("recall",True)
+        self.children=None
+
+    def federation(self):
+        if self.children is None:
+            self.children={}
+            seen=set()
+            for src in sorted(self.sources.values(),key=lambda s:not self.authorized(s)):
+                host=src.get("host_id")
+                if not src.get("center") or src.get("personal") or host in seen:
+                    continue
+                selected=self.authorized(src)
+                explicit=self.grants.get("children",{}).get(src["id"],[])
+                if self.agent and not selected and not explicit:
+                    continue
+                try:
+                    listing=center_call(src,"list")
+                except Exception:
+                    continue
+                seen.add(host)
+                for lib in listing:
+                    key=lib["workspace_id"]
+                    require(re.fullmatch("fed-[a-f0-9]{40}",key))
+                    if self.agent and not selected and key not in explicit:
+                        continue
+                    # Never let a remote directory supply executable/profile, URL or credential fields.
+                    self.children[key]=dict(src,id=key,workspace_id=key,federated=key,parent_id=src["id"],
+                                            name=lib["name"],sync=lib["sync"],status=lib["status"],
+                                            updated=lib["updated"],write=lib["write"] is True,
+                                            enabled=key not in self.data.get("hidden_federated",[]))
+        return self.children
 
     def scope_key(self,source):
         if source.get("local"):
@@ -416,6 +547,8 @@ class Hub:
         return self.authorized(source) and self.scope_key(source) not in self.filters.get("excluded",[])
 
     def authorized(self,source):
+        if source.get("federated"):
+            return source["enabled"] and (not self.agent or source["id"] not in self.grants.get("hidden_federated",[]))
         if self.agent:
             ids=self.grants.get("ids")
             if ids is not None:
@@ -428,10 +561,15 @@ class Hub:
 
     def preferences(self,ids,notes,recall,mode,limit=None):
         require(self.agent in ("dsh","codex","claude"),"请选择宿主")
-        items={i["id"]:i for i in [*self.sources.values(),*self.local_list(True).values()]}
+        items={i["id"]:i for i in [*self.sources.values(),*self.local_list(True).values(),*self.federation().values()]}
         require(isinstance(ids,list) and all(i in items for i in ids),"知识库已变化，请刷新")
         require(mode in ("hybrid","lexical") and type(notes)==type(recall)==bool)
         self.prefs=dict(ids=[self.scope_key(items[i]) for i in ids],notes=notes,recall=recall,mode=mode)
+        self.prefs["children"]={}
+        for key in ids:
+            if items[key].get("federated"):
+                self.prefs["children"].setdefault(items[key]["parent_id"],[]).append(key)
+        self.prefs["hidden_federated"]=list((set(self.grants.get("hidden_federated",[]))|set(self.federation()))-set(ids))
         self.data.setdefault("agents",{})[self.agent]=self.grants=self.prefs
         self.data.get("filters",{}).pop(self.agent,None)
         self.filters={}
@@ -459,6 +597,7 @@ class Hub:
 
     def enabled(self):
         group={k:v for k,v in self.sources.items() if self.selected(v)}
+        group.update({k:v for k,v in self.federation().items() if self.selected(v)})
         for key,item in self.local_list().items():
             if self.selected(item):
                 binary="kb-agent-bridge.exe" if os.name=="nt" else "kb-agent-bridge"
@@ -518,7 +657,15 @@ class Hub:
         if action == "share":
             item=self.local_list(True).get(args.get("library"))
             require(item,"只能共享本机已登记的知识库")
-            opts += ["--data-dir",item["path"],"--name",item["name"],"--workspace-id",args["library"] if args["library"]!="local" else self.register(dict(action="register",path=item["path"]))["id"],
+            sid=args["library"] if args["library"]!="local" else self.register(dict(action="register",path=item["path"]))["id"]
+            policy=dict(sync=args.get("sync","on"),write=False)
+            require(policy["sync"] in ("on","paused","off"))
+            # Publish the policy before Rust makes the share visible to a
+            # running exporter. Even the first poll must respect --sync off.
+            if sid not in self.data.get("publication",{}):
+                self.data.setdefault("publication",{})[sid]=policy
+                save(self.path,self.data)
+            opts += ["--data-dir",item["path"],"--name",item["name"],"--workspace-id",sid,
                      "--write","yes" if args.get("write") else "no"]
         if action == "unshare":
             opts += ["--workspace-id",args["workspace_id"]]
@@ -526,6 +673,19 @@ class Hub:
             opts += ["--device",args["device_id"]]
         engine=self.runtime/("kb.exe" if os.name=="nt" else "kb")
         result=json.loads(worker(engine,opts))
+        if action in ("share","unshare"):
+            policies=self.data.setdefault("publication",{})
+            if action=="share":
+                policies[result["workspace_id"]]=policy
+            else:
+                sid=args["workspace_id"]
+                policies.pop(sid,None)
+                for device in self.data.get("provide",{}).values():
+                    try:
+                        center_call(self.sources[device],"drop",dict(sid=sid))
+                    except Exception:
+                        result["pending"]=True
+            save(self.path,self.data)
         if action=="join-code":
             from network import binding,service_state
             state=service_state(self.root)
@@ -539,6 +699,7 @@ class Hub:
             local=self.local_list(True)
             changed=False
             for share in result["workspaces"]:
+                share["publication"]=self.data.get("publication",{}).get(share["workspace_id"],{})
                 for lib in local.values():
                     if not share["available"]:
                         break
@@ -566,11 +727,14 @@ class Hub:
     def dispatch(self, a, trusted=False):
         op = a["action"]
         key = a.get("library")
-        group = self.enabled()
+        group = self.enabled() if op in ("libraries","search","evidence","private","contribute","dsh","answer_evidence") else {}
         marker=self.root/"knowledge-links-dsh.json"
         if op == "libraries":
-            items=[{k:v for k,v in src.items() if k in ("id","name","username","write","enabled","workspace_id","device_id","personal","server_id","local") or trusted and k=="path"}
-                   for src in [*self.local_list(trusted).values(),*self.sources.values()]]
+            items=[{k:v for k,v in src.items() if k in ("id","name","username","write","enabled","workspace_id","device_id","personal","server_id","local","center","federated","sync","updated","status","parent_id") or trusted and k=="path"}
+                   for src in [*self.local_list(trusted).values(),*self.sources.values(),*self.federation().values()]]
+            for item in items:
+                item["type"]="personal" if item.get("personal") else "local" if item.get("local") else "federated"
+                item["providing"]=item.get("id") in self.data.get("provide",{}).values()
             if self.agent:
                 if not trusted:
                     items=[i for i in items if i["id"] in group]
@@ -603,11 +767,21 @@ class Hub:
             require(key in group,"请指定来源知识库")
             require(self.recall or not a["object_id"].startswith("memory:"),"该宿主已关闭记忆检索")
             return evidence(group[key],a)
+        if op=="contribute":
+            require(self.allow_notes and self.recall and a.get("target") in group)
+            target=group[a["target"]]
+            require(target.get("federated"),"请引用所选联邦库的原文")
+            if not key:
+                key=next((k for k,s in group.items() if s.get("personal") and s["host_id"]==target["host_id"]),None)
+            require(key in group and group[key].get("host_id")==target["host_id"] and group[key].get("write"),
+                    "请选本人的个人库或可写的共享库")
+            require(group[key].get("personal") or a.get("shared") is True,"共享贡献需要明确指定目标库并确认")
+            return center_call(group[key],"contribute",{k:a[k] for k in ("target","object_id","file_version","title","text","relation","request_id")})
         if op == "private":
             require(self.allow_notes,"该宿主已关闭个人记忆写入")
             if not key:
                 own=[k for k,v in group.items() if v.get("personal")]
-                key="local" if "local" in group else own[0] if len(own)==1 else None
+                key=own[0] if len(own)==1 and group[own[0]].get("center") else "local" if "local" in group else own[0] if len(own)==1 else None
             require(key=="local" or key in group and group[key].get("personal"),"只能向自己的个人知识库写入")
             require(key in group,"请选择个人记忆的保存位置")
             rid = "personal-"+str(uuid.UUID(a["request_id"]))
@@ -615,6 +789,23 @@ class Hub:
                           record_id=rid,expected_revision=0,idempotency_key=rid,visibility="private",
                           memory_kind="handoff",title=a["title"],text=a["text"],evidence=[]))
         require(trusted,"只能由本人在客户端操作")
+        if op=="publication":
+            require(a["sync"] in ("on","paused","off") and type(a["write"])==bool)
+            require(key in {x["workspace_id"] for x in self.admin("devices",{})["workspaces"]})
+            self.data.setdefault("publication",{})[key]=dict(sync=a["sync"],write=a["write"])
+            save(self.path,self.data)
+            return dict(ok=True)
+        if op=="provide":
+            src=self.sources[key]
+            require(src.get("center") and not src["personal"])
+            provide=self.data.setdefault("provide",{})
+            if a["enabled"]:
+                provide[src["host_id"]]=key
+            else:
+                center_call(self.sources[provide[src["host_id"]]],"withdraw")
+                del provide[src["host_id"]]
+            save(self.path,self.data)
+            return dict(ok=True)
         if op == "answer_evidence":
             return answer_evidence(group, a["hits"])
         if op == "versions":
@@ -675,21 +866,33 @@ class Hub:
                 space=grant["workspace_id"]
                 for prev,old in list(self.sources.items()):
                     if old["host_id"]==host and old["workspace_id"]==space:
+                        if self.data.get("provide",{}).get(host)==prev:
+                            self.data["provide"][host]=key
                         for prefs in self.data.get("agents",{}).values():
                             if "ids" in prefs:
                                 prefs["ids"]=[key if item==prev else item for item in prefs["ids"]]
+                            if prev in prefs.get("children",{}):
+                                prefs["children"][key]=prefs["children"].pop(prev)
                         for filters in self.data.get("filters",{}).values():
                             filters["excluded"]=[key if item==prev else item for item in filters.get("excluded",[])]
                         del self.sources[prev]
                 name=(result["username"]+" 的个人知识库") if grant["personal"] else names[space]
                 self.sources[key]=dict(grant,id=key,url=url,name=name,enabled=not self.agent,agent_only=self.agent,host_id=host,
-                                        username=result["username"],server_id=a.get("server_id",""))
+                                        username=result["username"],server_id=a.get("server_id",""),center=listing.get("federation")==1)
+            if listing.get("federation")==1 and a.get("provide") and not self.agent:
+                self.data.setdefault("provide",{})[host]=result["device_id"]
+            self.children=None
             if self.agent:
                 self.grants["ids"]=list(dict.fromkeys(self.grants.get("ids",before)+[g["device_id"] for g in result["libraries"]]))
                 self.data.setdefault("agents",{})[self.agent]=self.grants
             save(self.path,self.data)
             return dict(id=result["device_id"],recovery_key=result["recovery_key"],count=len(result["libraries"]))
-        if op=="toggle" and key in self.data.get("locals",{}):
+        if op=="toggle" and key in self.federation():
+            hidden=set(self.data.get("hidden_federated",[]))
+            (hidden.discard if a["enabled"] else hidden.add)(key)
+            self.data["hidden_federated"]=list(hidden)
+            self.federation()[key]["enabled"]=a["enabled"]
+        elif op=="toggle" and key in self.data.get("locals",{}):
             self.data["locals"][key]["enabled"]=bool(a["enabled"])
             self.data.setdefault("choices",{})[key]=bool(a["enabled"])
         elif op=="toggle" and key=="local":
@@ -713,6 +916,10 @@ class Hub:
             if op=="toggle":
                 src["enabled"]=bool(a["enabled"])
             elif op=="forget":
+                device=self.data.get("provide",{}).get(src["host_id"])
+                if device:
+                    center_call(self.sources[device],"withdraw")
+                    del self.data["provide"][src["host_id"]]
                 for ident,old in list(self.sources.items()):
                     if old["host_id"]==src["host_id"] and old["username"]==src["username"]:
                         del self.sources[ident]

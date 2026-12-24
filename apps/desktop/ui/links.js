@@ -190,10 +190,18 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
       for (const lib of libs) {
         const peer = node("small");
         peer.dataset.peer=lib.id;
-        const r=row(lib.name,lib.username+" · "+id);
+        const status={offline:"来源离线",live:"仅在线",paused:"暂停同步",syncing:"同步中",synced:"已同步",partial:"首次同步未完成，仅检索已校验的文件"};
+        const r=row(lib.name,lib.username+" · "+id+(lib.federated?" · "+tr("联邦")+" · "+tr(status[lib.status])+
+          (lib.updated?" · "+new Date(lib.updated*1000).toLocaleString():""):""));
         r.firstChild.append(peer);
         out.append(r);
       }
+      const anchor=libs.find(l=>l.providing)||libs.find(l=>l.center&&!l.personal&&!l.federated);
+      if(anchor)out.append(row(tr("双向连接"),tr("仅提供本机已共享的库，默认同步原件和索引。"),
+        button(tr(anchor.providing?"撤回本机共享":"提供本机共享"),run(async()=>{
+          if(!await ask(tr("双向连接"),tr(anchor.providing?"移除中心的副本，保留本机资料。":"向此中心所有成员开放本机当前及以后共享的库。"),tr("确认")))return;
+          await request("provide",{library:anchor.id,enabled:!anchor.providing});await refresh();
+        }))));
       out.append(row(tr("服务器")+" · "+id,"",
         button(tr("核对版本"),()=>probePeers(remote,true)),
         button(tr("检索范围"),()=>{choosePage("search");$("link-range").hidden=false;}),button(tr("断开"),run(async()=>{
@@ -278,6 +286,8 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
       try{
         tell(tr("正在验证服务器身份并获取知识库…"));
         const r=await request("discover",connection());
+        $("link-provide").parentElement.hidden=r.federation!==1;
+        $("link-provide").checked=false;
         $("link-space").replaceChildren(...r.workspaces.map(w=>option({...w,id:w.workspace_id},true,w.write?tr("共享读写"):tr("共享只读"))));
         $("link-account").hidden=!r.workspaces.length;
         $("link-discover").hidden=!!r.workspaces.length;
@@ -291,7 +301,7 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
     if(!ids.length || !value("user")) throw Error(tr("请至少选择一个知识库并填写用户名。"));
     if($("link-existing").open&&!value("proof"))throw Error(tr("请输入已有身份的密钥。"));
     tell(tr("正在加入…"));
-    const r=await request("enroll",{...connection(),ids,username:value("user"),proof:$("link-existing").open?value("proof"):""});
+    const r=await request("enroll",{...connection(),ids,provide:$("link-provide").checked,username:value("user"),proof:$("link-existing").open?value("proof"):""});
     $("link-code").value=$("link-proof").value="";
     $("link-account").hidden=true;$("link-discover").hidden=false;
     if(r.recovery_key)await secret(tr("请保存身份密钥，仅显示一次"),r.recovery_key);
@@ -334,12 +344,30 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
       target.append(node("h2",tr("正在共享")));
     }
     for(const s of info.workspaces){
+      const policy=s.publication||{}, mode=policy.sync||"on";
+      const sync=node("select");
+      sync.setAttribute("aria-label",tr("中心同步"));
+      for(const [key,label] of [["on","增量同步"],["paused","暂停同步"],["off","仅在线查询"]]){
+        const o=node("option",tr(label));o.value=key;o.selected=mode===key;sync.append(o);
+      }
+      const change=async (next,write)=>{
+        await request("publication",{library:s.workspace_id,sync:next,write});await refresh();
+      };
+      sync.onchange=run(async()=>{
+        if(sync.value==="off"&&!await ask(tr("关闭同步"),tr("已连接的中心会清理此库副本。"),tr("确认"))){sync.value=mode;return;}
+        await change(sync.value,!!policy.write);
+      });
       target.append(row(s.name,(s.available===false?tr("目录不可用 · 已阻止访问"):s.write?tr("共享读写"):tr("共享只读"))+" · "+display(s.path),
+        sync,button(tr(policy.write?"禁止中心写入":"允许中心写入"),run(async()=>{
+          if(!policy.write&&!await ask(tr("允许中心写入"),tr("允许中心成员向本库添加关联记忆，不会修改源文件。"),tr("确认")))return;
+          await change(mode,!policy.write);
+        })),
         button(tr("停止共享"),run(async()=>{
           if(!await ask(tr("停止共享 ")+s.name,tr("此知识库的设备授权会失效，原始资料保留。"),tr("停止共享"))) return;
-          await request("unshare",{workspace_id:s.workspace_id});
+          const result=await request("unshare",{workspace_id:s.workspace_id});
           await refresh();
-          if(!sharing)showNetwork(await request("stop"));
+          if(result.pending)tell(tr("中心暂不可达，保持应用运行以重试撤回。"));
+          else if(!sharing)showNetwork(await request("stop"));
         }))));
     }
     if(info.devices.length)target.append(node("h2",tr("访问授权")));
@@ -407,30 +435,72 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
     return {library,object_id,file_version};
   }
   function location(lib,hit,version) {
-    const path = [lib.name,hit.file_name || hit.object_id].filter(Boolean).join(" · ");
+    const v=hit.visual;
+    const time=v?.timestamp_ms!=null ? v.timestamp_ms+" ms" :
+      v?.start_ms!=null ? v.start_ms+"–"+v.end_ms+" ms" : "";
+    const path = [lib.name,hit.file_name || hit.object_id,time].filter(Boolean).join(" · ");
     return {path,version,page:hit.page,start_line:hit.start_line,end_line:hit.end_line};
+  }
+  const relations={cite:"引用",supplement:"补充",correct:"纠正",verify:"验证",conflict:"冲突",supersede:"替代"};
+  async function contribute(lib,hit) {
+    const targets=enabled.filter(l=>l.center&&l.server_id===lib.server_id&&l.write&&(!l.federated||l.id===lib.id))
+      .sort((a,b)=>Number(!!b.personal)-Number(!!a.personal));
+    const dest=node("select"),relation=node("select"),title=node("input"),body=node("textarea");
+    for(const l of targets){
+      const o=node("option",l.name+" · "+tr(l.personal?"仅自己可见":l.federated?"写入来源端":"成员可见"));
+      o.value=l.id;dest.append(o);
+    }
+    for(const [key,label] of Object.entries(relations)){
+      const o=node("option",tr(label));o.value=key;relation.append(o);
+    }
+    relation.value="supplement";
+    title.maxLength=200;body.maxLength=12000;body.rows=5;
+    const pending=ask(tr("添加关联记忆"),lib.name+" · "+(hit.file_name||hit.object_id)+" · v"+hit.file_version,tr("保存"));
+    for(const [name,control] of [["保存到",dest],["与原文的关系",relation],["标题",title],["内容",body]]){
+      const label=node("label",tr(name));label.append(control);$("link-info").append(label);
+    }
+    title.focus();
+    if(!await pending)return;
+    if(!title.value.trim()||!body.value.trim())throw Error(tr("请填写标题和内容。"));
+    const target=targets.find(l=>l.id===dest.value);
+    if(!target.personal&&!await ask(tr("确认共享"),target.name+" · "+body.value,tr("确认发布")))return;
+    await request("contribute",{library:target.id,shared:!target.personal,target:lib.id,
+      object_id:hit.object_id,file_version:hit.file_version,request_id:crypto.randomUUID(),
+      title:title.value,text:body.value,relation:relation.value});
+    tell(tr("已保存，重新检索可查看关联记忆。"));
   }
   function record(hit) {
     const lib=enabled.find(lib=>lib.id===hit.library);
     if(!lib) throw Error(tr("范围已变更。"));
-    const key=id=>id && "linked:"+JSON.stringify([lib.id,id]);
+    const key=(id,library=lib.id)=>{
+      if (!enabled.some(l=>l.id===library && (l.id===lib.id || l.federated && l.server_id===lib.server_id))) throw Error(tr("范围已变更。"));
+      return id && "linked:"+JSON.stringify([library,id]);
+    };
     const r=hit.retrieval || {};
     const path=(Array.isArray(r.path)?r.path:[]).map(step=>({
-      from_id:key(step.from_id || step.from),from_version:step.from_version,
-      to_id:key(step.to_id || step.to),to_version:step.to_version,
-      evidence_id:key(step.evidence_id),evidence_version:step.evidence_version,
+      from_id:key(step.from_id || step.from,step.from_library),from_version:step.from_version,
+      to_id:key(step.to_id || step.to,step.to_library),to_version:step.to_version,
+      evidence_id:key(step.evidence_id,step.evidence_library),evidence_version:step.evidence_version,
       relation:step.relation,confidence:step.confidence,
     }));
     const item={
       object_id:key(hit.object_id),source:location(lib,hit,hit.file_version),
       excerpt:hit.excerpt,kind:hit.kind,depth:r.depth || 0,relation:r.relation || "MATCH",
-      root_id:key(r.root_object_id),root_version:r.root_file_version,path,
+      root_id:key(r.root_object_id,r.root_library),root_version:r.root_file_version,path,
       relation_evidence_id:key(r.relation_evidence_id),relation_evidence_version:r.relation_evidence_version,
       detail:hit.excerpt,linked:true,
     };
     if(hit.visibility==="private") item.source.path+=tr(" · 仅自己可见");
     if(hit.object_id.startsWith("memory:")) {item.role="memory";item.virtual=true;}
-    if(lib.write && !lib.personal && !hit.object_id.includes(":")) {
+    if(hit.reference && relations[hit.relation]){
+      item.source.path+=" · "+tr(relations[hit.relation])+" · "+hit.author+" · "+new Date(hit.created*1000).toLocaleString();
+      const ref=hit.reference;
+      if(enabled.some(l=>l.id===ref.workspace_id))item.path.push({relation:tr(relations[hit.relation]),
+        evidence_id:"linked:"+JSON.stringify([ref.workspace_id,ref.object_id]),evidence_version:ref.file_version});
+    }
+    if(lib.federated && !hit.object_id.includes(":") && enabled.some(l=>l.server_id===lib.server_id&&l.write&&(!l.federated||l.id===lib.id))) {
+      item.contribute=run(()=>contribute(lib,hit));
+    } else if(lib.write && !lib.personal && !lib.federated && !hit.object_id.includes(":")) {
       item.share=run(async()=>{
         const ref=reference(item.object_id,hit.file_version);
         const p=await request("proposal",ref);
@@ -457,7 +527,8 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
       const names=result.unavailable.map(id=>enabled.find(l=>l.id===id)?.name||tr("本机知识库"));
       summary();
       if(names.length) $("link-summary").textContent+=tr(" · 未能访问 ")+names.join("、");
-      if(Object.keys(result.warnings).length) $("link-summary").textContent+=tr(" · 部分知识库仅返回可用的检索结果");
+      for(const [key,warnings] of Object.entries(result.warnings))
+        $("link-summary").textContent+=" · "+(enabled.find(l=>l.id===key)?.name||"")+" "+warnings.map(w=>tr(w)).join(" · ");
       return {evidence:result.citations.map(record)};
     },
     async verify(id,version) {

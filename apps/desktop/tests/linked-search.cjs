@@ -19,8 +19,14 @@ async function test(page) {
       {id:"team",name:"Team",username:"person",server_id:"server",enabled:true,write:true}
     ];
     const hit = lib => ({library:lib.id,name:lib.name,file_name:"note.txt",
-      object_id:"same",file_version:1,excerpt:lib.name+" evidence"});
+      object_id:"same",file_version:1,excerpt:lib.name+" evidence",
+      ...(lib.id==="origin"?{visual:{type:"video_subtitle",start_ms:1000,end_ms:3000}}:{})});
     window.calls = [];
+    window.addFederation=()=>{
+      libraries[1].center=true;
+      libraries.push({id:"person",name:"Personal",server_id:"server",username:"person",personal:true,center:true,write:true,enabled:true},
+        {id:"origin",name:"Remote",server_id:"server",username:"person",center:true,federated:"origin",enabled:true,status:"synced"});
+    };
     localStorage.setItem("hetero-kb.settings.v03", JSON.stringify({watch:false,testModel:true}));
     window.__TAURI__ = {event:{listen:async()=>{}},core:{invoke:async (name,params={})=>{
       const r = params.request || {};
@@ -95,6 +101,28 @@ async function test(page) {
     await page.locator("#evidence article").filter({hasText:"Local evidence"}).waitFor();
     assert.equal((await calls("related")).length,1);
     assert.equal((await calls("search")).length,count);
+    await page.evaluate(()=>window.addFederation());
+    await page.locator('.nav-item[data-page="remote"]').click();
+    await page.locator("#link-connections").filter({hasText:"Remote"}).waitFor();
+    await page.locator('.nav-item[data-page="search"]').click();
+    await page.locator('#link-list input[value=team]').check();
+    await page.locator("#link-summary").filter({hasText:"Team"}).waitFor();
+    await page.click("#search-form button[type=submit]");
+    const add=page.getByRole("button",{name:"添加关联记忆"});
+    await page.getByText(/1000–3000 ms/).first().waitFor();
+    await add.click();
+    assert.equal(await page.locator("#link-info select").first().inputValue(),"person");
+    assert.equal(await page.locator("#link-info select").first().locator('option[value="origin"]').count(),0);
+    await page.locator("#link-info select").first().selectOption("team");
+    await page.locator("#link-info select").last().selectOption("correct");
+    await page.fill("#link-info input","Update");
+    await page.fill("#link-info textarea","sample correction");
+    await page.click("#link-ok");
+    assert.equal((await calls("contribute")).length,0);
+    await page.click("#link-ok");
+    await page.waitForFunction(()=>window.calls.some(([,r])=>r.action==="contribute"));
+    const saved=(await calls("contribute")).at(-1);
+    assert.deepEqual([saved.library,saved.target,saved.relation,saved.shared],["team","origin","correct",true]);
     assert.deepEqual(errors,[]);
     console.log("Unified search, graph, answer, citation verification and scope reset passed.");
   } catch (error) {

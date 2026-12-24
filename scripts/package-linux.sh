@@ -34,7 +34,7 @@ for file in model.onnx tokenizer.json manifest.json LICENSE; do cp "$KB_MODEL_DI
 cp scripts/launch-linux.sh "$stage/kb"
 chmod +x "$stage/kb"
 python3 scripts/pack-link-linux.py
-cp target/link-linux/kb-link target/link-linux/dsh-heterokb.tgz "$stage/"
+cp target/link-linux/kb-link target/link-linux/dsh-heterokb.tgz integrations/link/requirements-federation.txt "$stage/"
 # Local profiles also need the bridge with the same loader path as the engine.
 sed '/kb-link/d; s|/bin/kb"|/bin/kb-agent-bridge"|' "$stage/kb" > "$stage/kb-agent-bridge"
 chmod +x "$stage/kb-link" "$stage/kb-agent-bridge"

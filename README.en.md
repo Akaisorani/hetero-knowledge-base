@@ -4,6 +4,8 @@
 
 Hetero Knowledge Base is a local-first, multi-engine knowledge base for documents, code, and chat history. You and your agents can retrieve related records across sources and verify findings against the originals.
 
+[Federation 1.0.0 for HKB v1.6.1](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/federation-v1.0.0) adds read-only upstream sharing, offline replicas, hybrid search and cross-library evidence paths. [Deployment and verification (Chinese)](docs/federation.md)
+
 ## Trace an answer to its sources
 
 Ask why Atlas indexes files in batches and how it recovers after an interruption. Numbered citations take you to the design note and the recovery test.

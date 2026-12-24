@@ -10,7 +10,7 @@ source = root / "integrations"
 out = root / "target/link-linux"
 out.mkdir(exist_ok=True, parents=True)
 with tempfile.TemporaryDirectory() as scratch:
-    for mod in ["client","updates","cloud_admin_client","agent_settings","settings","settings_ui","network","gateway","install","hub","join","portable","setup_link","link"]:
+    for mod in ["client","federation","federated_index","replica_features","replica_engines","replica_graph","updates","cloud_admin_client","agent_settings","settings","settings_ui","network","gateway","install","hub","join","portable","setup_link","link"]:
         shutil.copyfile(source/"link"/(mod+".py"),Path(scratch)/(mod+".py"))
     # Force the distro interpreter even on hosts where PATH points to conda.
     (Path(scratch)/"__main__.py").write_text("""import os, sys
@@ -18,6 +18,8 @@ from pathlib import Path
 here = Path(sys.argv[0]).resolve().parent
 if (here/'kb').is_file() and (here/'bin/kb').is_file():
     os.environ['PATH'] = str(here)+os.pathsep+os.environ.get('PATH','')
+    if (here/'federation-packages').is_dir():
+        sys.path.insert(1,str(here/'federation-packages'))
 import client
 client.entry()
 """,encoding="utf8")

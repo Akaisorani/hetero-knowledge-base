@@ -18,7 +18,7 @@ def fields(hub):
             props[flag]=dict(type="boolean",title=title)
             values[flag]=hub.prefs[flag]
     mapping={}
-    for lib in [*hub.local_list().values(),*hub.sources.values()]:
+    for lib in [*hub.local_list().values(),*hub.sources.values(),*hub.federation().values()]:
         if not hub.authorized(lib):
             continue
         ident=hub.scope_key(lib)

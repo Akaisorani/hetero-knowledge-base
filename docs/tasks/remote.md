@@ -8,6 +8,8 @@ v1.5.0 的 `/v1/info` 新增 `app_version`，桌面和云端均报告 `api_versi
 
 ## 当前实现与设计
 
+- 联邦组件 1.0.0 [单中心混合联邦](../federation.md)沿用共享设备授权，新增 kb-link center、provide、publication 和 add_contribution。来源只提供本机共享库，中心不能自动写回。复测见 integrations/link/verify_federation.py、test_federated_index.py 和 apps/desktop/tests/linked-search.cjs。保留空团队库首次纠错、来源撤权、禁用分片、传输失败与过期引用反例。sas207 原生包四来源验收及 49 项单测通过，保留空闲中继阻塞退出和 Windows 管道阻塞 NumPy 初始化的反例。scripts/evaluate-federated-recall.py 测得联邦 FTS5 找齐证据 24/42，副本和原生混合均为 34/42。增强包复测用 integrations/link/verify_replica_engines.py、scripts/verify-replica-partitions.py 和 scripts/stress-federation.py。sas207 百万文件首轮 1697.50 秒，增量仅传 2000 个，256 MiB 从 96 MiB 续传通过。实测范围和限制见联邦文档。后续优化新版本全库清单核对。
+
 - [网络服务](../../integrations/link/network.py)、[加入流程](../../integrations/link/join.py) 和 [网关](../../integrations/link/gateway.py) 分离。主机保持出站可达，支持多客户端。默认协调地址、局域网备用入口与网络边界见[连接说明](../remote-link.md)。直连与中继取决于双方能力和网络条件。
 - 普通主机在本地创建和选择共享库，OSS 云主机另支持远端管理员操作。普通客户端通过服务器 ID 和长期加入码选择已共享库。新用户名在该服务端唯一，多端复用必须验证身份密钥。每个身份关联个人库。普通客户端不创建共享库，不转共享已加入的远端库。
 - 加入码用于加入，恢复密钥用于证明身份，设备授权控制实际访问。更新加入码不会自动撤销已加入设备。撤销单项授权也不会销毁身份。桌面端 [links.js](../../apps/desktop/ui/links.js) 与 [Rust 调用层](../../apps/desktop/src/links.rs) 需要准确展示这些区别。

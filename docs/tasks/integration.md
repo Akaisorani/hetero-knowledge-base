@@ -1,6 +1,6 @@
 # 01　总体设计与集成
 
-[协作索引](../workstreams.md) · 负责公共接口、构建和发布。发布基线为 [v1.6.1](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.6.1)，后续分支从标签或更新的 `main` 建立。
+[协作索引](../workstreams.md) · 负责公共接口、构建和发布。基线为主程序 v1.6.1 和联邦组件 federation-v1.0.0。后续从标签或更新的 `main` 建立分支。
 
 **下一步** 在干净 Windows 账户补测安装程序自动重启和商店分发。协作工具按卡号读取摘要，维护时跑 `python scripts/context.py --check`。
 
@@ -26,6 +26,7 @@
 
 ## 发布边界
 
+- [联邦组件](../federation.md)独立发版，保留签名更新入口。
 - v1.6.1 同发 Windows 在线、离线包，Linux 完整包及连接包。Android 0.8.5（18）沿用原签名。Linux 引擎和桥基于 `34bb7d3`。商店 MSIX 单独构建，未提交商店。独立安装程序无 Authenticode 签名。安装件以发布页 `SHA256SUMS.txt` 为准。在线包隔离暂存，防止带入离线模型。
 - [客户端和发布约定](../updates.md)。独立版更新接口为 /desktop/updates.json 与 /desktop/文件哈希，GitHub 最新稳定版提供同一签名清单。Android 使用独立的 android.json、heterokb-android.apk 和原签名。本次仅同步 sas207 更新包，未重新部署云端主机。云端 v1.5.0 与新版仍使用协议 1。应用版本与协议独立。桌面按服务器探测、逐库显示，接口缺失、网络不可达、身份变化与协议冲突分开处理。
 
@@ -77,4 +78,4 @@ node apps/desktop/tests/first-library.cjs
 
 ## 会话上下文
 
-从 e23907a 整理入口与任务卡。python scripts/context.py 08 可查手机基线和真机待测项。旧记录按标签回查。十张卡的路由和篇幅已复核。
+手机基线见 `python scripts/context.py 08`，旧记录按标签回查。
