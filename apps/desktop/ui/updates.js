@@ -11,6 +11,11 @@ export async function bindUpdates({ app, api, $, choosePage }) {
     api.invoke("software_update", {action, source: source.value, expected});
   const channel = await call("channel");
   const store = channel.store;
+  function showDiagnostics(error) {
+    if (store) return;
+    const lines = String(error).split(/\r?\n/).filter(line => line.startsWith("HKB update "));
+    info.textContent = lines.map(line => line.slice("HKB update ".length)).join(" · ");
+  }
   const available = () => !app.busy && !app.reading && !app.maintaining && !app.largeWorker;
   let running = false, next = null, ready = false;
   $("update-version").textContent = "HKB " + channel.current;
@@ -61,8 +66,9 @@ export async function bindUpdates({ app, api, $, choosePage }) {
       const item = await call("check");
       localStorage.setItem(key(),JSON.stringify({time:Date.now(),item}));
       render(item,manual);
-    } catch {
+    } catch (error) {
       status.textContent = tr("检查失败，请检查网络或稍后重试。");
+      showDiagnostics(error);
       open.hidden = !store;
     } finally { toggle(false); }
   }
@@ -100,8 +106,9 @@ export async function bindUpdates({ app, api, $, choosePage }) {
       await call("install");
       localStorage.removeItem(key());
       if (store) {install.hidden=true;status.textContent=tr("商店已完成检查，请按系统提示重启。");}
-    } catch {
+    } catch (error) {
       ready = false;
+      showDiagnostics(error);
       install.textContent = store ? tr("通过商店更新") : tr("下载、安装并重启");
       open.hidden = !store;
       status.textContent = store ? tr("商店更新未完成，可在商店中重试。") :

@@ -4,27 +4,33 @@ import base64
 import hashlib
 import http.client
 import json
+import logging
 import os
 from pathlib import Path
 import platform
 import re
+import socket
 import ssl
 import sys
 import tarfile
 import tempfile
 import time
+import urllib.request
 from urllib.parse import urlsplit, urljoin
 
 from cryptography import x509
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
-VERSION = "1.6.0"
+VERSION = "1.6.1"
 PUBLIC = bytes.fromhex("cba7727aff7ffc8272972a073411a00ae00e3afc2c59295e680df32ccc07fdfc")
 PIN = "e1be896af7761861c4220b7b94fb81caa56a40614954736d3233098f4ff6355b"
 HOST = "hkb.akaisora.tech"
 REPO = "https://github.com/Akaisorani/hetero-knowledge-base/releases/"
 SOURCES = ("sas207", "github")
+CONNECT_TIMEOUT = 8
+DOWNLOAD_TIMEOUT = 30
+log = logging.getLogger("hkb.update")
 FILES = {
     "windows": "heterokb-windows-x64-{}-online-setup.exe",
     "linux": "heterokb-linux-x86_64-{}.tar.gz",
@@ -59,54 +65,157 @@ def verify(raw, kind):
     return {**asset, "version": number, "newer": version(number) > version(VERSION)}
 
 
+def proxy_for(host):
+    # A lone NO_PROXY must not hide the Windows manual proxy.
+    env = urllib.request.getproxies_environment()
+    if urllib.request.proxy_bypass_environment(host + ":443", env):
+        return "no_proxy", None
+    for key in ("https", "http", "all"):
+        if env.get(key):
+            return key + "_proxy", env[key]
+    if sys.platform == "win32":
+        proxy = urllib.request.getproxies_registry().get("https")
+        if proxy:
+            if urllib.request.proxy_bypass_registry(host):
+                return "windows-bypass", None
+            return "windows", proxy
+    return "direct", None
+
+
+class UpdateConnection(http.client.HTTPSConnection):
+    # http.client combines TCP, CONNECT and TLS in connect(). Track the
+    # tunnel boundary even on Python versions without proxy response headers.
+    stage = "TCP"
+
+    def _tunnel(self):
+        self.stage = "CONNECT"
+        super()._tunnel()
+        self.stage = "CONNECT-200/TLS"
+
+
+def connection(host, proxy, tls):
+    if not proxy:
+        return UpdateConnection(host, timeout=CONNECT_TIMEOUT, context=tls)
+    address = urlsplit(proxy if "://" in proxy else "http://" + proxy)
+    require(address.scheme == "http" and address.hostname and address.username is None
+            and address.path in ("", "/") and not address.query and not address.fragment
+            and address.port != 0)
+    conn = UpdateConnection(address.hostname, address.port or 80, timeout=CONNECT_TIMEOUT, context=tls)
+    conn.set_tunnel(host, 443, headers={"Host": host + ":443"})
+    return conn
+
+
+def reason(exc):
+    # Never echo a proxy URL, signed redirect, HTTP reason phrase or local path.
+    if isinstance(exc, socket.gaierror):
+        return "DNS"
+    if isinstance(exc, TimeoutError):
+        return "timeout"
+    if isinstance(exc, ssl.SSLCertVerificationError):
+        return f"certificate-{getattr(exc, 'verify_code', 'invalid')}"
+    if isinstance(exc, ssl.SSLError) and getattr(exc, "reason", None):
+        return exc.reason
+    if isinstance(exc, OSError):
+        match = re.match(r"Tunnel connection failed: (\d{3})\b", str(exc))
+        if match:
+            return "HTTP-" + match[1]
+        if exc.errno:
+            return f"{type(exc).__name__}-{exc.errno}"
+    return type(exc).__name__
+
+
+class SizeMismatch(ValueError):
+    pass
+
+
+class SHA256Mismatch(ValueError):
+    pass
+
+
+def save_package(response, asset, destination):
+    digest = hashlib.sha256()
+    size = 0
+    with destination.open("wb") as out:
+        while block := response.read(262144):
+            size += len(block)
+            if size > asset["bytes"]:
+                raise SizeMismatch
+            digest.update(block)
+            out.write(block)
+    if size != asset["bytes"]:
+        raise SizeMismatch
+    if digest.hexdigest() != asset["sha256"]:
+        raise SHA256Mismatch
+
+
 def transfer(source, asset=None, destination=None):
     if source == "sas207":
         url = "https://" + HOST + "/desktop/" + (asset["sha256"] if asset else "updates.json")
     else:
         url = REPO + ("download/v" + asset["version"] + "/" + asset["file"]
                       if asset else "latest/download/updates.json")
+    kind = "package" if asset else "manifest"
     for _ in range(6):
         loc = urlsplit(url)
         allowed = {HOST} if source == "sas207" else {
             "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"}
-        require(loc.scheme == "https" and loc.hostname in allowed and loc.port in (None, 443))
-        tls = ssl.create_default_context()
-        if source == "sas207":
-            # Private certificate. Pin the public key before sending any HTTP request.
-            tls.check_hostname = False
-            tls.verify_mode = ssl.CERT_NONE
-        conn = http.client.HTTPSConnection(loc.hostname, context=tls, timeout=30 if asset else 7)
+        if not (loc.scheme == "https" and loc.hostname in allowed and loc.port in (None, 443)
+                and loc.username is None):
+            log.info("%s %s redirect rejected", source, kind)
+            raise ValueError("Invalid update URL")
+        host = loc.hostname
+        start = time.monotonic()
+        route, stage, conn = "unknown", "proxy-config", None
         try:
-            conn.connect()
+            route, proxy = proxy_for(host)
+            tls = ssl.create_default_context()
             if source == "sas207":
+                # Private certificate. Pin the public key before sending any HTTP request.
+                tls.check_hostname = False
+                tls.verify_mode = ssl.CERT_NONE
+            conn = connection(host, proxy, tls)
+            stage = "connect"
+            conn.connect()
+            log.debug("%s %s %s:443 via=%s %s%s %.2fs", source, kind, host, route,
+                      "CONNECT-200 " if proxy else "", conn.sock.version(), time.monotonic() - start)
+            if source == "sas207":
+                stage = "SPKI"
                 cert = x509.load_der_x509_certificate(conn.sock.getpeercert(True))
                 key = cert.public_key().public_bytes(serialization.Encoding.DER,
                                                      serialization.PublicFormat.SubjectPublicKeyInfo)
                 require(hashlib.sha256(key).hexdigest() == PIN)
+            stage = "HTTP"
+            conn.sock.settimeout(DOWNLOAD_TIMEOUT if asset else CONNECT_TIMEOUT)
             conn.request("GET", loc.path + ("?" + loc.query if loc.query else ""),
-                         headers={"User-Agent": "HeteroKB-Updater", "Accept-Encoding": "identity"})
+                         headers={"Host": host, "User-Agent": "HeteroKB-Updater", "Accept-Encoding": "identity"})
             response = conn.getresponse()
+            stage = f"HTTP-{response.status}"
+            log.debug("%s %s %s %s", source, kind, host, stage)
             if response.status in (301, 302, 303, 307, 308) and source == "github":
-                url = urljoin(url, response.getheader("Location"))
+                location = response.getheader("Location")
+                require(location)
+                url = urljoin(url, location)
                 continue
             require(response.status == 200)
+            stage = "read"
             if not asset:
                 return response.read(16385)
-            digest = hashlib.sha256()
-            size = 0
-            with destination.open("wb") as out:
-                while True:
-                    block = response.read(262144)
-                    if not block:
-                        break
-                    size += len(block)
-                    require(size <= asset["bytes"])
-                    digest.update(block)
-                    out.write(block)
-            require(size == asset["bytes"] and digest.hexdigest() == asset["sha256"])
+            stage = "download"
+            save_package(response, asset, destination)
+            log.debug("%s package SHA256 OK %.2fs", source, time.monotonic() - start)
             return
+        except Exception as exc:
+            if stage == "connect":
+                stage = conn.stage
+                if not proxy and conn.sock is not None:
+                    stage = "TLS"
+            log.info("%s %s %s:443 via=%s %s %s %.2fs", source, kind, host, route,
+                     stage, reason(exc), time.monotonic() - start)
+            raise
         finally:
-            conn.close()
+            if conn:
+                conn.close()
+    log.info("%s %s redirect limit", source, kind)
     raise ValueError("Redirect limit")
 
 
@@ -117,9 +226,13 @@ def sources(choice):
 def check(kind, choice):
     for source in sources(choice):
         try:
-            return dict(verify(transfer(source), kind), source=source)
+            raw = transfer(source)
         except Exception:
             continue
+        try:
+            return dict(verify(raw, kind), source=source)
+        except Exception as exc:
+            log.info("%s manifest verification %s", source, reason(exc))
     raise RuntimeError("Update check failed")
 
 
@@ -221,15 +334,27 @@ def run(argv):
         return notify()
     parser = argparse.ArgumentParser(prog="kb-link update")
     parser.add_argument("--source", choices=("auto", *SOURCES), default="auto")
-    parser.add_argument("--check", action="store_true", help="Check without installing")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="Check without installing")
+    mode.add_argument("--verify-download", action="store_true",
+                      help="Download and verify the full stable package in temporary storage without installing")
+    parser.add_argument("--verbose", action="store_true", help="Show update connection stages on stderr")
     parser.add_argument("--expect", help="Only install this exact version")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
+    if args.verify_download and args.expect is not None:
+        parser.error("--verify-download cannot be used with --expect")
+    logging.basicConfig(format="HKB update %(message)s")
+    log.setLevel(logging.DEBUG if args.verbose else logging.INFO)
     root, kind = bundle()
     try:
         item = check(kind, args.source)
         result = dict(item, current=VERSION)
-        if not args.check and item["newer"]:
+        if args.verify_download:
+            with tempfile.TemporaryDirectory(prefix="hkb-update-check-") as directory:
+                download(item, args.source, Path(directory))
+            result["download_verified"] = True
+        elif not args.check and item["newer"]:
             if args.expect and args.expect != item["version"]:
                 raise ValueError("Release changed")
             if kind == "windows":
@@ -244,6 +369,8 @@ def run(argv):
                     result["backup"] = str(install_linux(root, path, kind))
         if args.json:
             print(json.dumps(result))
+        elif args.verify_download:
+            print("Verified", item["file"], item["bytes"], "bytes, SHA256", item["sha256"])
         elif result.get("backup"):
             print("Updated to", item["version"], "· restart running services. Backup:", result["backup"])
         else:

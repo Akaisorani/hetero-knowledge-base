@@ -16,11 +16,13 @@ async function fixture(store, failure = false) {
     calls.push(action);
     if (action === "channel") return {store, current: "1.0.0"};
     if (action === "check") {
-      if (failure) throw Error();
+      if (failure === true) throw Error();
+      if (failure.check) throw failure.check;
       return {newer:true, source:store ? "store" : "github", version:"2.0.0", bytes:12345};
     }
     if (action === "download") {
       assert.equal(expected, "2.0.0");
+      if (failure.download) throw failure.download;
       app.busy = true; // a scan began during the download
     }
   }};
@@ -54,4 +56,15 @@ async function fixture(store, failure = false) {
   await $("update-store").onclick();
   assert.deepEqual(calls, ["channel", "check", "open"]);
 }
-console.log("PASS desktop update reminder, busy guard, Store routing and fallback");
+{
+  const check = "HKB update sas207 manifest via=windows CONNECT-200/TLS timeout\r\nprivate detail";
+  const {$} = await fixture(false, {check});
+  assert.equal($("update-description").textContent, "sas207 manifest via=windows CONNECT-200/TLS timeout");
+}
+{
+  const {calls, $} = await fixture(false, {download:"HKB update github package SHA256 ValueError"});
+  await $("update-install").onclick();
+  assert.equal($("update-description").textContent, "github package SHA256 ValueError");
+  assert.equal(calls.at(-1), "download");
+}
+console.log("PASS desktop update reminder, busy guard, Store routing, fallback and diagnostics");
