@@ -7,6 +7,7 @@ const phoneKinds={
   notes:["笔记与待办","选定目录中的 Markdown 和文本","check"],
   chat:["聊天记录","选定目录中的聊天文本导出","brain"],
   sms:["短信","选定目录中的短信导出，支持 XML","note"],
+  snap:["随手拍","照片和备注","camera"],
   shared:["手动分享","从其他应用分享的文本","link"]
 };
 const phoneCall=(action,args={})=>request("phone",{action,...args});
@@ -71,6 +72,7 @@ function phoneHome(state){
     <div class="srcHero"><button data-act="phone:library"><strong>${count}</strong> 条本机资料 ${icon("right")}</button>
     <button class="syncNow" data-act="phone:${active?"stop":"scan"}" ${!active&&!enabled?"disabled":""}>${active?"停止":"立即同步"}</button>
     <small>${esc(messageText)}</small></div>
+    ${row("snap","camera","随手拍","拍照、选图或查找以前的照片")}
     <div class="line"><b>资料来源</b><small>已开启 ${enabled} 项</small></div>
     ${sources}
     <div class="srcBlock"><b>同步设置</b>
@@ -134,9 +136,10 @@ async function phoneAction(action,s,k){
       <p>服务器 ${esc(profile.server)}</p><small>关闭或清空本机资料无法撤回已上传内容及在途请求。</small>
       <button class="primary" data-act="phone:confirm:${s}">允许上传</button><button class="wide" data-act="phone:detail:${s}">取消</button>`);
   }
-  if(action==="clear") return sheet("清空"+phoneKinds[phoneFilter][0]+"？",`<p>仅删除本机副本，不删除原始内容或云端记录。已开启的来源会在下次同步时重新读取。</p><button class="wide red" data-act="phone:remove:${phoneFilter}">确认清空</button>`);
+  if(action==="clear") return sheet("清空"+phoneKinds[phoneFilter][0]+"？",`<p>${phoneFilter==="snap"?"会删除全部随手拍照片和文字，无法恢复。已上传的文字仍保留在个人库。":"仅删除本机副本，不删除原始内容或云端记录。已开启的来源会在下次同步时重新读取。"}</p><button class="wide red" data-act="phone:remove:${phoneFilter}">确认清空</button>`);
   if(action==="item"){
     const x=phoneItems[Number(s)];
+    if(x.source==="snap") return photoDetail(x);
     return sheet("资料详情",`<small>${phoneKinds[x.source][0]} · ${x.sent?"已上传":"本机副本"}</small><h3>${esc(x.title)}</h3><p class="srcText">${esc(x.text)}</p><button class="wide" data-act="phone:results">返回结果</button>`);
   }
   if(action==="results") return phoneSearch();

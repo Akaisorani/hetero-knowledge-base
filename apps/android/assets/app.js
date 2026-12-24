@@ -4,6 +4,7 @@ const app = $("#app"), overlay = $("#overlay");
 const esc = value => String(value??"").replace(/[&<>"']/g, c =>
   ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 const paths = {
+  camera:"M3 7h4l2-3h6l2 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1 M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
   menu:"M3 6h18M3 12h13M3 18h9", new:"M13 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M10 15l1-4 9-9 3 3-9 9z",
   down:"m6 9 6 6 6-6", right:"m9 6 6 6-6 6", close:"m6 6 12 12M6 18 18 6",
   db:"M4 6a8 3.5 0 1 0 16 0 8 3.5 0 1 0-16 0v12a8 3.5 0 0 0 16 0V6M4 12a8 3.5 0 0 0 16 0",
@@ -53,7 +54,12 @@ const turn = i => thread.turns[Number(i)];
 const title = hit => hit.file_name || hit.title || "未命名记忆";
 const ref = ({lib,object_id,file_version}) => ({lib,object_id,file_version});
 const saveHistory = () => request("history",{history:historyList}).catch(()=>toast("对话未能保存在此设备"));
-function dismiss() { overlay.replaceChildren(); }
+function dismiss() {
+  if($("#photoEditor")) return closePhoto();
+  const query=$("#imageQuery");
+  if(query) photoCall("discard",{id:query.dataset.id}).catch(()=>{});
+  overlay.replaceChildren();
+}
 function sheet(name,body) {
   overlay.innerHTML=`<div class="shade" data-act="dismiss"></div><section role="dialog" aria-label="${name}">
     <header><b>${name}</b>${button("dismiss","close","关闭")}</header><div class="sheet">${body}</div></section>`;
@@ -79,6 +85,7 @@ function connect() {
     <div id="taskBar"></div><button class="wide" data-act="models">${icon("lock")} 语音模型设置</button>
     <button class="wide" data-act="offline">${icon("mic")} 会议转写与随身采集</button>
     <button class="wide" data-act="scratch">${icon("note")} 离线听写</button>
+    <button class="wide" data-act="snap">${icon("camera")} 随手拍</button>
     <button class="wide" data-act="phone">${icon("db")} 手机资料</button><button class="wide" data-act="updates">检查更新</button></div>`;
   refreshTask();updateBanner();
   $("#server").onpaste=e=>{
@@ -137,7 +144,7 @@ function fresh(t={turns:[]}) {
     <footer><div id="composer">
       <textarea id="query" rows="1" maxlength="1500" placeholder="向知识库提问" aria-label="问题"></textarea>
       <div class="tools">${button("add","plus","添加与采集")}<button class="pill" data-act="mode"></button><span class="fill"></span>
-      ${button("voice","mic","语音输入")}${button("send","send","发送")}</div>
+      ${button("snap:find","camera","以图搜图")}${button("voice","mic","语音输入")}${button("send","send","发送")}</div>
     </div></footer>`;
   refreshTask();updateBanner();
   $("#query").oninput=resize;
@@ -254,7 +261,13 @@ async function ask() {
     if(!t.hits) t.failed=true;
   } finally {
     delete t.status;
-    if(t.local) t.local=distinctPhone(t.local,t.hits||[],personal());
+    if(t.local) {
+      for(const h of t.hits||[]) if(h.lib===personal()){
+        const snap=t.local.find(x=>x.source==="snap" && x.copy && x.copy===h.object_id);
+        if(snap) h.photoId=snap.id;
+      }
+      t.local=distinctPhone(t.local,t.hits||[],personal());
+    }
     if(t.answer && !t.uncited) for(const hit of t.hits.slice(0,2)) citation(hit).catch(()=>{});
     busy=false;
     historyList=[thread,...historyList.filter(x=>x!==thread)].slice(0,20);
@@ -311,8 +324,8 @@ function updateLabel(){
 }
 function updateState(info){
   updateInfo=info;
-  if($("#updatePanel")) return updatePanel();
   updateBanner();
+  if($("#updatePanel")) updatePanel();
 }
 function updateBanner(){
   $("#updateNotice")?.remove();
@@ -322,30 +335,47 @@ function updateBanner(){
     ${button("hideUpdate","close","稍后提醒")}</div>`);
 }
 function updatePanel(){
-  const {current,phase,meta,percent}=updateInfo;
-  const running=phase==="downloading";
-  const label={checking:"正在检查…",current:"已是最新版本",test:"隔离测试包不接收更新",unreachable:"检查失败，请稍后重试",
+  const {current,phase,meta,percent,source="auto",via,version,cached}=updateInfo;
+  const running=phase==="downloading", checking=phase==="checking";
+  const sources={auto:"自动",sas207:"sas207",github:"GitHub"};
+  const fallback=source==="auto" && via==="github";
+  const result=via?`${cached?"上次检查 · ":""}${sources[via]} 提供 ${version}`:"";
+  const label={checking:source==="auto"?"正在检查 sas207，连接失败时尝试 GitHub…":`正在检查 ${sources[source]}…`,
+    current:fallback?"GitHub 未发现更高版本，暂时无法确认 sas207 的版本。":"此更新源未发现更高版本。",
+    test:"隔离测试包不接收更新",unreachable:source==="auto"?"两个更新源都未能完成检查，请检查网络后重试。":`${sources[source]} 检查失败，请切换更新源或重试。`,
     available:"发现新版本",downloading:"正在下载并校验",ready:"已验证安装包",permission:"请允许 Hetero KB 安装应用后返回",failed:"更新失败，请检查网络和可用空间后重试"};
   if(running && $("#updateProgress")){
     $("#updateProgress").value=percent;
     $("#updatePercent").textContent=percent+"%";
     return;
   }
-  sheet("应用更新",`<div id="updatePanel" class="modelCard"><b>Hetero KB ${esc(current||"")}</b>
-    ${running?"":'<label>更新源<select id="updateSource" '+(phase==="checking"?"disabled":"")+'><option value="auto">自动（优先 sas207）</option><option value="sas207">sas207</option><option value="github">GitHub Releases</option></select></label>'}
-    <p>${label[phase]||"启动和返回前台时自动检查，每六小时一次。"}</p>
+  // Keep the native WebView picker attached while a check completes.
+  if(!$("#updateDetails")){
+    sheet("应用更新",`<div id="updatePanel" class="modelCard"><b id="updateCurrent"></b>
+      <label class="line" for="updateSource"><b>更新源</b>
+        <select id="updateSource"><option value="auto">自动（优先 sas207）</option>
+          <option value="sas207">sas207</option><option value="github">GitHub</option></select>
+      </label><div id="updateDetails"></div></div>`);
+    $("#updateSource").onchange=event=>{
+      updateDismissed=false;
+      Mobile.updateApp(event.target.value);
+    };
+  }
+  $("#updateCurrent").textContent="Hetero KB "+(current||"");
+  const select=$("#updateSource");
+  if(select.value!==source) select.value=source;
+  select.disabled=running;
+  $("#updateDetails").innerHTML=`
+    ${fallback?'<small class="warn">本次无法连接 sas207，已改用 GitHub。</small>':""}
+    ${result?`<small>${esc(result)}</small>`:""}
+    <p role="status">${label[phase]||"启动和返回前台时自动检查，每六小时一次。"}</p>
     ${meta?`<b>${esc(meta.name)} · ${(meta.bytes/1e6).toFixed(1)} MB</b>
       <p>${esc(meta.notes||"")}</p>
       ${running?`<progress id="updateProgress" max="100" value="${percent}"></progress><small id="updatePercent">${percent}%</small>
         <button class="wide" data-act="update:cancel">暂停下载</button>`:
         `<small>通过 ${meta.source==="github"?"GitHub":"sas207"} 下载，保留现有数据。首次需允许安装应用，并在系统界面确认。</small>
         <button class="primary" data-act="update:download" ${phase==="checking"?"disabled":""}>${["ready","permission"].includes(phase)?"继续安装":"下载并安装"}</button>`}`:""}
-    ${running?"":'<button class="wide" data-act="update:check">检查更新</button>'}</div>`);
-  const source=$("#updateSource");
-  if(source) {
-    source.value=updateInfo.source||"auto";
-    source.onchange=()=>{updateDismissed=false;Mobile.updateApp(source.value);};
-  }
+    ${running?"":`<button class="wide" data-act="update:check" ${checking?"disabled":""}>${checking?"正在检查…":"检查更新"}</button>`}`;
 }
 function peerLabels() {
   const elements=Array.from(overlay.querySelectorAll(".peer-version"));
@@ -439,6 +469,7 @@ function citation(h){
 async function read(i,j,page) {
   const h=turn(i).hits[j];
   sheet("核对原文",`<h3>${esc(title(h))}</h3><small>${esc(libs()[h.lib].name)} · 版本 ${esc(h.file_version)}</small>
+    ${h.photoId?photoImage(h.photoId):""}
     <p id="reading" role="status">正在读取完整原文…</p><div class="original">${esc(h.excerpt)}</div>
     <details><summary>对象 ID</summary><small>${esc(h.object_id)}</small></details>${related(h)}
     <button class="wide" data-act="graph:${i}:${page??Math.floor(j/6)}">${icon("graph")} 查看图谱</button>`);
@@ -471,7 +502,10 @@ document.addEventListener("click",async event=>{
     const h=turn(i).local[j];
     sheet("本机资料",`<h3>${esc(h.title)}</h3><div class="original">正在核对版本…</div>`);
     const box=$(".original");
-    try {box.textContent=(await phoneCall("original",{id:h.id,version:h.version})).text;}
+    try {
+      box.textContent=(await phoneCall("original",{id:h.id,version:h.version})).text;
+      if(h.source==="snap") box.insertAdjacentHTML("beforebegin",photoImage(h.id));
+    }
     catch(e){box.textContent=e.message;}
     return;
   }
@@ -490,10 +524,12 @@ document.addEventListener("click",async event=>{
     finally { fields.forEach(f=>f.disabled=false); busy=false; el.classList.remove("loading"); if($("#query")) resize(); }
   };
   try {
+    if(op==="snap") return await run(()=>photoAction(i,j));
     if(op==="phone") {
       await run(()=>phoneAction(i,j,k));
       if(i==="remove"){
-        for(const chat of historyList) for(const t of chat.turns) if(t.local) t.local=t.local.filter(h=>h.source!==j);
+        if(j==="snap") forgetPhoto();
+        else for(const chat of historyList) for(const t of chat.turns) if(t.local) t.local=t.local.filter(h=>h.source!==j);
         saveHistory();
         if($("#feed")) feed(false);
       }
@@ -504,6 +540,7 @@ document.addEventListener("click",async event=>{
       case "hideUpdate": updateDismissed=true;updateBanner();break;
       case "update":
         if(i==="download" && currentTask()) return toast("请先完成转写或停止采集，再安装更新");
+        updateDismissed=false;
         Mobile.updateApp(i);break;
       case "connect": connect(); break;
       case "find": await run(discover); break;
@@ -526,7 +563,7 @@ document.addEventListener("click",async event=>{
       case "confirm": historyList=[]; saveHistory(); fresh(); break;
       case "settings": settings(); break;
       case "disconnect": sheet("断开并清除本机数据？",'<p>本机对话、录音转写、手机资料与同步设置都会删除。请先导出需要的文字并备份恢复密钥。</p><button class="wide red" data-act="erase">确认断开</button>'); break;
-      case "erase": originals.clear();await request("erase"); phoneItems=[]; phoneQuery=""; thread=null; start({}); break;
+      case "erase": originals.clear();await request("erase"); phoneItems=[]; savedPhoto=null; phoneQuery=""; thread=null; start({}); break;
       case "key": {
         const key=await request("key");
         sheet("恢复密钥",`<p>凭此密钥可访问你的个人知识库，请妥善保管。</p>

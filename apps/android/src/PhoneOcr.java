@@ -7,16 +7,17 @@ import java.nio.FloatBuffer;
 import java.util.*;
 import java.util.zip.ZipFile;
 
-/** PP-OCRv4 mobile. Load weights as data only. Bound working set and line count per frame. */
+/** PP-OCRv4 mobile with an optional v5 photo detector. Bound memory and retries per frame. */
 final class PhoneOcr implements AutoCloseable {
     private final OrtEnvironment env=OrtEnvironment.getEnvironment();
     private OrtSession det,rec;
     private final String[] alphabet;
-    PhoneOcr(File file) throws Exception {
+    PhoneOcr(File file) throws Exception { this(file,null); }
+    PhoneOcr(File file,File detector) throws Exception {
         try(ZipFile archive=new ZipFile(file); OrtSession.SessionOptions options=new OrtSession.SessionOptions()) {
             options.setIntraOpNumThreads(2);
             options.setInterOpNumThreads(1);
-            det=model(archive,"det",options);
+            det=detector==null?model(archive,"det",options):env.createSession(detector.getAbsolutePath(),options);
             rec=model(archive,"rec",options);
             alphabet=rec.getMetadata().getCustomMetadata().get("character").split("\n");
         } catch(Exception e) { close(); throw e; }
@@ -51,7 +52,13 @@ final class PhoneOcr implements AutoCloseable {
             return ((OnnxTensor)y.get(0)).getFloatBuffer();
         }
     }
-    private String line(Bitmap b) throws Exception {
+    private static class Reading {
+        final String text;
+        final float score;
+        Reading(String text,float score) { this.text=text;this.score=score; }
+    }
+
+    private Reading line(Bitmap b) throws Exception {
         int width=Math.max(32,Math.min(960,Math.round(b.getWidth()*48f/b.getHeight())));
         FloatBuffer scores=infer(rec,b,width,48);
         int n=alphabet.length+2,last=0,count=0;
@@ -66,12 +73,32 @@ final class PhoneOcr implements AutoCloseable {
             }
             last=best;
         }
-        return count>0 && confidence/count>=.64f?text.toString().trim():"";
+        return new Reading(text.toString().trim(),count==0?0:confidence/count);
     }
 
-    String read(Bitmap b) throws Exception {
+    String read(Bitmap b) throws Exception { return read(b,null,0); }
+    boolean uncertain;
+
+    String photo(Bitmap b,PhotoScene scene) throws Exception {
+        Set<String> found=new LinkedHashSet<>();
+        for(int angle:new int[]{0,90,-90}) {
+            if(angle!=0 && !scene.storage() && !vertical) break;
+            Matrix turn=new Matrix();
+            turn.postRotate(angle);
+            Bitmap view=angle==0?b:Bitmap.createBitmap(b,0,0,b.getWidth(),b.getHeight(),turn,false);
+            try {
+                String lines=read(view,scene,angle);
+                if(!lines.isEmpty()) Collections.addAll(found,lines.split("\n"));
+            } finally { if(view!=b) view.recycle(); }
+        }
+        return String.join("\n",found);
+    }
+
+    private boolean vertical;
+    private String read(Bitmap b,PhotoScene scene,int angle) throws Exception {
         int bw=b.getWidth(),bh=b.getHeight();
-        float scale=960f/Math.max(bw,bh);
+        int limit=scene==null || angle!=0?960:Math.min(1440,Math.max(1280,Math.max(bw,bh)));
+        float scale=(float)limit/Math.max(bw,bh);
         int w=32*Math.max(1,Math.round(bw*scale/32)),h=32*Math.max(1,Math.round(bh*scale/32));
         FloatBuffer map=infer(det,b,w,h);
         int[] queue=new int[w*h];
@@ -90,20 +117,89 @@ final class PhoneOcr implements AutoCloseable {
                     }
             }
             if(end<14 || r-l<4 || d-t<2) continue;
-            int pad=Math.max(3,(d-t+1)*2/3);
-            boxes.add(new Rect(Math.max(0,(l-pad)*bw/w),Math.max(0,(t-pad)*bh/h),
-                Math.min(bw,(r+1+pad)*bw/w),Math.min(bh,(d+1+pad)*bh/h)));
+            if(scene!=null) {
+                if(angle==0 && d-t>2*(r-l)) vertical=true;
+                if(d-t>r-l && !(d-t<1.5f*(r-l) && angle==0 && scene.sign((l+r)*.5f/w,(t+d)*.5f/h))) continue;
+            }
+            boxes.add(new Rect(l,t,r+1,d+1));
         }
-        boxes.sort(Comparator.comparingInt((Rect a)->a.centerY()/16).thenComparingInt(a->a.left));
+        boxes.sort(Comparator.comparingInt((Rect a)->a.centerY()*bh/h/16).thenComparingInt(a->a.left));
+        if(scene!=null) {
+            // A nearby smaller label can sit above the baseline of the larger text.
+            // Keep the two in reading order even if their centers span different rows.
+            for(int i=1;i<boxes.size();i++) {
+                Rect a=boxes.get(i-1),c=boxes.get(i);
+                if(c.right<=a.left && a.left-c.right<c.height()*3 &&
+                    Math.abs(a.centerY()-c.centerY())<=c.height()/2) Collections.swap(boxes,i-1,i);
+            }
+        }
         List<String> lines=new ArrayList<>();
+        Rect previous=null;
+        int retries=12;
         for(Rect box:boxes) {
-            if(box.isEmpty()) continue;
-            Bitmap crop=Bitmap.createBitmap(b,box.left,box.top,box.width(),box.height());
-            try {
-                String value=line(crop);
-                if(!value.isEmpty()) lines.add(value);
-            } finally { if(crop!=b) crop.recycle(); }
+            int pad=Math.max(3,box.height()*2/3);
+            int top=box.top-pad,bottom=box.bottom+pad;
+            if(scene!=null) {
+                // Keep a small second row (e.g. opening hours) out of this line crop.
+                for(Rect other:boxes) {
+                    if(other==box || other.right<=box.left || other.left>=box.right) continue;
+                    if(other.bottom<=box.top) top=Math.max(top,(box.top+other.bottom)/2);
+                    if(other.top>=box.bottom) bottom=Math.min(bottom,box.bottom+(other.top-box.bottom)/3);
+                }
+            }
+            int left=Math.max(0,box.left-pad)*bw/w,right=Math.min(w,box.right+pad)*bw/w;
+            top=Math.max(0,top)*bh/h;
+            bottom=Math.min(h,bottom)*bh/h;
+            if(right<=left || bottom<=top) continue;
+            Reading best=recognize(b,left,top,right,bottom);
+            if(scene==null) {
+                if(best.score>=.64f && !best.text.isEmpty()) lines.add(best.text);
+                continue;
+            }
+            boolean small=box.height()*bh/h<18;
+            if(retries>0 && (small || best.score<.94f || best.text.length()<2)) {
+                retries--;
+                Reading[] candidates={best,null,null};
+                for(int k=1;k<=2;k++) {
+                    int margin=Math.max(2,box.height()/(k==1?4:2));
+                    int t=Math.max(top,(box.top-margin)*bh/h),d=Math.min(bottom,(box.bottom+margin)*bh/h);
+                    int l=Math.max(left,(box.left-box.height()/2)*bw/w);
+                    int r=Math.min(right,(box.right+box.height()/2)*bw/w);
+                    candidates[k]=d>t && r>l?recognize(b,l,t,r,d):best;
+                }
+                float high=-1;
+                for(Reading choice:candidates) {
+                    float score=choice.score;
+                    if(choice.text.length()<2) score-=.35f;
+                    for(Reading other:candidates)
+                        if(other!=choice && choice.text.equals(other.text)) score+=.08f;
+                    if(score>high) { best=choice;high=score; }
+                }
+                if(!best.text.equals(candidates[0].text)) uncertain=true;
+            }
+            float threshold=angle!=0?.87f:small?.84f:.72f;
+            if(best.score<threshold || best.text.length()<2) continue;
+            if(best.score<.85f || small) uncertain=true;
+            float x=box.exactCenterX()/w,y=box.exactCenterY()/h;
+            String value=best.text;
+            // Preserve spacing for a separate, nearby alphanumeric suffix.
+            if(previous!=null && angle==0 && value.matches("[a-zA-Z0-9]{2,8}") &&
+                box.left>=previous.right && box.left-previous.right<3*previous.height() &&
+                Math.abs(box.centerY()-previous.centerY())<=previous.height()/2) {
+                int i=lines.size()-1;
+                lines.set(i,lines.get(i)+" "+value);
+            } else {
+                lines.add(angle==0?scene.locateText(value,x,y):angle>0?
+                    scene.locateText(value,y,1-x):scene.locateText(value,1-y,x));
+            }
+            previous=box;
         }
         return String.join("\n",lines);
+    }
+
+    private Reading recognize(Bitmap b,int l,int t,int r,int d) throws Exception {
+        Bitmap crop=Bitmap.createBitmap(b,l,t,r-l,d-t);
+        try { return line(crop); }
+        finally { if(crop!=b) crop.recycle(); }
     }
 }

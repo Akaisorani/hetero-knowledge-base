@@ -21,10 +21,13 @@ public class Main extends Activity {
     private String bindSession;
     private int bindToken;
     private String shared,exportId;
+    private final PhotoCapture photos=new PhotoCapture(this);
+    private String photoResult;
     private boolean ready,showCurrent;
     private static final int FILE=82,LIVE=83;
     private boolean useCloud,selective,conference,review,far,proofread,gpu,dialogue;
     private String hints="",resumeId="";
+    final ExecutorService vision=Executors.newSingleThreadExecutor();
     private final ExecutorService local=Executors.newSingleThreadExecutor();
     private final ExecutorService evidence=Executors.newFixedThreadPool(2);
     private final ExecutorService cache=Executors.newSingleThreadExecutor();
@@ -34,6 +37,7 @@ public class Main extends Activity {
 
     @Override public void onCreate(Bundle bundle) {
         super.onCreate(bundle);
+        photos.restore(bundle);
         speech=new Speech(this);
         updates=new Updates(this);
         player=new ClipPlayer(this);
@@ -67,8 +71,16 @@ public class Main extends Activity {
                 String url=req.getUrl().toString();
                 if(url.startsWith(ORIGIN)) {
                     String file=url.substring(ORIGIN.length());
+                    if(file.matches("photo/[0-9a-f-]{36}")) {
+                        try {
+                            WebResourceResponse response=new WebResourceResponse("image/jpeg",null,
+                                new ByteArrayInputStream(photos.image(file.substring(6))));
+                            response.setResponseHeaders(Collections.singletonMap("Cache-Control","no-store"));
+                            return response;
+                        } catch(Exception ignored) { return new WebResourceResponse("text/plain","utf-8",null); }
+                    }
                     String type=file.equals("index.html")?"text/html":file.equals("app.css")?"text/css":
-                        (file.equals("app.js") || file.equals("meetings.js") || file.equals("sources.js") || file.equals("evidence.js") || file.equals("voice.js"))?"application/javascript":null;
+                        (file.equals("photos.js") || file.equals("app.js") || file.equals("meetings.js") || file.equals("sources.js") || file.equals("evidence.js") || file.equals("voice.js"))?"application/javascript":null;
                     if(type!=null) try {
                         return new WebResourceResponse(type,"utf-8",getAssets().open(file));
                     } catch(IOException ignored) {}
@@ -101,6 +113,10 @@ public class Main extends Activity {
     }
 
     private void deliver() {
+        if(ready && photoResult!=null) {
+            send("photoReady("+photoResult+")");
+            photoResult=null;
+        }
         if(ready && showCurrent) {
             showCurrent=false;
             send("showCurrentTask()");
@@ -123,6 +139,11 @@ public class Main extends Activity {
         @JavascriptInterface public String currentTask() {
             String id=MeetingService.current;
             return id==null?"":(MeetingService.captureState!=null?"live:":"file:")+id;
+        }
+        @JavascriptInterface public void takePhoto(boolean camera,boolean search) {
+            runOnUiThread(()->{
+                if(!isDestroyed() && hasWindowFocus()) photos.launch(camera,search);
+            });
         }
         @JavascriptInterface public void grantSource(String source) {
             runOnUiThread(()->{
@@ -153,7 +174,10 @@ public class Main extends Activity {
         }
         @JavascriptInterface public String uuid() { return UUID.randomUUID().toString(); }
         @JavascriptInterface public void request(int id,String op,String json) {
-            (op.equals("sessions") ? cache : op.equals("phone") ? local : (op.equals("citation") || op.equals("version")) ? evidence : worker).execute(()->{
+            ExecutorService queue=op.equals("sessions")?cache:op.equals("analyzePhoto")?vision:
+                (op.equals("phone") || op.equals("photo"))?local:
+                (op.equals("citation") || op.equals("version"))?evidence:worker;
+            queue.execute(()->{
                 String error;
                 try {
                     JSONObject a=new JSONObject(json);
@@ -161,6 +185,10 @@ public class Main extends Activity {
                     switch(op) {
                         case "version": result=new Client(new Vault(Main.this)).run("version",a); break;
                         case "citation": result=new Client(new Vault(Main.this)).run("read",a); break;
+                        case "analyzePhoto": case "photo": result=photos.handle(a); break;
+                        case "uploadPhotoText":
+                            PhoneStore.get(Main.this).uploadPhotoText(client,a.getString("id"));
+                            result=new JSONObject(); break;
                         case "phone": result=PhoneStore.get(Main.this).handle(a); break;
                         case "keepAll":
                             LiveInput input=MeetingService.captureState;
@@ -190,6 +218,7 @@ public class Main extends Activity {
                         default:
                             if(op.equals("erase")) {
                                 MeetingStore.get(Main.this).clear();
+                                photos.clear();
                                 PhoneStore.get(Main.this).erase();
                                 runOnUiThread(()->player.bind(null,null));
                             }
@@ -285,8 +314,23 @@ public class Main extends Activity {
         @JavascriptInterface public void closeApp() { runOnUiThread(()->moveTaskToBack(true)); }
     }
 
+    @Override protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        photos.saveState(out);
+    }
+
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
+        if(request==PhotoCapture.CAMERA || request==PhotoCapture.PICK) {
+            local.execute(()->{
+                String id=photos.receive(request,result,data);
+                if(id!=null) runOnUiThread(()->{
+                    photoResult=JSONObject.quote(id)+","+photos.searching;
+                    deliver();
+                });
+            });
+            return;
+        }
         if(PhoneSources.folderRequest(request)) {
             worker.execute(()->{
                 try {
@@ -364,9 +408,14 @@ public class Main extends Activity {
         if(request==Speech.MIC) speech.permission(grants.length>0 && grants[0]==0);
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        if(ready) updates.check(false);
+    }
+
     @Override public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);
-        if(focus && ready && updates!=null) {updates.focus();updates.check(false);}
+        if(focus && ready && updates!=null) updates.focus();
     }
 
     @Override protected void onPause() {
@@ -385,6 +434,7 @@ public class Main extends Activity {
         speech.close();
         worker.shutdownNow();
         cache.shutdownNow();
+        vision.shutdownNow();
         local.shutdownNow();
         evidence.shutdownNow();
         web.destroy();

@@ -190,9 +190,30 @@ input:not([type=checkbox]):focus,#body:focus{border-color:#988df5;background:whi
 
 #updateNotice{display:flex;align-items:center;color:var(--violet);background:var(--soft);border-radius:16px;margin:0 16px 6px;font-size:14px}
 #updateNotice svg{width:16px}
+#updateSource{min-height:48px;max-width:75%;margin:6px 0}
 #updatePanel progress{display:block;width:100%;accent-color:var(--violet)}
 
 .phoneEvidence{padding-top:14px;background:#eff8f6}
 .phoneEvidence .badge svg{width:16px;height:16px}
 .phoneEvidence>small{margin-bottom:9px}
 #reading{font-size:13px;margin-bottom:0;color:var(--violet)}
+
+/* Photo editor and evidence share the same local-only image viewer. */
+.imageMatch{display:flex;text-align:left;width:100%;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);border-radius:0}
+.imageMatch img{width:82px;height:82px;object-fit:cover;border-radius:12px;background:var(--paper)}
+.imageMatch .fill{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line;overflow-wrap:anywhere;font-size:15px}
+.imageMatch svg{width:16px;color:var(--muted)}
+#imageActions small{margin-bottom:12px}
+.photoView{display:block;width:100%;background:var(--paper);margin:4px 0 14px;overflow:hidden}
+.photoView img{display:block;width:100%;max-height:31vh;object-fit:contain}
+.photoView.large{overflow:auto;max-height:65vh;touch-action:pan-x pan-y}
+.photoView.large img{width:auto;max-width:none;max-height:none}
+#photoEditor label{margin:0}
+#photoEditor #body{margin:4px 0 8px;padding:11px 14px;line-height:1.6;resize:vertical}
+#photoDiscard{margin-top:16px;border-top:1px solid var(--line);padding-top:10px}
+#photoDiscard p{margin-bottom:0}
+#photoModels .wide{background:var(--paper)}
+@media(max-width:365px){.tools{gap:0}.pill{padding:0 6px;white-space:nowrap}}
+.photoSave{padding:10px 22px 14px;border-top:1px solid var(--line);background:white}
+.photoSave .primary{margin:0}
+#deletePhoto[hidden]{display:none}

@@ -18,14 +18,21 @@ import static com.heterokb.mobile.Relay.obj;
 /** Pinned HTTPS distribution identity, independent of enrollment and library credentials. */
 final class Updates {
     private static final String ROUTE="IZD5KCYG2MSTWCXRRUPL2IV774";
+    private static final int CONNECT_MS=8000, DOWNLOAD_MS=30000;
     private static final ExecutorService io=Executors.newSingleThreadExecutor();
+    // A slow previous source must not block a new selection or replace its result.
+    private static final ExecutorService checks=Executors.newFixedThreadPool(2);
+    private Future<?> checking;
+    private int generation;
+    private JSONObject checked;
+    private boolean cached;
     private final Main main;
     private final PackageInfo installed;
     private final SharedPreferences prefs;
     private JSONObject latest;
     private volatile boolean cancelled,busy;
     private boolean awaiting;
-    private String phase="idle";
+    private volatile String phase="idle";
     private int percent;
     Updates(Main main) {
         this.main=main;
@@ -38,14 +45,14 @@ final class Updates {
     private HttpsURLConnection github(String name,long offset) throws Exception {
         URL url=new URL("https://github.com/Akaisorani/hetero-knowledge-base/releases/latest/download/"+name);
         for(int i=0;i<6;i++) {
-            if(!url.getProtocol().equals("https") || (url.getPort()!=-1 && url.getPort()!=443) ||
+            if(!url.getProtocol().equals("https") || url.getUserInfo()!=null || (url.getPort()!=-1 && url.getPort()!=443) ||
                 !Arrays.asList("github.com","release-assets.githubusercontent.com","objects.githubusercontent.com").contains(url.getHost()))
                 throw new IOException();
             HttpsURLConnection c=(HttpsURLConnection)url.openConnection();
             c.setInstanceFollowRedirects(false);
             c.setUseCaches(false);
-            c.setConnectTimeout(8000);
-            c.setReadTimeout(20000);
+            c.setConnectTimeout(CONNECT_MS);
+            c.setReadTimeout(name.endsWith(".apk")?DOWNLOAD_MS:CONNECT_MS);
             c.setRequestProperty("Accept-Encoding","identity");
             if(offset>0) c.setRequestProperty("Range","bytes="+offset+"-");
             try {
@@ -69,24 +76,25 @@ final class Updates {
                     (ECPublicKey)session.getPeerCertificates()[0].getPublicKey()));
             } catch(Exception e) {return false;}
         });
-        conn.setConnectTimeout(8000);
-        conn.setReadTimeout(20000);
+        conn.setConnectTimeout(CONNECT_MS);
+        conn.setReadTimeout(name.endsWith(".apk")?DOWNLOAD_MS:CONNECT_MS);
         conn.setUseCaches(false);
         conn.setInstanceFollowRedirects(false);
         conn.setRequestProperty("Accept-Encoding","identity");
         return conn;
     }
-    private JSONObject manifest() throws Exception {
-        if("github".equals(source())) return manifest(true);
+    private JSONObject manifest(String selected) throws Exception {
+        if("github".equals(selected)) return manifest(true);
         try { return manifest(false); }
         catch(Exception e) {
-            if(!"auto".equals(source())) throw e;
+            if(!"auto".equals(selected)) throw e;
             return manifest(true);
         }
     }
     private JSONObject manifest(boolean gh) throws Exception {
-        HttpsURLConnection conn=gh?github("android.json",0):connect("current.json");
+        HttpsURLConnection conn=null;
         try {
+            conn=gh?github("android.json",0):connect("current.json");
             if(conn.getResponseCode()!=200 || conn.getContentLengthLong()>8192) throw new IOException();
             try(InputStream in=conn.getInputStream()){
                 ByteArrayOutputStream out=new ByteArrayOutputStream();
@@ -95,61 +103,97 @@ final class Updates {
                     if(out.size()+n>8192) throw new IOException();
                     out.write(buf,0,n);
                 }
-                return new JSONObject(out.toString("UTF-8")).put("source",gh?"github":"sas207");
+                JSONObject meta=new JSONObject(out.toString("UTF-8")).put("source",gh?"github":"sas207");
+                validate(meta);
+                return meta;
             }
-        } finally {conn.disconnect();}
+        } catch(Exception e) {
+            failure(gh,"manifest",e);
+            throw e;
+        } finally {if(conn!=null) conn.disconnect();}
     }
+    private static void failure(boolean github,String stage,Exception e) {
+        // Exception messages can include signed redirect URLs.
+        android.util.Log.w("HKBUpdate",(github?"github":"sas207")+" "+stage+" "+e.getClass().getSimpleName());
+    }
+    // Selection, cache and completion are serialized on the activity thread.
     void check(boolean manual) {
-        if(busy || main.isDestroyed() || (!manual && latest!=null && !"available".equals(phase))) return;
+        if(busy || main.isDestroyed() || checking!=null ||
+            (!manual && latest!=null && !"available".equals(phase))) return;
         if(main.getPackageName().endsWith(".test")) { report("test");return; }
-        long now=System.currentTimeMillis(),age=now-prefs.getLong("checked",0);
-        if(!manual && age>=0 && age<6*3600000L){
+        String selected=source();
+        long age=System.currentTimeMillis()-prefs.getLong("checked",0);
+        if(!manual && age>=0 && age<6*3600000L) {
             try {
                 JSONObject meta=new JSONObject(prefs.getString("meta","{}"));
-                if(meta.optLong("code")>installed.getLongVersionCode()) {latest=meta;report("available");}
-                else {
-                    latest=null;
-                    if(UpdateFile.apk(main).exists()) io.execute(()->UpdateFile.apk(main).delete());
-                    report("current");
+                // Retry the primary on resume if an earlier automatic check fell back.
+                if(selected.equals(meta.optString("source")) ||
+                    ("auto".equals(selected) && "sas207".equals(meta.optString("source")))) {
+                    accept(meta,true);
+                    return;
                 }
             } catch(JSONException ignored) {}
-            return;
         }
-        busy=true;
+        latest=null;
+        checked=null;
+        cached=false;
+        int ticket=++generation;
         report("checking");
-        io.execute(()->{
+        checking=checks.submit(()->{
             try {
-                JSONObject meta=manifest();
-                boolean newer=meta.getLong("code")>installed.getLongVersionCode();
-                if(newer && (!meta.getString("sha256").matches("[a-f0-9]{64}") ||
-                    meta.getLong("bytes")<1 || meta.getLong("bytes")>200000000 ||
-                    !meta.getString("name").matches("[0-9.]{1,24}"))) throw new IOException();
-                if(!newer) UpdateFile.apk(main).delete();
-                prefs.edit().putLong("checked",now).putString("meta",meta.toString()).apply();
-                latest=newer?meta:null;
-                report(newer?"available":"current");
-            } catch(Exception e) { report("unreachable"); }
-            finally { busy=false; }
+                JSONObject meta=manifest(selected);
+                main.runOnUiThread(()->complete(ticket,meta));
+            } catch(Exception e) { main.runOnUiThread(()->complete(ticket,null)); }
         });
+    }
+    private void complete(int ticket,JSONObject meta) {
+        if(ticket!=generation || main.isDestroyed()) return;
+        checking=null;
+        if(meta!=null) try {
+            accept(meta,false);
+            return;
+        } catch(JSONException ignored) {}
+        report("unreachable");
+    }
+    private static void validate(JSONObject meta) throws JSONException {
+        long code=meta.getLong("code");
+        if(code<1 || !meta.getString("sha256").matches("[a-f0-9]{64}") ||
+            meta.getLong("bytes")<1 || meta.getLong("bytes")>200000000 ||
+            !meta.getString("name").matches("[0-9.]{1,24}")) throw new JSONException("Invalid release");
+    }
+    private void accept(JSONObject meta,boolean fromCache) throws JSONException {
+        if(fromCache) validate(meta);
+        if(!fromCache) prefs.edit().putLong("checked",System.currentTimeMillis())
+            .putString("meta",meta.toString()).apply();
+        checked=meta;
+        cached=fromCache;
+        latest=meta.getLong("code")>installed.getLongVersionCode()?meta:null;
+        if(latest==null) io.execute(()->UpdateFile.apk(main).delete());
+        report(latest!=null?"available":"current");
     }
     private synchronized void report(String state) {
         phase=state;
         try {
             main.send("updateState("+obj("current",installed.versionName,"phase",phase,
-                "meta",latest,"source",source(),"percent",percent)+")");
+                "meta",latest,"source",source(),"percent",percent,"cached",cached,
+                "via",checked==null?null:checked.optString("source"),
+                "version",checked==null?null:checked.optString("name"))+")");
         } catch(JSONException ignored) {}
     }
     void action(String op) {
         if("status".equals(op)){report(phase);return;}
         if("cancel".equals(op)){cancelled=true;return;}
-        if(busy || !main.hasWindowFocus()) return;
+        if(busy) return;
         if(Arrays.asList("auto","sas207","github").contains(op)) {
+            if(checking!=null) {
+                checking.cancel(false);
+                checking=null;
+            }
             prefs.edit().putString("source",op).remove("checked").remove("meta").apply();
-            latest=null;
             check(true);return;
         }
         if("check".equals(op)){check(true);return;}
-        if(!"download".equals(op) || latest==null || MeetingService.current!=null) return;
+        if(!"download".equals(op) || !main.hasWindowFocus() || latest==null || MeetingService.current!=null) return;
         cancelled=false;
         busy=true;
         percent=0;
@@ -191,11 +235,11 @@ final class Updates {
             if(part.exists() && !part.delete()) throw new IOException();
             prefs.edit().putString("partial",digest).apply();
         }
+        boolean auto="auto".equals(source()), gh="github".equals(latest.optString("source"));
+        boolean tlsFailed=false;
         for(int attempt=0;part.length()<total;attempt++){
             if(cancelled || main.isDestroyed()) throw new InterruptedIOException();
             long count=part.length();
-            boolean gh="github".equals(latest.optString("source"));
-            if("auto".equals(source()) && attempt%2==1) gh=!gh;
             HttpsURLConnection conn=null;
             try {
                 conn=gh?github("heterokb-android.apk",count):connect(digest+".apk");
@@ -204,7 +248,8 @@ final class Updates {
                 if(code==200) count=0;
                 else if(code!=206 || !("bytes "+count+"-"+(total-1)+"/"+total).equals(conn.getHeaderField("Content-Range")))
                     throw new IOException();
-                if(conn.getContentLengthLong()!=total-count) throw new IOException();
+                long length=conn.getContentLengthLong();
+                if(length>=0 && length!=total-count) throw new IOException();
                 try(InputStream in=conn.getInputStream();OutputStream out=new FileOutputStream(part,count>0)){
                     byte[] block=new byte[65536];
                     while(count<total){
@@ -218,7 +263,16 @@ final class Updates {
                     }
                 }
             } catch(IOException error) {
-                if(cancelled || main.isDestroyed() || attempt>=3 || error instanceof SSLException) throw error;
+                if(cancelled || main.isDestroyed()) throw error;
+                failure(gh,"package",error);
+                if(attempt>=3) throw error;
+                // Never retry a rejected TLS identity. In auto mode the other
+                // source must still serve exactly the same signed APK.
+                if(error instanceof SSLException) {
+                    if(!auto || tlsFailed) throw error;
+                    gh=!gh;
+                    tlsFailed=true;
+                } else if(auto && !tlsFailed) gh=!gh;
                 Thread.sleep(500L<<attempt);
             } finally {if(conn!=null) conn.disconnect();}
         }

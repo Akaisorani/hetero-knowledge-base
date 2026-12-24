@@ -18,10 +18,48 @@ Linux 更新需要程序和父目录可写，并且文件系统支持 renameat2 
 
 远端库显示对方报告的 HKB 版本和协议号。当前支持协议 1。软件版本不同但协议相同仍可使用。出现协议不兼容时，更新较旧一端并重新核对版本。旧主机可能未报告版本。网络故障或服务器身份变化需要分别排查，切勿为恢复连接而忽略身份变化。
 
+## Windows 独立版和 Linux 的代理排查
+
+以下行为适用于 1.6.1 起的 `kb-link`。旧版 1.6.0 直接连接更新源，不会读取代理。商店版由 Microsoft Store 处理。
+
+- 每次请求和 GitHub 跳转都先判断 `NO_PROXY`，再依次读取 `HTTPS_PROXY`、`HTTP_PROXY`、`ALL_PROXY`。变量名也支持小写。未指定时，Windows 读取当前用户的手动代理及例外列表，无需设置 WinHTTP。未配置代理或命中例外时直连。
+- 支持以 `http://proxy.example:8080` 或 `proxy.example:8080` 指定 HTTP CONNECT 代理，隧道内仍使用 HTTPS。暂不执行 PAC/WPAD，不处理代理登录、SOCKS 或到代理本身的 TLS。代理失败时不会自动绕过它直连。自动模式可换源，每个目标按自身的代理规则访问。
+- TCP 连接、CONNECT 和 TLS 握手的套接字超时为 8 秒，清单读取超时 8 秒，安装包读取超时 30 秒。按阻塞操作计时，DNS、多个地址、重定向和换源会增加总耗时。
+
+在包含新版 `kb-link.exe` 的目录运行以下命令。只检查签名清单，不会安装。Linux 使用 `./kb-link`。诊断写入标准错误，`--json` 的标准输出仍只包含结果。桌面更新失败时也会显示失败阶段。
+
+```powershell
+.\kb-link.exe update --check --verbose --source sas207
+.\kb-link.exe update --check --verbose --source github
+```
+
+清单验证成功后，如需确认代理允许大文件和安装程序下载，运行 `.\kb-link.exe update --verify-download --verbose --source github`。该命令会下载稳定版完整安装包，即使当前版本已是最新。它验证清单签名、文件长度和 SHA-256，输出 `Verified` 后即可确认成功。文件保存在临时目录，校验结束后清理，不执行安装或切换版本。指定 `--source sas207` 可单独验证主源，省略 `--source` 则测试自动换源。
+
+Windows 可单独运行[诊断脚本](../scripts/diagnose-updates.ps1)。在脚本目录执行 `./diagnose-updates.ps1`，可加 `-Proxy http://proxy.example:8080` 指定此次测试的代理，或加 `-KbLink .\kb-link.exe` 对比修复版客户端。脚本用系统 curl 检查百度、GitHub 和 HKB，分别对 GitHub 和 HKB 加测 TLS 1.3。当前目录生成 `hkb-update-*.txt`，记录 UTC 时间、系统和工具版本、代理来源、状态码和耗时，不含代理地址、账号、响应头和下载链接参数。curl 的 `connect` 是代理响应码，`tcp`、`tls`、`total` 为自请求开始的累计秒数，未完成的阶段可能显示 0。GitHub 首跳 302 属正常结果。判断 HKB 可用性以客户端验签结果为准。
+
+| 观察结果 | 核对内容 |
+| --- | --- |
+| `via=windows`、`via=https_proxy`、`via=direct` | 分别表示使用 Windows 手动代理、环境变量代理、无代理直连。出现 `no_proxy` 或 `windows-bypass` 表示命中了例外。 |
+| `TCP DNS`、`TCP timeout` | 使用代理时先检查代理域名解析和端口，直连时检查目标地址。 |
+| `CONNECT HTTP-407` 或 `CONNECT HTTP-403` | 前者需要代理认证，后者检查代理访问策略。 |
+| `CONNECT-200/TLS timeout` | 代理已接受隧道，客户端未完成 TLS 握手。记录时间，请网络管理员核对代理上游连接、TLS 检查策略和服务端同一时段的握手记录。 |
+| `SPKI` 或 `certificate-…` | 前者检查 sas207 是否换钥或代理是否替换证书。后者检查 GitHub 证书链、域名和系统信任。不要关闭验证。 |
+| `manifest verification`、`SizeMismatch`、`SHA256Mismatch` | 检查签名清单、下载完整性及代理缓存。失败文件不会作为已验证安装包使用。 |
+
+sas207 清单为 `https://hkb.akaisora.tech/desktop/updates.json`，安装包路径为 `/desktop/<签名清单中的 sha256>`。服务要求 TLS 1.3，使用自签证书。客户端在发送 GET 前核对固定公钥，普通浏览器或 curl 可能报告不受信任。需要企业代理允许到 `hkb.akaisora.tech:443` 的端到端 TLS 隧道。根路径、主域名及知识库中继端口均不能用于验证此服务。
+
+GitHub 备用清单为 `https://github.com/Akaisorani/hetero-knowledge-base/releases/latest/download/updates.json`，安装包取自同仓库的 `releases/download/v<版本>/<文件名>`。允许的 HTTPS 目标仅为 `github.com`、`release-assets.githubusercontent.com` 和 `objects.githubusercontent.com` 的 443 端口。若公司允许 GitHub 且该源检查通过，可在「通用设置 → 应用更新」选 GitHub，避免等待首选源超时。
+
+## Windows 独立版代理复测 · 2026-12-24
+
+- 修复版 `kb-link.exe update --verify-download --source github --verbose` 在企业网络读取 Windows 手动代理，经 TLS 1.2 下载 v1.6.0 在线包，耗时 203.96 秒。签名清单、218735943 字节及 SHA-256 均通过，与 sas207 直连结果一致。30 秒为读取超时，非整包时限。该命令不执行安装。
+- 同一企业网络下 sas207 返回 CONNECT 200 后 TLS 握手超时。服务仅支持 TLS 1.3，尚无代理侧或服务端握手记录可确认原因。本机模拟该超时，自动模式在 8.05 秒后换到 GitHub，整包校验和临时目录清理通过。
+- 已发布的 v1.6.0 未包含本次修复。旧版若无法联网更新，需用新版独立安装包覆盖。
+
 ## 发布维护
 
 1. Windows、Linux 与连接工具共享稳定版号。同步 Cargo、桌面配置、连接工具及云端信息接口的版本。只有破坏兼容性的通信改动才需要调整协议版本，届时一起更新主机、桌面、Linux 与手机的支持范围。
-2. [Linux 引擎工作流](../.github/workflows/linux-engine.yml) 产出 engine.tar.gz。校验 Actions 工件与提交后，运行 `scripts/stage-linux-runtime.py --out STAGE/bin --cache CACHE` 和 `scripts/pack-link-linux.py`，再用 `python scripts/assemble-linux.py engine.tar.gz STAGE MODEL OUT/heterokb-linux-x86_64-1.6.0.tar.gz`。STAGE 必须是新建的目录。也可在 Linux 直接运行 [package-linux.sh](../scripts/package-linux.sh)。只压缩目录内容，顶层应直接包含 kb 和 SHA256SUMS。在 Linux 解包，运行 `python3 scripts/verify-linux-package.py BUNDLE`。
+2. [Linux 引擎工作流](../.github/workflows/linux-engine.yml) 产出 engine.tar.gz。校验 Actions 工件与提交后，运行 `scripts/stage-linux-runtime.py --out STAGE/bin --cache CACHE` 和 `scripts/pack-link-linux.py`，再用 `python scripts/assemble-linux.py engine.tar.gz STAGE MODEL OUT/heterokb-linux-x86_64-1.6.1.tar.gz`。STAGE 必须是新建的目录。也可在 Linux 直接运行 [package-linux.sh](../scripts/package-linux.sh)。只压缩目录内容，顶层应直接包含 kb 和 SHA256SUMS。在 Linux 解包，运行 `python3 scripts/verify-linux-package.py BUNDLE`。
 3. 发布目录 OUT 需要同版 Windows 在线安装程序、Linux 完整包、heterokb-agent-linux.tar.gz。发布账户执行 `python -B scripts/publish-updates.py OUT` 签名并回验 updates.json。脚本使用 Windows 当前账户 DPAPI 保护的本机签名密钥。私钥不得进入仓库、更新服务器、客户端或 GitHub。保留可恢复的发布账户及密钥备份。换签需先安排现有版本可验证的过渡发布。
 4. 复核哈希后加 `--publish` 上传到 sas207。可提前用 `--stage linux` 等仅上传文件。服务只分发 /desktop/updates.json 和清单引用的 /desktop/文件哈希，客户端验证 Ed25519 清单、平台文件名、版本、长度和 SHA-256。sas207 还需匹配已固定的 TLS 公钥。任一来源的安装文件必须与签名清单完全相同。
 5. 按[手机发布流程](../apps/android/updates/README.md)独立提高 versionCode 并沿用原有 APK 签名。GitHub 最新稳定 Release 保留 updates.json、上述三个安装文件、android.json、heterokb-android.apk 和 SHA256SUMS.txt。单独发布某一端时也要保留其他端的有效更新入口。Windows 离线包与独立插件另附。商店 MSIX 单独在 Partner Center 发布。

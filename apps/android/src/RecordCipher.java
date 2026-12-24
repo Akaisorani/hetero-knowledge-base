@@ -33,20 +33,27 @@ abstract class RecordCipher {
     }
 
     final byte[] seal(String id,JSONObject item) throws Exception {
+        return sealBytes(id,item.toString().getBytes(UTF_8));
+    }
+
+    final byte[] sealBytes(String id,byte[] input) throws Exception {
         Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
         c.init(Cipher.ENCRYPT_MODE,key());
         c.updateAAD(id.getBytes(UTF_8));
-        byte[] input=item.toString().getBytes(UTF_8);
         byte[] all=Arrays.copyOf(c.getIV(),12+c.getOutputSize(input.length));
         c.doFinal(input,0,input.length,all,12);
         return all;
     }
 
     final JSONObject open(String id,byte[] data) throws Exception {
+        return new JSONObject(new String(openBytes(id,data),UTF_8));
+    }
+
+    final byte[] openBytes(String id,byte[] data) throws Exception {
         Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
         c.init(Cipher.DECRYPT_MODE,key(),new GCMParameterSpec(128,data,0,12));
         c.updateAAD(id.getBytes(UTF_8));
-        return new JSONObject(new String(c.doFinal(data,12,data.length-12),UTF_8));
+        return c.doFinal(data,12,data.length-12);
     }
 
 }

@@ -25,7 +25,7 @@ def check():
     click("phone:library")
     ui.fill("#phoneQuery", "sample")
     click("phone:choose")
-    assert evaluate("document.querySelectorAll('#sourceChoices .srcChoice').length===9")
+    assert evaluate("document.querySelectorAll('#sourceChoices .srcChoice').length===10")
     click("phone:filter:notes")
     assert evaluate("phoneFilter==='notes' && $('#phoneQuery').value==='sample'")
     click("phone:choose")

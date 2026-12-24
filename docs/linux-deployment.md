@@ -4,7 +4,7 @@
 
 ~~~sh
 mkdir "$HOME/heterokb"
-tar xzf heterokb-linux-x86_64-1.6.0.tar.gz -C "$HOME/heterokb"
+tar xzf heterokb-linux-x86_64-1.6.1.tar.gz -C "$HOME/heterokb"
 cd "$HOME/heterokb"
 sha256sum -c SHA256SUMS --quiet
 ./kb --version

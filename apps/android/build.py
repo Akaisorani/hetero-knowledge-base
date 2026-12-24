@@ -57,7 +57,7 @@ def build(test=False, conference=False):
         isolated = OUT / "AndroidManifest.xml"
         isolated.write_text(manifest.read_text("utf-8").replace(
             "com.heterokb.mobile.update", "com.heterokb.mobile.test.update"
-        ), "utf-8")
+        ).replace("com.heterokb.mobile.camera", "com.heterokb.mobile.test.camera"), "utf-8")
         manifest = isolated
     run(
         TOOLS / "aapt2",

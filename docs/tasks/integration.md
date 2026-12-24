@@ -1,6 +1,6 @@
 # 01　总体设计与集成
 
-[协作索引](../workstreams.md) · 负责公共接口、构建和发布。发布基线为 [v1.6.0](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.6.0)，后续分支从标签或更新的 `main` 建立。
+[协作索引](../workstreams.md) · 负责公共接口、构建和发布。发布基线为 [v1.6.1](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.6.1)，后续分支从标签或更新的 `main` 建立。
 
 **下一步** 在干净 Windows 账户补测安装程序自动重启和商店分发。协作工具按卡号读取摘要，维护时跑 `python scripts/context.py --check`。
 
@@ -26,7 +26,7 @@
 
 ## 发布边界
 
-- v1.6.0 同发 Windows 在线、离线包，Linux 完整包及连接包。Android 源码无变化，保留原签名的 0.8.0（12）和更新清单。Linux 引擎和桥基于 `b96cff7`。商店 MSIX 单独构建，未提交商店。独立安装程序无 Authenticode 签名。安装件以发布页 `SHA256SUMS.txt` 为准。在线包隔离暂存，防止带入离线模型。
+- v1.6.1 同发 Windows 在线、离线包，Linux 完整包及连接包。Android 0.8.5（18）沿用原签名。Linux 引擎和桥基于 `34bb7d3`。商店 MSIX 单独构建，未提交商店。独立安装程序无 Authenticode 签名。安装件以发布页 `SHA256SUMS.txt` 为准。在线包隔离暂存，防止带入离线模型。
 - [客户端和发布约定](../updates.md)。独立版更新接口为 /desktop/updates.json 与 /desktop/文件哈希，GitHub 最新稳定版提供同一签名清单。Android 使用独立的 android.json、heterokb-android.apk 和原签名。本次仅同步 sas207 更新包，未重新部署云端主机。云端 v1.5.0 与新版仍使用协议 1。应用版本与协议独立。桌面按服务器探测、逐库显示，接口缺失、网络不可达、身份变化与协议冲突分开处理。
 
 | 模块 | 后续验证 |
@@ -73,6 +73,7 @@ node apps/desktop/tests/first-library.cjs
 - node apps/desktop/tests/ 下分别跑 updates.mjs、local-models.mjs、linked-search.cjs。解包后 first-library.cjs 分别传 --languages、--links、--scan-queue、--format-only --graph-roles、--format-only --table-trial 通过。表格回归先核验 table_oracle.py --check，只导入 inputs。scripts/verify-windows-runtime.py 验证两包引擎、桥与合成证据一致。
 - 共用隔离的 LOCALAPPDATA、APPDATA 和 KB_GUI_UPGRADE_DIR。分别用 1.5.0、1.6.0 离线包解出的桌面运行 --upgrade-prepare 和 --upgrade-check，核对代际、原文哈希、旧引文及向量和关键词检索。未在用户日常安装上运行安装程序，未实测商店分发。
 - Linux 完整包在 sas207 临时目录执行 python3 scripts/verify-linux-package.py BUNDLE，E5 384 维，三个引擎共返回 4 行，PDF 第 2 页、5 条检索证据、备份恢复后引文均通过。用 1.5.0 的连接包回验签名清单，windows、linux、client 的版号、哈希与大小匹配。复测更新用单独的旧版解包目录，库和原始输入放在目录外。
+- [GitHub 源企业代理复测](../updates.md)通过，1.6.0 及更早版本可能需要手动覆盖。
 
 ## 会话上下文
 

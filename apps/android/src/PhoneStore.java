@@ -39,6 +39,10 @@ final class PhoneStore extends RecordCipher {
         settings=new Vault(c,"phone");
         db=c.openOrCreateDatabase("phone.db",0,null);
         db.execSQL("CREATE TABLE IF NOT EXISTS records(id TEXT PRIMARY KEY,source TEXT,version TEXT,content BLOB,sent INTEGER)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS photos(id TEXT PRIMARY KEY,jpeg BLOB)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS visual(id TEXT PRIMARY KEY,model TEXT,features BLOB)");
+        db.execSQL("CREATE TRIGGER IF NOT EXISTS unvisual AFTER DELETE ON photos BEGIN DELETE FROM visual WHERE id=old.id; END");
+        db.execSQL("CREATE TRIGGER IF NOT EXISTS unphoto AFTER DELETE ON records BEGIN DELETE FROM photos WHERE id=old.id; END");
         db.execSQL("CREATE INDEX IF NOT EXISTS bysource ON records(source)");
         db.execSQL("CREATE TABLE IF NOT EXISTS postings(doc INTEGER,term INTEGER,weight INTEGER,PRIMARY KEY(doc,term)) WITHOUT ROWID");
         db.execSQL("CREATE INDEX IF NOT EXISTS lookup ON postings(term,doc)");
@@ -136,12 +140,15 @@ final class PhoneStore extends RecordCipher {
             case "scan": start(null); break;
             case "stop": epoch++; break;
             case "clear":
-                if(!valid && !s.equals("shared")) throw new Failure("请选择来源");
+                if(!valid && !s.equals("shared") && !s.equals("snap")) throw new Failure("请选择来源");
                 epoch++;
                 db.delete("exports","source=?",new String[]{s});
                 db.delete("records","source=?",new String[]{s});
                 db.delete("previous","source=?",new String[]{s});
                 break;
+            case "deletePhoto":
+                db.delete("records","source='snap' AND id=?",new String[]{a.getString("id")});
+                return obj();
             case "local":
                 String body=a.getString("text").trim();
                 if(body.isEmpty() || body.length()>16000) throw new Failure("请填写 1 至 16000 字");
@@ -178,6 +185,107 @@ final class PhoneStore extends RecordCipher {
             "message",running==null?cfg.optString("last"):running.status(),"time",cfg.optLong("time"));
     }
 
+    // Separate encrypted blob, never selected for indexing, chat history or upload.
+    synchronized void savePhoto(String id,byte[] jpeg,JSONObject a) throws Exception {
+        String title=a.getString("title").trim(), text=a.getString("text").trim();
+        if(title.isEmpty() || title.length()>200 || text.isEmpty() || text.length()>16000)
+            throw new Failure("标题最多 200 字，正文最多 16000 字");
+        db.beginTransaction();
+        try {
+            db.execSQL("INSERT INTO records VALUES(?, 'snap', ?, ?, 0)",
+                new Object[]{id,id,seal(id,obj("title",title,"text",text))});
+            db.execSQL("INSERT INTO photos VALUES(?,?)",new Object[]{id,sealBytes("jpeg/"+id,jpeg)});
+            db.setTransactionSuccessful();
+        } finally { db.endTransaction(); }
+    }
+
+    synchronized byte[] photo(String id) throws Exception {
+        try(Cursor c=db.rawQuery("SELECT jpeg FROM photos WHERE id=?",new String[]{id})) {
+            if(!c.moveToFirst()) throw new Failure("照片已清除");
+            return openBytes("jpeg/"+id,c.getBlob(0));
+        }
+    }
+
+    synchronized List<String> missingImages() {
+        List<String> ids=new ArrayList<>();
+        try(Cursor c=db.rawQuery("SELECT p.id FROM photos p LEFT JOIN visual v ON p.id=v.id AND v.model=? WHERE v.id IS NULL",
+                new String[]{ImageFeatures.VERSION})) {
+            while(c.moveToNext()) ids.add(c.getString(0));
+        }
+        return ids;
+    }
+    private static String visualKey(String id) { return "visual/"+ImageFeatures.VERSION+"/"+id; }
+
+    synchronized void indexImage(String id,ImageFeatures image) throws Exception {
+        // Inference runs outside the lock. A concurrent erase/delete must win.
+        try(Cursor c=db.rawQuery("SELECT 1 FROM photos WHERE id=?",new String[]{id})) {
+            if(!c.moveToFirst()) return;
+        }
+        db.execSQL("INSERT OR REPLACE INTO visual VALUES(?,?,?)",
+            new Object[]{id,ImageFeatures.VERSION,sealBytes(visualKey(id),image.bytes)});
+    }
+
+    private static final class Match {
+        final String id;
+        final float score;
+        Match(String id,float score) { this.id=id; this.score=score; }
+    }
+
+    JSONObject similarImages(ImageFeatures query,java.util.function.BooleanSupplier active) throws Exception {
+        PriorityQueue<Match> best=new PriorityQueue<>(Comparator.comparingDouble(m->m.score));
+        long after=0;
+        int searched=0;
+        // Release the store between batches. Never read JPEGs or notes to rank matches.
+        while(active.getAsBoolean()) {
+            Map<String,byte[]> batch=new LinkedHashMap<>();
+            synchronized(this) {
+                try(Cursor c=db.rawQuery("SELECT rowid,id,features FROM visual WHERE model=? AND rowid>? ORDER BY rowid LIMIT 48",
+                        new String[]{ImageFeatures.VERSION,Long.toString(after)})) {
+                    while(c.moveToNext()) {
+                        after=c.getLong(0);
+                        String id=c.getString(1);
+                        batch.put(id,openBytes(visualKey(id),c.getBlob(2)));
+                    }
+                }
+            }
+            if(batch.isEmpty()) break;
+            for(Map.Entry<String,byte[]> row:batch.entrySet()) {
+                float score=query.similarity(new ImageFeatures(row.getValue()));
+                searched++;
+                if(score<ImageFeatures.MIN_SCORE) continue;
+                best.add(new Match(row.getKey(),score));
+                if(best.size()>12) best.poll();
+            }
+        }
+        List<Match> matches=new ArrayList<>(best);
+        matches.sort((a,b)->Float.compare(b.score,a.score));
+        JSONArray items=new JSONArray();
+        synchronized(this) {
+            for(Match m:matches) {
+                try(Cursor c=db.rawQuery("SELECT content,sent FROM records WHERE source='snap' AND id=?",new String[]{m.id})) {
+                    if(!c.moveToFirst()) continue;
+                    JSONObject note=open(m.id,c.getBlob(0));
+                    items.put(note.put("id",m.id).put("sent",c.getInt(1)==1));
+                }
+            }
+        }
+        return obj("items",items,"searched",searched);
+    }
+
+    void uploadPhotoText(Client client,String id) throws Exception {
+        JSONObject payload;
+        synchronized(this) {
+            try(Cursor c=db.rawQuery("SELECT content FROM records WHERE source='snap' AND id=?",new String[]{id})) {
+                if(!c.moveToFirst()) throw new Failure("照片已清除");
+                payload=open(id,c.getBlob(0));
+            }
+        }
+        MeetingStore.writeVerified(client,payload.put("id",id));
+        synchronized(this) {
+            db.execSQL("UPDATE records SET sent=1 WHERE source='snap' AND id=?",new Object[]{id});
+        }
+    }
+
     private JSONObject search(JSONObject a) throws Exception {
         String s=a.optString("source"), q=a.optString("query").trim().toLowerCase(Locale.ROOT);
         JSONArray list=new JSONArray();
@@ -189,6 +297,7 @@ final class PhoneStore extends RecordCipher {
                 JSONObject item=open(c.getString(1),c.getBlob(3));
                 String title=item.getString("title"),text=item.getString("text");
                 if(!(title+"\n"+text).toLowerCase(Locale.ROOT).contains(q)) continue;
+                if(c.getString(2).equals("snap")) item.put("id",c.getString(1));
                 list.put(item.put("source",c.getString(2)).put("sent",c.getInt(4)>0));
                 if(list.length()==20) { next=c.getLong(0); break; }
             }
@@ -241,12 +350,18 @@ final class PhoneStore extends RecordCipher {
             termKey.init(new SecretKeySpec(cfg.getString("indexKey").getBytes(UTF_8),"HmacSHA256"));
         }
         db.beginTransaction();
-        try(Cursor c=db.rawQuery("SELECT rowid,id,content FROM records WHERE rowid NOT IN (SELECT doc FROM indexed)",null);
+        try(Cursor c=db.rawQuery("SELECT rowid,id,content,source FROM records WHERE rowid NOT IN (SELECT doc FROM indexed)",null);
             SQLiteStatement post=db.compileStatement("INSERT OR REPLACE INTO postings VALUES(?,?,?)")){
             while(c.moveToNext()) {
                 JSONObject item=open(c.getString(1),c.getBlob(2));
                 Set<String> title=LocalTerms.tokens(item.getString("title"),false);
                 Set<String> terms=LocalTerms.tokens(item.getString("text"),false);
+                if("snap".equals(c.getString(3))) {
+                    String text=item.getString("text");
+                    for(int i=0;i<text.length();i++)
+                        if(Character.UnicodeScript.of(text.charAt(i))==Character.UnicodeScript.HAN)
+                            terms.add(text.substring(i,i+1));
+                }
                 terms.addAll(title);
                 post.bindLong(1,c.getLong(0));
                 for(String term:terms){
@@ -286,7 +401,7 @@ final class PhoneStore extends RecordCipher {
                 if(end<text.length() && Character.isLowSurrogate(text.charAt(end))) end--;
                 hits.put(obj("id",id,"source",c.getString(1),"version",version,"title",item.getString("title"),
                     "excerpt",(start>0?"…":"")+text.substring(start,end)+(end<text.length()?"…":""),
-                    "copy",c.getInt(4)==1?copyId(cfg,version,item):null));
+                    "copy",c.getInt(4)==1?(c.getString(1).equals("snap")?"memory:"+id:copyId(cfg,version,item)):null));
             }
         }
         return obj("items",hits);

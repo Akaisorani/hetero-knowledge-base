@@ -23,6 +23,7 @@ function additions(){
   const task=currentTask();
   sheet("添加",`<div id="addMenu">
     ${task?row("current","mic",taskLabel(task),"返回当前任务"):""}
+    ${row("snap","camera","添加照片记录","拍照或选图，自动填写备注")}
     ${row("note","note","记录知识与记忆","保存到个人知识库")}
     ${task?"":row("import","note","导入录音","五语转写或英语会议精转")+row("live","mic","随身采集","在后台听取人声，提取重点")}
     ${row("hub","history","会议与采集记录","查看、搜索和整理本机转写")}

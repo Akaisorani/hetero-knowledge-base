@@ -13,6 +13,26 @@ final class Models {
         "/packages/ba/12/1e5497183bdbe782dbb91bad1d0d2297dba4d2831b2652657f7517bfc6df/rapidocr_onnxruntime-1.4.4-py3-none-any.whl",
         "ocr144",new String[]{"ocr.zip"},new long[]{14915192},
         new String[]{"971d7d5f223a7a808662229df1ef69893809d8457d834e6373d3854bc1782cbf"});
+    // Installing OCR for a single photo must not enable background album OCR.
+    static final Models photoOcr=new Models("photo-ocr",ocr.repo,"photo-ocr144",ocr.names,ocr.sizes,ocr.hashes);
+    static Models photoText(Context c) { return ocr.status(c)==100?ocr:photoOcr; }
+    static final Models objects=new Models("objects","mobilint/YOLOv8n-seg",
+        "c0a57c1c4851048fe39a0b0d6523e58c3b435953",new String[]{"yolov8n-seg.onnx"},new long[]{13834790},
+        new String[]{"cb1e689c548b3fa019691c9c1762f38a76276981ce75d31f6c5aae396dbff78b"});
+    static final Models visual=new Models("visual","Xenova/dinov2-small",
+        "c2bb04a51fab207c420665f1946016107bffc701",new String[]{"model_quantized.onnx"},new long[]{24451943},
+        new String[]{"3afdc8bc63b50558d6e5770f5b799bb82455c2311183a2de43803f343a29d917"});
+    static final Models scene=new Models("scene","Xenova/segformer-b0-finetuned-ade-512-512",
+        "d3e5499fa8701ff0453ca940a8dfeae39b2f1504",new String[]{"model.onnx"},new long[]{15335446},
+        new String[]{"3e5c18a4be395f16646438d54c42377ddc202edfa33d5eced0c9506de75c44c2"});
+    static final Models detector=new Models("detector","/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv5/det/",
+        "photo-det5",new String[]{"ch_PP-OCRv5_det_mobile.onnx"},new long[]{4819576},
+        new String[]{"4d97c44a20d30a81aad087d6a396b08f786c4635742afc391f6621f5c6ae78ae"});
+    File file(Context c) throws IOException {
+        File f=new File(folder(c),names[0]);
+        if(f.length()!=sizes[0]) throw new IOException();
+        return f;
+    }
     static File ocrFile(Context c) { return new File(ocr.folder(c),"ocr.zip"); }
     private static final Models base=new Models("speech","sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17",
         "2365baeacb507f821a0c8120fcee3d484dba7a07",
@@ -41,6 +61,7 @@ final class Models {
     static Models get(boolean en) { return en?english:base; }
     private File folder(Context c) { return new File(c.getFilesDir(),"asr-"+revision); }
     private boolean bundled(Context c) {
+        if(this!=base && this!=english) return false;
         try(InputStream ignored=c.getAssets().open(asset+"/tokens.txt")) { return true; }
         catch(IOException e) { return false; }
     }
@@ -77,13 +98,18 @@ final class Models {
             if(target.length()!=sizes[i]) {
                 if(part.length()>sizes[i] && !part.delete()) throw new IOException();
                 if(dir.getUsableSpace()<sizes[i]-part.length()+10000000) throw new IOException();
-                String[] hosts=this==ocr?new String[]{"mirrors.cloud.tencent.com/pypi","mirrors.aliyun.com/pypi",
+                String[] hosts=this==detector?new String[]{"www.modelscope.cn","modelscope.cn"}:
+                    this==ocr || this==photoOcr?new String[]{"mirrors.cloud.tencent.com/pypi","mirrors.aliyun.com/pypi",
                     "mirrors.tuna.tsinghua.edu.cn/pypi/web","files.pythonhosted.org"}:
                     new String[]{"hf-mirror.com","huggingface.co"};
                 for(String host:hosts) {
                     if(cancel) throw new InterruptedIOException();
                     try {
-                        String path=this==ocr?repo:"/csukuangfj/"+repo+"/resolve/"+revision+"/"+names[i];
+                        String path;
+                        if(this==ocr || this==photoOcr) path=repo;
+                        else if(this==detector) path=repo+names[i];
+                        else path=(this==objects || this==scene || this==visual?"/":"/csukuangfj/")+repo+"/resolve/"+
+                            revision+(this==scene || this==visual?"/onnx/":"/")+names[i];
                         if(part.length()<sizes[i]) transfer("https://"+host+path,part,sizes[i],done,total);
                         if(!verified(part,hashes[i])) {
                             if(!part.delete()) throw new IOException();
