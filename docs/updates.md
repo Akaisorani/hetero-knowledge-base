@@ -58,6 +58,17 @@ GitHub 备用清单为 `https://github.com/Akaisorani/hetero-knowledge-base/rele
 
 ## 发布维护
 
+从[01 构建与复测](tasks/integration.md#构建与复测)准备版本、引擎和连接组件，Linux 工作流与 Windows 本机构建同时启动。使用同一个新发布目录 OUT，按产物就绪顺序执行。默认不上传，不需要额外再跑一次预检。
+
+| 时机 | 命令与行为 |
+| --- | --- |
+| 仅排查源码 | `python -B scripts/release-candidate.py` 检查版本、连接、存储、手机更新、桌面及本机四来源联邦，首个失败即停。需要当前 Release CLI、Node 和 Playwright。 |
+| Windows 组件就绪 | `python -B scripts/release-candidate.py --windows OUT --draft ID` 包含预检。离线包先构建、解包、核验模型及运行时，随后上传与在线包构建重叠。两次打包共用锁。7z 不在 PATH 时加 `--seven-zip 路径`。本地构建省略 `--draft ID`。 |
+| Linux 验收通过 | `python -B scripts/release-candidate.py --linux OUT --draft ID` 可在另一终端提前传完整包。同步执行下方 sas207 暂存与各端升级测试。 |
+| 两路结束且签名和校验表已备齐 | `python -B scripts/release-candidate.py --check OUT --draft ID` 校验十个文件、桌面签名与 APK 大小和哈希，并发补传缺件，核对草稿全量。省略 `--draft ID` 仅本地校验。 |
+
+ID 是当前版本已有 GitHub 草稿的数字编号，上传需 requests 和发布环境的 GH_TOKEN 或 GITHUB_TOKEN。失败后保留成品，待文件齐全重跑 `--check` 即可跳过相同文件。冲突时人工检查，不自动删除。脚本不切换 Latest 或 sas207。发布前仍需完成包级回归、APK 签名核对、标签提交和发布说明复核。草稿上传期间可继续复测，避免并发改写打包输入和产物。
+
 1. Windows、Linux 与连接工具共享稳定版号。同步 Cargo、桌面配置、连接工具及云端信息接口的版本。只有破坏兼容性的通信改动才需要调整协议版本，届时一起更新主机、桌面、Linux 与手机的支持范围。
 2. [Linux 引擎工作流](../.github/workflows/linux-engine.yml) 产出 engine.tar.gz。校验 Actions 工件与提交后，运行 `scripts/stage-linux-runtime.py --out STAGE/bin --cache CACHE` 、`scripts/pack-link-linux.py` 和 `python scripts/stage-linux-link.py --out STAGE --cache CACHE/link` 暂存锁定的 Python 运行时和依赖，再用 `python scripts/assemble-linux.py engine.tar.gz STAGE MODEL OUT/heterokb-linux-x86_64-1.7.0.tar.gz`。STAGE 必须是新建的目录。也可在 Linux 直接运行 [package-linux.sh](../scripts/package-linux.sh)。只压缩目录内容，顶层应直接包含 kb 和 SHA256SUMS。在 Linux 解包，运行 `python3 scripts/verify-linux-package.py BUNDLE`。
 3. 发布目录 OUT 需要同版 Windows 在线安装程序、Linux 完整包、heterokb-agent-linux.tar.gz。发布账户执行 `python -B scripts/publish-updates.py OUT` 签名并回验 updates.json。脚本使用 Windows 当前账户 DPAPI 保护的本机签名密钥。私钥不得进入仓库、更新服务器、客户端或 GitHub。保留可恢复的发布账户及密钥备份。换签需先安排现有版本可验证的过渡发布。

@@ -1,8 +1,8 @@
 # 01　总体设计与集成
 
-[协作索引](../workstreams.md) · 负责公共接口、构建和发布。基线为HKB v1.7.0。从标签或 `main` 建分支。
+[协作索引](../workstreams.md) · 负责公共接口、构建和发布。基线为 HKB v1.7.0。从标签或 `main` 建分支。
 
-**下一步** 在干净 Windows 账户补测安装程序自动重启和商店分发。协作工具按卡号读取摘要，维护时跑 `python scripts/context.py --check`。
+**下一步** 在干净 Windows 账户补测安装程序自动重启和商店分发。发版用[候选流程](../updates.md#发布维护)。
 
 ## 当前实现与设计
 
@@ -38,7 +38,7 @@
 
 ## 构建与复测
 
-从仓库根运行，原生依赖见 [Windows 说明](../windows-development.md)。用独立 PyInstaller 环境，完整连接加装 requirements-federation.txt。离线安装包构建可能联网下载 WebView2。
+从仓库根运行，见 [Windows 说明](../windows-development.md)。按组件切换 PyInstaller 环境，完整连接加装 requirements-federation.txt。先设 `$out` 为新发布目录，启动 Linux 工作流，Windows 先打离线包。1.7.0 的中继断线触发重打，前置验证只读重试、写入不重放。草稿回归用 `python -B scripts/test_release_candidate.py`，下次记录两路耗时。
 
 ```powershell
 . ./scripts/enter-dev.ps1
@@ -47,17 +47,17 @@ python scripts/pack-link-helper.py
 python scripts/pack-link-helper.py --engines
 python scripts/pack-cloud-helper.py
 python scripts/pack-link-linux.py
-./scripts/build-desktop.ps1 -Release -SkipEngineBuild -Bundle -Online
-./scripts/build-desktop.ps1 -Release -SkipEngineBuild -Bundle
+python -B scripts/release-candidate.py --windows $out
 ./scripts/build.ps1
 cargo test --workspace --locked --offline --no-fail-fast -- --test-threads=3
 cargo test --manifest-path apps/desktop/Cargo.toml --target-dir target/desktop --release --locked --offline
 ```
 
-将两个 NSIS 安装程序分别解压到空目录，使用[协作索引](../workstreams.md)中的变量，另把 `$online`、`$offline` 设为对应解包根目录。仅使用合成库，将真值留在导入目录外。表格题见 [07 命令](qa.md)，不设置在线测试密钥。
+按[索引](../workstreams.md)设变量。仅用合成库，表格见 [07](qa.md)。
 
 ```powershell
-python -B scripts/verify-windows-runtime.py target/release $online $offline
+$online = Join-Path $out unpacked-online
+$offline = Join-Path $out unpacked-offline
 python -B scripts/verify-partition-backup.py --kb $kb
 python -B crates/agent-bridge/tests/long_task.py $bridge $kb
 python -B crates/agent-bridge/tests/task_transfer.py $bridge $kb
@@ -79,4 +79,4 @@ node apps/desktop/tests/first-library.cjs
 
 ## 会话上下文
 
-手机基线见 `python scripts/context.py 08`，旧记录按标签回查。
+用 `python scripts/context.py --check` 验证卡号和篇幅。08 摘要须区分发布版和冻结样本，旧记录从 Git 标签回查。

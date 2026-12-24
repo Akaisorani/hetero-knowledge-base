@@ -13,6 +13,7 @@ jobs:
       CARGO_BUILD_JOBS: 4
       CMAKE_BUILD_PARALLEL_LEVEL: 3
       CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
       RUSTUP_TOOLCHAIN: 1.91.0
     steps:
       - uses: actions/checkout@v4
@@ -24,12 +25,29 @@ jobs:
           sudo apt-get install -y protobuf-compiler libssl-dev cmake
           rustup toolchain install 1.91.0 --profile minimal
           df -h .
+      # Reuse Cargo's native dependency builds across release version bumps.
+      # Always run the locked build and package a new artifact from this checkout.
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target/debug/build
+            target/debug/deps
+            target/debug/.fingerprint
+          key: linux-24.04-${{ runner.arch }}-rust-1.91.0-${{ hashFiles('Cargo.lock', '.cargo/config.toml') }}
+          restore-keys: |
+            linux-24.04-${{ runner.arch }}-rust-1.91.0-
       - name: Build locked engine and bridge
         run: |
-          cargo build --locked -p kb-cli -p kb-agent-bridge
+          cargo build --locked -p kb-cli -p kb-agent-bridge --message-format=json-render-diagnostics > build.jsonl
           mkdir -p engine/bin
           cp target/debug/{kb,kb-agent-bridge} engine/bin/
-          lib=$(find target/debug/build -type f -name 'liblbug.so*' -print -quit)
+          # Old cache entries can contain several versions of the native library.
+          out=$(jq -ser 'map(select(.reason == "build-script-executed" and (.package_id | contains("#lbug@")))) | .[0].out_dir' build.jsonl)
+          lib=$(find "$out" -type f -name 'liblbug.so*' -print -quit)
+          test -f "$lib"
           soname=$(readelf -d "$lib" | awk -F '[][]' '/SONAME/ {print $2}')
           test -n "$soname"
           cp "$lib" "engine/bin/$soname"
