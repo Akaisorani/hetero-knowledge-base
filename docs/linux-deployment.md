@@ -4,7 +4,7 @@
 
 ~~~sh
 mkdir "$HOME/heterokb"
-tar xzf heterokb-linux-x86_64-1.7.0.tar.gz -C "$HOME/heterokb"
+tar xzf heterokb-linux-x86_64-1.8.0.tar.gz -C "$HOME/heterokb"
 cd "$HOME/heterokb"
 sha256sum -c SHA256SUMS --quiet
 ./kb --version
@@ -27,7 +27,7 @@ After=network.target
 [Service]
 User=kbowner
 WorkingDirectory=/home/kbowner
-ExecStart=/home/kbowner/heterokb-1.7.0/kb remote serve --state /home/kbowner/kb-devices --listen 127.0.0.1:8787
+ExecStart=/home/kbowner/heterokb-1.8.0/kb remote serve --state /home/kbowner/kb-devices --listen 127.0.0.1:8787
 Restart=on-failure
 
 [Install]
@@ -40,8 +40,8 @@ WantedBy=multi-user.target
 
 ```sh
 export KB_MODEL_DIR="$HOME/models/multilingual-e5-small"
-sh scripts/package-linux.sh "$PWD/.local/heterokb-1.7.0"
-python3 scripts/verify-linux-package.py "$PWD/.local/heterokb-1.7.0"
+sh scripts/package-linux.sh "$PWD/.local/heterokb-1.8.0"
+python3 scripts/verify-linux-package.py "$PWD/.local/heterokb-1.8.0"
 ```
 
 打包目标须为新目录。发布前先用真实 CLI 创建工作区并核对来源表；验收脚本再使用 E5 和合成文本、聊天、代码及 PDF 检查三引擎和恢复。其他架构和发行版需要独立验收。[Ubuntu 实测](measurements/linux-v095.json)

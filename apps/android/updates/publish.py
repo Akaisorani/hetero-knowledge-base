@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import zipfile
 
 ROOT = "/opt/heterokb-updates/releases"
 SIGNER = "a9a29cd43662695eec3806886850cf7dad4204fbeac08d184aaeffd77f202c2e"
@@ -26,6 +27,12 @@ def inspect(apk, notes):
     match = re.search(r"package: name='com\.heterokb\.mobile' versionCode='(\d+)' versionName='([0-9.]+)'", badging)
     if not match or "application-debuggable" in badging or not 0 < len(notes) <= 500:
         raise ValueError("Expected normal HKB package and a short release note")
+    # Both architectures consume the same update URL, including older clients.
+    with zipfile.ZipFile(apk) as archive:
+        for abi in ("arm64-v8a", "x86_64"):
+            for lib in ("libonnxruntime.so", "libonnxruntime4j_jni.so", "libsherpa-onnx-jni.so"):
+                if f"lib/{abi}/{lib}" not in archive.namelist():
+                    raise ValueError("Shared updates require build.py --abi universal")
     with apk.open("rb") as file:
         digest = hashlib.file_digest(file, "sha256").hexdigest()
     return dict(code=int(match[1]), name=match[2], bytes=apk.stat().st_size,

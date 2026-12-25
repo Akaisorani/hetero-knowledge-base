@@ -33,7 +33,7 @@
     "resources": { "runtime/": "runtime/" },
     "windows": {
       "webviewInstallMode": { "type": "offlineInstaller" },
-      "nsis": { "installMode": "currentUser", "compression": "zlib", "installerHooks": "install-location.nsh" }
+      "nsis": { "installMode": "currentUser", "compression": "lzma", "installerHooks": "install-location.nsh" }
     }
   }
 }

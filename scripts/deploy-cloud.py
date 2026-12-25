@@ -1,6 +1,7 @@
 """Bootstrap or update a dedicated Ubuntu host over an authenticated SSH alias."""
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -8,6 +9,7 @@ import re
 import subprocess
 import sys
 import time
+import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "integrations" / name) for name in ("link", "s3")]
@@ -15,9 +17,42 @@ from hub import fetch, save  # noqa: E402
 from network import DEFAULT, endpoint_id, shutdown  # noqa: E402
 
 
+def engine_files(runtime):
+    """Only take native Linux files from the verified unpacked distribution."""
+    directory = runtime / "bin"
+    names = {"kb", "kb-center", "kb-transport", "libpdfium.so", "libonnxruntime.so",
+             "libonnxruntime_providers_shared.so"}
+    graph = list(directory.glob("liblbug.so*"))
+    if len(graph) != 1 or not re.fullmatch(r"liblbug\.so(?:\.[0-9]+)*", graph[0].name):
+        raise ValueError("expected a single Linux Ladybug library")
+    names.add(graph[0].name)
+    manifest = {}
+    for line in (runtime / "SHA256SUMS").read_text(encoding="utf8").splitlines():
+        sha, name = line.split(maxsplit=1)
+        manifest[name.removeprefix("./")] = sha
+    files = []
+    checks = []
+    for name in sorted(names):
+        path = directory / name
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(f"invalid Linux runtime file {name}")
+        with path.open("rb") as file:
+            header = file.read(20)
+            if header[:6] != b"\x7fELF\x02\x01" or header[18:20] != b"\x3e\x00":
+                raise ValueError(f"expected Linux x86-64 ELF file {name}")
+            file.seek(0)
+            sha = hashlib.file_digest(file, "sha256").hexdigest()
+        if manifest.get("bin/" + name) != sha:
+            raise ValueError(f"invalid Linux runtime digest {name}")
+        files.append(path)
+        checks.append(f"{sha}  {name}")
+    return files, ("\n".join(checks) + "\n").encode("ascii")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("host", help="root SSH alias (known host key)")
+    p.add_argument("--runtime", type=Path, help="Verified extracted Linux x86-64 bundle")
     p.add_argument("--bucket", required=True)
     p.add_argument("--region", default="cn-beijing")
     p.add_argument("--gateway", default=DEFAULT)
@@ -46,6 +81,9 @@ def main():
         and re.fullmatch("[a-z0-9-]+", args.region)
     ):
         p.error("invalid bucket or region")
+    native = engine_files(args.runtime) if args.runtime else None
+    if not native and not args.update:
+        p.error("initial installation requires --runtime with the matching Linux bundle")
     opts = ["-oBatchMode=yes", "-oStrictHostKeyChecking=yes", "-oConnectTimeout=15"]
 
     def ssh(command, body=None):
@@ -69,18 +107,53 @@ def main():
         )
         if current != [args.bucket, args.region]:
             p.error("bucket or region differs from the active server")
-    print("Preparing private service account and runtime", flush=True)
+    version = tomllib.loads((ROOT / "Cargo.toml").read_text("utf8"))["workspace"]["package"]["version"]
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+        p.error("unexpected workspace version")
     ssh("""set -eu
 test "$(uname -sm)" = "Linux x86_64"
 test "$(id -u)" = 0
-if ! command -v pip3 >/dev/null; then apt-get update -q; apt-get install -y python3-pip; fi
 id heterokb >/dev/null 2>&1 || useradd --system --home /var/lib/heterokb --shell /usr/sbin/nologin heterokb
+""")
+    if native:
+        files, checks = native
+        staging = ssh("mktemp -d /opt/heterokb-bin.XXXXXXXX").decode().strip()
+        if not re.fullmatch(r"/opt/heterokb-bin\.[a-zA-Z0-9]{8}", staging):
+            raise ValueError("invalid staging path")
+        copy(files, staging + "/")
+        ssh(f"""set -eu
+cd {staging}
+sha256sum --quiet -c -
+chmod 755 . kb kb-center kb-transport
+chmod 644 *.so*
+""", checks)
+    else:
+        staging = "/opt/heterokb-cloud/bin"
+    ssh(f"""set -eu
+cd {staging}
+test -x kb-transport
+engine() {{ runuser -u heterokb -- env LD_LIBRARY_PATH="$PWD" "$@"; }}
+test "$(engine ./kb --version)" = "kb {version}"
+echo '{{"op":"close_graphs"}}' | engine ./kb __replica | grep -q '"result":null'
+echo '{{"op":"grant"}}' | engine ./kb-center | grep -q '"error":"rejected"'
+""")
+    if native:
+        ssh(f"""set -eu
+cd {staging}
+install -d /opt/heterokb-cloud
+ln -s "$PWD" "$PWD/current"
+mv -Tf "$PWD/current" /opt/heterokb-cloud/bin
+""")
+    print("Preparing private service runtime", flush=True)
+    ssh("""set -eu
+if ! command -v pip3 >/dev/null; then apt-get update -q; apt-get install -y python3-pip; fi
 install -d -m 700 /etc/heterokb
 install -d /opt/heterokb-link /opt/heterokb-cloud /opt/heterokb-model
-python3 -m venv --without-pip /opt/heterokb-venv
-python3 -m pip --python /opt/heterokb-venv install --disable-pip-version-check --no-cache-dir -q \
- cryptography==51.0.1 botocore==1.45.5 aiohttp==3.14.5 numpy==2.5.5 onnxruntime==1.32.0 tokenizers==0.22.2 pylance==15.0.0
+python3 -m venv --without-pip /opt/heterokb-cloud/venv
 """)
+    copy([link / "requirements.txt", link / "requirements-cloud.txt"], "/opt/heterokb-cloud/")
+    ssh("python3 -m pip --python /opt/heterokb-cloud/venv install --disable-pip-version-check "
+        "--no-cache-dir -q -r /opt/heterokb-cloud/requirements-cloud.txt")
     for name, sha in [
         (
             "model.onnx",
@@ -101,11 +174,11 @@ python3 -m pip --python /opt/heterokb-venv install --disable-pip-version-check -
     copy(
         [
             link / (module + ".py")
-            for module in "cloud_host cloud_store cloud_tiers hub join gateway link network setup_link".split()
+            for module in "cloud_host cloud_store cloud_tiers native hub join gateway link network setup_link".split()
         ]
         + [
             s3 / (module + ".py")
-            for module in "kb_s3 index_cache tiered shards".split()
+            for module in "kb_s3 native_objects index_cache tiered shards".split()
         ],
         "/opt/heterokb-cloud/",
     )

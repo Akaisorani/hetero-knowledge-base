@@ -11,7 +11,7 @@ from pathlib import Path
 import sys
 import time
 import tempfile
-from types import SimpleNamespace
+import native
 
 from federated_index import BLOCK, Index, db
 from hub import Hub, encode, protect, require, save
@@ -47,20 +47,32 @@ def configure(home, settings):
     save(home / POLICY, values)
 
 
-def connect(home, cfg):
-    from kb_s3 import Bucket, storage_client
+class Blocks:
+    """The engine receives the credentials over a private pipe, never via argv."""
 
-    options = SimpleNamespace(
-        bucket=cfg["bucket"],
-        oss_region=cfg["region"],
-        oss_internal=cfg["internal"],
-        endpoint=None,
-        no_retry=True,
-        oss_windows_credential=False,
-        prefix="hkb-server/" + cfg["namespace"] + "/cold",
-        index_cache=None,
-    )
-    return Bucket(options, storage_client(options, cfg["credentials"]))
+    def __init__(self, cfg):
+        self.settings = dict(
+            bucket=cfg["bucket"],
+            region=cfg["region"],
+            internal=cfg["internal"],
+            namespace=cfg["namespace"],
+            key_id=cfg["credentials"]["aws_access_key_id"],
+            secret=cfg["credentials"]["aws_secret_access_key"],
+        )
+        native.storage.call("validate", store=self.settings)
+
+    def put(self, data):
+        return native.storage.call(
+            "block",
+            store=self.settings,
+            key=sha256(data).hexdigest(),
+            data=base64.b64encode(data).decode("ascii"),
+        )
+
+    def get(self, key):
+        return base64.b64decode(
+            native.storage.call("block", store=self.settings, key=key), validate=True
+        )
 
 
 def provision(home, data):
@@ -84,7 +96,7 @@ def provision(home, data):
         secret=old.get("secret", os.urandom(32).hex()),
     )
     require(type(cfg["internal"]) is bool and cfg["region"])
-    connect(home, cfg)
+    Blocks(cfg)
     save(home / SECRET, cfg)
 
 
@@ -99,7 +111,7 @@ class Archive:
         from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
         cfg = load(home, SECRET)
-        self.store = store or connect(home, cfg)
+        self.store = store or Blocks(cfg)
         self.cipher = AESGCM(bytes.fromhex(cfg["secret"]))
         settings = load(home, POLICY) or DEFAULT
         self.cache = cache(home, settings["cache_mib"])

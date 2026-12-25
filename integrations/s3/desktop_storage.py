@@ -13,8 +13,7 @@ from urllib.parse import urlsplit
 
 import win32cred
 import pywintypes
-from botocore.exceptions import ClientError
-from kb_s3 import Bucket, check_digest, require, storage_client
+from kb_s3 import Bucket, ClientError, check_digest, require, storage_client
 import tiered  # noqa: F401
 import resident  # noqa: F401
 

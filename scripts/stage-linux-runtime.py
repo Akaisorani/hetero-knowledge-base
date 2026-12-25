@@ -13,9 +13,9 @@ ARCHIVES = {
         "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/7881/pdfium-linux-x64.tgz",
         "1470e21b8b4a3b4ad7f85684e2da11d94f3b69a86d81dee11b9b6709d927ac1d",
     ),
-    "onnxruntime-cpu-1.22.0.whl": (
-        "https://files.pythonhosted.org/packages/7a/d5/aa83d084d05bc8f6cf8b74b499c77431ffd6b7075c761ec48ec0c161a47f/onnxruntime-1.22.0-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
-        "b978aa63a9a22095479c38371a9b359d4c15173cbb164eaad5f2cd27d666aa65",
+    "onnxruntime-cpu-1.32.0.whl": (
+        "https://files.pythonhosted.org/packages/a3/81/55845186c20cba59f614991f4065dea148e48eeb9749893768c85ce64327/onnxruntime-1.32.0-cp312-cp312-manylinux_2_28_x86_64.whl",
+        "99e1074c4b2197accd5073052a465361be17b89c093b8ffb6e6bd8f986c52df8",
     ),
 }
 
@@ -51,10 +51,10 @@ def stage(cache, out, offline):
             destination.parent.mkdir(parents=True, exist_ok=True)
             with archive.extractfile(member) as src, destination.open("wb") as target:
                 shutil.copyfileobj(src, target)
-    with zipfile.ZipFile(checked_download(cache, "onnxruntime-cpu-1.22.0.whl", offline)) as archive:
+    with zipfile.ZipFile(checked_download(cache, "onnxruntime-cpu-1.32.0.whl", offline)) as archive:
         for item in archive.namelist():
             name = Path(item).name
-            if name == "libonnxruntime.so.1.22.0":
+            if name == "libonnxruntime.so.1.32.0":
                 destination = out / "libonnxruntime.so"
             elif name == "libonnxruntime_providers_shared.so":
                 destination = out / name

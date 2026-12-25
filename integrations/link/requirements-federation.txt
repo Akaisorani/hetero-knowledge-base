@@ -1,7 +1,0 @@
-# Additional libraries for full nodes. Query-only clients do not need these.
-numpy==2.5.5
-pylance==15.0.0
-pyarrow==27.0.0
-real-ladybug==0.15.3
-onnxruntime==1.32.0
-tokenizers==0.22.2

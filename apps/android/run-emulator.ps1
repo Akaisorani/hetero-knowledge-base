@@ -16,8 +16,8 @@ $env:ANDROID_HOME = $Sdk
 $env:ANDROID_SDK_ROOT = $Sdk
 $adb = "$Sdk\platform-tools\adb.exe"
 $emulator = "$Sdk\emulator\emulator.exe"
-$apk = "$root\target\android\HeteroKB-debug.apk"
-if (!(Test-Path -LiteralPath $apk)) { throw "Run python apps/android/build.py first." }
+$apk = "$root\target\android\HeteroKB-x86_64.apk"
+if (!(Test-Path -LiteralPath $apk)) { throw "Run python apps/android/build.py --abi x86_64 first." }
 if ($Avd -notmatch '^[a-zA-Z0-9_.-]+$' -or $Port % 2 -or $Port -lt 5554 -or $Port -gt 5682) {
     throw "Expected an AVD name and even port from 5554 to 5682."
 }

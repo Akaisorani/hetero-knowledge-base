@@ -8,15 +8,14 @@ import os
 import re
 import shutil
 import tempfile
-from functools import lru_cache
-from concurrent.futures import ProcessPoolExecutor
-from multiprocessing import get_context
 from pathlib import Path
 from types import SimpleNamespace
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from kb_s3 import Bucket, ClientError, check_digest, digest, require, storage_client
+import native
+from kb_s3 import Bucket, check_digest, digest, require
+from native_objects import Client as storage_client, ClientError
 from cloud_tiers import MIB, RESERVE, Tiers
 from shards import db, unpack
 from tiered import Originals
@@ -35,57 +34,6 @@ def tokens(text):
     return list(dict.fromkeys(words))
 
 
-@lru_cache(maxsize=1)
-def encoder(folder):
-    import onnxruntime as ort
-    from tokenizers import Tokenizer
-
-    for name, sha in [
-        (
-            "model.onnx",
-            "ca456c06b3a9505ddfd9131408916dd79290368331e7d76bb621f1cba6bc8665",
-        ),
-        (
-            "tokenizer.json",
-            "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39",
-        ),
-    ]:
-        with (folder / name).open("rb") as f:
-            require(
-                hashlib.file_digest(f, "sha256").hexdigest() == sha,
-                "unexpected E5 model",
-            )
-    opts = ort.SessionOptions()
-    opts.intra_op_num_threads = 2
-    opts.inter_op_num_threads = 1
-    opts.enable_cpu_mem_arena = False
-    tokenizer = Tokenizer.from_file(str(folder / "tokenizer.json"))
-    tokenizer.no_padding()
-    tokenizer.no_truncation()
-    return tokenizer, ort.InferenceSession(
-        str(folder / "model.onnx"), opts, providers=["CPUExecutionProvider"]
-    )
-
-
-@lru_cache(maxsize=1)
-def embed(folder, text):
-    import numpy as np
-
-    tok, model = encoder(folder)
-    prefix = tok.encode("query: ", add_special_tokens=False).ids
-    values = tok.encode(text, add_special_tokens=False).ids
-    vector = np.zeros(384, dtype=np.float32)
-    for start in range(0, max(1, len(values)), 416):
-        ids = np.array([[0, *prefix, *values[start : start + 480], 2]], dtype=np.int64)
-        inputs = dict(input_ids=ids, attention_mask=np.ones_like(ids))
-        if any(x.name == "token_type_ids" for x in model.get_inputs()):
-            inputs["token_type_ids"] = np.zeros_like(ids)
-        vector += model.run(None, inputs)[0][0].mean(axis=0)
-        if start + 480 >= len(values):
-            break
-    return vector / np.linalg.norm(vector)
-
-
 def ranks(folder, query, vector, limit):
     terms = tokens(query)[:64]
     scores = {}
@@ -100,28 +48,14 @@ def ranks(folder, query, vector, limit):
             ):
                 scores[oid] = 1 / (61 + i)
     if vector is not None:
-        import lance
-
         path = folder / "vectors/chunks.lance"
         if path.is_dir():
-            table = lance.dataset(str(path))
-            rows = table.to_table(
-                columns=["object_id", "_distance"],
-                nearest={
-                    "column": "vector",
-                    "q": vector,
-                    "k": limit,
-                    "metric": "cosine",
-                    "use_index": False,
-                },
+            _, ids = native.replica.call(
+                "archive_nearest", path=str(path.resolve()), vector=vector, take=limit
             )
-            for i, oid in enumerate(rows["object_id"].to_pylist()):
+            for i, oid in enumerate(ids):
                 scores[oid] = scores.get(oid, 0) + 1 / (61 + i)
     return heapq.nlargest(limit, scores.items(), key=lambda item: item[1])
-
-
-def hybrid_ranks(folder, query, model, limit):
-    return ranks(folder, query, embed(model, query), limit)
 
 
 class Cloud:
@@ -142,7 +76,6 @@ class Cloud:
         self.cache = self.store("hkb-server/" + host + "/cache").cache
         self.key = AESGCM(secret)
         self.index_key = hmac.digest(secret, b"term index", "sha256")
-        self.compute = None
         self.tiers = None
 
     def attach(self, db):
@@ -151,9 +84,7 @@ class Cloud:
         return self.tiers
 
     def release(self):
-        if self.compute is not None:
-            self.compute.shutdown()
-            self.compute = None
+        native.replica.close()
 
     def store(self, prefix, cache=True):
         require(re.fullmatch(r"[\w./-]{1,240}", prefix), "invalid prefix")
@@ -239,16 +170,18 @@ class Cloud:
         if oid:
             require(oid.startswith(sha + "."), "snapshot changed")
             oid = oid[65:]
-        if hybrid:
+        vector = None
+        if hybrid and not oid:
             profile = doc.get("profile") or {}
             require(
                 profile.get("model")
                 == "multilingual-e5-small@614241f6-fp32-mean-l2-window480-v1",
                 "unsupported model",
             )
-            if self.compute is None:
-                # Never fork the TLS server. Release native allocators on idle.
-                self.compute = ProcessPoolExecutor(1, mp_context=get_context("spawn"))
+            # One embedding per query, reused across all pieces of the snapshot.
+            vector = native.replica.call(
+                "embed", model=str(self.model.resolve()), profile="e5", text=query
+            )
         best = []
         for entry in doc["shards"].values():
             item = (
@@ -275,16 +208,8 @@ class Cloud:
                 generation = folder / "generations" / f"g{gen}"
                 if oid:
                     hits = [(oid, 1)]
-                elif hybrid:
-                    try:
-                        hits = self.compute.submit(
-                            hybrid_ranks, generation, query, self.model, limit
-                        ).result()
-                    except Exception:
-                        self.release()
-                        raise
                 else:
-                    hits = ranks(generation, query, None, limit)
+                    hits = ranks(generation, query, vector, limit)
                 originals = Originals(store)
                 originals.include(item)
                 with db(folder / "catalog.db") as cat:

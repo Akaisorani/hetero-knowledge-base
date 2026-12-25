@@ -1,7 +1,8 @@
 """Copy only version-bound engine data. No remote SQL, file paths or model files."""
 
 import base64
-import importlib.util
+import native
+from pathlib import Path
 import json
 import math
 import re
@@ -10,14 +11,15 @@ import struct
 from hub import require
 
 E5 = "multilingual-e5-small@614241f6-fp32-mean-l2-window480-v1"
-VISUAL = {"fixed": "siglip2-vision-v1.sqlite3", "naflex": "siglip2-naflex-int8-p576.sqlite3"}
+VISUAL = {
+    "fixed": "siglip2-vision-v1.sqlite3",
+    "naflex": "siglip2-naflex-int8-p576.sqlite3",
+}
 OID = re.compile(r"[\w-]{1,160}")
 
 
 def dependencies():
-    return all(
-        importlib.util.find_spec(m) for m in ("lance", "onnxruntime", "tokenizers", "numpy", "pyarrow")
-    )
+    return Path(native.command_line("__replica")[0]).is_file()
 
 
 def extra_state(path):
@@ -76,13 +78,27 @@ def validate(item):
         visual = item["visual"]
         require(
             visual["type"]
-            in ("image", "video_frame", "video_subtitle", "external_subtitle", "transcript")
+            in (
+                "image",
+                "video_frame",
+                "video_subtitle",
+                "external_subtitle",
+                "transcript",
+            )
         )
         require(len(json.dumps(visual)) <= 4096)
         if visual["type"] in ("image", "video_frame"):
-            require(all(type(visual.get(k)) is int and visual[k] > 0 for k in ("width", "height")))
+            require(
+                all(
+                    type(visual.get(k)) is int and visual[k] > 0
+                    for k in ("width", "height")
+                )
+            )
             if visual["type"] == "video_frame":
-                require(type(visual.get("timestamp_ms")) is int and visual["timestamp_ms"] >= 0)
+                require(
+                    type(visual.get("timestamp_ms")) is int
+                    and visual["timestamp_ms"] >= 0
+                )
         else:
             require(all(type(visual.get(k)) is int for k in ("start_ms", "end_ms")))
             require(0 <= visual["start_ms"] <= visual["end_ms"])
@@ -123,29 +139,21 @@ class Features:
                 self.images[profile] = stack.enter_context(db(loc, True))
         table = path.parent / "generations" / f"g{gen}" / "vectors/chunks.lance"
         if model == E5 and table.is_dir() and dependencies():
-            import lance
 
-            dataset = lance.dataset(str(table))
-            for batch in dataset.to_batches(
-                columns=["object_id", "embedding_model", "vector"], batch_size=1024
-            ):
-                ids = batch.column(0).to_pylist()
-                models = batch.column(1).to_pylist()
-                values = batch.column(2).flatten().to_numpy().reshape(len(ids), 384)
-                c.executemany(
-                    "INSERT INTO exported_vectors VALUES(?,?)",
-                    (
-                        (oid, vec.astype("<f4", copy=False).tobytes())
-                        for oid, mid, vec in zip(ids, models, values)
-                        if mid == E5
-                    ),
+            def receive(oid, raw):
+                c.execute(
+                    "INSERT INTO exported_vectors VALUES(?,?)", (oid, vector(raw, 384))
                 )
+
+            native.call("export", path=str(table.resolve()), receive=receive)
 
     def item(self, obj):
         oid = obj["id"]
         src = obj["source"]
         attrs = {}
-        text = self.c.execute("SELECT vec FROM exported_vectors WHERE oid=?", (oid,)).fetchone()
+        text = self.c.execute(
+            "SELECT vec FROM exported_vectors WHERE oid=?", (oid,)
+        ).fetchone()
         if text:
             attrs.update(model=E5, e5=as_text(text[0]))
         edges = []
@@ -153,7 +161,9 @@ class Features:
             "SELECT edge FROM exported_edges WHERE oid=? ORDER BY rowid", (oid,)
         ):
             e = json.loads(raw)
-            edges.append([e["to"], e["relation"], e["evidence"], e["method"], e["confidence"]])
+            edges.append(
+                [e["to"], e["relation"], e["evidence"], e["method"], e["confidence"]]
+            )
         if edges:
             attrs["links"] = edges
         if obj.get("symbol"):

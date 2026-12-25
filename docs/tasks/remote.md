@@ -6,6 +6,14 @@
 
 v1.8.0 见[配置与迁移](../center-storage.md)。storage 绑定已有共享设备，密钥留在服务端。test_center_storage.py 覆盖回读失败保留热数据、撤回竞态、跨块回读和历史恢复。verify_federation.py 增加管理隔离和 MCP 原件分块。保留 1.7 老库空闲页复用与撤回后 OSS 密文回收限制。
 
+## 联邦引擎
+
+Online、Offline、Linux 节点内置 Rust 联邦引擎。kb 负责 Lance、E5、SigLIP 和 LadybugDB，kb-center 负责设备授权校验、同步接收、笔记和中心 OSS 块。kb-transport 负责 WebRTC、网关心跳重连和回环转发，kb-link 负责身份签名、加密中继和业务调度。独立 Agent 不含检索引擎。先构建同版 kb、kb-center、kb-transport 再测。CPU 运行库固定 1.32.0，旧 1.22 能通过 E5 但无法执行 NaFlex 的 8 位算子。verify_federation.py 覆盖多节点和撤权，verify_replica_engines.py 覆盖模型，scripts/verify-replica-partitions.py 用开发环境的 Python Lance 交叉检查旧格式和分片复用。
+
+来源端关闭共享后立即重开，维护循环可能没看到禁用，旧连接也未收到 EOF。按 offer_session 替换旧任务，避免等待旧连接超时。用 test_link.py 的 test_fast_reenable_replaces_waiting_offer 和 verify_federation.py 复测撤回与恢复。sas207 用 1.8.0 Linux 包和隔离回环网关验证通过。升级后核对 /v1/info 的 app_version 与 engine_version，旧试运行节点曾分别为 1.8.0 和 1.7.1。
+
+桌面短连接退出时曾因标准输入 EOF 跳过 WebRTC 关闭，耗尽 16 个会话名额，三库检索等待 74 秒。传输端先关闭连接再返回错误。verify_federation.py 增加同一主机连续 18 次桌面版本探测，另跑 first-library.cjs --links，保持 32 秒时限。
+
 ## 版本探测
 
 v1.5.0 的 `/v1/info` 新增 `app_version`，桌面和云端均报告 `api_version` 1。versions 操作按主机合并探测，独立客户端 catalog 的远端条目附 remote 状态。不同软件版本可兼容。复测 integrations/link/test_updates.py 和桌面 --links，三条远端库分别显示 HKB 版本。06B 调整协议前请同步 01、06、08，保留旧主机未报告版本的回归样例。
@@ -43,6 +51,7 @@ v1.5.0 的 `/v1/info` 新增 `app_version`，桌面和云端均报告 `api_versi
 - 下一轮隔离复测大分片发布期间并发扫描、低磁盘与整机恢复，保留抢先切换、回执丢失、归档损坏样例。桌面需重建云端组件并设置 KB_DESKTOP_EXE、NODE_PATH。
 
 ```powershell
+python -m pip install -r integrations/link/requirements-cloud.txt  # 含云服务测试依赖
 python -B -m unittest discover -s integrations/link -p 'test_*.py'
 python -B -m unittest discover -s integrations/s3 -p 'test_*.py'
 python -B scripts/verify-storage-desktop.py

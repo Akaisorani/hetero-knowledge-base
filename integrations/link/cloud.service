@@ -9,7 +9,8 @@ StateDirectory=heterokb
 StateDirectoryMode=0700
 WorkingDirectory=/var/lib/heterokb
 LoadCredential=cloud.json:/etc/heterokb/cloud.json
-ExecStart=/opt/heterokb-venv/bin/python -EBs /opt/heterokb-cloud/cloud_host.py /var/lib/heterokb %d/cloud.json
+Environment=HKB_RUNTIME=/opt/heterokb-cloud/bin LD_LIBRARY_PATH=/opt/heterokb-cloud/bin
+ExecStart=/opt/heterokb-cloud/venv/bin/python -EBs /opt/heterokb-cloud/cloud_host.py /var/lib/heterokb %d/cloud.json
 Restart=always
 RestartSec=4
 Environment=OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=2 RAYON_NUM_THREADS=2 TOKIO_WORKER_THREADS=2 LANCE_CPU_THREADS=2

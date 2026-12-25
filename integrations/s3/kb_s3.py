@@ -7,15 +7,22 @@ import os
 import re
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import threading
 from contextlib import closing
 from pathlib import Path
 from urllib.parse import urlsplit
 
-import botocore.session
-from botocore.config import Config
-from botocore.exceptions import ClientError
+from native_objects import Client as NativeClient, ClientError as NativeError
+
+if getattr(sys, "frozen", False):
+    ClientError = NativeError
+else:
+    try:
+        from botocore.exceptions import ClientError
+    except ModuleNotFoundError:
+        ClientError = NativeError
 
 from index_cache import IndexCache
 
@@ -110,6 +117,13 @@ def oss_credentials():
 
 
 def storage_client(args, credentials=None):
+    if getattr(sys, "frozen", False):
+        return NativeClient(args, credentials)
+
+    # Only the independent deployment CLI supports SDK credential discovery.
+    import botocore.session
+    from botocore.config import Config
+
     region = args.oss_region
     endpoint = args.endpoint
     require(
@@ -248,7 +262,7 @@ class Bucket:
                     "invalid existing object",
                 )
                 self.reused += 1
-            except ClientError as e:
+            except (ClientError, NativeError) as e:
                 if e.response["ResponseMetadata"]["HTTPStatusCode"] != 404:
                     raise
                 self.client.put_object(

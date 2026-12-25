@@ -1,38 +1,21 @@
 """Local search engines over a published replica. Only data crosses the wire."""
 
 from collections import defaultdict
-from functools import lru_cache
+import native
 import hashlib
 import json
-import math
 import os
-from pathlib import Path
 import shutil
 import threading
 
 from federated_index import db
 from hub import Problem, require
-from replica_features import VISUAL, vector
+from replica_features import VISUAL
 
 ASSETS = {
-    "e5": (
-        "HKB_E5_MODEL",
-        "model.onnx",
-        "ca456c06b3a9505ddfd9131408916dd79290368331e7d76bb621f1cba6bc8665",
-        "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39",
-    ),
-    "fixed": (
-        "HKB_VISION_MODEL",
-        "text_model_quantized.onnx",
-        "3a0603d3a00c05a80a6ded4743c16aaac7b1e62cdcc7e362e7ce418659b96400",
-        "cb9140fae3ac5122c972d37adf83e1248471a38147ad76f8215c8872c6fd8322",
-    ),
-    "naflex": (
-        "HKB_NAFLEX_MODEL",
-        "text_model_int8.onnx",
-        "e44087163914b7c4ea536fdb457983c04586de53d990f934056245f769fc1316",
-        "58a1696e79c9d97937389ed116f552a15c84811d7b8023918b86f4bc5775b1b0",
-    ),
+    "e5": "HKB_E5_MODEL",
+    "fixed": "HKB_VISION_MODEL",
+    "naflex": "HKB_NAFLEX_MODEL",
 }
 # Serialize model loads, derived index publication and withdrawal. SQLite readers
 # hold a consistent snapshot even if the next generation commits concurrently.
@@ -46,65 +29,10 @@ def purge(path):
             shutil.rmtree(root)
 
 
-@lru_cache(maxsize=2)
-def encoder(profile, folder):
-    import onnxruntime as ort
-    from tokenizers import Tokenizer
-
-    _, name, sha, toksha = ASSETS[profile]
-    model = folder / name
-    if not model.is_file():
-        model = folder / "onnx" / name
-    files = [(model, sha), (folder / "tokenizer.json", toksha)]
-    if profile == "naflex":
-        files.append(
-            (
-                model.with_suffix(".onnx_data"),
-                "07a9bd04bab8bff9c7962b40a929742267ea898c68eb0b5ac91af1974816333e",
-            )
-        )
-    for path, expected in files:
-        with path.open("rb") as f:
-            check = hashlib.sha256()
-            for chunk in iter(lambda: f.read(1 << 20), b""):
-                check.update(chunk)
-            require(check.hexdigest() == expected, "模型校验失败")
-    opts = ort.SessionOptions()
-    opts.intra_op_num_threads = 1
-    opts.inter_op_num_threads = 1
-    opts.enable_cpu_mem_arena = False
-    tok = Tokenizer.from_file(str(folder / "tokenizer.json"))
-    tok.no_padding()
-    tok.no_truncation()
-    return tok, ort.InferenceSession(str(model), opts, providers=["CPUExecutionProvider"])
-
-
-def embed(profile, text, passage=False):
-    import numpy as np
-
-    tok, model = encoder(profile, Path(os.environ[ASSETS[profile][0]]))
-    names = {x.name for x in model.get_inputs()}
-    if profile == "e5":
-        prefix = tok.encode("passage: " if passage else "query: ", add_special_tokens=False).ids
-        tokens = tok.encode(text, add_special_tokens=False).ids
-        vec = np.zeros(384, dtype=np.float32)
-        for i in range(0, max(1, len(tokens)), 416):
-            ids = np.array([[0, *prefix, *tokens[i : i + 480], 2]], dtype=np.int64)
-            inputs = dict(input_ids=ids, attention_mask=np.ones_like(ids))
-            if "token_type_ids" in names:
-                inputs["token_type_ids"] = np.zeros_like(ids)
-            vec += model.run(None, inputs)[0][0].mean(axis=0)
-            if i + 480 >= len(tokens):
-                break
-    else:
-        ids = tok.encode(text.lower(), add_special_tokens=False).ids[:63] + [1]
-        inputs = dict(input_ids=np.array([ids + [0] * (64 - len(ids))], dtype=np.int64))
-        if "attention_mask" in names:
-            inputs["attention_mask"] = np.array([[1] * len(ids) + [0] * (64 - len(ids))], dtype=np.int64)
-        vec = model.run(["pooler_output" if profile == "fixed" else "embeddings"], inputs)[0].reshape(-1)
-    norm = np.linalg.norm(vec)
-    require(np.isfinite(norm) and norm > 0)
-    return vec / norm
+def embed(profile, text):
+    return native.call(
+        "embed", profile=profile, text=text, model=os.environ[ASSETS[profile]]
+    )
 
 
 def shards(c, root, stamp):
@@ -127,14 +55,7 @@ def shards(c, root, stamp):
 
 
 def build(c, profile, prefix, path):
-    import lance
-    import numpy as np
-    import pyarrow as pa
-
     dim = 384 if profile == "e5" else 768
-    schema = pa.schema(
-        [("oid", pa.string()), ("key", pa.string()), ("vector", pa.list_(pa.float32(), dim))]
-    )
 
     def batches():
         rows = []
@@ -145,32 +66,34 @@ def build(c, profile, prefix, path):
         ):
             item = json.loads(raw)
             if profile in item:
-                vec = np.frombuffer(vector(item[profile], dim), dtype="<f4")
-            elif profile == "e5" and item["kind"] in ("chunk", "message") and item["excerpt"]:
-                vec = embed(profile, item["excerpt"], True)
-            else:
-                continue
-            rows.append(dict(oid=oid, key=key, vector=vec))
-            if len(rows) == 1024:
-                yield pa.RecordBatch.from_pylist(rows, schema=schema)
+                rows.append((oid, key, item[profile], None))
+            elif (
+                profile == "e5"
+                and item["kind"] in ("chunk", "message")
+                and item["excerpt"]
+            ):
+                rows.append((oid, key, None, item["excerpt"]))
+            if len(rows) == 512:
+                yield rows
                 rows = []
         if rows:
-            yield pa.RecordBatch.from_pylist(rows, schema=schema)
+            yield rows
+        yield None
 
     temp = path.with_suffix(".building")
     if temp.exists():
         shutil.rmtree(temp)
-    dataset = lance.write_dataset(pa.RecordBatchReader.from_batches(schema, batches()), str(temp))
-    count = dataset.count_rows()
-    if count >= 2048:
-        dataset.create_index("vector", "IVF_FLAT", metric="cosine", num_partitions=math.isqrt(count))
-    del dataset
+    native.call(
+        "build",
+        path=str(temp.resolve()),
+        dim=dim,
+        model=os.environ.get("HKB_E5_MODEL"),
+        frames=batches(),
+    )
     temp.rename(path)
 
 
 def nearest(c, root, stamp, profile, query, k, keys):
-    import lance
-
     q = embed(profile, query)
     parts = shards(c, root, stamp)
     directory = root / profile
@@ -184,22 +107,17 @@ def nearest(c, root, stamp, profile, query, k, keys):
         path = directory / (part + ".lance")
         if not path.exists():
             build(c, profile, prefix, path)
-        ds = lance.dataset(str(path))
-        count = ds.count_rows()
-        if not count:
-            continue
-        take = min(count, k)
+        take = k
         while True:
-            params = dict(
-                column="vector", q=q, k=take, metric="cosine", use_index=keys is None and count >= 2048
+            count, result = native.call(
+                "nearest",
+                path=str(path.resolve()),
+                vector=q,
+                take=take,
+                exact=keys is not None,
             )
-            if params["use_index"]:
-                params["nprobes"] = max(16, math.isqrt(count) // 4)
-            result = ds.to_table(columns=["oid", "key", "_distance"], nearest=params)
             found = [
-                (r["_distance"], r["oid"], r["key"])
-                for r in result.to_pylist()
-                if keys is None or keys(r["key"])
+                (d, oid, key) for d, oid, key in result if keys is None or keys(key)
             ]
             if len(found) >= k or take >= count:
                 matches.extend(found[:k])
@@ -208,7 +126,8 @@ def nearest(c, root, stamp, profile, query, k, keys):
     hits = []
     for distance, oid, key in sorted(matches)[:k]:
         row = c.execute(
-            "SELECT value FROM refs JOIN files USING(key) WHERE oid=? AND key=?", (oid, key)
+            "SELECT value FROM refs JOIN files USING(key) WHERE oid=? AND key=?",
+            (oid, key),
         ).fetchone()
         if row:
             item = public(json.loads(row[0]))
@@ -238,7 +157,9 @@ def fuse(groups, limit):
             if oid in hits and "retrieval" in row:
                 hits[oid]["retrieval"].update(row["retrieval"])
             item = hits.setdefault(oid, row)
-            item.setdefault("retrieval", dict(relation="MATCH")).setdefault("channels", []).append(name)
+            item.setdefault("retrieval", dict(relation="MATCH")).setdefault(
+                "channels", []
+            ).append(name)
     return [hits[oid] for oid in sorted(scores, key=scores.get, reverse=True)[:limit]]
 
 
@@ -246,12 +167,23 @@ def search(index, args, unchanged, delta, partial):
     mode = args["retrieval_mode"]
     query = args["query"]
     limit = args.get("limit", 10)
-    require(mode in ("vector", "hybrid", "guided", "contextual", "prepared", "vision", "multimodal"))
+    require(
+        mode
+        in (
+            "vector",
+            "hybrid",
+            "guided",
+            "contextual",
+            "prepared",
+            "vision",
+            "multimodal",
+        )
+    )
     require(isinstance(query, str) and 0 < len(query) <= 4096 and not partial)
     k = max(20, limit)
     groups = []
     try:
-        with LOCK, db(index.path, True, worker=True) as c:
+        with LOCK, db(index.path, True) as c:
             stamp = c.execute("SELECT stamp FROM state").fetchone()[0]
             root = index.path.with_suffix(".engines")
             root.mkdir(exist_ok=True, mode=0o700)
@@ -259,7 +191,9 @@ def search(index, args, unchanged, delta, partial):
             if unchanged and c.execute("SELECT 1 FROM pending LIMIT 1").fetchone():
                 excluded = {
                     r[0]
-                    for r in c.execute("SELECT key FROM files WHERE key NOT IN (SELECT key FROM pending)")
+                    for r in c.execute(
+                        "SELECT key FROM files WHERE key NOT IN (SELECT key FROM pending)"
+                    )
                 }
 
                 def keys(key):
@@ -278,13 +212,17 @@ def search(index, args, unchanged, delta, partial):
                         ),
                     )
                 )
-            if mode != "vision" and (mode != "multimodal" or os.environ.get("HKB_E5_MODEL")):
+            if mode != "vision" and (
+                mode != "multimodal" or os.environ.get("HKB_E5_MODEL")
+            ):
                 groups.append(("e5", nearest(c, root, stamp, "e5", query, k, keys)))
             if mode in ("vision", "multimodal"):
-                profiles = [p for p in VISUAL if os.environ.get(ASSETS[p][0])]
+                profiles = [p for p in VISUAL if os.environ.get(ASSETS[p])]
                 require(profiles, "视觉模型不可用")
                 for profile in profiles:
-                    groups.append((profile, nearest(c, root, stamp, profile, query, k, keys)))
+                    groups.append(
+                        (profile, nearest(c, root, stamp, profile, query, k, keys))
+                    )
         return fuse(groups, limit)
     except Problem:
         raise

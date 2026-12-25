@@ -77,9 +77,10 @@ def stage(root, cache, offline):
     dest.mkdir()
     for _, name in pins:
         with ZipFile(wheels / name) as z:
-            if any(".data/" in f for f in z.namelist()):
+            members = z.namelist()
+            if any(".data/" in f for f in members):
                 raise ValueError("Wheel requires an installation scheme: " + name)
-            z.extractall(dest)
+            z.extractall(dest, members=members)
     # Prefix the zipapp with a launcher. argv[0] remains kb-link for update and install.
     target = root / "kb-link"
     with target.open("xb") as stream:

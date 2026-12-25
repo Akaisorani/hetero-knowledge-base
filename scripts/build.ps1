@@ -6,7 +6,7 @@ Push-Location $projectRoot
 try {
     $buildArgs = @('build', '--locked', '--message-format=json-render-diagnostics')
     if ($ExecutablesOnly) { $buildArgs += @('-p', 'kb-cli', '-p', 'kb-agent-bridge') }
-    else { $buildArgs += @('--workspace', '--tests') }
+    else { $buildArgs += @('--workspace', '--exclude', 'kb-center', '--exclude', 'kb-transport', '--tests') }
     if (-not $TargetDirectory) {
         $TargetDirectory = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { 'target' }
     }
@@ -17,6 +17,12 @@ try {
     $buildArgs += @('--target-dir', $TargetDirectory)
     if ($Release) { $buildArgs += '--release' }
     if ($Offline) { $buildArgs += '--offline' }
+    # Keep the storage SDK's Cargo features out of the Lance/DataFusion build.
+    $centerArgs = @('build', '--locked', '-p', 'kb-center', '-p', 'kb-transport', '--target-dir', $TargetDirectory)
+    if ($Release) { $centerArgs += '--release' }
+    if ($Offline) { $centerArgs += '--offline' }
+    & cargo @centerArgs
+    if ($LASTEXITCODE -ne 0) { throw 'Center or transport compilation failed' }
     $messages = & cargo @buildArgs
     if ($LASTEXITCODE -ne 0) { throw 'Workspace compilation failed' }
     $parsed = @($messages | ForEach-Object { $_ | ConvertFrom-Json })
@@ -33,7 +39,7 @@ try {
         (Join-Path $projectRoot '.tools/openssl/bin/libssl-3-x64.dll'),
         (Join-Path $projectRoot '.tools/openssl/bin/libcrypto-3-x64.dll')
     )
-    $onnxRuntime = Join-Path $projectRoot '.tools/onnxruntime/onnxruntime-win-x64-1.22.0/lib/onnxruntime.dll'
+    $onnxRuntime = Join-Path $projectRoot '.tools/onnxruntime/onnxruntime-win-x64-1.32.0/lib/onnxruntime.dll'
     $pdfiumRuntime = Join-Path $projectRoot '.tools/pdfium/bin/pdfium.dll'
     if (Test-Path -LiteralPath $pdfiumRuntime) { $runtimeFiles += $pdfiumRuntime }
     else { Write-Warning 'PDF parsing needs scripts/setup-pdfium.ps1.' }

@@ -6,8 +6,7 @@ from hashlib import sha256
 import itertools
 import json
 import re
-import tempfile
-from pathlib import Path
+import native
 
 from federated_index import db
 from hub import Problem, require
@@ -18,33 +17,17 @@ ANCHOR = re.compile(
 )
 
 
-def copy(conn, table, rows):
-    # Avoid native binding issues with nested parameter lists. Only use an
-    # application-generated local filename and fixed schema names in COPY.
-    import pyarrow as pa
-    import pyarrow.parquet as pq
-
-    with tempfile.TemporaryDirectory() as tmp:
-        file = Path(tmp) / "input.parquet"
-        require("'" not in file.as_posix())
-        it = iter(rows)
-        with ExitStack() as stack:
-            writer = None
-            while batch := list(itertools.islice(it, 4096)):
-                data = pa.Table.from_pylist(batch)
-                if writer is None:
-                    writer = stack.enter_context(pq.ParquetWriter(file, data.schema))
-                writer.write_table(data)
-        if writer:
-            conn.execute(f"COPY {table} FROM '{file.as_posix()}'")
+def batches(rows):
+    it = iter(rows)
+    while batch := list(itertools.islice(it, 4096)):
+        yield batch
+    yield None
 
 
-def build(sql, conn):
-    conn.execute("CREATE NODE TABLE Item(oid STRING,PRIMARY KEY(oid))")
-    conn.execute("CREATE REL TABLE Link(FROM Item TO Item,rel STRING)")
-    conn.execute("CREATE NODE TABLE Anchor(code STRING,PRIMARY KEY(code))")
-    conn.execute("CREATE REL TABLE Mention(FROM Item TO Anchor)")
-    sql.execute("CREATE TEMP TABLE mentions(oid TEXT,code TEXT,PRIMARY KEY(code,oid)) WITHOUT ROWID")
+def build(sql):
+    sql.execute(
+        "CREATE TEMP TABLE mentions(oid TEXT,code TEXT,PRIMARY KEY(code,oid)) WITHOUT ROWID"
+    )
 
     def nodes():
         for oid, raw in sql.execute("SELECT oid,value FROM refs JOIN files USING(key)"):
@@ -53,8 +36,11 @@ def build(sql, conn):
                 codes = itertools.islice(
                     ANCHOR.findall(item.get("symbol", "") + " " + item["excerpt"]), 16
                 )
-                sql.executemany("INSERT OR IGNORE INTO mentions VALUES(?,?)", ((oid, m) for m in codes))
-            yield dict(oid=oid)
+                sql.executemany(
+                    "INSERT OR IGNORE INTO mentions VALUES(?,?)",
+                    ((oid, m) for m in codes),
+                )
+            yield [oid]
 
     def edges():
         for oid, raw in sql.execute(
@@ -62,72 +48,43 @@ def build(sql, conn):
         ):
             for dst, rel, evidence, method, conf in json.loads(raw)["links"]:
                 if all(lookup(sql, o) for o in (dst, evidence)):
-                    yield dict(src=oid, dst=dst, rel=json.dumps([rel, evidence, method, conf]))
+                    yield [oid, dst, json.dumps([rel, evidence, method, conf])]
 
-    copy(conn, "Item", nodes())
-    copy(
-        conn, "Anchor", (dict(code=code) for (code,) in sql.execute("SELECT DISTINCT code FROM mentions"))
-    )
-    copy(
-        conn,
-        "Mention",
-        (dict(src=oid, code=code) for oid, code in sql.execute("SELECT oid,code FROM mentions")),
-    )
-    copy(conn, "Link", edges())
+    yield from batches(nodes())
+    yield from batches(sql.execute("SELECT DISTINCT code FROM mentions"))
+    yield from batches(sql.execute("SELECT oid,code FROM mentions"))
+    yield from batches(edges())
 
 
 def lookup(sql, oid):
-    row = sql.execute("SELECT value FROM refs JOIN files USING(key) WHERE oid=?", (oid,)).fetchone()
+    row = sql.execute(
+        "SELECT value FROM refs JOIN files USING(key) WHERE oid=?", (oid,)
+    ).fetchone()
     if row:
         return public(json.loads(row[0]))
 
 
-def graph(stack, path, sql):
-    import real_ladybug as lb
-
+def graph(path, sql):
     stamp = sql.execute("SELECT stamp FROM state").fetchone()[0]
     root = path.with_suffix(".engines")
     root.mkdir(mode=0o700, exist_ok=True)
-    dest = root / (sha256(stamp.encode()).hexdigest() + ".lbug")
-
-    def connect(scope, file):
-        database = lb.Database(str(file), buffer_pool_size=64 << 20, max_num_threads=1)
-        scope.callback(database.close)
-        conn = lb.Connection(database)
-        scope.callback(conn.close)
-        return conn
-
+    # Derived caches from the old Python binding use a different storage version.
+    dest = root / ("native-" + sha256(stamp.encode()).hexdigest() + ".lbug")
     if not dest.exists():
         tmp = root / "build.lbug.tmp"
         for old in root.glob("build.lbug.tmp*"):
             old.unlink()
-        with ExitStack() as worker:
-            build(sql, connect(worker, tmp))
+        native.call("build_graph", path=str(tmp.resolve()), frames=build(sql))
         tmp.replace(dest)
     for old in root.glob("*.lbug"):
         if old != dest:
             old.unlink()
-    return connect(stack, dest)
+    return str(dest.resolve())
 
 
 def adjacent(graphs, key, oid):
-    conn = graphs[key]
-    codes = conn.execute(
-        "MATCH (a:Item)-[:Mention]->(b:Anchor) WHERE a.oid=$oid RETURN b.code LIMIT 16", {"oid": oid}
-    ).get_all()
-    if codes:
-        for other, target in graphs.items():
-            if other == key:
-                continue
-            for dst, code in target.execute(
-                "MATCH (a:Item)-[:Mention]->(b:Anchor) WHERE b.code IN $codes RETURN a.oid,b.code LIMIT 8",
-                {"codes": [c[0] for c in codes]},
-            ).get_all():
-                yield other, dst, "SHARED_IDENTIFIER", dst, code, 0.5
-    for dst, rel in conn.execute(
-        "MATCH (a:Item)-[r:Link]-(b:Item) WHERE a.oid=$oid RETURN b.oid,r.rel LIMIT 16", {"oid": oid}
-    ).get_all():
-        yield key, dst, *json.loads(rel)
+    for i, *row in native.call("adjacent", source=graphs.index(key), oid=oid):
+        yield graphs[i], *row
 
 
 def traverse(paths, seeds):
@@ -135,7 +92,9 @@ def traverse(paths, seeds):
     try:
         with LOCK, ExitStack() as stack:
             sql = {k: stack.enter_context(db(p, True)) for k, p in paths.items()}
-            graphs = {k: graph(stack, p, sql[k]) for k, p in paths.items()}
+            graphs = list(paths)
+            native.call("open_graphs", paths=[graph(paths[k], sql[k]) for k in graphs])
+            stack.callback(native.call, "close_graphs")
             queue = deque()
             visited = set()
             for key, oid, version in seeds:
@@ -146,7 +105,9 @@ def traverse(paths, seeds):
             hits = []
             while queue:
                 key, oid, ver, path = queue.popleft()
-                for target, dst, relation, evidence, method, confidence in adjacent(graphs, key, oid):
+                for target, dst, relation, evidence, method, confidence in adjacent(
+                    graphs, key, oid
+                ):
                     if (target, dst) in visited:
                         continue
                     item = lookup(sql[target], dst)

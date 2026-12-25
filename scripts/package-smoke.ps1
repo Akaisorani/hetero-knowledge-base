@@ -19,7 +19,7 @@ foreach ($name in @('onnxruntime.dll', 'onnxruntime-dml.dll', 'DirectML.dll', 'o
 if (Test-Path -LiteralPath (Join-Path $projectRoot '.tools/onnxruntime/dml')) {
     Copy-Item -Path (Join-Path $projectRoot '.tools/onnxruntime/dml/*.txt') -Destination $package
 }
-$onnxDistribution = Join-Path $projectRoot '.tools/onnxruntime/onnxruntime-win-x64-1.22.0'
+$onnxDistribution = Join-Path $projectRoot '.tools/onnxruntime/onnxruntime-win-x64-1.32.0'
 $pdfiumNotices = Join-Path $projectRoot '.tools/pdfium/licenses'
 if (Test-Path -LiteralPath $pdfiumNotices) { Copy-Item -LiteralPath $pdfiumNotices -Destination (Join-Path $package 'PDFium-licenses') -Recurse }
 $pdfiumLicense = Join-Path $projectRoot '.tools/pdfium/LICENSE'

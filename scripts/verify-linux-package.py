@@ -13,6 +13,24 @@ def verify(bundle):
     tree = Path(__file__).resolve().parents[1]
     cli = str(bundle / "kb")
     subprocess.run(["sha256sum", "--quiet", "-c", "SHA256SUMS"], cwd=bundle, check=True)
+    # A framed startup and EOF exercise the packaged proxy without contacting any gateway.
+    start = b'{"port":0}'
+    proxy = subprocess.run(
+        [bundle / "bin/kb-transport", "proxy"],
+        input=len(start).to_bytes(4, "big") + start,
+        stdout=subprocess.PIPE, timeout=10,
+    )
+    data = proxy.stdout
+    assert len(data) > 4 and int.from_bytes(data[:4], "big") == len(data) - 4
+    assert 0 < json.loads(data[4:])["port"] <= 65535
+    for worker, request, expected in (
+        ([cli, "__replica"], {"op": "close_graphs"}, {"result": None}),
+        ([bundle / "bin/kb-center"], {"op": "grant"}, {"error": "rejected"}),
+    ):
+        raw = subprocess.check_output(worker, input=json.dumps(request).encode() + b"\n", timeout=30)
+        assert json.loads(raw) == expected
+    for name in ("lance", "pyarrow", "onnxruntime", "numpy", "tokenizers", "real_ladybug", "botocore", "av", "aiortc", "aiohttp"):
+        assert not (bundle / "federation-packages" / name).exists(), name
     with tempfile.TemporaryDirectory(prefix="kb-linux-") as tmp:
         base = Path(tmp)
         workspace = base / "workspace"

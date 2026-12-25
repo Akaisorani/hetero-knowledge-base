@@ -9,11 +9,47 @@ from unittest.mock import AsyncMock, patch
 
 from gateway import Gateway
 from join import endpoint
-from link import connect, Relay
+from link import Client, reconnect, connect, Relay, Pipe, Direct, negotiate, transport, control
 from setup_link import create
 
 
 class FederationReconnect(unittest.IsolatedAsyncioTestCase):
+    async def test_fast_reenable_replaces_waiting_offer(self):
+        import federation
+        from types import SimpleNamespace
+
+        # No poll sees the disabled state. The previous offer never receives EOF.
+        hub = SimpleNamespace(data={"provide": {"host": "device"}},
+                              sources={"device": {"host_id": "host"}})
+        events = []
+        yield_now = asyncio.sleep
+
+        async def offer(home, host, src):
+            label = src.get("offer_session", "legacy")
+            events.append(("start", label))
+            try:
+                await asyncio.Future()
+            finally:
+                events.append(("stop", label))
+
+        polls = 0
+
+        async def poll(_):
+            nonlocal polls
+            await yield_now(0)
+            polls += 1
+            if polls == 1:
+                hub.sources["device"]["offer_session"] = "new"
+            if polls >= 4:
+                raise asyncio.CancelledError
+
+        with patch.object(federation, "Hub", return_value=hub), \
+             patch.object(federation, "offer", offer), patch.object(asyncio, "sleep", poll):
+            with self.assertRaises(asyncio.CancelledError):
+                await federation.maintain(Path("."))
+        self.assertEqual(events, [("start", "legacy"), ("stop", "legacy"),
+                                  ("start", "new"), ("stop", "new")])
+
     async def test_only_safe_center_reads_retry_a_broken_pipe_once(self):
         import network
 
@@ -84,6 +120,83 @@ class LinkTests(unittest.IsolatedAsyncioTestCase):
         a, b = await asyncio.gather(self.peer("host"), self.peer("client"), return_exceptions=True)
         self.assertIsInstance(b, ssl.SSLCertVerificationError)
         self.assertIsInstance(a, OSError)
+
+    @unittest.skipUnless(transport().is_file(), "build kb-transport for local WebRTC")
+    async def test_direct_and_relay(self):
+        from network import options
+        for relay_only in (False, True):
+            a, b = await asyncio.gather(self.peer("host"), self.peer("client"))
+            opts = options()
+            opts.relay_only = relay_only
+            left, right = await asyncio.wait_for(asyncio.gather(
+                negotiate(Relay(a), opts, True), negotiate(Relay(b), options(), False)
+            ), 15)
+            try:
+                self.assertIsInstance(left, Relay if relay_only else Direct)
+                self.assertIsInstance(right, type(left))
+                item = {"text": "跨网" * 100000}
+                _, response = await asyncio.gather(left.send(item), right.recv())
+                self.assertEqual(item, response)
+                await right.send({"ok": True})
+                self.assertEqual(await left.recv(), {"ok": True})
+            finally:
+                if not relay_only:
+                    await asyncio.gather(left.close(), right.close())
+
+    @unittest.skipUnless(transport().is_file(), "build kb-transport for local proxy")
+    async def test_control_and_loopback(self):
+        from network import options
+        cfg = json.loads((self.root/"host/route.json").read_bytes())
+        cfg.update(gateway="127.0.0.1", port=self.port, automatic=False)
+        opts = options(self.root / "host")
+        controller = asyncio.create_task(control(cfg, opts))
+        proxy = await Pipe.start("proxy")
+        async def reply(reader, writer):
+            await reader.readuntil(b"\r\n\r\n")
+            writer.write(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}")
+            await writer.drain()
+            writer.close()
+        async def request(port, path, extra=""):
+            rd, wr = await asyncio.open_connection("127.0.0.1", port)
+            wr.write(f"GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n{extra}\r\n".encode())
+            await wr.drain()
+            data=await asyncio.wait_for(rd.read(), 5)
+            wr.close()
+            return data
+        try:
+            await proxy.send({"port":0})
+            port=(await proxy.recv())["port"]
+            self.assertIn(b" 403 ",await request(port,"/mcp","Origin: http://example.invalid\r\n"))
+            self.assertIn(b" 404 ",await request(port,"/other"))
+            async with await asyncio.start_server(reply, "127.0.0.1", 0) as http:
+                opts.port = http.sockets[0].getsockname()[1]
+                for _ in range(40):
+                    if cfg.get("online"):
+                        break
+                    await asyncio.sleep(.05)
+                self.assertTrue(cfg.get("online"))
+                folder = self.root / "client"
+                config = json.loads((folder / "route.json").read_bytes())
+                config.update(gateway="127.0.0.1", port=self.port)
+                client = Client()
+                tasks = [asyncio.create_task(client.proxy(proxy)),
+                         asyncio.create_task(reconnect(client, config, options(folder)))]
+                try:
+                    for _ in range(100):
+                        if client.tunnel is not None:
+                            break
+                        await asyncio.sleep(.05)
+                    self.assertIsInstance(client.tunnel, Direct)
+                    for _ in range(2):
+                        self.assertTrue((await request(port, "/mcp")).endswith(b"{}"))
+                finally:
+                    for task in tasks:
+                        task.cancel()
+                    await asyncio.gather(*tasks, return_exceptions=True)
+        finally:
+            controller.cancel()
+            await asyncio.gather(controller,return_exceptions=True)
+            await proxy.close()
 
     async def test_large_frame(self):
         a, b = await asyncio.gather(self.peer("host"), self.peer("client"))

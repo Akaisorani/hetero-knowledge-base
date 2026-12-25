@@ -9,39 +9,32 @@ from pathlib import Path
 import re
 import time
 import uuid
+import native
 
 from federated_index import Index, db, digest, terms
 from hub import Hub, Problem, encode, require
 from link import offload
 
 PATH = "/v1/federation"
-RELATIONS = {"cite", "supplement", "correct", "verify", "conflict", "supersede"}
 
 
 def state(home):
     return home / "mcp-server/access/devices.sqlite3"
 
 
+def control(home, op, **params):
+    try:
+        return native.control.call(op, home=str(home.resolve()), **params)
+    except (OSError, RuntimeError) as e:
+        raise Problem("无法验证联邦请求") from e
+
+
 def grants(home, token):
-    """Only active enrollment grants, never invitations, API pairing or anonymous calls."""
-    require(isinstance(token, str) and len(token) == 64)
-    with db(state(home), True) as c:
-        row = c.execute(
-            """SELECT d.id,e.share,e.principal,m.name,d.can_write,h.identity
-            FROM devices d JOIN enrollments e ON d.id=e.device
-            JOIN members m ON e.principal=m.principal CROSS JOIN hosts h
-            WHERE d.active=1 AND d.digest=?""",
-            (digest(token.encode()),),
-        ).fetchone()
-        require(row)
-        return row
+    return control(home, "grant", token=token)
 
 
 def shares(home):
-    with db(state(home), True) as c:
-        return dict(
-            (sid, (name, Path(path))) for sid, name, path in c.execute("SELECT id,label,root FROM shares")
-        )
+    return {sid: (name, Path(path)) for sid, name, path in control(home, "shares")}
 
 
 def folder(home):
@@ -50,79 +43,23 @@ def folder(home):
     return p
 
 
-def note_db(home):
-    return folder(home) / "contributions.sqlite"
-
-
 def contribute(home, scope, author, args):
-    title, text = args["title"].strip(), args["text"].strip()
-    require(0 < len(title) <= 200 and 0 < len(text) <= 12000)
-    rel = args["relation"]
-    require(rel in RELATIONS)
-    target = args["target"]
-    require(re.fullmatch(r"fed-[a-f0-9]{40}", target))
-    oid, version = args["object_id"], args["file_version"]
-    require(re.fullmatch(r"[\w-]{1,160}", oid) and type(version) is int and version > 0)
-    rid = "memory:link-" + str(uuid.UUID(args["request_id"]))
-    value = dict(
-        title=title,
-        text=text,
-        author=author,
-        relation=rel,
-        reference=dict(workspace_id=target, object_id=oid, file_version=version),
-        object_id=rid,
-        file_version=1,
-        visibility="private" if scope.startswith("private:") else "project",
-    )
-    with db(note_db(home)) as c:
-        c.execute("""CREATE TABLE IF NOT EXISTS notes(scope TEXT,id TEXT,target TEXT,oid TEXT,version INTEGER,
-            created INTEGER,value TEXT,PRIMARY KEY(scope,id))""")
-        c.execute("CREATE INDEX IF NOT EXISTS target ON notes(scope,target,oid,version)")
-        data = encode(value).decode()
-        c.execute(
-            "INSERT OR IGNORE INTO notes VALUES(?,?,?,?,?,?,?)",
-            (scope, rid, target, oid, version, int(time.time()), data),
-        )
-        require(
-            c.execute("SELECT value FROM notes WHERE scope=? AND id=?", (scope, rid)).fetchone()
-            == (data,)
-        )
-    return dict(object_id=rid, revision=1)
+    folder(home)
+    return control(home, "contribute", scope=scope, author=author, args=args)
 
 
 def notes(home, scope, args):
-    if not note_db(home).exists():
-        return []
-    with db(note_db(home), True) as c:
-        params = [scope]
-        sql = "SELECT created,value FROM notes WHERE scope=?"
-        if "object_id" in args:
-            require(args["file_version"] == 1)
-            sql += " AND id=?"
-            params.append(args["object_id"])
-        elif "refs" in args:
-            require(0 < len(args["refs"]) <= 64)
-            sql += " AND (target,oid,version) IN (" + ",".join("(?,?,?)" for _ in args["refs"]) + ")"
-            for ref in args["refs"]:
-                require(len(ref) == 3)
-                params.extend(ref)
-        else:
-            words = list(dict.fromkeys(terms(args["query"])))[:24]
-            if not words:
-                return []
-            sql += (
-                " AND ("
-                + " OR ".join(
-                    "instr(lower(json_extract(value,'$.title')||' '||json_extract(value,'$.text')),?)"
-                    for _ in words
-                )
-                + ")"
-            )
-            params.extend(words)
-        return [
-            dict(json.loads(v), created=t)
-            for t, v in c.execute(sql + " ORDER BY created DESC LIMIT 30", params)
-        ]
+    if "object_id" in args:
+        require(args["file_version"] == 1)
+        selector = dict(id=args["object_id"])
+    elif "refs" in args:
+        selector = dict(refs=args["refs"])
+    else:
+        words = list(dict.fromkeys(terms(args["query"])))[:24]
+        if not words:
+            return []
+        selector = dict(words=words)
+    return control(home, "notes", scope=scope, filter=selector)
 
 
 class Origin:
@@ -139,7 +76,8 @@ class Origin:
         require(self.host in h.data.get("provide", {}))
         options = h.data.get("publication", {})
         return {
-            sid: (name, root, options.get(sid, {})) for sid, (name, root) in shares(self.home).items()
+            sid: (name, root, options.get(sid, {}))
+            for sid, (name, root) in shares(self.home).items()
         }
 
     def handle(self, request):
@@ -159,7 +97,8 @@ class Origin:
                     )
                     if sid not in self.indexes:
                         self.indexes[sid] = Index(
-                            folder(self.home) / ("export-" + digest(sid.encode()) + ".sqlite")
+                            folder(self.home)
+                            / ("export-" + digest(sid.encode()) + ".sqlite")
                         )
                     row["stamp"] = self.indexes[sid].refresh(root)
                 except (Problem, OSError, ValueError, sqlite3.Error):
@@ -183,10 +122,14 @@ class Origin:
                 return True
             return idx.blocks(request["files"])
         if action == "query":
-            return idx.query(request["args"], delta=self.delta[sid] if request.get("delta") else None)
+            return idx.query(
+                request["args"], delta=self.delta[sid] if request.get("delta") else None
+            )
         if action == "contribute":
             require(opt.get("write") is True)
-            return contribute(self.home, sid, "联邦 · " + request["author"], request["args"])
+            return contribute(
+                self.home, sid, "联邦 · " + request["author"], request["args"]
+            )
         if action == "notes":
             return notes(self.home, sid, request["args"])
         raise Problem("不支持此操作")
@@ -201,7 +144,9 @@ async def offer(home, host, source):
     with await offload(connect, cfg, None, False) as sock:
         pipe = await negotiate(Relay(sock), options(), False)
         try:
-            await pipe.send(dict(path=PATH, method="ATTACH", token=source["token"], host=host))
+            await pipe.send(
+                dict(path=PATH, method="ATTACH", token=source["token"], host=host)
+            )
             while True:
                 job = await pipe.recv()
                 try:
@@ -228,18 +173,31 @@ async def maintain(home):
     try:
         while True:
             hub = Hub(home, home)
-            targets = hub.data.get("provide", {})
+            targets = {}
+            for host, device in hub.data.get("provide", {}).items():
+                src = hub.sources.get(device)
+                if src and src["host_id"] == host:
+                    targets[host, device, src.get("offer_session")] = src
+            # A withdrawal invalidates the remote peer even if the device is
+            # already enabled again. Never wait for the old transport to time out.
+            retiring = set()
             for key, task in list(running.items()):
-                if key not in targets.items() or task.done():
+                if key not in targets or task.done():
+                    if key not in targets:
+                        retiring.add(key[:2])
                     task.cancel()
                     (result,) = await asyncio.gather(task, return_exceptions=True)
-                    if isinstance(result, Exception) and not isinstance(result, EOFError):
-                        logging.warning("Federation disconnected (%s)", type(result).__name__)
+                    if isinstance(result, Exception) and not isinstance(
+                        result, EOFError
+                    ):
+                        logging.warning(
+                            "Federation disconnected (%s)", type(result).__name__
+                        )
                     del running[key]
-            for host, device in targets.items():
-                src = hub.sources.get(device)
-                if src and src["host_id"] == host and (host, device) not in running:
-                    running[host, device] = asyncio.create_task(offer(home, host, src))
+            for key, src in targets.items():
+                # Give the center a poll to release the withdrawn peer.
+                if key not in running and key[:2] not in retiring:
+                    running[key] = asyncio.create_task(offer(home, key[0], src))
             await asyncio.sleep(2)
     finally:
         for task in running.values():
@@ -297,7 +255,9 @@ class Center:
 
     def remove(self, device, keep=()):
         with db(self.registry) as c:
-            for (key,) in c.execute("SELECT id FROM libraries WHERE device=?", (device,)).fetchall():
+            for (key,) in c.execute(
+                "SELECT id FROM libraries WHERE device=?", (device,)
+            ).fetchall():
                 if key not in keep:
                     c.execute("DELETE FROM libraries WHERE id=?", (key,))
                     self.purge(key)
@@ -322,7 +282,9 @@ class Center:
     def catalog(self):
         with db(self.registry, True) as c, db(state(self.home), True) as auth:
             items = []
-            for key, device, sid, name, mode, write in c.execute("SELECT * FROM libraries"):
+            for key, device, sid, name, mode, write in c.execute(
+                "SELECT * FROM libraries"
+            ):
                 if not auth.execute(
                     "SELECT 1 FROM devices WHERE id=? AND active=1", (device,)
                 ).fetchone():
@@ -407,35 +369,61 @@ class Center:
     async def attach(self, pipe, msg):
         token = msg["token"]
         device, workspace, principal, author, _, host = grants(self.home, token)
-        require(host == msg["host"] and not workspace.startswith("private:") and device not in self.peers)
+        require(
+            host == msg["host"]
+            and not workspace.startswith("private:")
+            and device not in self.peers
+        )
         peer = self.peers[device] = Peer(pipe)
         try:
             while True:
                 grants(self.home, token)
                 origin, listing = await peer.call("list")
-                require(str(uuid.UUID(origin)) == origin and origin != host and not peer.failed)
+                require(
+                    str(uuid.UUID(origin)) == origin
+                    and origin != host
+                    and not peer.failed
+                )
                 keep = {}
                 for row in listing:
                     sid, mode = row["sid"], row["mode"]
-                    require(re.fullmatch(r"[\w-]{1,160}", sid) and mode in ("on", "paused", "off"))
+                    require(
+                        re.fullmatch(r"[\w-]{1,160}", sid)
+                        and mode in ("on", "paused", "off")
+                    )
                     require(0 < len(row["name"]) <= 160 and row["name"].isprintable())
                     if sid in peer.withdrawn:
                         continue
                     key = "fed-" + digest(encode([host, principal, origin, sid]))[:40]
                     with db(self.registry, True) as c:
-                        existing = c.execute("SELECT device FROM libraries WHERE id=?", (key,)).fetchone()
-                        require(not existing or existing[0] == device or existing[0] not in self.peers)
+                        existing = c.execute(
+                            "SELECT device FROM libraries WHERE id=?", (key,)
+                        ).fetchone()
+                        require(
+                            not existing
+                            or existing[0] == device
+                            or existing[0] not in self.peers
+                        )
                     keep[key] = row
                     if mode == "off":
                         self.purge(key)
                     with db(self.registry) as c:
                         c.execute(
                             "INSERT OR REPLACE INTO libraries VALUES(?,?,?,?,?,?)",
-                            (key, device, sid, author + " · " + row["name"], mode, bool(row["write"])),
+                            (
+                                key,
+                                device,
+                                sid,
+                                author + " · " + row["name"],
+                                mode,
+                                bool(row["write"]),
+                            ),
                         )
                 self.remove(device, keep)
                 peer.live = {
-                    k: dict(sid=v["sid"], stamp=v["stamp"]) for k, v in keep.items() if v["stamp"]
+                    k: dict(sid=v["sid"], stamp=v["stamp"])
+                    for k, v in keep.items()
+                    if v["stamp"]
                 }
                 for key, ref in list(peer.live.items()):
                     if keep[key]["mode"] == "on":
@@ -452,12 +440,11 @@ class Center:
 
     def library(self, key):
         with db(self.registry, True) as c:
-            row = c.execute("SELECT device,writable FROM libraries WHERE id=?", (key,)).fetchone()
+            row = c.execute(
+                "SELECT device,writable FROM libraries WHERE id=?", (key,)
+            ).fetchone()
             require(row)
-            with db(state(self.home), True) as auth:
-                require(
-                    auth.execute("SELECT 1 FROM devices WHERE id=? AND active=1", (row[0],)).fetchone()
-                )
+            control(self.home, "active", device=row[0])
             peer = self.peers.get(row[0])
             return peer, peer.live.get(key) if peer else None, row[1]
 
@@ -515,7 +502,10 @@ class Center:
                 require(key)
                 _, ref, _ = self.library(key)
                 path = self.path(key)
-                require(path.is_file() and (not ref or ref["stamp"] == Index(path).status()[0]))
+                require(
+                    path.is_file()
+                    and (not ref or ref["stamp"] == Index(path).status()[0])
+                )
                 try:
                     value = await offload(read_original, self.home, path, args)
                 except Exception:
@@ -536,7 +526,12 @@ class Center:
                 from replica_graph import traverse
 
                 keys = args["libraries"]
-                require(key and isinstance(keys, list) and 0 < len(keys) <= 16 and key in keys)
+                require(
+                    key
+                    and isinstance(keys, list)
+                    and 0 < len(keys) <= 16
+                    and key in keys
+                )
                 paths = {}
                 for lib in keys:
                     _, ref, _ = self.library(lib)
@@ -552,7 +547,9 @@ class Center:
                 if key:
                     peer, ref, _ = self.library(key)
                     value = (
-                        await peer.call("notes", sid=ref["sid"], stamp=ref["stamp"], args=args)
+                        await peer.call(
+                            "notes", sid=ref["sid"], stamp=ref["stamp"], args=args
+                        )
                         if ref
                         else []
                     )
@@ -562,14 +559,22 @@ class Center:
                 target = args["target"]
                 require(
                     await self.query(
-                        target, dict(object_id=args["object_id"], file_version=args["file_version"])
+                        target,
+                        dict(
+                            object_id=args["object_id"],
+                            file_version=args["file_version"],
+                        ),
                     )
                 )
                 if key:
                     peer, ref, write = self.library(key)
                     require(write and ref and key == target)
                     value = await peer.call(
-                        "contribute", sid=ref["sid"], stamp=ref["stamp"], author=author, args=args
+                        "contribute",
+                        sid=ref["sid"],
+                        stamp=ref["stamp"],
+                        author=author,
+                        args=args,
                     )
                 else:
                     require(writable)

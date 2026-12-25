@@ -173,14 +173,14 @@ def package_conference(apk):
     )
 
 
-def package(apk, bundled=False):
+def package(apk, abis, bundled=False):
     with zipfile.ZipFile(CACHE / "ort.aar") as aar:
-        for abi in ("arm64-v8a", "x86_64"):
+        for abi in abis:
             for lib in ("libonnxruntime.so", "libonnxruntime4j_jni.so"):
                 name = abi + "/" + lib
                 apk.writestr("lib/" + name, aar.read("jni/" + name), zipfile.ZIP_DEFLATED)
     with zipfile.ZipFile(CACHE / "sherpa.aar") as aar:
-        for abi in ("arm64-v8a", "x86_64"):
+        for abi in abis:
             name = abi + "/libsherpa-onnx-jni.so"
             apk.writestr("lib/" + name, aar.read("jni/" + name), zipfile.ZIP_DEFLATED)
     for name in (

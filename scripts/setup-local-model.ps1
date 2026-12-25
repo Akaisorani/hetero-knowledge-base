@@ -4,16 +4,26 @@ $projectRoot = Split-Path -Parent $PSScriptRoot
 Push-Location $projectRoot
 try {
     New-Item -ItemType Directory -Path .tools/downloads,.tools/onnxruntime,.local/reports -Force | Out-Null
-    $archive = Join-Path $projectRoot '.tools/downloads/onnxruntime-win-x64-1.22.0.zip'
-    $expected = '174c616efc0271194488642a72f1a514e01487da4dfe84c49296d66e40ebe0da'
+    $archive = Join-Path $projectRoot '.tools/downloads/onnxruntime-1.32.0-cp313-cp313-win_amd64.whl'
+    $expected = 'c7f9aa98036ba2a47aa041a4a8c6d0a1f7bfe1bde44c131dcd15ce334f2f148d'
     if (-not (Test-Path -LiteralPath $archive) -or (Get-FileHash -LiteralPath $archive).Hash -ne $expected) {
-        & curl.exe --silent --show-error --fail --location --retry 3 --output $archive 'https://github.com/microsoft/onnxruntime/releases/download/v1.22.0/onnxruntime-win-x64-1.22.0.zip'
+        & curl.exe --silent --show-error --fail --location --retry 3 --output $archive 'https://files.pythonhosted.org/packages/6f/ee/a776ccc71ba54de3739c20c7c815d9695c55db1d08e2b3c621452676c23f/onnxruntime-1.32.0-cp313-cp313-win_amd64.whl'
         if ($LASTEXITCODE -ne 0) { throw 'Official ONNX Runtime download failed' }
     }
     if ((Get-FileHash -LiteralPath $archive).Hash -ne $expected) { throw 'ONNX Runtime archive SHA256 mismatch' }
-    $distribution = Join-Path $projectRoot '.tools/onnxruntime/onnxruntime-win-x64-1.22.0'
-    # The verified Microsoft archive has a single fixed distribution root.
-    Expand-Archive -LiteralPath $archive -DestinationPath (Join-Path $projectRoot '.tools/onnxruntime') -Force
+    $distribution = Join-Path $projectRoot '.tools/onnxruntime/onnxruntime-win-x64-1.32.0'
+    # Only the CPU libraries and notices are needed, never the Python binding.
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    New-Item -ItemType Directory -Force -Path "$distribution/lib" | Out-Null
+    $wheel = [IO.Compression.ZipFile]::OpenRead($archive)
+    try {
+        foreach ($name in 'LICENSE','ThirdPartyNotices.txt','onnxruntime.dll','onnxruntime_providers_shared.dll') {
+            $lib = $name.EndsWith('.dll')
+            $entry = if ($lib) { "onnxruntime/capi/$name" } else { "onnxruntime/$name" }
+            $target = if ($lib) { "$distribution/lib/$name" } else { "$distribution/$name" }
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($wheel.GetEntry($entry), $target, $true)
+        }
+    } finally { $wheel.Dispose() }
     & (Join-Path $PSScriptRoot "setup-directml.ps1")
     & $Python (Join-Path $PSScriptRoot 'download-e5.py')
     if ($LASTEXITCODE -ne 0) { throw 'Pinned E5 model download/verification failed' }

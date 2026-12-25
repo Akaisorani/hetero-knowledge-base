@@ -8,26 +8,15 @@ from pathlib import Path
 import socket
 import ssl
 import struct
-
-# The portable Linux zipapp only needs the encrypted relay client.
-try:
-    from aiohttp import web, ClientSession, ClientTimeout
-except ModuleNotFoundError:
-    web = None
-
+import os
+import subprocess
+import sys
 
 async def offload(fn, *args):
     return await asyncio.get_running_loop().run_in_executor(None, fn, *args)
 
 
 MAX_FRAME = 4 * 1024 * 1024
-MAX_BODY = 1024 * 1024
-ALLOWED = {("POST", "/mcp"), ("GET", "/mcp"), ("GET", "/v1/workspaces"),
-           ("GET", "/v1/info"), ("POST", "/v1/enroll"), ("POST", "/v1/transfer"),
-           ("POST", "/v1/admin")}
-HEADERS = {"authorization", "mcp-protocol-version", "x-heterokb-host", "x-heterokb-version", "accept"}
-
-
 def exact(sock, size):
     buf = bytearray()
     while len(buf) < size:
@@ -110,117 +99,94 @@ class Relay:
         await offload(self.sock.sendall, encode(item))
 
 
-class Direct:
-    def __init__(self, pc):
-        self.pc = pc
-        self.ready = asyncio.Event()
-        self.queue = asyncio.Queue(2)
-        self.buffer = bytearray()
+def transport():
+    """Standalone bundles carry just the transport next to their launcher."""
+    name = "kb-transport.exe" if os.name == "nt" else "kb-transport"
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).parent / name
+    if Path(sys.argv[0]).name == "kb-link":
+        here = Path(sys.argv[0]).resolve().parent
+        return (here / "bin" if (here / "bin/kb").is_file() else here) / name
+    import native
+    root = Path(native.command_line("__replica")[0]).parent
+    return (root / "bin" if (root / "bin/kb").is_file() else root) / name
 
-    def attach(self, channel):
-        self.channel = channel
-        channel.on("open", self.ready.set)
-        channel.on("message", self.feed)
-        channel.on("close", self.closed)
-        if channel.readyState == "open":
-            self.ready.set()
 
-    def closed(self):
-        if not self.queue.full():
-            self.queue.put_nowait(None)
+class Pipe:
+    """Bounded local IPC. A dropped connection never replays a request."""
+    @classmethod
+    async def start(cls, *args):
+        return cls(await asyncio.create_subprocess_exec(
+            str(transport()), *args, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        ))
+
+    def __init__(self, process):
+        self.process = process
 
     async def close(self):
-        # The ICE monitor can already have begun closing this connection.
-        # Never strand the managed host on a second close after a peer exits.
+        proc = self.process
+        proc.stdin.close()
         try:
-            await asyncio.wait_for(self.pc.close(),1.5)
+            await asyncio.wait_for(proc.wait(), 1.5)
         except asyncio.TimeoutError:
-            pass
-
-    def feed(self, data):
-        if not isinstance(data, bytes) or len(self.buffer) + len(data) > MAX_FRAME + 4:
-            self.channel.close()
-            return
-        self.buffer.extend(data)
-        if len(self.buffer) >= 4:
-            n, = struct.unpack("!I", self.buffer[:4])
-            if len(self.buffer) == n + 4 and not self.queue.full():
-                self.queue.put_nowait(bytes(self.buffer[4:]))
-                self.buffer.clear()
-            elif len(self.buffer) >= n + 4 or n > MAX_FRAME:
-                self.channel.close()
+            if proc.returncode is None:
+                try:
+                    proc.kill()
+                except ProcessLookupError:
+                    pass
+            await proc.stdout.read()
+            await proc.wait()
 
     async def send(self, data):
-        payload = encode(data)
-        for i in range(0, len(payload), 16384):
-            while self.channel.bufferedAmount > 262144:
-                if self.channel.readyState != "open":
-                    raise ConnectionError()
-                await asyncio.sleep(0.01)
-            self.channel.send(payload[i:i + 16384])
+        self.process.stdin.write(encode(data))
+        await self.process.stdin.drain()
+
+    async def _read(self):
+        source = self.process.stdout
+        n, = struct.unpack("!I", await source.readexactly(4))
+        if not 0 < n <= MAX_FRAME:
+            raise ValueError("invalid direct frame")
+        return json.loads(await source.readexactly(n))
 
     async def recv(self):
-        data=await asyncio.wait_for(self.queue.get(), 65)
-        if data is None:
-            raise EOFError()
-        return json.loads(data)
+        return await asyncio.wait_for(self._read(), 65)
+
+
+class Direct(Pipe):
+    """One Rust-owned ICE/DTLS/SCTP connection."""
 
 
 async def negotiate(relay, args, host):
-    # Authenticate signaling (including the DTLS fingerprints) before exchanging candidates.
-    await relay.send({"ice": not args.relay_only})
-    if not (await relay.recv())["ice"] or args.relay_only:
+    # All SDP (including fingerprints) stays inside the authenticated TLS channel.
+    binary = transport()
+    offered = not args.relay_only and binary.is_file()
+    await relay.send({"ice": offered})
+    if not (await relay.recv())["ice"] or not offered:
         return relay
-    from aiortc import RTCPeerConnection, RTCConfiguration, RTCIceServer, RTCSessionDescription
-    servers = [RTCIceServer(args.stun)] if args.stun else []
-    pc = RTCPeerConnection(RTCConfiguration(iceServers=servers))
-    direct = Direct(pc)
+    direct = await Direct.start()
     try:
-        if host:
-            pc.on("datachannel", direct.attach)
-            await pc.setRemoteDescription(RTCSessionDescription(**await relay.recv()))
-            await pc.setLocalDescription(await pc.createAnswer())
-        else:
-            direct.attach(pc.createDataChannel("kb"))
-            await pc.setLocalDescription(await pc.createOffer())
-        await relay.send(vars(pc.localDescription))
+        await direct.send(dict(offer=await relay.recv() if host else None, stun=args.stun,
+                               timeout_ms=max(0, int(1000 * args.ice_timeout))))
+        desc = await asyncio.wait_for(direct.recv(), 15)
+        await relay.send(desc)
         if not host:
-            await pc.setRemoteDescription(RTCSessionDescription(**await relay.recv()))
-        try:
-            await asyncio.wait_for(direct.ready.wait(), args.ice_timeout)
-        except asyncio.TimeoutError:
-            pass
-        selected = direct.ready.is_set()
+            await direct.send(await relay.recv())
+        selected = (await asyncio.wait_for(direct.recv(), 5 + args.ice_timeout))["ready"]
         await relay.send({"ready": selected})
         peer = await relay.recv()
         if selected and peer["ready"]:
             return direct
     except BaseException:
-        await pc.close()
+        await direct.close()
         raise
-    await pc.close()
+    await direct.close()
     return relay
 
 
-async def forward(session, port, item):
-    method, path = item["method"], item["path"]
-    headers = item["headers"]
-    body = item["body"].encode()
-    if (method, path) not in ALLOWED or set(headers) - HEADERS or len(body) > MAX_BODY:
-        raise ValueError()
-    headers["content-type"] = "application/json"
-    async with session.request(method, f"http://127.0.0.1:{port}{path}", headers=headers, data=body,
-                               allow_redirects=False) as response:
-        data = bytearray()
-        async for block in response.content.iter_chunked(65536):
-            data.extend(block)
-            if len(data) > MAX_BODY * 2:
-                raise ValueError()
-        return {"status": response.status, "body": data.decode()}
-
-
 async def serve_host(tunnel, port, directory=None, center=None):
-    async with ClientSession(timeout=ClientTimeout(total=45), trust_env=False) as session:
+    target = None
+    try:
         while True:
             msg = await tunnel.recv()
             if msg == "ping":
@@ -230,7 +196,11 @@ async def serve_host(tunnel, port, directory=None, center=None):
                     return await center.attach(tunnel,msg)
                 await tunnel.send(await center.request(msg))
             else:
-                response=await forward(session, port, msg)
+                if target is None:
+                    target = await Pipe.start("forward")
+                    await target.send({"port": port})
+                await target.send(msg)
+                response = await target.recv()
                 if center and msg["path"]=="/v1/workspaces" and response["status"]==200:
                     listing=json.loads(response["body"])
                     listing["federation"]=1
@@ -247,6 +217,9 @@ async def serve_host(tunnel, port, directory=None, center=None):
                         info["invitation"]=json.loads(path.read_bytes())
                         response["body"]=json.dumps(info)
                 await tunnel.send(response)
+    finally:
+        if target:
+            await target.close()
 
 
 class Client:
@@ -258,7 +231,7 @@ class Client:
     async def exchange(self, item):
         async with self.lock:
             if not self.tunnel:
-                raise web.HTTPServiceUnavailable()
+                return {"status": 503, "body": ""}
             try:
                 await self.tunnel.send(item)
                 return await self.tunnel.recv()
@@ -268,21 +241,14 @@ class Client:
                 self.failed.set()
                 raise
 
-    async def handle(self, request):
-        if "Origin" in request.headers or request.host != "127.0.0.1:" + str(request.transport.get_extra_info("sockname")[1]):
-            raise web.HTTPForbidden()
-        if (request.method, request.raw_path) not in ALLOWED:
-            raise web.HTTPNotFound()
-        headers = {k.lower(): v for k, v in request.headers.items() if k.lower() in HEADERS}
-        try:
-            msg = await self.exchange(dict(method=request.method, path=request.raw_path,
-                                           headers=headers, body=(await request.read()).decode()))
-        except web.HTTPException:
-            raise
-        except Exception:
-            raise web.HTTPBadGateway() from None
-        return web.Response(status=msg["status"], text=msg["body"], content_type="application/json",
-                            headers={"Cache-Control": "no-store"})
+    async def proxy(self, pipe):
+        while True:
+            request = await pipe._read()
+            try:
+                response = await self.exchange(request)
+            except Exception:
+                response = {"status": 502, "body": ""}
+            await pipe.send(response)
 
     async def run(self, tunnel):
         self.failed.clear()
@@ -317,75 +283,66 @@ async def session(cfg, args):
 
 async def control(cfg, args):
     active = set()
-    delay = 1
     while True:
-        writer = None
+        worker = await Pipe.start("control")
         try:
-            reader, writer = await asyncio.wait_for(asyncio.open_connection(
-                cfg["gateway"], cfg["port"], limit=256), 10)
-            writer.write(auth(cfg, await asyncio.wait_for(reader.readexactly(32), 8), "control"))
-            if await asyncio.wait_for(reader.readline(), 8) != b"OK\n":
-                raise ConnectionError()
-            delay = 1
-            if cfg.get("automatic"):
-                cfg["online"]=True
+            await worker.send({"host": cfg["gateway"], "port": cfg["port"]})
             while True:
-                writer.write(b"ping\n")
-                await writer.drain()
-                until = asyncio.get_running_loop().time() + 12
-                pong = False
-                while (left := until - asyncio.get_running_loop().time()) > 0:
-                    try:
-                        line = await asyncio.wait_for(reader.readline(), left)
-                    except asyncio.TimeoutError:
-                        break
-                    if not line:
-                        raise ConnectionError()
-                    if line == b"pong\n":
-                        pong = True
-                    elif line.startswith(b"host") and len(active) < 16:
-                        task = asyncio.create_task(session(dict(cfg, role=line.decode().strip()), args))
-                        active.add(task)
-                        task.add_done_callback(active.discard)
-                if not pong:
-                    raise TimeoutError()
-        except asyncio.CancelledError:
-            children=list(active)
+                event = await worker._read()
+                if "nonce" in event:
+                    nonce = bytes(event["nonce"])
+                    proof = auth(cfg, nonce, "control").decode("ascii")
+                    await worker.send({"nonce": event["nonce"], "proof": proof})
+                elif "online" in event:
+                    cfg["online"] = event["online"]
+                elif len(active) < 16:
+                    task = asyncio.create_task(session(dict(cfg, role=event["role"]), args))
+                    active.add(task)
+                    task.add_done_callback(active.discard)
+        except (EOFError, OSError):
+            # A worker crash is distinct from gateway reconnects, handled in Rust.
+            pass
+        finally:
+            cfg["online"] = False
+            children = list(active)
             for task in children:
                 task.cancel()
-            await asyncio.gather(*children,return_exceptions=True)
-            raise
-        except Exception as exc:
-            print("control disconnected", type(exc).__name__, flush=True)
-        finally:
-            cfg["online"]=False
-            if writer:
-                writer.close()
-        await asyncio.sleep(delay)
-        delay = min(15, delay*2)
+            await asyncio.gather(*children, return_exceptions=True)
+            await worker.close()
+        await asyncio.sleep(1)
 
 
 async def run(args):
     cfg = json.loads((args.directory / "route.json").read_text())
     host = cfg["role"] == "host"
     args.stun = args.stun or cfg.get("stun")
-    if not args.relay_only:
-        import aiortc  # fail early if the optional ICE dependency is missing
     if host:
         return await control(cfg, args)
-    if not host:
-        client = Client()
-        app = web.Application(client_max_size=MAX_BODY)
-        app.router.add_route("*", "/{tail:.*}", client.handle)
-        runner = web.AppRunner(app, access_log=None)
-        await runner.setup()
-        await web.TCPSite(runner, "127.0.0.1", args.port).start()
+    client = Client()
+    proxy = await Pipe.start("proxy")
+    tasks = []
+    try:
+        await proxy.send({"port": args.port})
+        await proxy.recv()  # Bound and ready, or fail before connecting.
+        tasks = [asyncio.create_task(client.proxy(proxy)),
+                 asyncio.create_task(reconnect(client, cfg, args))]
+        done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        for task in done:
+            task.result()
+    finally:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        await proxy.close()
+
+
+async def reconnect(client, cfg, args):
     delay = 1
     while True:
         tunnel = None
         try:
-            with await offload(connect, cfg, args.directory, host) as sock:
-                tunnel = await negotiate(Relay(sock), args, host)
+            with await offload(connect, cfg, args.directory, False) as sock:
+                tunnel = await negotiate(Relay(sock), args, False)
                 if isinstance(tunnel, Direct):
                     sock.close()
                 print(cfg["role"], type(tunnel).__name__, "ready", flush=True)

@@ -1,10 +1,12 @@
 """Isolated protocol tests. No OSS, relay or user credential store access."""
 
 import base64
+from contextlib import closing
 import json
 import os
 from pathlib import Path
 import sys
+import sqlite3
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -22,12 +24,29 @@ from hub import Hub, encode, save
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "s3"))
 try:
     import cloud_store
-except ModuleNotFoundError as exc:
-    if exc.name != "botocore":
-        raise
-    cloud_store = None
 finally:
     sys.path.pop(0)
+
+
+class NativeArchive(unittest.TestCase):
+    def test_hybrid_reuses_query_and_releases_worker(self):
+        import native
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "vectors/chunks.lance").mkdir(parents=True)
+            with closing(sqlite3.connect(root / "lexical.sqlite")) as db, db:
+                db.execute("CREATE VIRTUAL TABLE chunks USING fts5(id, text)")
+                db.execute("INSERT INTO chunks VALUES('item', 'example')")
+            with patch.object(native.replica, "call", return_value=[1, ["item"]]) as call:
+                v = [1.0] + [0.0] * 383
+                self.assertEqual(cloud_store.ranks(root, "example", v, 5), [("item", 2 / 61)])
+                call.assert_called_once_with("archive_nearest", path=str((root / "vectors/chunks.lance").resolve()),
+                                             vector=v, take=5)
+                self.assertEqual(cloud_store.ranks(root, "example", None, 5), [("item", 1 / 61)])
+                self.assertEqual(call.call_count, 1)
+            with patch.object(native.replica, "close") as close:
+                cloud_store.Cloud.release(None)
+                close.assert_called_once()
 
 
 class RemoteHost(unittest.TestCase):
@@ -350,7 +369,6 @@ class RemoteHost(unittest.TestCase):
         self.assertFalse(self.host.one("SELECT * FROM records"))
         self.rpc(token, "apply_knowledge_change", **self.note())
 
-    @unittest.skipUnless(cloud_store, "needs botocore")
     def test_archive_failure_retains_local_notes_and_retry_batches(self):
         config = dict(region="cn-beijing", bucket="test", credentials={})
         with patch.object(cloud_store, "storage_client") as create:
@@ -398,7 +416,6 @@ class RemoteHost(unittest.TestCase):
         self.assertEqual(links["a"]["url"], "kb://hkb.akaisora.tech:38763/route")
         self.assertEqual(links["b"]["url"], "kb://other.host:38763/route")
 
-    @unittest.skipUnless(cloud_store, "needs botocore")
     def test_original_block_cache_avoids_repeated_reads_and_honors_zero(self):
         from unittest.mock import Mock
 
@@ -418,7 +435,6 @@ class RemoteHost(unittest.TestCase):
         self.assertEqual(store.get.call_count, 2)
         self.assertFalse(list((self.root / "cache").glob("*.kb-block")))
 
-    @unittest.skipUnless(cloud_store, "needs botocore")
     def test_oss_authentication_cache_pressure_and_long_note(self):
         from cryptography.exceptions import InvalidTag
 

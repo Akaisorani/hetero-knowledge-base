@@ -18,12 +18,17 @@ def verify(engine, bundles):
     root = Path(__file__).resolve().parents[1]
     version = json.loads((root / "apps/desktop/tauri.conf.json").read_bytes())["version"]
     plugin = json.loads((root / "integrations/dsh/package.json").read_bytes())
-    hashes = {name: digest(engine / name) for name in ("kb.exe", "kb-agent-bridge.exe")}
+    hashes = {name: digest(engine / name) for name in ("kb.exe", "kb-agent-bridge.exe", "kb-center.exe", "onnxruntime.dll", "onnxruntime_providers_shared.dll")}
+    # A CPU-only NaFlex query needs 8-bit MatMulNBits. Do not silently stage
+    # a previous runtime from the desktop development output.
+    assert hashes["onnxruntime.dll"] == "bf0927ca8efb68ad67f6cad3851641dc78e21a687a3fd959ae262d3252e9fa0a"
+    transport = digest(engine / "kb-transport.exe")
     for bundle in bundles:
         runtime = bundle / "runtime"
         assert (bundle / "kb-desktop.exe").is_file()
         for name, expected in hashes.items():
             assert digest(runtime / name) == expected, (bundle, name)
+        assert digest(runtime / "link/kb-transport.exe") == transport, bundle
         for name in ("link/kb-link.exe", "cloud/kb-storage.exe"):
             assert (runtime / name).is_file(), (bundle, name)
         archive = runtime / f"{plugin['name']}-{plugin['version']}.tgz"

@@ -23,7 +23,9 @@ def run(*args):
     subprocess.run(args, check=True, cwd=HERE)
 
 
-def build(test=False, conference=False):
+def build(test=False, conference=False, abi=None):
+    abi = abi or ("x86_64" if test else "arm64-v8a")
+    abis = ("arm64-v8a", "x86_64") if abi == "universal" else (abi,)
     jars = speech_deps.prepare()
     OUT.mkdir(exist_ok=True, parents=True)
     KEY.parent.mkdir(exist_ok=True, parents=True)
@@ -106,12 +108,15 @@ def build(test=False, conference=False):
         )
     with zipfile.ZipFile(OUT / "raw.apk", "a") as apk:
         apk.write(OUT / "classes.dex", "classes.dex")
-        speech_deps.package(apk, bundled=conference)
+        speech_deps.package(apk, abis, bundled=conference)
         if conference:
             speech_deps.package_conference(apk)
     run(TOOLS / "zipalign", "-f", "4", OUT / "raw.apk", OUT / "aligned.apk")
     signer = [JDK / "bin/java", "-jar", TOOLS / "lib/apksigner.jar"]
-    target = OUT / ("HeteroKB-test.apk" if test else "HeteroKB-debug.apk")
+    if test:
+        target = OUT / ("HeteroKB-test.apk" if abi == "x86_64" else f"HeteroKB-test-{abi}.apk")
+    else:
+        target = OUT / f"HeteroKB-{abi}.apk"
     run(
         *signer,
         "sign",
@@ -130,6 +135,11 @@ def build(test=False, conference=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument(
+        "--abi",
+        choices=("arm64-v8a", "x86_64", "universal"),
+        help="default arm64-v8a for phones, x86_64 for --test, universal for shared updates",
+    )
+    parser.add_argument(
         "--test",
         action="store_true",
         help="isolated debuggable package for emulator QA",
@@ -140,4 +150,4 @@ if __name__ == "__main__":
         help="bundle offline English conference recognition",
     )
     args = parser.parse_args()
-    build(args.test, args.conference)
+    build(args.test, args.conference, args.abi)

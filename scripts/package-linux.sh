@@ -22,7 +22,8 @@ trap 'test ! -d "$stage" || echo "Unpublished package files: $stage" >&2' EXIT
 mkdir -p "$stage/bin" "$stage/model"
 python3 scripts/stage-linux-runtime.py --out "$stage/bin" --cache "$cache" $offline
 target=${CARGO_TARGET_DIR:-target}/debug
-cp "$target/kb" "$target/kb-agent-bridge" "$stage/bin/"
+cargo build --locked $offline -p kb-center -p kb-transport
+cp "$target/kb" "$target/kb-agent-bridge" "$target/kb-center" "$target/kb-transport" "$stage/bin/"
 ladybug=$(find "$target/build" -type f -name 'liblbug.so*' -print -quit)
 test -n "$ladybug"
 soname=$(readelf -d "$ladybug" | awk -F '[][]' '/SONAME/ {print $2}')

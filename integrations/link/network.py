@@ -1,9 +1,7 @@
 """Server-ID discovery, pinned endpoint transport and managed knowledge service."""
 import asyncio
-import base64
 import contextlib
 import ipaddress
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -86,7 +84,7 @@ def endpoint_id(code, gateway=""):
 
 
 def options(directory=None,port=0):
-    return SimpleNamespace(directory=directory,port=port,relay_only=importlib.util.find_spec("aiortc") is None,stun=None,ice_timeout=2.5)
+    return SimpleNamespace(directory=directory,port=port,relay_only=False,stun=None,ice_timeout=2.5)
 
 
 class Session:
@@ -165,13 +163,18 @@ def request(url,path,headers,body):
     msg=dict(method="GET" if body is None else "POST",path=path,
              headers={k.lower():v for k,v in headers.items() if k.lower()!="content-type"},
              body="" if body is None else json.dumps(body))
-    return asyncio.run_coroutine_threadsafe(exchange(url,msg),_loop).result(50)
+    future = asyncio.run_coroutine_threadsafe(exchange(url, msg), _loop)
+    try:
+        return future.result(50)
+    except TimeoutError:
+        # Never leave a request waiting on the session lock past the caller's deadline.
+        future.cancel()
+        raise
 
 
 async def close_all():
     await asyncio.gather(*(item.close() for item in list(_sessions.values())),return_exceptions=True)
     _sessions.clear()
-    # aiortc may enqueue a second close when the peer disconnects.
     await asyncio.sleep(0)
     remaining=asyncio.all_tasks()-{asyncio.current_task()}
     if remaining:
@@ -249,6 +252,8 @@ async def service(home,runtime,public,lan_port,managed=False,lan=True):
     private=serialization.load_pem_private_key(pem[pem.index(b"-----BEGIN PRIVATE KEY"):],password=None)
     server_id=route_id(point(private.public_key()))
     origin,port=coordinates(public)
+    import native
+    native.configure(runtime)
     engine=runtime/("kb.exe" if os.name=="nt" else "kb")
     state=home/"mcp-server/access"
     child=await asyncio.create_subprocess_exec(str(engine),"remote","serve","--state",str(state),
@@ -264,10 +269,11 @@ async def service(home,runtime,public,lan_port,managed=False,lan=True):
         def watch():
             try:
                 # A synchronous ReadFile on the managed stdin pipe blocks
-                # native DLL initialization (notably NumPy). Poll for data or
+                # native DLL initialization. Poll for data or
                 # parent disconnect without pinning the handle in a read.
                 if os.name=="nt":
-                    import _winapi, msvcrt
+                    import _winapi
+                    import msvcrt
                     handle=msvcrt.get_osfhandle(sys.stdin.fileno())
                     while not _winapi.PeekNamedPipe(handle,0)[0]:
                         time.sleep(.2)

@@ -32,7 +32,7 @@ try {
     $developmentRuntime = Join-Path $target "$profile/runtime"
     $bundleRuntime = Join-Path $desktop 'runtime'
     New-Item -ItemType Directory -Path $developmentRuntime,$bundleRuntime -Force | Out-Null
-    $runtimeFiles = @('kb.exe', 'kb-agent-bridge.exe', 'lbug_shared.dll', 'libssl-3-x64.dll', 'libcrypto-3-x64.dll',
+    $runtimeFiles = @('kb.exe', 'kb-agent-bridge.exe', 'kb-center.exe', 'lbug_shared.dll', 'libssl-3-x64.dll', 'libcrypto-3-x64.dll',
         'onnxruntime.dll', 'onnxruntime-dml.dll', 'DirectML.dll', 'onnxruntime_providers_shared.dll', 'pdfium.dll')
     $runtimeSources = @{}
     foreach ($name in $runtimeFiles) {
@@ -66,10 +66,11 @@ try {
     $hasCloud = Test-Path -LiteralPath (Join-Path $cloud 'kb-storage.exe')
     if ($Bundle -and !$hasCloud) { throw 'Build the storage helper first using scripts/pack-cloud-helper.py (see docs/object-storage.md).' }
     if ($hasCloud -and ($Bundle -or $Release)) { Copy-KnowledgeStorageRuntime $bundleRuntime }
-    # The desktop can host replicas. Only the standalone Agent uses link-helper.
-    $link = Join-Path $root 'target/link-engines/kb-link'
-    $linkReady = Test-Path -LiteralPath (Join-Path $link 'kb-link.exe')
-    if ($Bundle -and !$linkReady) { throw 'Run scripts/pack-link-helper.py --engines before bundling.' }
+    # Both variants and standalone Agents share the connection helper.
+    $link = Join-Path $root 'target/link-helper/kb-link'
+    $linkReady = (Test-Path -LiteralPath (Join-Path $link 'kb-link.exe')) -and
+        (Test-Path -LiteralPath (Join-Path $link 'kb-transport.exe'))
+    if ($Bundle -and !$linkReady) { throw 'Run scripts/pack-link-helper.py before bundling.' }
     function Copy-KnowledgeLinkRuntime([string]$runtime) {
         $linkDest = Join-Path $runtime 'link'
         New-Item -ItemType Directory -Force -Path $linkDest | Out-Null
@@ -155,7 +156,7 @@ tmp.replace(dest)
             ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $pdfiumNotices -Force }
         Copy-Item -Path '.tools/onnxruntime/dml/*.txt' -Destination $notices -Force
         foreach ($name in 'LICENSE','ThirdPartyNotices.txt') {
-            Copy-Item -LiteralPath ".tools/onnxruntime/onnxruntime-win-x64-1.22.0/$name" -Destination (Join-Path $notices "ONNX-$name") -Force
+            Copy-Item -LiteralPath ".tools/onnxruntime/onnxruntime-win-x64-1.32.0/$name" -Destination (Join-Path $notices "ONNX-$name") -Force
         }
         Copy-Item -LiteralPath 'resources/licenses/ladybug-0.21.2.LICENSE' -Destination (Join-Path $notices 'Ladybug-LICENSE.txt') -Force
         $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
@@ -217,25 +218,29 @@ tmp.replace(dest)
             }
             $bundleArgs = @('bundle', '--bundles', 'nsis')
             if (!$Release) { $bundleArgs += '--debug' }
-            if ($Online) {
-                # Stage only this build's online resources, even after an offline bundle.
-                $onlineRuntime = Join-Path $target ("runtime-online-" + [guid]::NewGuid().ToString('N'))
-                New-Item -ItemType Directory -Path $onlineRuntime -Force | Out-Null
-                Get-ChildItem -LiteralPath $bundleRuntime | Where-Object Name -NotIn 'model','formula' | Copy-Item -Destination $onlineRuntime -Recurse -Force
-                $config = Join-Path $target 'online-bundle.json'
-                $onlineResource = $onlineRuntime.Replace('\', '/') + '/'
-                @{bundle = @{
-                    resources = @{'runtime/' = $null; $onlineResource = 'runtime/'}
-                    windows = @{webviewInstallMode = @{type = 'downloadBootstrapper'}; nsis = @{installerHooks = 'online-model.nsh'}}
-                }} | ConvertTo-Json -Depth 8 -Compress | Set-Content -LiteralPath $config -Encoding utf8
-                $bundleArgs += @('--config', $config)
-            }
+            # Both installers use a clean copy of the full federation helper. The
+            # development runtime may contain obsolete files from previous builds.
+            $stage = Join-Path $target ("runtime-bundle-" + [guid]::NewGuid().ToString('N'))
+            New-Item -ItemType Directory -Path $stage -ErrorAction Stop | Out-Null
             try {
+                $exclude = @('link', 'cloud')
+                if ($Online) { $exclude += 'model','formula' }
+                Get-ChildItem -LiteralPath $bundleRuntime | Where-Object Name -NotIn $exclude | Copy-Item -Destination $stage -Recurse -Force
+                Copy-KnowledgeLinkRuntime $stage
+                Copy-KnowledgeStorageRuntime $stage
+                $resource = $stage.Replace('\', '/') + '/'
+                $settings = @{resources = @{'runtime/' = $null; $resource = 'runtime/'}}
+                if ($Online) {
+                    $settings.windows = @{webviewInstallMode = @{type = 'downloadBootstrapper'}; nsis = @{installerHooks = 'online-model.nsh'}}
+                }
+                $config = Join-Path $target 'bundle-runtime.json'
+                @{bundle = $settings} | ConvertTo-Json -Depth 8 -Compress | Set-Content -LiteralPath $config -Encoding utf8
+                $bundleArgs += @('--config', $config)
                 & node (Join-Path $cliRoot 'node_modules/@tauri-apps/cli/tauri.js') @bundleArgs
                 if ($LASTEXITCODE -ne 0) { throw 'NSIS packaging failed' }
             } finally {
-                if ($Online -and (Split-Path -Parent (Resolve-Path -LiteralPath $onlineRuntime).Path) -eq $target.TrimEnd('\','/')) {
-                    Remove-Item -LiteralPath $onlineRuntime -Recurse -Force
+                if ((Split-Path -Parent (Resolve-Path -LiteralPath $stage).Path) -eq $target.TrimEnd('\','/')) {
+                    Remove-Item -LiteralPath $stage -Recurse -Force
                 }
             }
             $packageVersion = (Get-Content -LiteralPath 'tauri.conf.json' -Raw | ConvertFrom-Json).version

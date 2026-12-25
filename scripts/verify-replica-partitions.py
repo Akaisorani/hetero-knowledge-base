@@ -44,9 +44,56 @@ def load(root):
             if i < 2400:
                 key = "a" + key[1:]
             add(c, key, payload)
-            c.execute("INSERT INTO files VALUES(?,?,?,?,?)", (str(i), key, None, sha, len(payload)))
+            c.execute(
+                "INSERT INTO files VALUES(?,?,?,?,?)",
+                (str(i), key, None, sha, len(payload)),
+            )
         c.execute("INSERT INTO state VALUES('g1',1)")
     return source
+
+
+def legacy(root):
+    """An earlier Python center populated exactly these two key columns."""
+    import native
+    import pyarrow as pa
+
+    for dim in (384, 768):
+        for n in (128, 2100):
+            path = root / f"old-{dim}-{n}.lance"
+            values = np.random.default_rng(343).normal(size=(n, dim)).astype("float32")
+            values /= np.linalg.norm(values, axis=1, keepdims=True)
+            table = pa.table(
+                dict(
+                    oid=[f"chunk-{i}" for i in range(n)],
+                    key=[str(i) for i in range(n)],
+                    vector=pa.FixedSizeListArray.from_arrays(values.ravel(), dim),
+                )
+            )
+            old = lance.write_dataset(table, str(path))
+            if n >= 2048:
+                old.create_index(
+                    "vector", "IVF_FLAT", metric="cosine", num_partitions=45
+                )
+            q = values[73]
+            count, result = native.call(
+                "nearest",
+                path=str(path.resolve()),
+                vector=q.tolist(),
+                take=5,
+                exact=False,
+            )
+            assert count == n and result[0][1:] == ["chunk-73", "73"]
+            _, result = native.call(
+                "nearest",
+                path=str(path.resolve()),
+                vector=q.tolist(),
+                take=5,
+                exact=True,
+            )
+            assert [int(row[2]) for row in result] == np.argsort(-(values @ q))[
+                :5
+            ].tolist()
+    print("PASS existing Python 384/768-dim exact and IVF_FLAT datasets")
 
 
 def test(root):
@@ -62,7 +109,7 @@ def test(root):
                 "SELECT value FROM refs JOIN files USING(key) WHERE fid=?", (str(i),)
             ).fetchone()
         q = np.frombuffer(base64.b64decode(json.loads(row[0])["e5"]), dtype="float32")
-        with patch("replica_engines.embed", return_value=q):
+        with patch("replica_engines.embed", return_value=q.tolist()):
             return index.query(dict(query="nearest", retrieval_mode="vector", limit=5))
 
     key = "chunk-2333"
@@ -84,9 +131,12 @@ def test(root):
     saved = snapshot()
     assert len(saved) == 16 and len(set(initial.items()) & set(saved.items())) == 15
     assert not index.query(dict(object_id=key, file_version=1))
-    print("PASS 12000 vectors, IVF_FLAT + exact, 15/16 partitions reused, 11999 graph edges, three hops")
+    print(
+        "PASS 12000 vectors, IVF_FLAT + exact, 15/16 partitions reused, 11999 graph edges, three hops"
+    )
 
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
+        legacy(Path(tmp))
         test(Path(tmp))

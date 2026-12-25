@@ -1,5 +1,2 @@
-# Python 3.11+ on endpoints only. Gateway and relay-only Linux client use Python 3.8+ and cryptography.
-aiohttp==3.14.5
+# The direct transport ships as kb-transport. Linux relay-only clients need no binary.
 cryptography==51.0.1
-aiortc==1.17.2
-botocore==1.45.5

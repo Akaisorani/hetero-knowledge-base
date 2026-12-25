@@ -92,9 +92,12 @@
 安装 JDK 17、Android SDK Platform 35、Build Tools 35.0.0 与 Platform Tools，设置 JAVA_HOME 和 ANDROID_HOME。直接使用 SDK 构建，无 Gradle 依赖。首次构建在被 Git 忽略的 .local 下生成调试签名，保留该文件以便覆盖安装。正式分发前须换用受保护的发布签名。
 
 ```powershell
-# 默认按需下载模型。加 --conference 则把两个模型装入同一 APK。
+# 手机默认 ARM64。加 --conference 则把两个模型装入同一 APK。
 python apps/android/build.py
-adb -s emulator-5580 install -r target/android/HeteroKB-debug.apk
+adb -d install -r target/android/HeteroKB-arm64-v8a.apk
+# x86_64 模拟器。隔离测试用 --test，默认也只带 x86_64。
+python apps/android/build.py --abi x86_64
+adb -s emulator-5580 install -r target/android/HeteroKB-x86_64.apk
 adb -s emulator-5580 shell am start -W -n com.heterokb.mobile/.Main
 ```
 

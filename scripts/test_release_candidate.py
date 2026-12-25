@@ -2,6 +2,8 @@
 
 from pathlib import Path
 import runpy
+import tarfile
+import zipfile
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
@@ -10,6 +12,44 @@ import requests
 
 candidate = runpy.run_path(str(Path(__file__).with_name("release-candidate.py")))
 Draft = candidate["Draft"]
+
+
+class Installer(unittest.TestCase):
+    def test_portable_plugins_include_the_same_client_and_install_asset(self):
+        verify = candidate["verify_agent_packages"]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            agent, dsh = root / "agent.zip", root / "dsh.tgz"
+            client = root / "kb-link.exe"
+            plugin = root / "dsh-heterokb.tgz"
+            transport = root / "kb-transport.exe"
+            transport.write_bytes(b"transport")
+            client.write_bytes(b"client")
+            plugin.write_bytes(b"plugin")
+            with zipfile.ZipFile(agent, "w") as z:
+                for file in (client, transport, plugin):
+                    z.write(file, "kb-link/" + file.name)
+            for contents in (b"client", b"stale!"):
+                client.write_bytes(contents)
+                with tarfile.open(dsh, "w:gz") as t:
+                    for file in (client, transport, plugin):
+                        t.add(file, "package/link/" + file.name)
+                if contents == b"client":
+                    verify(agent, dsh)
+                else:
+                    with self.assertRaisesRegex(ValueError, "differs"):
+                        verify(agent, dsh)
+
+    def test_both_variants_require_full_federation_and_no_second_engine(self):
+        verify = candidate["verify_federation_runtime"]
+        with tempfile.TemporaryDirectory() as tmp:
+            packages = Path(tmp)
+            verify(packages)
+            for name in ("lance", "botocore", "pyarrow", "aiortc", "av"):
+                (packages / name).mkdir()
+                with self.assertRaisesRegex(ValueError, name):
+                    verify(packages)
+                (packages / name).rmdir()
 
 
 class Staging(unittest.TestCase):

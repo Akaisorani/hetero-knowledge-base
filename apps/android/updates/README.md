@@ -4,12 +4,12 @@ sas207 的 heterokb-updates.service 在 TCP 443 单独提供只读 HTTPS 服务�
 
 ## 发布
 
-1. 提高 AndroidManifest.xml 的 versionCode 和 versionName，沿用现有私钥。运行 python -B apps/android/build.py 并验收常规包。保留原版本用于回归。
+1. 提高 AndroidManifest.xml 的 versionCode 和 versionName，沿用现有私钥。手机单独安装用默认 ARM64 包。两个架构的旧客户端共用同一更新地址，发布前运行 `python -B apps/android/build.py --abi universal` 并验收双架构包。保留原版本用于回归。
 2. 在仓库根执行下列命令。需要构建所用 JAVA_HOME、ANDROID_BUILD_TOOLS、Python 3.11+ 及 sas207 的 SSH 发布权限。检查输出包名、版本、散列。发布脚本只接受常规包和指定签名，拒绝相同或更低版本。每次只运行一个发布任务。
 
 ```powershell
-python -B apps/android/updates/publish.py target/android/HeteroKB-debug.apk --notes "本次更新内容"
-python -B apps/android/updates/publish.py target/android/HeteroKB-debug.apk --notes "本次更新内容" --publish
+python -B apps/android/updates/publish.py target/android/HeteroKB-universal.apk --notes "本次更新内容"
+python -B apps/android/updates/publish.py target/android/HeteroKB-universal.apk --notes "本次更新内容" --publish
 ```
 
 3. 脚本上传到 /opt/heterokb-updates/releases，远端验 SHA-256 后最后原子替换 current.json。无需重启。已安装设备可从「应用更新」重新检查。发现回归时用更高版本号重新签发修复版本。

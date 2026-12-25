@@ -124,6 +124,16 @@ def verify(tmp, stack):
     device = join("B")
     local = join("Carol")
     join("David")
+    # The desktop launches a fresh helper per operation. Exceed the 16 host
+    # slots while earlier peers would still be waiting for their idle timeout.
+    for _ in range(18):
+        result = subprocess.check_output(
+            [*CLIENT, "desktop", "--home", tmp / "Carol", "--runtime", RUNTIME],
+            input=b'{"action":"versions"}',
+            timeout=15,
+        )
+        assert json.loads(result)["versions"][local]["state"] == "compatible"
+    print("PASS 18 consecutive desktop sessions on one host", flush=True)
     stop_b = serve("B")
     stack.callback(network.shutdown)
 

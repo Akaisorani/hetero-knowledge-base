@@ -26,13 +26,13 @@ def digest(path):
 
 with tarfile.open(args.engine) as engine:
     engine.extractall(root, filter="data")
-for name in ("kb", "kb-agent-bridge", "libonnxruntime.so", "libpdfium.so"):
+for name in ("kb", "kb-agent-bridge", "kb-center", "kb-transport", "libonnxruntime.so", "libpdfium.so"):
     if not (root / "bin" / name).is_file():
         raise ValueError(name)
 (root / "model").mkdir(exist_ok=True)
 for name in ("model.onnx", "tokenizer.json", "manifest.json", "LICENSE"):
     shutil.copyfile(args.model / name, root / "model" / name)
-for name in ("kb-link", "dsh-heterokb.tgz", "python/bin/python3.12", "federation-packages/lance/__init__.py"):
+for name in ("kb-link", "dsh-heterokb.tgz", "python/bin/python3.12", "federation-packages/cryptography/__init__.py"):
     if not (root / name).is_file():
         raise ValueError(f"Missing full Linux runtime file {name}. Run stage-linux-link.py first.")
 launch = Path(__file__).with_name("launch-linux.sh").read_text()

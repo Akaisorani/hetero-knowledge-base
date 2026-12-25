@@ -807,6 +807,9 @@ class Hub:
             require(src.get("center") and not src["personal"])
             provide=self.data.setdefault("provide",{})
             if a["enabled"]:
+                if provide.get(src["host_id"]) != key:
+                    # A complete off/on cycle can happen between maintain() polls.
+                    src["offer_session"] = uuid.uuid4().hex
                 provide[src["host_id"]]=key
             else:
                 center_call(self.sources[provide[src["host_id"]]],"withdraw")

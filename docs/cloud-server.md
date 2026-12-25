@@ -26,12 +26,13 @@ v1.8.0 新部署请用[知识库中心存储](center-storage.md)。下文用于�
 
 ## 一条命令部署或升级
 
-在可信发布机上准备 Python 3.11+、OpenSSH、cryptography、botocore，Windows 读取凭据另需 pywin32。使用已核对主机密钥的 root SSH 别名。目标为专用 Ubuntu 24.04 x86-64 主机，能访问依赖镜像、同地域 OSS 内网及 DNS。对外只需开放中继 TCP 38763 和供管理员使用的 SSH；云端工作区接口只监听回环地址。网关与云服务同机时，后者在本机注册，客户端连接域名。主机支持同一中继下的其他知识库服务。
+在可信发布机上准备 Python 3.11+、OpenSSH、cryptography，Windows 读取凭据另需 pywin32。使用已核对主机密钥的 root SSH 别名。目标为专用 Ubuntu 24.04 x86-64 主机，能访问依赖镜像、同地域 OSS 内网及 DNS。对外只需开放中继 TCP 38763 和供管理员使用的 SSH；云端工作区接口只监听回环地址。网关与云服务同机时，后者在本机注册，客户端连接域名。主机支持同一中继下的其他知识库服务。
 
 ```powershell
-python -B scripts/deploy-cloud.py myhost --bucket my-bucket --region cn-beijing --oss-windows-credential --kb D:\HeteroKB\runtime\kb.exe
+python -B scripts/deploy-cloud.py myhost --bucket my-bucket --region cn-beijing --oss-windows-credential --kb D:\HeteroKB\runtime\kb.exe --runtime D:\HeteroKB\linux-x64
 ```
 
+- 首次部署、从旧版迁移或升级引擎时，`--runtime` 指向已验证的同版 Linux x86-64 解包目录，须包含 `SHA256SUMS` 和 `bin/`。云端复用 kb 做 E5 与 Lance 检索，kb-center 访问 OSS，kb-transport 负责连接。同版本更新可复用已部署的引擎。
 - 本机默认从 `.local/models/multilingual-e5-small` 读取固定模型，也可传 `--model` 指定目录。首次复制并验证模型与分词器，重复部署跳过校验通过的文件。可用 `--gateway 新域名:38763` 设置管理端入口。建议使用专用 RAM 凭据，仅给目标前缀所需权限。未传 `--oss-windows-credential` 时从发布机环境读取 `AWS_ACCESS_KEY_ID` 和 `AWS_SECRET_ACCESS_KEY`。部署通过 SSH 标准输入传送配置，云端只使用同地域内网端点。
 - 可选 `--deepseek-key 本机密钥文件` 配置 deepseek-flash。服务配置保存在 root 专用的 `/etc/heterokb/cloud.json`，systemd 用 LoadCredential 提供。当前检索和记忆写入不会自动把资料发给外部模型。综合回答另需显式开启，见下文。
 - 更新代码或在受信任的新管理机初始化管理端时加 `--update` 并指定相同桶和地域。更新会重启云服务，保留服务器身份、凭据和数据。重跑不带 `--update` 的命令会重写服务配置，应同时提供仍需保留的可选配置。

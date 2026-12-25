@@ -12,7 +12,8 @@ import re
 import sqlite3
 import time
 
-from hub import encode, require
+import native
+from hub import Problem, encode, require
 from replica_features import Features, extra_state, validate
 
 BLOCK = 384 * 1024
@@ -23,14 +24,15 @@ def digest(data):
 
 
 @contextmanager
-def db(path, readonly=False, *, worker=False, existing=False):
+def db(path, readonly=False, *, existing=False):
     # Rust canonicalize returns Windows extended-length paths (\\?\D:\...).
     resolved = path.resolve()
     if str(resolved).startswith("\\\\?\\") and str(resolved)[5:7] == ":\\":
         resolved = Path(str(resolved)[4:])
-    url = resolved.as_uri() + ("?mode=ro" if readonly else "?mode=rw" if existing else "")
-    # Lance consumes the Arrow stream on a worker while the caller waits.
-    with closing(sqlite3.connect(url, uri=True, timeout=10, check_same_thread=not worker)) as c, c:
+    url = resolved.as_uri() + (
+        "?mode=ro" if readonly else "?mode=rw" if existing else ""
+    )
+    with closing(sqlite3.connect(url, uri=True, timeout=10)) as c, c:
         if readonly:
             c.execute("BEGIN")
         yield c
@@ -51,7 +53,9 @@ def catalogs(root):
     main = root / "catalog.db"
     yield main
     with db(main, True) as c:
-        for (sid,) in c.execute("SELECT source_id FROM sources WHERE enabled AND kind='sharded'"):
+        for (sid,) in c.execute(
+            "SELECT source_id FROM sources WHERE enabled AND kind='sharded'"
+        ):
             require(re.fullmatch(r"source-[a-f0-9-]{36}", sid))
             directory = root / "partitioned-sources" / sid
             if (directory / "inventory.db").exists():
@@ -63,10 +67,14 @@ def catalogs(root):
 
 
 def generation(c):
-    row = c.execute("SELECT value FROM knowledge_state WHERE key='active_generation'").fetchone()
+    row = c.execute(
+        "SELECT value FROM knowledge_state WHERE key='active_generation'"
+    ).fetchone()
     return (
         int(row[0]) if row else 0,
-        list(c.execute("SELECT source_id FROM sources WHERE enabled ORDER BY source_id")),
+        list(
+            c.execute("SELECT source_id FROM sources WHERE enabled ORDER BY source_id")
+        ),
     )
 
 
@@ -74,7 +82,9 @@ def fingerprint(root):
     state = []
     for path in catalogs(root):
         with db(path, True) as c:
-            state.append((str(path), path.stat().st_ino, generation(c), extra_state(path)))
+            state.append(
+                (str(path), path.stat().st_ino, generation(c), extra_state(path))
+            )
     return digest(encode([3, state]))
 
 
@@ -107,7 +117,10 @@ def export(root):
                             kind=obj["kind"],
                             file_version=version,
                             excerpt=text or obj.get("title") or Path(name).name,
-                            **{k: src.get(k) for k in ("page", "start_line", "end_line")},
+                            **{
+                                k: src.get(k)
+                                for k in ("page", "start_line", "end_line")
+                            },
                             **attrs,
                         )
                     )
@@ -155,7 +168,8 @@ def add(c, key, payload):
         }
         value.update(validate(item))
         row = c.execute(
-            "INSERT INTO refs(key,oid,value) VALUES(?,?,?)", (key, oid, encode(value).decode())
+            "INSERT INTO refs(key,oid,value) VALUES(?,?,?)",
+            (key, oid, encode(value).decode()),
         ).lastrowid
         if value["kind"] not in ("file", "document"):
             tokens = " ".join(terms(value["file_name"] + " " + value["excerpt"]))
@@ -201,10 +215,14 @@ class Index:
                     if len(payload) > BLOCK:
                         c.executemany(
                             "INSERT INTO blobs VALUES(?,?,?)",
-                            ((key, i, payload[i : i + BLOCK]) for i in range(0, len(payload), BLOCK)),
+                            (
+                                (key, i, payload[i : i + BLOCK])
+                                for i in range(0, len(payload), BLOCK)
+                            ),
                         )
                 c.execute(
-                    "INSERT OR REPLACE INTO files VALUES(?,?,?,?,?)", (fid, key, path, sha, len(payload))
+                    "INSERT OR REPLACE INTO files VALUES(?,?,?,?,?)",
+                    (fid, key, path, sha, len(payload)),
                 )
             require(fingerprint(root) == stamp)
             c.execute("DELETE FROM files WHERE fid NOT IN (SELECT fid FROM pending)")
@@ -221,34 +239,36 @@ class Index:
     def page(self, after):
         with db(self.path, True) as c:
             return list(
-                c.execute("SELECT fid,key FROM files WHERE fid>? ORDER BY fid LIMIT 4096", (after,))
+                c.execute(
+                    "SELECT fid,key FROM files WHERE fid>? ORDER BY fid LIMIT 4096",
+                    (after,),
+                )
             )
 
     @contextmanager
     def receiving(self):
-        # One serialized writer per transfer. Retain page cache between network
-        # batches without holding a write transaction across a network await.
-        with db(self.path, worker=True) as c:
-            c.execute("PRAGMA cache_size=-98304")
-            c.execute("PRAGMA wal_autocheckpoint=16384")
-            self.receiver = c
+        # One cached SQLite writer per active transfer. No open write transaction
+        # during a network await. The worker also closes the WAL on cancellation.
+        with native.Worker("__center", 300) as writer:
+            self.receiver = writer
             try:
                 yield
             finally:
                 self.receiver = None
 
+    def sync(self, **action):
+        try:
+            return (self.receiver or native.sync).call(
+                "sync",
+                path=str(self.path.resolve()),
+                stream=self.receiver is not None,
+                action=action,
+            )
+        except (OSError, RuntimeError) as exc:
+            raise Problem("联邦分片校验或写入失败") from exc
+
     def stage(self, rows, first):
-        with self.receiver or db(self.path) as c:
-            if first:
-                c.execute("DELETE FROM pending")
-            for fid, key in rows:
-                require(re.fullmatch(r"[\w-]{1,160}", fid) and re.fullmatch("[a-f0-9]{64}", key))
-            c.executemany("INSERT INTO pending VALUES(?,?)", rows)
-            return [
-                key
-                for _, key in rows
-                if not c.execute("SELECT 1 FROM files WHERE key=?", (key,)).fetchone()
-            ]
+        return self.sync(stage=dict(rows=rows, first=first))
 
     def pending(self, after="", limit=-1):
         with db(self.path, True) as c:
@@ -275,8 +295,12 @@ class Index:
         return packets
 
     def block(self, key, offset, connection=None):
-        with db(self.path, True) if connection is None else nullcontext(connection) as c:
-            path, sha, size = c.execute("SELECT path,sha,size FROM files WHERE key=?", (key,)).fetchone()
+        with (
+            db(self.path, True) if connection is None else nullcontext(connection) as c
+        ):
+            path, sha, size = c.execute(
+                "SELECT path,sha,size FROM files WHERE key=?", (key,)
+            ).fetchone()
             require(type(offset) is int and offset >= 0 and offset % BLOCK == 0)
             packet = b""
             if offset < size and size > BLOCK:
@@ -290,7 +314,9 @@ class Index:
                     "["
                     + ",".join(
                         r[0]
-                        for r in c.execute("SELECT value FROM refs WHERE key=? ORDER BY rowid", (key,))
+                        for r in c.execute(
+                            "SELECT value FROM refs WHERE key=? ORDER BY rowid", (key,)
+                        )
                     )
                     + "]"
                 )
@@ -299,7 +325,12 @@ class Index:
 
                 def identity():
                     stat = os.fstat(f.fileno())
-                    return (stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+                    return (
+                        stat.st_ino,
+                        stat.st_size,
+                        stat.st_mtime_ns,
+                        stat.st_ctime_ns,
+                    )
 
                 before = identity()
                 if not offset or self.verified.get(key) != before:
@@ -325,56 +356,23 @@ class Index:
             )
 
     def accept_many(self, files, packets):
-        require(0 < len(packets) <= min(512, len(files)))
-        with self.receiver or db(self.path) as c:
-            for i, packet in enumerate(packets):
-                key, offset = files[i]
-                size = self.accept(key, offset, packet, c)
-                if size:
-                    require(i == len(packets) - 1)
-                    return i, (key, offset + size)
-        return len(packets), None
+        count, resume = self.sync(receive=dict(files=files, packets=packets))
+        return count, tuple(resume) if resume else None
 
-    def accept(self, key, offset, packet, connection=None):
-        raw = base64.b64decode(packet["data"], validate=True)
-        require(0 < len(raw) <= BLOCK and digest(raw) == packet["check"])
-        with db(self.path) if connection is None else nullcontext(connection) as c:
-            c.execute("INSERT INTO blobs VALUES(?,?,?)", (key, offset, raw))
-            if not packet["end"]:
-                return len(raw)
-            size = packet["size"]
-            require(type(size) is int and 0 < size <= 256 * 1024 * 1024)
-            original = sha256()
-            payload = bytearray()
-            for (part,) in c.execute("SELECT data FROM blobs WHERE key=? ORDER BY offset", (key,)):
-                n = min(len(part), size - len(payload))
-                payload.extend(part[:n])
-                original.update(part[n:])
-            sha = original.hexdigest()
-            if sha == packet["sha"] and digest(sha.encode() + payload) == key:
-                add(c, key, payload)
-                c.execute("INSERT INTO ready VALUES(?,?,?)", (key, sha, size))
-                c.execute("INSERT OR REPLACE INTO heat VALUES(?,?)", (key, int(time.time())))
-                c.execute("DELETE FROM cold WHERE key=?", (key,))
-                return 0
-            c.execute("DELETE FROM blobs WHERE key=?", (key,))
-            c.commit()
-        raise ValueError("File changed during transfer")
+    def accept(self, key, offset, packet):
+        _, resume = self.accept_many([(key, offset)], [packet])
+        return resume[1] - offset if resume else 0
 
     def commit(self, stamp):
-        with db(self.path) as c:
-            c.execute("DELETE FROM files WHERE key NOT IN (SELECT key FROM pending)")
-            c.execute("""INSERT INTO files SELECT p.fid,p.key,NULL,r.sha,r.size FROM pending p
-                JOIN ready r USING(key) WHERE p.key NOT IN (SELECT key FROM files)""")
-            require(
-                c.execute("SELECT count(*) FROM files").fetchone()
-                == c.execute("SELECT count(*) FROM pending").fetchone()
-            )
-            self.finish(c, stamp)
+        self.sync(commit=stamp)
 
     def partial(self):
         with db(self.path, True) as c:
-            return bool(c.execute("SELECT 1 FROM pending JOIN ready USING(key) LIMIT 1").fetchone())
+            return bool(
+                c.execute(
+                    "SELECT 1 FROM pending JOIN ready USING(key) LIMIT 1"
+                ).fetchone()
+            )
 
     def query(self, args, unchanged=False, delta=None, partial=False, connection=None):
         limit = args.get("limit", 10)
@@ -389,7 +387,9 @@ class Index:
             from replica_engines import search
 
             return search(self, args, unchanged, delta, partial)
-        with db(self.path, True) if connection is None else nullcontext(connection) as c:
+        with (
+            db(self.path, True) if connection is None else nullcontext(connection) as c
+        ):
             # A commit can finish while a live response is on the wire. The new
             # files table is complete once pending has been cleared.
             table = "files"
@@ -402,7 +402,8 @@ class Index:
             )
             if "object_id" in args or args.get("focus_object"):
                 rows = c.execute(
-                    f"SELECT r.value,f.key FROM refs r JOIN {table} f USING(key) WHERE oid=?" + condition,
+                    f"SELECT r.value,f.key FROM refs r JOIN {table} f USING(key) WHERE oid=?"
+                    + condition,
                     (args.get("object_id", args.get("focus_object")),),
                 )
             else:
@@ -426,7 +427,9 @@ class Index:
                     item.pop(private, None)
                 if "object_id" in args and item["file_version"] != args["file_version"]:
                     continue
-                item["excerpt"] = item["excerpt"][: 32000 if "object_id" in args else 1800]
+                item["excerpt"] = item["excerpt"][
+                    : 32000 if "object_id" in args else 1800
+                ]
                 hits.append(item)
                 if len(hits) >= limit:
                     break

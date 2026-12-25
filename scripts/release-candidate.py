@@ -13,7 +13,9 @@ import shutil
 import subprocess
 import sys
 from time import monotonic
+import tarfile
 import tomllib
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "integrations/link"))
@@ -24,7 +26,7 @@ ENGINE = ROOT / "target/release"
 API = "https://api.github.com/repos/Akaisorani/hetero-knowledge-base"
 UPLOAD = "https://uploads.github.com/repos/Akaisorani/hetero-knowledge-base"
 WIN = f"heterokb-windows-x64-{VERSION}-{{}}-setup.exe"
-LINK = ROOT / "target/link-engines/kb-link/kb-link.exe"
+LINK = ROOT / "target/link-helper/kb-link/kb-link.exe"
 
 
 def require(ok, message):
@@ -75,6 +77,32 @@ def preflight():
     run(sys.executable, "-B", "integrations/link/verify_federation.py", env=env)
 
 
+def verify_agent_packages(agent, dsh):
+    """The portable Agent and the DSH add-on must ship the same connection client."""
+    forbidden = {"kb.exe", "kb-center.exe", "kb-storage.exe", "onnxruntime.dll",
+                 "lbug_shared.dll", "pyarrow", "lance", "botocore", "numpy", "real_ladybug", "aiortc", "av"}
+    with zipfile.ZipFile(agent) as z:
+        files = {i.filename.removeprefix("kb-link/"): i.file_size for i in z.infolist() if not i.is_dir()}
+        require({"kb-link.exe", "kb-transport.exe", "dsh-heterokb.tgz"} <= files.keys(), "Incomplete portable connection client")
+        require(not any(forbidden.intersection(p.split("/")) for p in files),
+                "Standalone Agent contains a server component")
+        clients = {n: hashlib.sha256(z.read("kb-link/" + n)).digest()
+                   for n in ("kb-link.exe", "kb-transport.exe")}
+    bundled = {}
+    with tarfile.open(dsh, mode="r|gz") as tar:
+        for member in tar:
+            if not member.isfile() or not member.name.startswith("package/link/"):
+                continue
+            name = member.name.removeprefix("package/link/")
+            require(name not in bundled, "Duplicate connection file")
+            bundled[name] = member.size
+            if name in clients:
+                require(member.size == files[name] and
+                        hashlib.file_digest(tar.extractfile(member), "sha256").digest() == clients[name],
+                        "DSH connector differs from portable Agent")
+    require(files == bundled, "DSH connection runtime is missing or stale")
+
+
 def check_assets(directory):
     """Verify one immutable set against checksums and the signed desktop manifest."""
     plugin = json.loads((ROOT / "integrations/dsh/package.json").read_bytes())
@@ -98,6 +126,8 @@ def check_assets(directory):
     require(names == expected.keys(), f"Missing checksums: {names - expected.keys()}")
     for name, sha in expected.items():
         require(digest(directory / name) == sha, f"Checksum mismatch: {name}")
+    verify_agent_packages(directory / "heterokb-agent-windows-x64.zip",
+                          directory / f"dsh-heterokb-{plugin['version']}-windows-x64.tgz")
     raw = (directory / "updates.json").read_bytes()
     for kind in updates.FILES:
         item = updates.verify(raw, kind)
@@ -193,8 +223,24 @@ class Draft:
         print(f"Verified {path.name}", flush=True)
 
 
+def verify_federation_runtime(packages):
+    # Both installers host a center using the same bundled Rust binary.
+    for name in ("lance", "pyarrow", "onnxruntime", "numpy", "tokenizers", "real_ladybug", "botocore", "aiortc", "av", "aiohttp"):
+        require(not (packages / name).exists(), f"Redundant Python engine: {name}")
+
+
 def verify_bundle(folder, variant):
     runtime = folder / "runtime"
+    verify_federation_runtime(runtime / "link/_internal")
+    require(digest(runtime / "link/kb-transport.exe") == digest(ENGINE / "kb-transport.exe"),
+            "Rebuild the connection helper with this transport")
+    require(not (runtime / "cloud/_internal/botocore").exists(), "Stale storage helper")
+    probe = subprocess.run([runtime / "kb-center.exe"], input=b'{"op":"grant"}\n',
+                           stdout=subprocess.PIPE, timeout=30, check=True)
+    require(json.loads(probe.stdout) == {"error": "rejected"}, "Missing center service")
+    probe = subprocess.run([runtime / "kb.exe", "__replica"], input=b'{"op":"close_graphs"}\n',
+                           stdout=subprocess.PIPE, timeout=30, check=True)
+    require(json.loads(probe.stdout) == {"result": None}, "Missing native replica worker")
     require(
         digest(runtime / "link/kb-link.exe") == digest(LINK),
         "Unexpected connection helper",
