@@ -133,6 +133,12 @@ async function withWriterRetry(operation) {
   }
 }
 async function perform(request, options = {}) {
+  if (app.llm?.key_source === "provider_pending" &&
+      (["ask", "grounded_answer", "visual_ask", "index_agent"].includes(request.action) ||
+       (request.action === "visual_evidence" && request.question) ||
+       (request.action === "multimodal_search" && request.llm !== "off"))) {
+    throw new Error($("llm-state").textContent);
+  }
   const manifests = ["sql", "ask", "catalog","insights"].includes(request.action) ?
     options.manifests ?? databaseSources().filter(entry => entry.enabled).map(entry => entry.path) : null;
   try {
@@ -333,7 +339,8 @@ function askQuery(event) {
   if (!question) return;
   if (app.llm && !app.llm.has_key) {
     choosePage("llm");
-    notify(tr("请先在这里填写或导入 API Key，然后保存配置。"), true);
+    notify(app.llm.key_source === "provider_pending" ? $("llm-state").textContent :
+      tr("请先在这里填写或导入 API Key，然后保存配置。"), true);
     return;
   }
   readTask(tr("正在生成并校验查询…"), async () => {
@@ -2832,6 +2839,7 @@ async function start() {
     $("llm-model").value = "deepseek-flash";
     llmFeedback(String(error));
   }
+  await app.providers.resume();
   selectExample(null);
   $("sql").value = "SELECT object_id, file_version, path, excerpt\nFROM knowledge.objects\nWHERE kind = 'chunk'\nLIMIT 20";
   chooseOutput("plan");
