@@ -7,7 +7,15 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     env:
       CARGO_BUILD_JOBS: 4
@@ -21,6 +29,7 @@ jobs:
           persist-credentials: false
       - name: Prepare native dependencies
         run: |
+          test "$(uname -m)" = "${{ matrix.arch }}"
           sudo apt-get update -qq
           sudo apt-get install -y protobuf-compiler libssl-dev cmake
           rustup toolchain install 1.91.0 --profile minimal
@@ -59,6 +68,6 @@ jobs:
           tar czf engine.tar.gz -C engine bin native-dependencies.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: linux-x86_64-engine
+          name: linux-${{ matrix.arch }}-engine
           path: engine.tar.gz
           retention-days: 5
