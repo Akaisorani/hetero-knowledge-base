@@ -1,0 +1,612 @@
+{
+  "v5-hybrid-ordinary": {
+    "binary_sha256": "9c6c706ec88dd53d868a28c91f2f846786b3c53024de96de14ae140b6bdaf9e8",
+    "model": "multilingual-e5-small@614241f6-fp32-mean-l2-window480-v1",
+    "mode": "hybrid",
+    "input_sha256": "fefa5f77b8e21293b9bb759461c9e8ed4b9045e27c346821b1a92a8a4ebfe5aa",
+    "oracle_sha256": "786c9dadb363e973450fbd17dbcefdb505ad016f25dc90aecbc753f691683f5e",
+    "files": 30,
+    "shards": false,
+    "ingest_sec": 2.526,
+    "reread_objects": 30,
+    "restricted_source": true,
+    "stale_rejected": true,
+    "retrieval": {
+      "github": {
+        "ok": true,
+        "stage": "pass",
+        "ranked": [
+          "postmortems/gh-queue.md",
+          "postmortems/gh-timeline.md",
+          "postmortems/gl-impact.md",
+          "postmortems/gl-backup.md",
+          "qms/q-12.txt"
+        ],
+        "missing": []
+      },
+      "gitlab": {
+        "ok": true,
+        "stage": "pass",
+        "ranked": [
+          "postmortems/gl-impact.md",
+          "postmortems/gl-backup.md",
+          "postmortems/gh-timeline.md",
+          "qms/q-12.txt",
+          "billing/ledger-5120.txt"
+        ],
+        "missing": []
+      },
+      "payment-hold": {
+        "ok": true,
+        "stage": "pass",
+        "ranked": [
+          "finance/inv-3721.txt",
+          "erp/po-6741.txt",
+          "warehouse/gr-8893.txt",
+          "wiki/settlement.md",
+          "policy/deploy-v1.md"
+        ],
+        "missing": []
+      },
+      "payment-clear": {
+        "ok": true,
+        "stage": "pass",
+        "ranked": [
+          "finance/inv-3722.txt",
+          "erp/po-6742.txt",
+          "warehouse/gr-8894.txt",
+          "wiki/settlement.md",
+          "mes/work-333.txt"
+        ],
+        "missing": []
+      },
+      "warehouse-hold": {
+        "ok": true,
+        "stage": "pass",
+        "ranked": [
+          "mes/work-332.txt",
+          "im/shift.md",
+          "qms/q-12.txt",
+          "wiki/inspection.md",
+          "crm/contract-1590.txt"
+        ],
+        "missing": []
+      },
+      "warehouse-clear": {
+        "ok": true,
+        "stage": "pass",
+        "ranked": [
+          "mes/work-333.txt",
+          "qms/q-13.txt",
+          "wiki/inspection.md",
+          "crm/contract-1590.txt",
+          "crm/contract-159.txt"
+        ],
+        "missing": []
+      },
+      "deploy-hold": {
+        "ok": true,
+        "stage": "pass",
+        "ranked": [
+          "github/run-704.txt",
+          "itsm/change-108.txt",
+          "policy/deploy-v1.md",
+          "policy/deploy-v2.md",
+          "qms/q-13.txt"
+        ],
+        "missing": []
+      },
+      "deploy-clear": {
+        "ok": true,
+        "stage": "pass",
+        "ranked": [
+          "github/run-705.txt",
+          "itsm/change-109.txt",
+          "policy/deploy-v2.md",
+          "policy/deploy-v1.md",
+          "wiki/inspection.md"
+        ],
+        "missing": []
+      },
+      "history": {
+        "ok": true,
+        "stage": "pass",
+        "ranked": [
+          "policy/deploy-v2.md",
+          "policy/deploy-v1.md",
+          "github/run-705.txt",
+          "github/run-704.txt",
+          "finance/结算流水.csv"
+        ],
+        "missing": []
+      },
+      "explicit-batch": {
+        "ok": true,
+        "stage": "pass",
+        "ranked": [
+          "mes/work-332.txt",
+          "qms/q-12.txt",
+          "im/shift.md",
+          "wiki/inspection.md",
+          "postmortems/gh-timeline.md"
+        ],
+        "missing": []
+      },
+      "support-leading-zero": {
+        "ok": true,
+        "stage": "pass",
+        "ranked": [
+          "support/mail-0064.txt",
+          "crm/contract-159.txt",
+          "billing/ledger-512.txt",
+          "postmortems/gh-timeline.md",
+          "qms/q-12.txt"
+        ],
+        "missing": []
+      },
+      "support-prefix": {
+        "ok": true,
+        "stage": "pass",
+        "ranked": [
+          "support/mail-064.txt",
+          "crm/contract-1590.txt",
+          "billing/ledger-5120.txt",
+          "finance/结算流水.csv",
+          "mes/work-332.txt"
+        ],
+        "missing": []
+      }
+    },
+    "settlement": {
+      "posted": {
+        "ok": true,
+        "stage": "pass",
+        "subset": "状态=入账 · 4 行",
+        "metric": "金额 · 合计 200.00 · 均值 50.000000 · 最小 -40.50 · 最大 120.25 · 非空 4 · 空 0 · 零 1",
+        "params": [
+          "入账"
+        ]
+      },
+      "except-void": {
+        "ok": true,
+        "stage": "pass",
+        "subset": "状态≠撤销（含空值） · 4 行",
+        "metric": "金额 · 合计 200.00 · 均值 50.000000 · 最小 -40.50 · 最大 120.25 · 非空 4 · 空 0 · 零 1",
+        "params": [
+          "撤销"
+        ]
+      },
+      "posted-day": {
+        "ok": true,
+        "stage": "pass",
+        "subset": "状态=入账，日期=2026-04-30 · 2 行",
+        "metric": "金额 · 合计 240.50 · 均值 120.250000 · 最小 120.25 · 最大 120.25 · 非空 2 · 空 0 · 零 0",
+        "params": [
+          "入账",
+          "2026-04-30"
+        ]
+      },
+      "except-void-day": {
+        "ok": true,
+        "stage": "pass",
+        "subset": "日期=2026-05-01，状态≠撤销（含空值） · 1 行",
+        "metric": "金额 · 合计 -40.50 · 均值 -40.500000 · 最小 -40.50 · 最大 -40.50 · 非空 1 · 空 0 · 零 0",
+        "params": [
+          "2026-05-01",
+          "撤销"
+        ]
+      }
+    },
+    "counterpart_records": {
+      "payment-hold": [],
+      "payment-clear": [],
+      "warehouse-hold": [],
+      "warehouse-clear": [],
+      "deploy-hold": [],
+      "deploy-clear": [],
+      "support-leading-zero": [],
+      "support-prefix": []
+    }
+  },
+  "v5-hybrid-shards": {
+    "binary_sha256": "9c6c706ec88dd53d868a28c91f2f846786b3c53024de96de14ae140b6bdaf9e8",
+    "model": "multilingual-e5-small@614241f6-fp32-mean-l2-window480-v1",
+    "mode": "hybrid",
+    "input_sha256": "fefa5f77b8e21293b9bb759461c9e8ed4b9045e27c346821b1a92a8a4ebfe5aa",
+    "oracle_sha256": "786c9dadb363e973450fbd17dbcefdb505ad016f25dc90aecbc753f691683f5e",
+    "files": 30,
+    "shards": true,
+    "ingest_sec": 5.114,
+    "reread_objects": 30,
+    "restricted_source": true,
+    "stale_rejected": true,
+    "retrieval": {
+      "github": {
+        "ok": true,
+        "stage": "pass",
+        "ranked": [
+          "postmortems/gh-timeline.md",
+          "postmortems/gh-queue.md",
+          "postmortems/gl-impact.md",
+          "postmortems/gl-backup.md",
+          "wiki/inspection.md"
+        ],
+        "missing": []
+      },
+      "gitlab": {
+        "ok": true,
+        "stage": "pass",
+        "ranked": [
+          "postmortems/gl-impact.md",
+          "postmortems/gl-backup.md",
+          "postmortems/gh-timeline.md",
+          "qms/q-12.txt",
+          "wiki/inspection.md"
+        ],
+        "missing": []
+      },
+      "payment-hold": {
+        "ok": true,
+        "stage": "pass",
+        "ranked": [
+          "finance/inv-3721.txt",
+          "erp/po-6741.txt",
+          "warehouse/gr-8893.txt",
+          "wiki/settlement.md",
+          "policy/deploy-v1.md"
+        ],
+        "missing": []
+      },
+      "payment-clear": {
+        "ok": true,
+        "stage": "pass",
+        "ranked": [
+          "finance/inv-3722.txt",
+          "erp/po-6742.txt",
+          "warehouse/gr-8894.txt",
+          "wiki/settlement.md",
+          "mes/work-333.txt"
+        ],
+        "missing": []
+      },
+      "warehouse-hold": {
+        "ok": true,
+        "stage": "pass",
+        "ranked": [
+          "mes/work-332.txt",
+          "im/shift.md",
+          "qms/q-12.txt",
+          "wiki/inspection.md",
+          "crm/contract-1590.txt"
+        ],
+        "missing": []
+      },
+      "warehouse-clear": {
+        "ok": true,
+        "stage": "pass",
+        "ranked": [
+          "mes/work-333.txt",
+          "qms/q-13.txt",
+          "wiki/inspection.md",
+          "crm/contract-1590.txt",
+          "crm/contract-159.txt"
+        ],
+        "missing": []
+      },
+      "deploy-hold": {
+        "ok": true,
+        "stage": "pass",
+        "ranked": [
+          "github/run-704.txt",
+          "itsm/change-108.txt",
+          "policy/deploy-v1.md",
+          "policy/deploy-v2.md",
+          "wiki/settlement.md"
+        ],
+        "missing": []
+      },
+      "deploy-clear": {
+        "ok": true,
+        "stage": "pass",
+        "ranked": [
+          "github/run-705.txt",
+          "itsm/change-109.txt",
+          "policy/deploy-v2.md",
+          "policy/deploy-v1.md",
+          "wiki/settlement.md"
+        ],
+        "missing": []
+      },
+      "history": {
+        "ok": true,
+        "stage": "pass",
+        "ranked": [
+          "policy/deploy-v2.md",
+          "policy/deploy-v1.md",
+          "github/run-704.txt",
+          "github/run-705.txt",
+          "billing/ledger-512.txt"
+        ],
+        "missing": []
+      },
+      "explicit-batch": {
+        "ok": true,
+        "stage": "pass",
+        "ranked": [
+          "mes/work-332.txt",
+          "qms/q-12.txt",
+          "im/shift.md",
+          "wiki/inspection.md",
+          "finance/结算流水.csv"
+        ],
+        "missing": []
+      },
+      "support-leading-zero": {
+        "ok": true,
+        "stage": "pass",
+        "ranked": [
+          "support/mail-0064.txt",
+          "crm/contract-159.txt",
+          "billing/ledger-512.txt",
+          "postmortems/gh-timeline.md",
+          "finance/结算流水.csv"
+        ],
+        "missing": []
+      },
+      "support-prefix": {
+        "ok": true,
+        "stage": "pass",
+        "ranked": [
+          "support/mail-064.txt",
+          "crm/contract-1590.txt",
+          "billing/ledger-5120.txt",
+          "finance/结算流水.csv",
+          "mes/work-333.txt"
+        ],
+        "missing": []
+      }
+    },
+    "settlement": {
+      "posted": {
+        "ok": true,
+        "stage": "pass",
+        "subset": "状态=入账 · 4 行",
+        "metric": "金额 · 合计 200.00 · 均值 50.000000 · 最小 -40.50 · 最大 120.25 · 非空 4 · 空 0 · 零 1",
+        "params": [
+          "入账"
+        ]
+      },
+      "except-void": {
+        "ok": true,
+        "stage": "pass",
+        "subset": "状态≠撤销（含空值） · 4 行",
+        "metric": "金额 · 合计 200.00 · 均值 50.000000 · 最小 -40.50 · 最大 120.25 · 非空 4 · 空 0 · 零 1",
+        "params": [
+          "撤销"
+        ]
+      },
+      "posted-day": {
+        "ok": true,
+        "stage": "pass",
+        "subset": "状态=入账，日期=2026-04-30 · 2 行",
+        "metric": "金额 · 合计 240.50 · 均值 120.250000 · 最小 120.25 · 最大 120.25 · 非空 2 · 空 0 · 零 0",
+        "params": [
+          "入账",
+          "2026-04-30"
+        ]
+      },
+      "except-void-day": {
+        "ok": true,
+        "stage": "pass",
+        "subset": "日期=2026-05-01，状态≠撤销（含空值） · 1 行",
+        "metric": "金额 · 合计 -40.50 · 均值 -40.500000 · 最小 -40.50 · 最大 -40.50 · 非空 1 · 空 0 · 零 0",
+        "params": [
+          "2026-05-01",
+          "撤销"
+        ]
+      }
+    },
+    "counterpart_records": {
+      "payment-hold": [],
+      "payment-clear": [],
+      "warehouse-hold": [],
+      "warehouse-clear": [],
+      "deploy-hold": [],
+      "deploy-clear": [],
+      "support-leading-zero": [],
+      "support-prefix": []
+    }
+  },
+  "holdout-v5": {
+    "binary_sha256": "9c6c706ec88dd53d868a28c91f2f846786b3c53024de96de14ae140b6bdaf9e8",
+    "model": "multilingual-e5-small@614241f6-fp32-mean-l2-window480-v1",
+    "shards": false,
+    "input_sha256": "c8fce47238453b0e16db18e6750a4f4aad984eccdc940b80e74fc96193603036",
+    "oracle_sha256": "a7003d03feec6fdd654d19a8868e6465a621f45d00244e812e1eadad794c810f",
+    "results": {
+      "lowercase": {
+        "ranked": [
+          "service/ticket1.txt",
+          "pay/charge1.txt",
+          "ledger/row1.txt",
+          "service/refund.md",
+          "field/b2.txt"
+        ],
+        "unresolved": false,
+        "missing": []
+      },
+      "prefix": {
+        "ranked": [
+          "service/ticket2.txt",
+          "pay/charge2.txt",
+          "ledger/row2.txt",
+          "service/refund.md",
+          "field/b2.txt"
+        ],
+        "unresolved": false,
+        "missing": []
+      },
+      "alphanumeric": {
+        "ranked": [
+          "service/ticket4.txt",
+          "pay/charge4.txt",
+          "ledger/row4.txt",
+          "service/refund.md",
+          "field/b3.txt"
+        ],
+        "unresolved": false,
+        "missing": []
+      },
+      "two-open": {
+        "ranked": [
+          "field/b1.txt",
+          "mobile/a.txt",
+          "mobile/b.txt",
+          "field/policy.md",
+          "service/refund.md"
+        ],
+        "unresolved": false,
+        "missing": []
+      },
+      "two-done": {
+        "ranked": [
+          "field/b2.txt",
+          "mobile/d.txt",
+          "mobile/c.txt",
+          "field/policy.md",
+          "service/refund.md"
+        ],
+        "unresolved": false,
+        "missing": []
+      },
+      "compare": {
+        "ranked": [
+          "field/b3.txt",
+          "field/b4.txt",
+          "mobile/f.txt",
+          "mobile/e.txt",
+          "mobile/b.txt"
+        ],
+        "unresolved": false,
+        "missing": []
+      }
+    },
+    "gaps": {
+      "missing-payment": {
+        "ranked": [
+          "service/ticket3.txt",
+          "service/refund.md",
+          "field/policy.md"
+        ],
+        "unresolved": true,
+        "anchor_present": true,
+        "unrelated": []
+      },
+      "missing-appointment": {
+        "ranked": [
+          "field/b5.txt",
+          "field/policy.md",
+          "service/refund.md"
+        ],
+        "unresolved": true,
+        "anchor_present": true,
+        "unrelated": []
+      }
+    }
+  },
+  "holdout-v5-shards": {
+    "binary_sha256": "9c6c706ec88dd53d868a28c91f2f846786b3c53024de96de14ae140b6bdaf9e8",
+    "model": "multilingual-e5-small@614241f6-fp32-mean-l2-window480-v1",
+    "shards": true,
+    "input_sha256": "c8fce47238453b0e16db18e6750a4f4aad984eccdc940b80e74fc96193603036",
+    "oracle_sha256": "a7003d03feec6fdd654d19a8868e6465a621f45d00244e812e1eadad794c810f",
+    "results": {
+      "lowercase": {
+        "ranked": [
+          "service/ticket1.txt",
+          "pay/charge1.txt",
+          "ledger/row1.txt",
+          "service/refund.md",
+          "mobile/b.txt"
+        ],
+        "unresolved": false,
+        "missing": []
+      },
+      "prefix": {
+        "ranked": [
+          "service/ticket2.txt",
+          "pay/charge2.txt",
+          "ledger/row2.txt",
+          "service/refund.md",
+          "mobile/b.txt"
+        ],
+        "unresolved": false,
+        "missing": []
+      },
+      "alphanumeric": {
+        "ranked": [
+          "service/ticket4.txt",
+          "pay/charge4.txt",
+          "ledger/row4.txt",
+          "service/refund.md",
+          "service/ticket5.txt"
+        ],
+        "unresolved": false,
+        "missing": []
+      },
+      "two-open": {
+        "ranked": [
+          "field/b1.txt",
+          "mobile/a.txt",
+          "mobile/b.txt",
+          "field/policy.md",
+          "field/b2.txt"
+        ],
+        "unresolved": false,
+        "missing": []
+      },
+      "two-done": {
+        "ranked": [
+          "field/b2.txt",
+          "mobile/d.txt",
+          "mobile/c.txt",
+          "field/policy.md",
+          "service/refund.md"
+        ],
+        "unresolved": false,
+        "missing": []
+      },
+      "compare": {
+        "ranked": [
+          "field/b3.txt",
+          "field/b4.txt",
+          "mobile/f.txt",
+          "mobile/e.txt",
+          "field/b1.txt"
+        ],
+        "unresolved": false,
+        "missing": []
+      }
+    },
+    "gaps": {
+      "missing-payment": {
+        "ranked": [
+          "service/ticket3.txt",
+          "service/refund.md"
+        ],
+        "unresolved": true,
+        "anchor_present": true,
+        "unrelated": []
+      },
+      "missing-appointment": {
+        "ranked": [
+          "field/b5.txt",
+          "field/policy.md"
+        ],
+        "unresolved": true,
+        "anchor_present": true,
+        "unrelated": []
+      }
+    }
+  }
+}
