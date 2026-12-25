@@ -1,6 +1,6 @@
 # 04　异构执行引擎、NL2SQL 与数据洞察
 
-[协作索引](../workstreams.md) · **下一步先补原表统计的条件覆盖测试**。从「排除撤销」「上月到本月」「仅列金额为负的前三笔」「同名表位于不同库」开始，逐条核对被执行的条件和实际结果。
+[协作索引](../workstreams.md) · 已补原表排除、数值比较和无法完整解析时拒算的回归。**下一步用独立业务表测试跨库同名表和日期范围**，先确定时区、财务月份和明细排序规则，再扩展相对时间、前 N 条及并列项。
 
 ## 当前实现与设计
 
@@ -17,7 +17,7 @@
 
 ## 已知问题与待办
 
-1. 本地表格路由依赖文件名、列名和分类值匹配。范围、否定、嵌套条件及任意明细查询不完整。先引入条件清单，区分已执行、未理解和有歧义。核验失败不展示旧总数。研究对高基数长尾记录的精确定位。
+1. 本地表格路由依赖文件名、列名和分类值匹配。[条件解析](../../crates/core/src/tables/sql/conditions.rs) 支持「华南排除撤销后金额合计」「金额为负」「金额>=-1.50且金额小于0」。排除只移除指定值，保留空分类。比较值按列精度转为定点整数。视图的 conditions 列出实际条件，params 对应 SQL 绑定，rows 是原表行数，matched_rows 是筛选后行数。此类筛选仅列筛选后的统计。识别到范围、否定等限定却无法完整执行，或问前 N 条明细，返回 notice。未覆盖任意自然语言、嵌套条件和多表筛选，普通摘要仍可同时显示全表与分类统计。
 2. 每次统计有重读与建表成本。测冷启动与连续查询，决定是否需要按库、来源、版本和访问范围失效的只读缓存。确认 Excel 日期、未计算公式、空值、零、负数、冻结表头和重复键语义。
 3. 全局计划只探索有界候选。补测高倾斜键、多跳高出度图、参数上限、缺失统计及真实网络延迟。把估算与实际传输量分列，按相同题意比较快慢 SQL。外部能力缺失时验证保守回退。
 4. [公开数据改编](../modal-public-validation.md) 和 [联邦实测](../federated-cost-results.md) 的口径有限。尚无完整官方榜单、跨公网或商业系统同条件结论。
@@ -29,8 +29,12 @@
 - 增量汇总对插入、更新、跨组移动、删除和重复执行逐组比对全量重算。失败时保留上次有效版本。
 
 ```powershell
+cargo test -p kb-core --locked --offline --lib tables::
+python -B apps/desktop/tests/table_conditions.py $kb
 python -B scripts/verify-event-knowledge.py $kb target/debug/kb-sqlite-plugin.exe --model $model
 python -B apps/desktop/tests/table_limits.py $kb
 ```
 
-`fb70c49` 记录的复测中，第一条通过，覆盖本地事件批次、网页快照、手册、公告更新与重复冲突。使用已有 debug 示例插件和 release CLI。第二条结果见[上轮记录](../table-query.md)。PostgreSQL 仅用[隔离实验库](../federated-cost-optimizer.md)，按[复测清单](../multimodal-planning-validation.md)回放。增量脚本需要测试账户、专用连接和合成基础表，`fb70c49` 记录的复测中，未执行。
+v1.8.2 在合成出库流水中把「排除撤销」算成仅计撤销，返回 2000.00，正确值为 96.80。[专测](../../apps/desktop/tests/table_conditions.py) 从 0/9 到 9/9，含 5 项精确统计、4 项拒算。同名文件歧义、按来源限域和未知来源均通过，尚未跨库。首轮候选 SHA-256 前缀 48be18fc6cf8，[表格回归](qa.md) 本地 E5、模拟回答、普通和分片各 18/18。追加否定措辞及 matched_rows 后 Rust 单测 4/4，涵盖空状态、重复交易、空结果、精度溢出及极值定位。第二轮候选 90418b15a0bf 重跑专测仍为 9/9，同名来源检查均通过。
+
+`fb70c49` 记录的复测中，事件验证通过，覆盖本地事件批次、网页快照、手册、公告更新与重复冲突。使用已有 debug 示例插件和 release CLI。表格边界结果见[上轮记录](../table-query.md)。PostgreSQL 仅用[隔离实验库](../federated-cost-optimizer.md)，按[复测清单](../multimodal-planning-validation.md)回放。增量脚本需要测试账户、专用连接和合成基础表，`fb70c49` 记录的复测中，未执行。

@@ -1,5 +1,8 @@
 use super::*;
 use rusqlite::types::Value as Cell;
+mod conditions;
+#[cfg(test)]
+mod tests;
 
 // Infer a fixed scale from the full column. Identifiers with leading zeros
 // stay text. No binary floating point is used for sums or extrema.
@@ -177,7 +180,12 @@ impl View {
 
     pub fn report(&self, q: &str, brief: bool) -> Result<Value> {
         let mut lines = vec![];
-        let filters = if brief { vec![] } else { self.filters(q)? };
+        let hits = if brief { vec![] } else { self.filters(q)? };
+        let Some((filters, restricted)) = self.conditions(q, hits) else {
+            return Ok(
+                json!({"notice":"无法完整执行筛选条件，未计算。请核对列名、分类值和比较条件，分开查询日期范围、并列选项或排名。"}),
+            );
+        };
         let mut trace = vec![];
         let mut dims = Vec::new();
         for (i, name) in self.columns.iter().enumerate().take(64) {
@@ -193,7 +201,7 @@ impl View {
             {
                 dims.push(i);
             }
-            if !brief && !self.scales.contains_key(&i) && q.contains(name) {
+            if !brief && !restricted && !self.scales.contains_key(&i) && q.contains(name) {
                 lines.push(format!("{name} · 去重计数 {d}"));
             }
         }
@@ -201,10 +209,14 @@ impl View {
         let mut metrics = self.scales.keys().copied().collect::<Vec<_>>();
         metrics.sort_by_key(|i| !q.contains(&self.columns[*i]));
         metrics.truncate(if brief { 4 } else { 12 });
-        let mut subsets = vec![vec![]];
-        if !filters.is_empty() {
-            subsets.push(filters.clone());
+        let mut subsets = vec![];
+        if !restricted {
+            subsets.push(&filters[..0]);
         }
+        if !filters.is_empty() {
+            subsets.push(&filters[..]);
+        }
+        let mut matched_rows = self.total as i64;
         for subset in subsets {
             let cond = if subset.is_empty() {
                 String::new()
@@ -213,18 +225,18 @@ impl View {
                     " WHERE {}",
                     subset
                         .iter()
-                        .map(|(i, _)| format!("c{i}=?"))
+                        .map(|f| f.sql.as_str())
                         .collect::<Vec<_>>()
                         .join(" AND ")
                 )
             };
-            let bindings = subset.iter().map(|(_, v)| v).collect::<Vec<_>>();
+            let bindings = subset.iter().map(|f| &f.param).collect::<Vec<_>>();
             let scope = if subset.is_empty() {
                 "全表".into()
             } else {
                 subset
                     .iter()
-                    .map(|(i, v)| format!("{}={v}", self.columns[*i]))
+                    .map(|f| f.label.as_str())
                     .collect::<Vec<_>>()
                     .join("，")
             };
@@ -232,8 +244,21 @@ impl View {
             let count: i64 = self
                 .db
                 .query_row(&sql, params_from_iter(&bindings), |r| r.get(0))?;
+            matched_rows = count;
             trace.push(sql);
             lines.push(format!("{scope} · {count} 行"));
+            if restricted {
+                for (i, name) in self.columns.iter().enumerate().take(64) {
+                    if !self.scales.contains_key(&i) && q.contains(name) {
+                        let sql = format!("SELECT COUNT(DISTINCT c{i}) FROM records{cond}");
+                        let n: i64 = self
+                            .db
+                            .query_row(&sql, params_from_iter(&bindings), |r| r.get(0))?;
+                        lines.push(format!("{name} · 去重计数 {n}"));
+                        trace.push(sql);
+                    }
+                }
+            }
             for &i in &metrics {
                 let name = &self.columns[i];
                 let d = self.scales[&i];
@@ -310,7 +335,7 @@ impl View {
                 .collect::<String>();
             for &i in dims
                 .iter()
-                .filter(|i| !subset.iter().any(|(j, _)| j == *i))
+                .filter(|i| !subset.iter().any(|f| f.fixed == Some(**i)))
                 .take(if brief { 3 } else { 6 })
             {
                 let sql = format!(
@@ -349,7 +374,9 @@ impl View {
             }
         }
         Ok(
-            json!({"columns":self.columns,"rows":self.total,"lines":lines,"sql":trace,"scales":self.scales,"params":filters.iter().map(|(_,v)|v).collect::<Vec<_>>()}),
+            json!({"columns":self.columns,"rows":self.total,"matched_rows":matched_rows,"lines":lines,"sql":trace,"scales":self.scales,
+                "params":filters.iter().map(|f| &f.param).collect::<Vec<_>>(),
+                "conditions":filters.iter().map(|f| &f.label).collect::<Vec<_>>()}),
         )
     }
     pub fn summary(&self, title: &str) -> Result<String> {

@@ -67,6 +67,10 @@ fn candidates(
 // executable input. Re-open both the catalog and the authorized source.
 pub fn query(data: &Path, scope: Option<&str>, question: &str) -> Result<Option<Value>> {
     let q = question.to_lowercase();
+    static TOP: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new("前\\s*[0-9一二两三四五六七八九十百]+\\s*[笔条行名个]").unwrap()
+    });
+    let ranked = TOP.is_match(&q);
     let intent = [
         "笔数", "行数", "统计", "总数", "总计", "汇总", "合计", "总额", "总和", "最大", "最高",
         "最低", "最小", "平均", "空值", "几行", "多少", "排名", "分组", "分布", "概括", "摘要",
@@ -74,7 +78,7 @@ pub fn query(data: &Path, scope: Option<&str>, question: &str) -> Result<Option<
     ]
     .iter()
     .any(|s| q.contains(s));
-    if !intent {
+    if !intent && !ranked {
         return Ok(None);
     }
     let parent = Workspace::open(data, None, false)?;
@@ -105,6 +109,9 @@ pub fn query(data: &Path, scope: Option<&str>, question: &str) -> Result<Option<
     }
     if candidate.score < 500 && [".xlsx", ".csv", ".tsv"].iter().any(|s| q.contains(s)) {
         return Ok(None);
+    }
+    if ranked {
+        return Ok(Some(json!({"notice":"原表统计暂不执行前 N 条明细，请指定排序字段、顺序和条数后使用 SQL 查询。"})));
     }
     let ws = Workspace::open(&candidate.path, None, false)?;
     let _reader = ws.reader()?;
@@ -152,13 +159,25 @@ pub fn query(data: &Path, scope: Option<&str>, question: &str) -> Result<Option<
     let tables = parse(&ext, &bytes, &text)?;
     ensure!(tables.len() <= 16, "工作表过多，请拆分后再分析");
     let mut reports = Vec::new();
+    // The selected file name may itself contain category values or operators.
+    let request = match candidate.score {
+        1000 => path.file_name(),
+        500 => path.file_stem(),
+        _ => None,
+    }
+    .and_then(|s| s.to_str())
+    .map(|name| question.replacen(name, "", 1))
+    .unwrap_or_else(|| question.to_owned());
     ensure!(
         tables.len() == candidate.proofs.len(),
         "工作表索引已变化，请重新扫描"
     );
     for (t, proof) in tables.iter().zip(&candidate.proofs) {
         let view = sql::View::new(t)?;
-        let mut report = view.report(question, false)?;
+        let mut report = view.report(&request, false)?;
+        if report.get("notice").is_some() {
+            return Ok(Some(report));
+        }
         report["name"] = json!(t.name);
         report["proof"] = json!(proof);
         reports.push(report);
