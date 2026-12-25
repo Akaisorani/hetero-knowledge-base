@@ -27,13 +27,13 @@
 ## 发布边界
 
 - Windows 和 Linux 完整包内置[联邦](../federation.md)，轻量包供查询端使用。
-- v1.8.2 同发 Windows 在线、离线包，Linux x86_64 与 aarch64 完整包、连接包和 DSH 1.3.3。Android 0.8.5（18）沿用原签名。Linux 引擎、桥、kb-center 和 kb-transport 基于 `57f9f1a`（Actions 51764622635）。商店 MSIX 单独构建，未提交商店。独立安装程序无 Authenticode 签名。安装件以发布页 `SHA256SUMS.txt` 为准。在线包隔离暂存，防止带入离线模型。
+- v1.8.2 发布 Windows 在线、离线包，Linux x86_64 和 aarch64 完整包、连接包、DSH 1.3.3、原签名 Android 0.8.5（18）。Ubuntu 51764622635，原件用 `SHA256SUMS.txt` 校验。ARM64 glibc228 自带 OpenSSL 3.5.10，独立 .sha256，手动更新。MSIX 未提交商店。独立包无 Authenticode 签名。在线包隔离暂存，排除离线模型。
 - [客户端和发布约定](../updates.md)。独立版更新接口为 /desktop/updates.json 与 /desktop/文件哈希，GitHub 最新稳定版提供同一签名清单。Android 使用独立的 android.json、heterokb-android.apk 和原签名。本次仅同步更新源，中心沿用协议 1。应用版本与协议独立。桌面按服务器探测、逐库显示，接口缺失、网络不可达、身份变化与协议冲突分开处理。
 
 | 模块 | 后续验证 |
 | --- | --- |
 | 06 桌面、01 发布 | 在干净 Windows 账户从商店旧版升级，核对取消、断网、重启和 Store 灰度。验证已安装实例自动退出、重启和用户库保留。妥善备份发布账户及签名密钥。 |
-| 06B 连接、08 手机 | 补测企业 ARM64 发行版的 glibc 与 OpenSSL 兼容性。升级协议前准备协议 1、将来版本和缺失字段的主机样例，确认旧库兼容和冲突提示。用不同运营商真机复测 sas207 直连、GitHub 回退、断点续传及系统授权。 |
+| 06B 连接、08 手机 | 更新清单按 glibc 选包，防 EL8 误装。升级协议前验证协议 1、将来版本和缺失字段、旧库兼容和冲突提示。跨运营商复测 sas207 直连、GitHub 回退、断点续传及系统授权。 |
 | 06A 插件、07 评测 | 复测 ARM64 远程检索与证据回读，分离输入和预期。 |
 
 ## 构建与复测
@@ -70,7 +70,7 @@ node apps/desktop/tests/first-library.cjs
 
 ## 验收结果与缺口 · 2026-12-25
 
-- 1.8.2 原生完整包工作流 x86_64 51765578261、aarch64 51767646446，ELF、更新选包、检索、恢复、目录交换和 13 项更新测试通过。保留错架构拒绝与旧清单回退。
+- 1.8.2 Ubuntu x86_64 51765578261、ARM64 51767646446 通过选包及目录交换。EL8 ARM64 构建 51775410621、复测 51778650533。三包均通过 ELF、检索、恢复及 13 项更新测试。保留错架构拒绝与旧清单回退。
 
 - 1.8.1 按上面两条工作区命令分组执行，86 通过、6 忽略。独立桌面 11 通过，1.8.2 发布候选测试 9 通过。S3 测 16/128 MiB 上限与多一字节、凭据排除。
 - python -B -m unittest discover -s 分别测试 integrations/link（61 通过、1 Linux 专用跳过）、integrations/s3（5 通过）、apps/android/updates（2 通过）。DSH 路由用 test_dsh_settings.mjs。历史回归保留 verify-knowledge-collection.py、verify-scan-policy.py、slide_evidence.py 和 windows_long_paths.py（449 字符）。
