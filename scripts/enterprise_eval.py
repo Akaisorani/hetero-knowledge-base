@@ -51,6 +51,34 @@ SETTLEMENT = {
     "except-void-day": ("结算流水2026-05-01排除撤销，金额合计是多少？", 1, "-40.50", ["2026-05-01", "撤销"]),
 }
 
+# Secondary diagnostic only. A correct receipt and an unrelated one can both
+# appear in the same packet even when every required document was retrieved.
+TWINS = [
+    ("payment-hold", "payment-clear"),
+    ("warehouse-hold", "warehouse-clear"),
+    ("deploy-hold", "deploy-clear"),
+    ("support-leading-zero", "support-prefix"),
+]
+
+
+def counterpart_records(retrieval):
+    conflicts = {}
+    for left, right in TWINS:
+        for case, other in [(left, right), (right, left)]:
+            unrelated = set(QUESTIONS[other][1]) - set(QUESTIONS[case][1])
+            conflicts[case] = [name for name in retrieval[case]["ranked"] if name in unrelated]
+    return conflicts
+
+
+def conflicts_before_complete(retrieval, conflicts):
+    count = 0
+    for case, related in conflicts.items():
+        paths = retrieval[case]["ranked"]
+        if related and (not retrieval[case]["ok"]
+                        or paths.index(related[0]) < max(paths.index(name) for name in QUESTIONS[case][1])):
+            count += 1
+    return count
+
 
 def digest(data):
     return hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
@@ -180,7 +208,8 @@ def evaluate(args, home):
             "input_sha256": digest([RECORDS, OTHER_TENANT]), "oracle_sha256": digest([QUESTIONS, SETTLEMENT]),
             "files": len(RECORDS), "shards": args.shards, "ingest_sec": elapsed,
             "reread_objects": len(verified), "restricted_source": True, "stale_rejected": True,
-            "retrieval": retrieval, "settlement": settlement}
+            "retrieval": retrieval, "settlement": settlement,
+            "counterpart_records": counterpart_records(retrieval)}
 
 
 def main():
@@ -201,6 +230,12 @@ def main():
         for key in ("model", "mode", "input_sha256", "oracle_sha256", "shards"):
             if previous[key] != result[key]:
                 parser.error(f"baseline mismatch: {key}")
+    for label, data in (("baseline", previous), ("current", result)):
+        if data:
+            rows = counterpart_records(data["retrieval"])
+            print(f"{label} packets with unrelated counterpart records: {sum(map(bool, rows.values()))}/{len(rows)}")
+            early = conflicts_before_complete(data["retrieval"], rows)
+            print(f"{label} counterpart before full evidence: {early}/{len(rows)}")
     failed = 0
     regressions = []
     for group in ("retrieval", "settlement"):
