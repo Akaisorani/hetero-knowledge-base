@@ -1,3 +1,4 @@
+mod parallel;
 mod record;
 mod relations;
 use record::parse_file;
@@ -679,6 +680,21 @@ pub fn preview(root: &Path, options: &ScanOptions) -> Result<SourcePreview> {
 }
 
 pub(crate) fn read_scan_file(path: &Path, root: &Path, limit: u64) -> Result<(Vec<u8>, fs::Metadata)> {
+    read_checked(path, root, limit, |reader| {
+        let mut bytes = Vec::new();
+        reader.read_to_end(&mut bytes)?;
+        Ok(bytes)
+    })
+}
+
+// Both passes must validate the path before and after reading. Stream the first
+// pass so its memory cost is independent of the largest authorized file.
+fn read_checked<T>(
+    path: &Path,
+    root: &Path,
+    limit: u64,
+    consume: impl FnOnce(&mut dyn std::io::Read) -> std::io::Result<T>,
+) -> Result<(T, fs::Metadata)> {
     use std::io::Read;
     let metadata = fs::symlink_metadata(path)?;
     ensure!(
@@ -687,14 +703,27 @@ pub(crate) fn read_scan_file(path: &Path, root: &Path, limit: u64) -> Result<(Ve
     );
     let reader = fs::File::open(path)?;
     let metadata = reader.metadata()?;
-    let mut bytes = Vec::new();
-    crate::work_budget::Paced(reader).take(limit + 1).read_to_end(&mut bytes)?;
-    ensure!(bytes.len() as u64 <= limit, "source grew beyond file limit");
+    let capacity = limit.saturating_add(1);
+    let mut reader = crate::work_budget::Paced(reader).take(capacity);
+    let result = consume(&mut reader)?;
+    ensure!(reader.limit() > 0, "source grew beyond file limit");
+    ensure!(
+        capacity - reader.limit() == metadata.len(),
+        "source changed during scan; retry without publishing"
+    );
     ensure!(
         !is_link(&fs::symlink_metadata(path)?) && canonical(path)?.starts_with(root),
         "source escaped authorization during scan"
     );
-    Ok((bytes, metadata))
+    Ok((result, metadata))
+}
+
+struct SourceFile {
+    path: PathBuf,
+    relative: String,
+    digest: String,
+    modified: Option<String>,
+    size: Option<u64>,
 }
 
 pub fn scan(
@@ -702,6 +731,16 @@ pub fn scan(
     source_id: &str,
     previous: &[FileRecord],
     options: &ScanOptions,
+) -> Result<(Vec<FileRecord>, ScanReport)> {
+    scan_using(root, source_id, previous, options, crate::work_budget::scan_threads())
+}
+
+fn scan_using(
+    root: &Path,
+    source_id: &str,
+    previous: &[FileRecord],
+    options: &ScanOptions,
+    workers: usize,
 ) -> Result<(Vec<FileRecord>, ScanReport)> {
     let Inventory {
         paths,
@@ -750,66 +789,77 @@ pub fn scan(
     let mut total = 0;
     let mut new_hash_counts = BTreeMap::<String, usize>::new();
     let total_paths = paths.len();
-    for (index, path) in paths.into_iter().enumerate() {
-        progress.update("read", &path, index, Some(total_paths));
-        if let Some(original) = path.to_str().and_then(|path| old_paths.get(path)) {
-            present.insert(*original);
-        }
+    enum Read {
+        Reuse,
+        Oversized(u64),
+        Unreadable(anyhow::Error),
+        Hashed(String, fs::Metadata),
+    }
+    let read = |path: &PathBuf| -> Result<_> {
         let relative = path
             .strip_prefix(base)?
             .to_str()
             .context("non-Unicode filename")?
             .to_owned();
-        if options
-            .reuse_paths
-            .as_ref()
-            .is_some_and(|paths| paths.contains(Path::new(&relative)))
-            && let Some(file) = old.get(&relative)
+        if options.reuse_paths.as_ref().is_some_and(|paths| paths.contains(Path::new(&relative)))
+            && old.contains_key(&relative)
         {
-            raw.push((
-                path,
-                relative,
-                file.hash.clone(),
-                file.objects
-                    .first()
-                    .and_then(|object| object.source.file_modified_utc.clone()),
-            ));
-            continue;
+            return Ok((relative, Read::Reuse));
         }
-        let file_limit = file_limit(&path, options);
-        let meta = match fs::symlink_metadata(&path) {
-            Ok(meta) => meta,
-            Err(error) => {
-                failed(&mut report, &path, error);
-                unread.insert(path);
-                continue;
-            }
-        };
-        if meta.len() > file_limit {
-            report.oversized += 1;
-            failed(
-                &mut report,
-                &path,
-                format!("file exceeds the {} MiB limit", file_limit / (1024 * 1024)),
-            );
-            continue;
+        let limit = file_limit(path, options);
+        match fs::symlink_metadata(path) {
+            Err(error) => return Ok((relative, Read::Unreadable(error.into()))),
+            Ok(meta) if meta.len() > limit => return Ok((relative, Read::Oversized(limit))),
+            _ => {}
         }
-        let visual = crate::media::format(&path).is_some();
-        let read = if visual {
-            crate::media::hash_file(&path, root, file_limit)
+        let visual = crate::media::format(path).is_some();
+        let result = if visual {
+            crate::media::hash_file(path, root, limit)
         } else {
-            read_scan_file(&path, root, file_limit).map(|(bytes, metadata)| (hash(&bytes), metadata))
+            read_checked(path, root, limit, |reader| reader_sha256(reader))
         };
-        let (digest, metadata) = match read {
-            Ok(result) => result,
+        let outcome = match result {
+            Ok((digest, meta)) => Read::Hashed(digest, meta),
             Err(error) if visual || error.downcast_ref::<std::io::Error>().is_some() => {
-                failed(&mut report, &path, error);
-                unread.insert(path);
-                continue;
+                Read::Unreadable(error)
             }
             Err(error) => return Err(error),
         };
-        if !visual { total += metadata.len(); }
+        Ok((relative, outcome))
+    };
+    if let Some(first) = paths.first() {
+        progress.update("read", first, 0, Some(total_paths));
+    }
+    parallel::ordered(paths, workers, parallel::read_weight, read, |index, path, prepared| {
+        progress.update("read", &path, index, Some(total_paths));
+        if let Some(original) = path.to_str().and_then(|path| old_paths.get(path)) {
+            present.insert(*original);
+        }
+        let (relative, outcome) = prepared.map_or_else(|| read(&path), Ok)?;
+        let (digest, metadata) = match outcome {
+            Read::Reuse => {
+                let file = old[&relative];
+                raw.push(SourceFile {
+                    path, relative, digest: file.hash.clone(), size: None,
+                    modified: file.objects.first().and_then(|o| o.source.file_modified_utc.clone()),
+                });
+                return Ok(());
+            }
+            Read::Oversized(limit) => {
+                report.oversized += 1;
+                failed(&mut report, &path, format!("file exceeds the {} MiB limit", limit / (1024 * 1024)));
+                return Ok(());
+            }
+            Read::Unreadable(error) => {
+                failed(&mut report, &path, error);
+                unread.insert(path);
+                return Ok(());
+            }
+            Read::Hashed(digest, metadata) => (digest, metadata),
+        };
+        if crate::media::format(&path).is_none() {
+            total += metadata.len();
+        }
         report.read_files += 1;
         report.read_bytes += metadata.len();
         ensure!(
@@ -824,8 +874,9 @@ pub fn scan(
             chrono::DateTime::<chrono::Utc>::from(time)
                 .to_rfc3339_opts(chrono::SecondsFormat::Nanos, true)
         });
-        raw.push((path, relative, digest, modified));
-    }
+        raw.push(SourceFile { path, relative, digest, modified, size: Some(metadata.len()) });
+        Ok(())
+    })?;
     let mut rename_candidates: BTreeMap<&str, Vec<&FileRecord>> = BTreeMap::new();
     for file in previous {
         let path = Path::new(&file.path);
@@ -839,8 +890,14 @@ pub fn scan(
     let mut retained_ids = BTreeSet::new();
     let total_raw = raw.len();
     let (mut objects, mut text_bytes) = (0, 0);
-    for (index, (path, relative, digest, modified)) in raw.into_iter().enumerate() {
-        progress.update("parse", &path, index, Some(total_raw));
+    let parse = |file: &SourceFile,
+                 report: &mut ScanReport,
+                 unread: &mut BTreeSet<PathBuf>,
+                 progress: &mut Progress,
+                 checkpoints: Option<&crate::speech_cache::Checkpoints>|
+     -> Result<Option<(FileRecord, bool)>> {
+        let SourceFile { path, relative, digest, modified, size } = file;
+        let (path, relative, digest) = (path.clone(), relative.clone(), digest.clone());
         let extension = path
             .extension()
             .and_then(|s| s.to_str())
@@ -864,9 +921,9 @@ pub fn scan(
         let tracks = match crate::media::sidecars(&path,root) {
             Ok(tracks)=>tracks,
             Err(error)=>{
-                failed(&mut report,&path,error);
+                failed(report,&path,error);
                 unread.insert(path);
-                continue;
+                return Ok(None);
             }
         };
         let mut profile = match extension.as_str() {
@@ -910,15 +967,15 @@ pub fn scan(
         } else if is_visual {
             (vec![], String::new(), "visual-utf8-v1".into())
         } else {
-            let (bytes, _) = match read_scan_file(&path, root, file_limit(&path, options)) {
+            let (bytes, _) = match read_scan_file(&path, root, size.unwrap_or_else(|| file_limit(&path, options))) {
                 Ok(result) => result,
                 Err(error) if error.downcast_ref::<std::io::Error>().is_some() => {
-                    failed(&mut report, &path, error);
+                    failed(report, &path, error);
                     unread.insert(path);
                     if let Some(renamed) = renamed {
                         unread.insert(PathBuf::from(&renamed.path));
                     }
-                    continue;
+                    return Ok(None);
                 }
                 Err(error) => return Err(error),
             };
@@ -944,7 +1001,7 @@ pub fn scan(
                         path.display()
                     ));
                 }
-                continue;
+                return Ok(None);
             }
             let (text, encoding) = match if is_pdf {
                 Ok((String::new(), "pdfium-7881-text-v2".into()))
@@ -959,26 +1016,26 @@ pub fn scan(
                 Ok(value) => value,
                 Err(error) => {
                     report.invalid_text += 1;
-                    failed(&mut report, &path, &error);
+                    failed(report, &path, &error);
                     if report.warnings.len() < 20 {
                         report.warnings.push(format!(
                             "unsupported text encoding skipped: {}: {error}",
                             path.display()
                         ));
                     }
-                    continue;
+                    return Ok(None);
                 }
             };
             if crate::scan_policy::contains_key(&text) {
                 report.excluded+=1;
-                continue;
+                return Ok(None);
             }
             let text=if let Some(kind)=crate::scan_policy::projection(&path) {
                 crate::scan_policy::project(kind,&text)
             }else{text};
             if extension == "json" && is_engine_manifest(&text) {
                 report.excluded += 1;
-                continue;
+                return Ok(None);
             }
             if extension == "jsonl" && !crate::im_sources::chatlab_jsonl_header(&text) {
                 ensure!(
@@ -986,7 +1043,7 @@ pub fn scan(
                     "previously indexed IM export lost its ChatLab header"
                 );
                 report.unsupported += 1;
-                continue;
+                return Ok(None);
             }
             (bytes, text, encoding)
         };
@@ -1038,10 +1095,10 @@ pub fn scan(
                     crate::media::Extractors {
                         ocr: ocr.as_ref(),
                         speech: speech.as_ref(),
-                        checkpoints: checkpoints.as_ref(),
+                        checkpoints,
                     },
-                    &mut report,
-                    &mut progress,
+                    report,
+                    progress,
                 )
                 .and_then(|samples| {
                     let (current, _) = crate::media::hash_file(&path, root, file_limit(&path, options))?;
@@ -1051,14 +1108,14 @@ pub fn scan(
                 let crate::media::Extraction { samples, speech_error } = match parsed {
                     Ok(samples) => samples,
                     Err(error) => {
-                        failed(&mut report, &path, error);
+                        failed(report, &path, error);
                         unread.insert(path);
                         if let Some(renamed) = renamed { unread.insert(PathBuf::from(&renamed.path)); }
-                        continue;
+                        return Ok(None);
                     }
                 };
                 if let Some(error) = speech_error {
-                    failed(&mut report, &path, error);
+                    failed(report, &path, error);
                     // Keep the decodable frames, and retry the unfinished audio on the next scan.
                     profile = None;
                 }
@@ -1112,13 +1169,13 @@ pub fn scan(
                     }
                     Err(error) => {
                         report.pdf_failed += 1;
-                        failed(&mut report, &path, &error);
+                        failed(report, &path, &error);
                         if report.warnings.len() < 20 {
                             report
                                 .warnings
                                 .push(format!("PDF skipped: {}: {error:#}", path.display()));
                         }
-                        continue;
+                        return Ok(None);
                     }
                 }
             } else if is_office || notebook || matches!(extension.as_str(),"csv"|"tsv") {
@@ -1200,13 +1257,13 @@ pub fn scan(
                     Ok(record) => record,
                     Err(error) => {
                         report.office_failed += 1;
-                        failed(&mut report, &path, &error);
+                        failed(report, &path, &error);
                         if report.warnings.len() < 20 {
                             report
                                 .warnings
                                 .push(format!("Office skipped: {}: {error:#}", path.display()));
                         }
-                        continue;
+                        return Ok(None);
                     }
                 }
             } else {
@@ -1256,7 +1313,7 @@ pub fn scan(
             record.version = version;
         }
         for object in &mut record.objects {
-            object.source.file_modified_utc.clone_from(&modified);
+            object.source.file_modified_utc.clone_from(modified);
             if is_visual {
                 object.source.version = version;
             }
@@ -1272,6 +1329,31 @@ pub fn scan(
                 );
             }
         }
+        Ok(Some((record, im_export)))
+    };
+    // Speech checkpoints, PDFium and externally spawned tools stay on the
+    // coordinator. Only isolated file parsers may produce speculative results.
+    let prepare = |file: &SourceFile| {
+        let mut report = ScanReport::default();
+        let mut unread = BTreeSet::new();
+        let parsed = parse(file, &mut report, &mut unread, &mut Progress::new(None), None)?;
+        Ok((parsed, report, unread))
+    };
+    if let Some(first) = raw.first() {
+        progress.update("parse", &first.path, 0, Some(total_raw));
+    }
+    parallel::ordered(raw, workers, parallel::parse_weight, prepare, |index, file, prepared| {
+        progress.update("parse", &file.path, index, Some(total_raw));
+        let parsed = if let Some((parsed, local, skipped)) = prepared {
+            parallel::merge(&mut report, local);
+            unread.extend(skipped);
+            parsed
+        } else {
+            parse(&file, &mut report, &mut unread, &mut progress, checkpoints.as_ref())?
+        };
+        let Some((record, im_export)) = parsed else {
+            return Ok(());
+        };
         if !im_export && let Some((remaining_objects, remaining_text)) = options.workspace_remaining
         {
             objects += record.objects.len();
@@ -1290,9 +1372,10 @@ pub fn scan(
                 "workspace text budget exceeded (128 MiB)"
             );
         }
-        retained_ids.insert(file_id);
+        retained_ids.insert(record.id.clone());
         files.push(record);
-    }
+        Ok(())
+    })?;
     for file in previous {
         if !retained_ids.contains(&file.id)
             && Path::new(&file.path)
