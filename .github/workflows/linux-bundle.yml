@@ -1,0 +1,87 @@
+name: Verify Linux bundle
+on:
+  workflow_dispatch:
+    inputs:
+      engine_run:
+        description: Run ID of Linux engine for the same source
+        required: true
+        type: string
+      arch:
+        description: Native target
+        type: choice
+        options: [aarch64, x86_64]
+        required: true
+permissions:
+  actions: read
+  contents: read
+jobs:
+  package:
+    runs-on: ${{ inputs.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 30
+    env:
+      ARCH: ${{ inputs.arch }}
+      ENGINE_RUN: ${{ inputs.engine_run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check engine provenance and retrieve native binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "$ARCH"
+          [[ "$ENGINE_RUN" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ENGINE_RUN" > run.json
+          jq -e --arg repo "$GITHUB_REPOSITORY" '
+            .path == ".github/workflows/linux-engine.yml" and
+            .head_repository.full_name == $repo and (.event == "push" or .event == "workflow_dispatch")
+          ' run.json
+          sha=$(jq -r .head_sha run.json)
+          git merge-base --is-ancestor "$sha" HEAD
+          git diff --exit-code "$sha" HEAD -- crates Cargo.toml Cargo.lock .cargo cmake .github/workflows/linux-engine.yml
+          gh run download "$ENGINE_RUN" -n "linux-$ARCH-engine"
+      - name: Stage pinned libraries and assemble the full node
+        run: |
+          set -euo pipefail
+          python3 scripts/pack-link-linux.py
+          python3 scripts/stage-linux-link.py --arch "$ARCH" --out stage --cache cache/link
+          python3 scripts/stage-linux-runtime.py --arch "$ARCH" --out stage/bin --cache cache
+          # The model is architecture-independent. Reuse a fixed public distribution,
+          # verifying the archive before extracting just the four model files.
+          curl -fsSL --retry 3 -o previous.tar.gz "https://github.com/$GITHUB_REPOSITORY/releases/download/v1.8.1/heterokb-linux-x86_64-1.8.1.tar.gz"
+          echo "b66dfc0158a3d0872017988352f112a35ed9ea72ab3ee37fc00e3359084ba220  previous.tar.gz" | sha256sum -c -
+          tar -xzf previous.tar.gz model/{model.onnx,tokenizer.json,manifest.json,LICENSE}
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["workspace"]["package"]["version"])')
+          bundle="heterokb-linux-$ARCH-$version.tar.gz"
+          python3 scripts/assemble-linux.py --arch "$ARCH" engine.tar.gz stage model "$bundle"
+          echo "BUNDLE=$bundle" >> "$GITHUB_ENV"
+      - name: Test the exact distribution on the target CPU
+        run: |
+          set -euo pipefail
+          mkdir installed
+          tar xzf "$BUNDLE" -C installed
+          installed/kb --version
+          installed/kb-link --version
+          python3 scripts/verify-linux-package.py installed
+          export PYTHONPATH="$PWD/installed/federation-packages"
+          installed/python/bin/python3.12 -B -S -m unittest discover -s integrations/link -p test_updates.py
+          # Exercise the actual full-node updater in a disposable installation.
+          installed/python/bin/python3.12 -B -S - "$BUNDLE" <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, "installed/kb-link")
+          import updates
+          app = Path("installed").resolve()
+          backup = updates.install_linux(app, Path(sys.argv[1]), updates.linux_kind())
+          assert (backup / "SHA256SUMS").read_bytes() == (app / "SHA256SUMS").read_bytes()
+          PY
+          sha256sum "$BUNDLE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ inputs.arch }}-bundle
+          path: ${{ env.BUNDLE }}
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 5

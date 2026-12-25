@@ -34,6 +34,7 @@ log = logging.getLogger("hkb.update")
 FILES = {
     "windows": "heterokb-windows-x64-{}-online-setup.exe",
     "linux": "heterokb-linux-x86_64-{}.tar.gz",
+    "linux-aarch64": "heterokb-linux-aarch64-{}.tar.gz",
     "client": "heterokb-agent-linux.tar.gz",
 }
 
@@ -251,6 +252,14 @@ def download(item, choice, directory):
     raise RuntimeError("Download or verification failed")
 
 
+def linux_kind():
+    arch = platform.machine().lower()
+    if arch in ("arm64", "aarch64"):
+        return "linux-aarch64"
+    require(arch in ("x86_64", "amd64"))
+    return "linux"  # Preserve the manifest key used by existing x86_64 installations.
+
+
 def install_linux(root, archive, kind):
     """Exchange dedicated bundle directories in one filesystem operation."""
     import ctypes
@@ -259,8 +268,8 @@ def install_linux(root, archive, kind):
     import subprocess
     require(root.is_absolute() and root.parent != root and root != Path.home())
     require(root.stat().st_uid == os.geteuid())
-    if kind == "linux":
-        require(platform.machine() == "x86_64" and (root / "SHA256SUMS").is_file())
+    if kind != "client":
+        require(kind == linux_kind() and (root / "SHA256SUMS").is_file())
         known = {line.split("  ./", 1)[1] for line in
                  (root / "SHA256SUMS").read_text().splitlines() if "  ./" in line}
         known.add("SHA256SUMS")
@@ -291,7 +300,7 @@ def install_linux(root, archive, kind):
                     file.chmod(0o755 if entry.mode & 0o111 else 0o644)
             require((stage / "dsh-heterokb.tgz").is_file())
             subprocess.run([stage / "kb-link", "--help"], check=True, stdout=subprocess.DEVNULL, timeout=20)
-            if kind == "linux":
+            if kind != "client":
                 subprocess.run(["sha256sum", "--quiet", "-c", "SHA256SUMS"], cwd=stage, check=True)
                 subprocess.run([stage / "kb", "--version"], check=True, timeout=30, stdout=subprocess.DEVNULL)
             stage.chmod(root.stat().st_mode & 0o777)
@@ -308,7 +317,7 @@ def install_linux(root, archive, kind):
 def bundle():
     root = Path(sys.argv[0]).resolve().parent
     return root, ("windows" if os.name == "nt" else
-                  "linux" if (root / "bin/kb").is_file() else "client")
+                  linux_kind() if (root / "bin/kb").is_file() else "client")
 
 
 def notify():
@@ -346,8 +355,8 @@ def run(argv):
         parser.error("--verify-download cannot be used with --expect")
     logging.basicConfig(format="HKB update %(message)s")
     log.setLevel(logging.DEBUG if args.verbose else logging.INFO)
-    root, kind = bundle()
     try:
+        root, kind = bundle()
         item = check(kind, args.source)
         result = dict(item, current=VERSION)
         if args.verify_download:

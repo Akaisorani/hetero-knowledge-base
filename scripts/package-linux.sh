@@ -1,11 +1,13 @@
 #!/bin/sh
-# Build the headless bundle on glibc x86-64. Requires Rust 1.91, CMake,
+# Build the headless bundle on glibc x86_64 or AArch64. Requires Rust 1.91, CMake,
 # a C/C++ compiler, OpenSSL headers, protobuf compiler and Python 3.11+.
 set -eu
 cd "$(dirname "$0")/.."
-test "$(uname -sm)" = "Linux x86_64"
+test "$(uname -s)" = Linux
+arch=$(uname -m)
+case "$arch" in x86_64|aarch64) ;; *) echo "Unsupported CPU: $arch" >&2; exit 1;; esac
 : "${KB_MODEL_DIR:?Set KB_MODEL_DIR to the pinned multilingual-e5-small model directory}"
-out=${1:-.local/releases/heterokb-linux-x86_64}
+out=${1:-.local/releases/heterokb-linux-$arch}
 test ! -e "$out" || { echo "Choose a new output directory" >&2; exit 1; }
 cache=${KB_DOWNLOAD_CACHE:-.local/downloads}
 export CMAKE_TOOLCHAIN_FILE="$PWD/cmake/windows-embedded.cmake"
@@ -20,7 +22,7 @@ mkdir -p "$(dirname "$out")"
 stage=$(mktemp -d "$(dirname "$out")/.kb-package-XXXXXX")
 trap 'test ! -d "$stage" || echo "Unpublished package files: $stage" >&2' EXIT
 mkdir -p "$stage/bin" "$stage/model"
-python3 scripts/stage-linux-runtime.py --out "$stage/bin" --cache "$cache" $offline
+python3 scripts/stage-linux-runtime.py --arch "$arch" --out "$stage/bin" --cache "$cache" $offline
 target=${CARGO_TARGET_DIR:-target}/debug
 cargo build --locked $offline -p kb-center -p kb-transport
 cp "$target/kb" "$target/kb-agent-bridge" "$target/kb-center" "$target/kb-transport" "$stage/bin/"
@@ -35,7 +37,7 @@ for file in model.onnx tokenizer.json manifest.json LICENSE; do cp "$KB_MODEL_DI
 cp scripts/launch-linux.sh "$stage/kb"
 chmod +x "$stage/kb"
 python3 scripts/pack-link-linux.py
-python3 scripts/stage-linux-link.py --out "$stage" --cache "$cache/link" $offline
+python3 scripts/stage-linux-link.py --arch "$arch" --out "$stage" --cache "$cache/link" $offline
 # Local profiles also need the bridge with the same loader path as the engine.
 sed '/kb-link/d; s|/bin/kb"|/bin/kb-agent-bridge"|' "$stage/kb" > "$stage/kb-agent-bridge"
 chmod +x "$stage/kb-link" "$stage/kb-agent-bridge"

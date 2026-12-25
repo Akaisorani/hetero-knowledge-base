@@ -15,6 +15,7 @@ parser.add_argument("engine", type=Path)
 parser.add_argument("stage", type=Path)
 parser.add_argument("model", type=Path)
 parser.add_argument("output", type=Path)
+parser.add_argument("--arch", choices=("x86_64", "aarch64"), default="x86_64")
 args = parser.parse_args()
 root = args.stage
 
@@ -46,6 +47,15 @@ if (hashes["model/model.onnx"] != "ca456c06b3a9505ddfd9131408916dd79290368331e7d
         or hashes["model/tokenizer.json"] != "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39"):
     raise ValueError("Unexpected model")
 sums.write_text("".join(f"{sha}  ./{name}\n" for name, sha in hashes.items()), newline="\n")
+# Cross-platform assembly must never mix a cached x86_64 library into an Arm node.
+machine = {"x86_64": 62, "aarch64": 183}[args.arch]
+for name in entries:
+    if not (name.startswith("bin/") or name == "python/bin/python3.12" or name.endswith(".so") or ".so." in name):
+        continue
+    with (root / name).open("rb") as f:
+        header = f.read(20)
+    if header[:6] != b"\x7fELF\x02\x01" or int.from_bytes(header[18:20], "little") != machine:
+        raise ValueError(f"Expected a Linux {args.arch} ELF binary: {name}")
 with tarfile.open(args.output, "x:gz", compresslevel=3) as archive:
     for name in entries + [sums.name]:
         path = root / name

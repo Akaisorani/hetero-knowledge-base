@@ -27,11 +27,28 @@ class Updates(unittest.TestCase):
         self.enterContext(patch.object(updates, "PUBLIC", public))
         self.enterContext(patch.dict(os.environ, {"NO_PROXY": "*"}))
 
-    def manifest(self, version, name=None, digest="d" * 64):
-        item = dict(file=name or updates.FILES["windows"].format(version), bytes=1, sha256=digest)
-        payload = json.dumps(dict(schema=1, product="heterokb", version=version, files={"windows": item})).encode()
+    def manifest(self, version, name=None, digest="d" * 64, kind="windows"):
+        item = dict(file=name or updates.FILES[kind].format(version), bytes=1, sha256=digest)
+        payload = json.dumps(dict(schema=1, product="heterokb", version=version, files={kind: item})).encode()
         return json.dumps(dict(data=base64.b64encode(payload).decode(),
                                signature=base64.b64encode(self.key.sign(payload)).decode())).encode()
+
+    def test_linux_architectures(self):
+        for machine, kind, arch in (("x86_64", "linux", "x86_64"), ("aarch64", "linux-aarch64", "aarch64"),
+                                    ("arm64", "linux-aarch64", "aarch64")):
+            with self.subTest(machine=machine), patch.object(updates.platform, "machine", return_value=machine):
+                self.assertEqual(updates.linux_kind(), kind)
+                raw = self.manifest("9.0.0", kind=kind)
+                self.assertEqual(updates.verify(raw, kind)["file"], f"heterokb-linux-{arch}-9.0.0.tar.gz")
+        with patch.object(updates.platform, "machine", return_value="armv7l"), self.assertRaises(ValueError):
+            updates.linux_kind()
+        with self.assertRaises(ValueError):
+            updates.verify(self.manifest("9.0.0", updates.FILES["linux"].format("9.0.0"), kind="linux-aarch64"),
+                           "linux-aarch64")
+        with patch.object(updates, "transfer", side_effect=[
+            self.manifest("9.0.0", kind="linux"), self.manifest("9.0.0", kind="linux-aarch64")
+        ]):
+            self.assertEqual(updates.check("linux-aarch64", "auto")["source"], "github")
 
     def test_signature_version_and_platform(self):
         self.assertFalse(updates.verify(self.manifest("1.0.0"), "windows")["newer"])

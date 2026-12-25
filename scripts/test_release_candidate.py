@@ -15,6 +15,19 @@ Draft = candidate["Draft"]
 
 
 class Installer(unittest.TestCase):
+    def test_wrong_linux_cpu_is_rejected_before_upload(self):
+        verify = candidate["verify_linux_arch"]
+        with tempfile.TemporaryDirectory() as tmp:
+            cli = Path(tmp) / "kb"
+            package = Path(tmp) / "linux.tar.gz"
+            for kind, machine, other in (("linux", 62, "linux-aarch64"), ("linux-aarch64", 183, "linux")):
+                cli.write_bytes(b"\x7fELF\x02\x01" + bytes(12) + machine.to_bytes(2, "little"))
+                with tarfile.open(package, "w:gz") as tar:
+                    tar.add(cli, "bin/kb")
+                verify(package, kind)
+                with self.assertRaisesRegex(ValueError, "Wrong Linux architecture"):
+                    verify(package, other)
+
     def test_portable_plugins_include_the_same_client_and_install_asset(self):
         verify = candidate["verify_agent_packages"]
         with tempfile.TemporaryDirectory() as tmp:

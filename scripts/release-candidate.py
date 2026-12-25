@@ -104,6 +104,19 @@ def verify_agent_packages(agent, dsh):
     require(files == bundled, "DSH connection runtime is missing or stale")
 
 
+def verify_linux_arch(path, kind):
+    machine = {"linux": 62, "linux-aarch64": 183}[kind]
+    with tarfile.open(path, "r|gz") as tar:
+        for entry in tar:
+            if entry.name.removeprefix("./") == "bin/kb" and entry.isfile():
+                header = tar.extractfile(entry).read(20)
+                require(len(header) == 20 and header[:6] == b"\x7fELF\x02\x01"
+                        and int.from_bytes(header[18:20], "little") == machine,
+                        f"Wrong Linux architecture: {path.name}")
+                return
+    raise ValueError(f"Missing Linux CLI: {path.name}")
+
+
 def check_assets(directory):
     """Verify one immutable set against checksums and the signed desktop manifest."""
     plugin = json.loads((ROOT / "integrations/dsh/package.json").read_bytes())
@@ -132,6 +145,8 @@ def check_assets(directory):
     raw = (directory / "updates.json").read_bytes()
     for kind in updates.FILES:
         item = updates.verify(raw, kind)
+        if kind in ("linux", "linux-aarch64"):
+            verify_linux_arch(directory / item["file"], kind)
         require(
             item["version"] == VERSION
             and item["sha256"] == expected[item["file"]]
@@ -308,6 +323,8 @@ def main():
         type=Path,
         help="stage an accepted Linux bundle from this release folder",
     )
+    parser.add_argument("--arch", choices=("x86_64", "aarch64"), default="x86_64",
+                        help="architecture of the verified --linux bundle")
     parser.add_argument("--seven-zip", default="7z")
     parser.add_argument(
         "--draft",
@@ -337,7 +354,9 @@ def main():
         if args.windows:
             windows(args.windows.resolve(), args.seven_zip, submit)
         elif args.linux:
-            path = args.linux / updates.FILES["linux"].format(VERSION)
+            kind = "linux-aarch64" if args.arch == "aarch64" else "linux"
+            path = args.linux / updates.FILES[kind].format(VERSION)
+            verify_linux_arch(path, kind)
             submit(path, digest(path))
         elif args.check:
             files = check_assets(args.check)

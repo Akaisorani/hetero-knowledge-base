@@ -1,4 +1,4 @@
-"""Exercise the installed Linux x86-64 bundle using only synthetic source files."""
+"""Exercise the installed Linux x86_64 or AArch64 bundle using only synthetic source files."""
 import argparse
 import hashlib
 import json
@@ -13,6 +13,18 @@ def verify(bundle):
     tree = Path(__file__).resolve().parents[1]
     cli = str(bundle / "kb")
     subprocess.run(["sha256sum", "--quiet", "-c", "SHA256SUMS"], cwd=bundle, check=True)
+    # Run the actual packaged updater's architecture selection, without network access.
+    probe = """import sys
+sys.path.insert(0,'federation-packages')
+sys.path.insert(0,'kb-link')
+sys.argv[0]='kb-link'
+import updates
+print(updates.FILES[updates.bundle()[1]].format(updates.VERSION))
+"""
+    expected = f"heterokb-linux-{platform.machine()}-{subprocess.check_output([cli, '--version'], text=True).split()[1]}.tar.gz"
+    selected = subprocess.check_output([bundle / "python/bin/python3.12", "-I", "-B", "-S", "-c", probe],
+                                       cwd=bundle, text=True).strip()
+    assert selected == expected, selected
     # A framed startup and EOF exercise the packaged proxy without contacting any gateway.
     start = b'{"port":0}'
     proxy = subprocess.run(
@@ -70,7 +82,7 @@ def verify(bundle):
         after = json.loads(subprocess.check_output([cli, "evidence", "--data-dir", restored,
                            "--object-id", row["object_id"], "--file-version", str(row["file_version"])]))
         assert after["text"] == original["text"] and hashlib.sha256(pdf.read_bytes()).digest() == checksum
-        return {"version": version, "os": platform.platform(), "first_generation": imported["generation"],
+        return {"version": version, "update_file": selected, "os": platform.platform(), "first_generation": imported["generation"],
                 "generation": model["active_generation"], "dimensions": model["dimensions"],
                 "three_engine_rows": len(result["rows"]),
                 "native_calls": {op: result["multimodal"][op]["native_calls"] for op in ("vector", "graph", "lookup")},
