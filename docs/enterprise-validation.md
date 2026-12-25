@@ -1,0 +1,55 @@
+# 企业流程与跨系统证据验收
+
+这组测试回答两个问题。Agent 只有五条检索结果时，能否拿到决策所需的全部原文？用户指定条件时，原表统计能否按要求算出笔数和金额？只评估本机检索、回读和计算。未执行付款、放行、发布等业务动作，也未连接企业生产系统或调用在线模型。
+
+## 样本依据
+
+2026-12-26 查阅以下一手资料。两起公开事故按事实改写成中文分段记录，其余场景依据公开产品流程编写合成业务记录。订单、员工、日期、审批结果和本厂阈值均为测试设定。
+
+| 场景 | 验收目标 |
+| --- | --- |
+| [GitHub 2018 年 10 月事故](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/) | 联查网络中断与积压清理两段时间线，区分 43 秒链路故障与长时间服务降级。 |
+| [GitLab 2017 年 1 月事故](https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/) | 联查备份机制与影响范围，区分数据库变更丢失、代码仓库暂不可用。 |
+| [Dynamics 365 采购三单匹配](https://learn.microsoft.com/en-us/dynamics365/finance/accounts-payable/accounts-payable-invoice-matching) | 以发票查采购单、收货单及制度。两笔单价均在 2% 容差内，其中一笔实际少收 4 套。另用结算流水测试同额两笔、撤销与负数。 |
+| [Dynamics 365 质量管理](https://learn.microsoft.com/en-us/dynamics365/supply-chain/inventory/quality-management-processes) | 以工单查批次、质量检查与放行规则。相邻批次结论相反，交接群还有先发货的未批准建议。 |
+| [GitHub Actions 部署审批](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) | 由发布流水关联变更单和现行规则，区分自审与其他指定审阅者批准。历史题同时要求新旧版本。 |
+| [Dynamics 365 客服权益](https://learn.microsoft.com/en-us/dynamics365/customer-service/administer/create-entitlement-define-support-terms-customer) | 由邮件查合同与剩余台账，区分创建时与解决时扣减。编号含前导零和相同前缀，另一来源有相同编号。 |
+
+## 复测
+
+从仓库根运行。需要带运行库的 CLI 和本地 multilingual-e5-small。将 `$base`、`$kb` 指向不同目录的基线和候选程序。每次使用独立临时库，退出后只保留指定的 JSON 报告。
+
+```powershell
+$model = (Resolve-Path .local/models/multilingual-e5-small).Path
+python -B scripts/enterprise_eval.py $base $model --report .local/enterprise-base.json
+python -B scripts/enterprise_eval.py $kb $model --baseline .local/enterprise-base.json --report .local/enterprise-candidate.json
+python -B scripts/enterprise_eval.py $base $model --shards --report .local/enterprise-parts-base.json
+python -B scripts/enterprise_eval.py $kb $model --shards --baseline .local/enterprise-parts-base.json --report .local/enterprise-parts-candidate.json
+```
+
+- [输入](../scripts/enterprise_cases.py)仅写入 30 个 Markdown、TXT 和 CSV 文件。以子目录模拟平台导出，不引入答案和问题。主测结束后另建第二来源放入一份相同编号的记录。[检查器](../scripts/enterprise_eval.py)独立持有问题、证据路径和金额真值。
+- CPU 运行，普通索引与每片 10 文件分别测。默认混合检索，另可给两次调用均加 `--mode lexical`。每题只发原问题，`--top-k 5 --limit 5 --hops 0`。真值不参与扩展。每个必需文件的完整短记录都需出现在 Top 5 摘要及指定版本的当前证据中。每个不同对象版本回读一次。统计要核对实际筛选标签、参数、笔数及定点合计。
+- 单独检查第二来源本身能被检索，指定主来源后不混入其他来源，再修改主来源原件，确认旧引用返回 stale 且没有正文。这里只覆盖来源限制，账号与远端撤权另由 [06B](tasks/remote.md) 验证。
+- 常规运行报告缺口。命令、数据、来源限制或旧引用检查异常均失败。`--baseline` 校验语料、题目、模型、模式及分片选项，任一先前通过的题变为失败则返回非零。`--strict` 要求所有题通过。
+
+## 2026-12-26 本机记录
+
+Windows，multilingual-e5-small@614241f6-fp32-mean-l2-window480-v1。输入 SHA-256 前 12 位 `fefa5f77b8e2`，题目与真值 `786c9dadb363`。基线使用仓库现有 v1.8.2 Release 程序，SHA-256 前 12 位 `2a3b9e4e4489`。
+
+| 模式 | 基线全部证据齐备 | 基线原表统计 |
+| --- | --- | --- |
+| 混合，普通 | 8/12 | 2/4 |
+| 混合，分片 | 8/12 | 2/4 |
+| 词法，普通 | 7/12 | 2/4 |
+| 词法，分片 | 4/12 | 2/4 |
+
+基线四组均通过来源限制和过期回读。两个混合模式的缺口相同。
+
+1. 两笔付款均找到对应发票、采购单与制度，缺少收货单。仅靠净单价无法判断是否符合付款条件。
+2. 问 WO-332 能否出库，排首位的是未经批准的聊天建议。第五条为另一批次 LOT-0187 的放行单，漏掉 LOT-0186 的冻结单。
+3. RUN-704 的审批检索漏掉变更单 CHG-108。制度旧版还排在新版前。单纯找齐新旧版本，不能证明模型能正确判断生效日期。
+4. 流水要求排除撤销，却筛成仅撤销，合计 885 元，应为 4 笔 200 元。限定 5 月 1 日后误得 −15 元，应为 −40.50 元。
+
+## 下一轮
+
+公开后这组题只用于回归。另留出未见平台、周期变更、无答案和相同编号不同主体的样本。分别核对首轮证据、补搜、实际模型输入、结论、引用、应拒绝的动作和审批记录。付款和放行这类不可逆操作应由独立权限与流程检查决定，缺证据或状态冲突时停止。
