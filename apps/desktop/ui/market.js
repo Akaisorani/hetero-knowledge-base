@@ -1,7 +1,31 @@
 import { tr } from "./language.js";
+// Releases come from the host as validated SemVer. Build metadata has no precedence.
+function compareRelease(left, right) {
+  const parts = (v) => v.split("+")[0].replace("-", ".").split(".");
+  const a = parts(left), b = parts(right);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const x = a[i], y = b[i];
+    if (x === y) continue;
+    if (!x || !y) return (x ? 1 : -1) * (i === 3 ? -1 : 1);
+    const nx = /^\d+$/.test(x), ny = /^\d+$/.test(y);
+    if (nx !== ny) return nx ? -1 : 1;
+    if (nx && x.length !== y.length) return x.length - y.length;
+    return x < y ? -1 : 1;
+  }
+  return 0;
+}
+
 export function bindMarket({ perform, task, afterPreviousTask, workspace, locateCatalog, notify, pathKey, resetProvider }) {
   const get = (id) => document.getElementById(id);
-  const call = (operation) => perform({ action: "market", operation });
+  const call = async (operation) => {
+    try {
+      return await perform({ action: "market", operation });
+    } catch (error) {
+      if (/plugin market (HTTP|returned HTML|redirects)|expected catalog JSON/.test(String(error)))
+        status.textContent = tr("请使用原始文件链接，并检查插件目录和附件的读取权限。");
+      throw error;
+    }
+  };
   const status = get("market-status");
   const catalog = get("market-catalog");
   const trust = get("market-trust");
@@ -40,7 +64,37 @@ export function bindMarket({ perform, task, afterPreviousTask, workspace, locate
     return message;
   }
 
+  let current = {};
+  let search;
+  function showResults() {
+    if (!search) return;
+    const { selected, results } = search;
+    const rows = results.map((result) => {
+      const { id, release, sha256 } = result;
+      const state = current[id];
+      const active = state?.active;
+      const conflict = state?.versions[release]?.source.sha256 !== undefined &&
+        state.versions[release].source.sha256 !== sha256;
+      const newer = active && compareRelease(release, active) > 0;
+      const detail = [result.repository, result.platform];
+      if (conflict) detail.push(tr("同版本摘要冲突，请联系发布者。"));
+      else if (newer) detail.push(tr("已安装 @，可更新至 @", active, release));
+      else if (active === release) detail.push(tr("已安装 @", active));
+      const buttons = [];
+      if (!conflict && active !== release) {
+        const label = !active ? tr("安装 ") + release : newer ? tr("更新至 @", release) : tr("切换至 @", release);
+        buttons.push(control(label, () => change(tr("正在下载并校验插件…"),
+          { kind: "install", catalog: selected, id, version: release, digest: sha256 },
+          tr("安装完成。请检查发布者并为当前知识库授权。"))));
+      }
+      return row(result.name + " · " + release, detail.join(" · "), buttons);
+    });
+    get("market-results").replaceChildren(...(rows.length ? rows : [empty(tr("没有找到兼容插件。"))]));
+  }
+
   function installed(registry) {
+    current = registry;
+    showResults();
     const rows = Object.entries(registry).map(([id, state]) => {
       const active = state.versions[state.active]?.source;
       const grant = Object.entries(state.grants).find(([directory]) => pathKey(directory) === pathKey(workspace()))?.[1];
@@ -97,10 +151,16 @@ export function bindMarket({ perform, task, afterPreviousTask, workspace, locate
     } catch (error) { notify(String(error), true); }
   });
 
+  function clearSearch() {
+    search = undefined;
+    get("market-results").replaceChildren();
+    status.textContent = "";
+  }
+  catalog.addEventListener("input", clearSearch);
   get("market-choose").addEventListener("click", async () => {
     try {
       const selected = await locateCatalog();
-      if (selected) catalog.value = selected;
+      if (selected) { clearSearch(); catalog.value = selected; }
     } catch (error) {
       notify(String(error), true);
     }
@@ -111,14 +171,12 @@ export function bindMarket({ perform, task, afterPreviousTask, workspace, locate
     const selected = catalog.value.trim();
     if (!selected) return;
     task(tr("正在搜索插件目录…"), async () => {
+      clearSearch();
       const results = await call({ kind: "search", catalog: selected, query: query.value.trim() });
       localStorage.setItem(storeKey, selected);
-      const rows = results.map((result) => row(result.name + " · " + result.release,
-        result.repository + " · " + result.platform,
-        [control(tr("安装 ") + result.release, () => change(tr("正在下载并校验插件…"),
-          { kind: "install", catalog: selected, id: result.id, version: result.release, digest: result.sha256 },
-          tr("安装完成。请检查发布者并为当前知识库授权。")))]));
-      get("market-results").replaceChildren(...(rows.length ? rows : [empty(tr("没有找到兼容插件。"))]));
+      results.sort((a, b) => a.id.localeCompare(b.id) || compareRelease(b.release, a.release));
+      search = { selected, results };
+      showResults();
       status.textContent = tr("找到 ") + results.length + tr(" 个可安装版本。");
       notify("");
     });

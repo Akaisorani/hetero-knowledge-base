@@ -7,7 +7,7 @@
 - [导航与表单](../../apps/desktop/ui/index.html)、[交互](../../apps/desktop/ui/app.js)、[语言](../../apps/desktop/ui/language.js) 和 [英文文案](../../apps/desktop/ui/english.js) 共同维护。统一用「知识库」「数据源」。新建时填名称并选父目录。知识库、库内数据源、插件检索范围分开，普通检索默认覆盖已启用来源。
 - [后台扫描](../../apps/desktop/src/background_scan.rs)、[监控](../../apps/desktop/src/source_watch.rs)、[调度](../../apps/desktop/src/scheduler.rs) 和 [常驻读进程](../../apps/desktop/src/resident.rs) 协调前台检索与后台任务。进度要区分已发布、当前处理、未处理和失败文件。转入后台不能丢掉正在执行的任务。
 - v1.8.1 通过 `withBatchYield` 暂停派发，按本次扫描的票据取消正在运行的分批进程，等进程退出后再执行前台操作。暂停、停用、移除和修改扫描规则只针对同一来源。安装更新、切库、修复、重建、切换计算设备、手动发布快照、备份迁移和优先索引让队列整体让路。检索、检查和下载更新可并行。保留已发布批次，未提交分区可能重做，盘点中断可重新盘点。升级失败恢复队列，成功则重启后按库恢复。
-- 用 `first-library.cjs --interrupt-batch` 复测暂停、切换计算设备、停用及移除，`--scan-queue` 检查其他目录可插队，`linked-search.cjs` 模拟更新失败和重试。检查与下载阶段不应取消扫描，安装前必须释放锁。
+- 用 `first-library.cjs --interrupt-batch` 复测暂停、切换计算设备、停用及移除，`--scan-queue` 检查其他目录可插队。`linked-search.cjs` 模拟安装失败和重试，并在中英文界面同时扫描和检索，确认侧栏直接下载、验证后列出阻塞任务、任务结束后手动安装。`updates.mjs` 覆盖下载期间任务结束、安装准备期间新增任务及商店版。检查与下载阶段不应取消扫描，安装前必须释放锁。
 - [图谱](../../apps/desktop/ui/knowledge-graph.js) 用颜色区分检索角色，图标区分格式。标题优先，位置和原件可核对。结果与节点双向定位。[综合回答](../../apps/desktop/ui/synthesis.js) 和 [原表统计](../../apps/desktop/ui/insights.js) 各有展示路径，统计可返回检索结果。
 - [Agent 接入](../../apps/desktop/ui/host-connection.js) 管理安装与本机授权。[跨设备连接](../../apps/desktop/ui/links.js) 管理共享、身份与加入。宿主偏好由插件持有。桌面端不重复配置各宿主检索范围。
 

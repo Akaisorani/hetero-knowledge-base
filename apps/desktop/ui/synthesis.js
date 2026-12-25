@@ -199,8 +199,9 @@ export function bindSynthesis({ $, app, storage, pathKey, node, button, choosePa
     const mixed = linked() || active.some(s=>s.sharded);
     const hits = mixed ? app.evidence.filter(r=>r.excerpt?.trim()).slice(0,24).map(r=>[r.object_id,r.source.version]) : [];
     if (mixed && !hits.length) return message(tr("未检索到可引用的原文，请换个关键词或扩大搜索范围。"));
-    await readTask("",async()=>{
-      message(mixed ? tr("正在根据本次检索结果回答并核对引文…") : tr("正在整理原文、核对引文，必要时会补搜。"));
+    const progress = mixed ? tr("正在根据本次检索结果回答并核对引文…") : tr("正在整理原文、核对引文，必要时会补搜。");
+    await readTask(progress,async()=>{
+      message(progress);
       const stop = button(tr("停止生成"),async()=>{
         stop.disabled=true;
         try { await api.invoke("cancel_query"); }
@@ -222,7 +223,7 @@ export function bindSynthesis({ $, app, storage, pathKey, node, button, choosePa
           output.append(reason,button(tr("重试"),()=>run({manual:true})));
         }
       } finally { generating=false; }
-    },true);
+    },true,true);
   }
   $("answer-go").onclick=()=>run({manual:true});
   $("show-citations").onclick=()=>showCitations(true);

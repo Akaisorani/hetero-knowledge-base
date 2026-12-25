@@ -1312,7 +1312,7 @@ async function main() {
       await authorize.click();
       await installed.getByText(/当前知识库已授权/).waitFor();
       await waitIdle();
-      await page.locator("#market-results").getByRole("button", { name: "安装 1.0.2" }).click();
+      await page.locator("#market-results").getByRole("button", { name: "更新至 1.0.2" }).click();
       await installed.getByText("demo.handbook · 1.0.2").waitFor();
       await waitIdle();
       await installed.getByRole("button", { name: "回滚至 1.0.1" }).click();

@@ -32,6 +32,15 @@
 
         <button type="button" class="nav-item" data-page="general"><span aria-hidden="true"></span> 通用设置</button>
       </nav>
+      <div id="update-rail" hidden>
+        <button id="update-quick" type="button">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9.5"/><path d="M12 17V7m-4 4 4-4 4 4"/>
+          </svg>
+          <span id="update-quick-label" aria-live="polite"></span>
+        </button>
+        <button id="update-later" type="button" aria-label="稍后提醒" title="稍后提醒">×</button>
+      </div>
       <div class="sidebar-end">
         <span class="caption">数据位置</span>
         <button type="button" class="text-button sidebar-path" id="workspace-short" aria-label="在资源管理器打开知识库"></button>
@@ -50,9 +59,9 @@
       <div id="notice" class="notice" role="status" hidden></div>
       <div id="model-downloads" class="notice model-transfers" hidden></div>
       <div id="update-notice" class="notice" role="status" hidden>
-        <strong id="update-summary"></strong>
+        <span id="update-summary"></span>
         <button type="button" id="update-view" class="text-button">查看更新</button>
-        <button type="button" id="update-later" class="text-button">稍后提醒</button>
+        <button type="button" id="update-dismiss" class="text-button">关闭</button>
       </div>
       <section id="general-page" hidden>
         <div class="page-head"><h1>通用设置</h1></div>
@@ -77,6 +86,7 @@
             <option value="github">GitHub Releases</option>
           </select>
           <p role="status" id="update-state"></p>
+          <p role="status" id="update-tasks" hidden></p>
           <small id="update-description"></small>
           <progress id="update-progress" hidden></progress>
           <div class="actions">
@@ -577,7 +587,7 @@
         <dialog id="link-dialog"><h2 id="link-title"></h2><p id="link-info"></p><div class="actions"><button type="button" class="secondary" id="link-cancel">关闭</button><button type="button" class="primary" id="link-ok">确认</button></div></dialog>
       </section>
       <section id="market-page" hidden>
-        <div class="page-head"><div><h1>插件市场</h1><p>搜索信任的目录，下载指定版本的 GitHub Release 插件。</p></div></div>
+        <div class="page-head"><div><h1>插件市场</h1><p>粘贴可信仓库中 catalog.json 的原始文件地址，或选择本机文件。再次搜索可检查更新。</p></div></div>
         <form id="market-form" class="card settings">
           <button id="market-local" type="button" class="secondary">从 ZIP 安装</button>
           <label for="market-catalog">插件目录</label>

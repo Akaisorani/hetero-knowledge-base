@@ -34,6 +34,15 @@ body {background:white}
 #rail-projects button:nth-child(3n)::before {color:#ea9945}
 #rail-projects .current {background:var(--violet-pale)}
 .sidebar-end {margin-top:auto; min-width:0; grid-template-columns:minmax(0,1fr)}
+#update-rail {display:flex; align-items:center; margin:8px 0 14px; background:var(--violet-pale); border-radius:8px; color:var(--blue)}
+#update-rail button {border-radius:8px; line-height:18px}
+#update-rail button:enabled:hover {background:#d9e3ff}
+#update-quick {display:flex; flex:1; align-items:center; gap:6px; min-width:0; padding:8px 4px 8px 9px; font-size:13px; font-weight:600; text-align:left; overflow-wrap:anywhere}
+#update-quick svg {flex-shrink:0}
+#update-later {font-size:17px; padding:7px; color:var(--muted)}
+#update-notice {position:sticky; top:68px; z-index:7; display:flex; align-items:flex-start; gap:6px; white-space:normal}
+#update-summary {flex:1; min-width:0; line-height:1.55; white-space:pre-line; overflow-wrap:anywhere}
+#update-notice button {flex-shrink:0; padding:2px 5px}
 .sidebar-end .text-button {font:12px/1.5 "Segoe UI",sans-serif; color:#50637f; text-decoration:underline; text-underline-offset:3px}
 .main {padding:0 var(--gutter) 40px; max-width:1800px}
 .appbar {position:sticky; top:0; z-index:8; height:66px; flex-shrink:0; gap:6px; background:#fffffff7; color:var(--ink); border-bottom:1px solid var(--line); margin:0 calc(-1 * var(--gutter)) 30px; padding:0 var(--gutter); font-size:13px}
@@ -203,6 +212,8 @@ dialog::backdrop {background:#17254040}
 }
 @media (max-width:900px){
   :root {--rail:150px; --gutter:16px}
+  #update-quick {font-size:12px; gap:4px; padding-inline:6px 0}
+  #update-later {padding-inline:5px}
   .brand {padding-left:4px; font-size:16px; gap:6px}
   .nav-item[data-page] {padding:10px 6px; gap:8px}
   #scope-home {font-size:13px; padding:9px 5px; gap:4px}

@@ -78,7 +78,7 @@ try {
     }
     if ($linkReady -and ($Bundle -or $Release)) { Copy-KnowledgeLinkRuntime $bundleRuntime }
     # Keep the DSH plugin archive beside the runtime so the GUI can reveal it.
-    $dshArchive = Join-Path $root '.local/releases/dsh-heterokb-1.3.2.tgz'
+    $dshArchive = Join-Path $root '.local/releases/dsh-heterokb-1.3.3.tgz'
     $pluginInput = Get-ChildItem -LiteralPath "$root/integrations/dsh" -File
     if (!(Test-Path -LiteralPath $dshArchive -PathType Leaf) -or
         ($pluginInput | Where-Object { $_.LastWriteTimeUtc -gt (Get-Item -LiteralPath $dshArchive).LastWriteTimeUtc })) {

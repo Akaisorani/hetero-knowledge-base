@@ -129,6 +129,8 @@ h2 { margin: 0; font-size: 15px; }
 .evidence-item p { margin: 5px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .evidence-path { color: var(--muted); overflow-wrap: anywhere; font-size: 11px; }
 .settings { padding: 16px; display: grid; gap: 9px; }
+#update-state, #update-tasks { margin: 0; }
+#update-tasks { white-space: pre-line; overflow-wrap: anywhere; padding: 8px 12px; border-left: 3px solid var(--violet); background: var(--paper); }
 .settings label { font-weight: 560; font-size: 12px; margin-top: 4px; }
 .field-row { display: flex; gap: 8px; }
 .field-row input { flex: 1; }

@@ -41,7 +41,7 @@ export function initLanguage(app) {
       await app.withBatchYield(()=>{
         localStorage.setItem(key, picker.value);
         location.reload();
-      },null,true);
+      },null,true,tr("正在切换语言…"));
     } catch(error) { picker.value=language; status.textContent=String(error); }
   };
 }

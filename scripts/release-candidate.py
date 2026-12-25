@@ -72,6 +72,7 @@ def preflight():
             suite,
             env=env,
         )
+    run("node", "integrations/link/test_dsh_settings.mjs", env=env)
     for test in ("updates.mjs", "local-models.mjs", "linked-search.cjs"):
         run("node", f"apps/desktop/tests/{test}", env=env)
     run(sys.executable, "-B", "integrations/link/verify_federation.py", env=env)

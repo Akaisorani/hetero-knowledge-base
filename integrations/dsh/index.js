@@ -277,7 +277,7 @@ function request(config,method,params={}) {
         }else if(msg.id===2)return finish(msg.result);
       }
     });
-    send("initialize",{protocolVersion:"2025-11-25",capabilities:{},clientInfo:{name:"dsh-heterokb",version:"1.3.2"}},1);
+    send("initialize",{protocolVersion:"2025-11-25",capabilities:{},clientInfo:{name:"dsh-heterokb",version:"1.3.3"}},1);
   });
 }
 
@@ -287,7 +287,7 @@ function registerTools(ctx) {
   // Cordis needs the tool catalogue synchronously, before its first agent step.
   // Discovery reads only the local manifest. Network calls are asynchronous.
   const input=[
-    {id:1,method:"initialize",params:{protocolVersion:"2025-11-25",capabilities:{},clientInfo:{name:"dsh-heterokb",version:"1.3.2"}}},
+    {id:1,method:"initialize",params:{protocolVersion:"2025-11-25",capabilities:{},clientInfo:{name:"dsh-heterokb",version:"1.3.3"}}},
     {method:"notifications/initialized",params:{}},
     {id:2,method:"tools/list",params:{}},
   ].map(msg=>JSON.stringify({jsonrpc:"2.0",...msg})+"\n").join("");
@@ -317,14 +317,16 @@ async function handleSettings(req,res) {
   const host=req.headers.host;
   const protocol=req.socket.encrypted?"https":"http";
   // DSH Desktop checks dsh-app://app itself, strips Origin and Sec-Fetch-Site,
-  // and supplies the authenticated Host session. Never accept an arbitrary Origin.
+  // and supplies the authenticated Host session. Current shells use the fixed
+  // dsh-desktop-session name, older shells forwarded a dsh-auth-* cookie.
   const web=req.headers.origin===protocol+"://"+host && req.headers["x-heterokb"]==="settings";
   const desktop=req.headers.origin===undefined && req.headers["sec-fetch-site"]===undefined &&
-    req.headers["x-heterokb"]==="desktop-settings" && /(?:^|; *)dsh-auth-[\w-]+=[^; ]+/.test(req.headers.cookie||"");
+    req.headers["x-heterokb"]==="desktop-settings" &&
+    /(?:^|;\s*)(?:dsh-desktop-session|dsh-auth-[\w-]+)=[^;\s]+(?:;|$)/.test(req.headers.cookie||"");
   if(!["127.0.0.1","::1","::ffff:127.0.0.1"].includes(req.socket.remoteAddress) ||
      !/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host) ||
      !(web||desktop) || req.method!=="POST" || req.headers["content-type"]!=="application/json")
-    return reply(403,{error:"DSH 未能验证设置请求。请重启本机 DSH，确认只安装了一份新版插件。"});
+    return reply(403,{error:"无法验证知识库设置请求。请从本机 DSH 的「设置 → 知识库」重新打开。若仍失败，请检查 DSH 与插件版本。"});
   try {
     const config=connector();
     if(config?.args[0]!=="mcp") return reply(400,{error:"此连接为旧版。请安装带连接程序的新版插件。"});

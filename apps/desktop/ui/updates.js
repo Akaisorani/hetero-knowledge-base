@@ -16,8 +16,11 @@ export async function bindUpdates({ app, api, $, choosePage }) {
     const lines = String(error).split(/\r?\n/).filter(line => line.startsWith("HKB update "));
     info.textContent = lines.map(line => line.slice("HKB update ".length)).join(" · ");
   }
-  const available = () => !app.busy && !app.reading && !app.maintaining && !app.batchHolds;
-  let running = false, next = null, ready = false;
+  const tasks = $("update-tasks");
+  const rail = $("update-rail"), quick = $("update-quick"), later = $("update-later");
+  const blocked = (ownHolds = 0) => app.busy || app.reading || app.maintaining || app.batchHolds > ownHolds;
+  let phase = "", next = null, showNotice = false;
+  const running = () => phase === "check" || phase === "download" || phase === "install";
   $("update-version").textContent = "HKB " + channel.current;
   $("update-origin").hidden = !store;
   $("update-source-label").hidden = source.hidden = store;
@@ -25,15 +28,34 @@ export async function bindUpdates({ app, api, $, choosePage }) {
   if (!source.value) source.value = "auto";
   auto.checked = localStorage.getItem(prefs+"auto") !== "off";
   const key = () => prefs + channel.current + "." + (store ? "store" : source.value);
-  const toggle = busy => {
-    running = busy;
-    install.disabled = check.disabled = source.disabled = busy;
+  function renderControls() {
+    const busy = running(), ready = phase === "ready", failed = phase === "failed";
+    const waiting = ready && blocked();
+    check.disabled = source.disabled = busy;
     $("update-progress").hidden = !busy;
+    install.disabled = quick.disabled = busy || waiting;
+    install.textContent = store ? tr("通过商店更新") : ready ? tr("安装并重启") : tr("下载、安装并重启");
+    later.hidden = busy || ready;
+    if (next) {
+      $("update-quick-label").textContent = phase === "download" ? tr("正在下载…") :
+        phase === "install" ? tr("正在更新…") : waiting ? tr("等待任务完成") :
+        failed ? tr("重试更新") : store || ready ? install.textContent : tr("更新至 @", next.version);
+    }
+    tasks.hidden = !waiting;
+    tasks.textContent = waiting ? [...app.taskLabels.values(), tr("任务完成后即可安装。")].join("\n") : "";
+    quick.title = waiting ? tasks.textContent : busy || failed ? status.textContent : install.textContent;
+    notice.hidden = !showNotice || !(waiting || failed);
+    $("update-summary").textContent = notice.hidden ? "" : [status.textContent, tasks.textContent].filter(Boolean).join("\n");
+  }
+  app.onTasksChanged = () => {
+    if (phase === "ready") renderControls();
   };
   function render(item, manual) {
+    phase = "";
     next = item?.newer ? item : null;
     install.hidden = !next;
-    install.textContent = store ? tr("通过商店更新") : tr("下载、安装并重启");
+    rail.hidden = !next || (!manual && Date.now() < Number(localStorage.getItem(key()+".later")));
+    renderControls();
     info.textContent = "";
     notice.hidden = true;
     if (!next) {
@@ -46,20 +68,20 @@ export async function bindUpdates({ app, api, $, choosePage }) {
       info.textContent = (next.source === "github" ? "GitHub" : "sas207") + " · " +
         Math.ceil(next.bytes / 1048576) + " MiB · " + tr("更新会关闭应用并重启，请先保存工作。");
     }
-    $("update-summary").textContent = label;
-    notice.hidden = !manual && Date.now() < Number(localStorage.getItem(key()+".later"));
   }
   async function refresh(manual) {
-    if (running || (!manual && (!auto.checked || ready))) return;
+    if (running() || (!manual && (!auto.checked || phase === "ready"))) return;
     if (!manual) {
       try {
         const {time, item} = JSON.parse(localStorage.getItem(key()));
         if (Date.now() >= time && Date.now()-time < interval) return render(item, false);
       } catch { /* no recent result */ }
     }
-    toggle(true);
-    ready = false;
-    install.hidden = notice.hidden = open.hidden = true;
+    showNotice = false;
+    next = null;
+    install.hidden = notice.hidden = rail.hidden = open.hidden = true;
+    phase = "check";
+    renderControls();
     status.textContent = tr("正在检查更新…");
     info.textContent = "";
     try {
@@ -67,10 +89,12 @@ export async function bindUpdates({ app, api, $, choosePage }) {
       localStorage.setItem(key(),JSON.stringify({time:Date.now(),item}));
       render(item,manual);
     } catch (error) {
+      phase = "";
+      renderControls();
       status.textContent = tr("检查失败，请检查网络或稍后重试。");
       showDiagnostics(error);
       open.hidden = !store;
-    } finally { toggle(false); }
+    }
   }
   source.onchange = () => {
     localStorage.setItem(prefs+"source",source.value);
@@ -79,45 +103,74 @@ export async function bindUpdates({ app, api, $, choosePage }) {
   auto.onchange = () => {
     localStorage.setItem(prefs+"auto",auto.checked ? "on" : "off");
     if (auto.checked) void refresh(false);
-    else notice.hidden = true;
+    else if (!running() && phase !== "ready") rail.hidden = true;
   };
   check.onclick = () => refresh(true);
   open.onclick = () => call("open").catch(()=>{status.textContent=tr("请在 Microsoft Store 中检查更新。");});
-  $("update-view").onclick = () => { choosePage("general"); notice.hidden = true; };
-  $("update-later").onclick = () => {
-    notice.hidden = true;
+  function dismiss() { showNotice = false; notice.hidden = true; }
+  $("update-dismiss").onclick = dismiss;
+  $("update-view").onclick = () => {
+    dismiss();
+    choosePage("general");
+    $("updates").scrollIntoView({block:"nearest"});
+  };
+  later.onclick = () => {
+    rail.hidden = true;
     localStorage.setItem(key()+".later", String(Date.now()+interval));
   };
-  install.onclick = async () => {
-    if (running || !next) return;
-    const wait = tr("有任务正在运行，请在完成后安装。");
-    if (!available()) {status.textContent=wait;return;}
-    toggle(true);
-    notice.hidden = true;
+  install.onclick = () => update(false);
+  quick.onclick = () => update(true);
+  async function update(fromRail) {
+    if (running() || !next) return;
+    showNotice = fromRail || app.page !== "general";
+    rail.hidden = false;
+    if ((store || phase === "ready") && blocked()) {
+      phase = "ready";
+      return renderControls();
+    }
+    const deferred = Symbol();
+    const downloaded = tr("安装包已下载并通过验证。");
     try {
-      if (!store && !ready) {
+      if (!store && phase !== "ready") {
         status.textContent = tr("正在下载安装包并验证签名和文件…");
+        phase = "download";
+        renderControls();
         await call("download",next.version);
-        ready = true;
-        install.textContent = tr("安装并重启");
-        if (!available()) {status.textContent=wait;return;}
+        phase = "ready";
+        status.textContent = downloaded;
+        if (blocked()) return;
       }
       status.textContent = store ? tr("正在请求 Microsoft Store 更新…") : tr("正在启动安装程序…");
+      phase = "install";
+      renderControls();
       await app.withBatchYield(async()=>{
+        // A task can start while the scan is yielding. Ignore only our own hold.
+        if (blocked(1)) throw deferred;
         await api.invoke("cancel_enrichment");
+        if (blocked(1)) throw deferred;
         await call("install");
       },null,!store);
       localStorage.removeItem(key());
-      if (store) {install.hidden=true;status.textContent=tr("商店已完成检查，请按系统提示重启。");}
+      rail.hidden = install.hidden = true;
+      phase = "";
+      next = null;
+      if (store) status.textContent=tr("商店已完成检查，请按系统提示重启。");
     } catch (error) {
-      ready = false;
+      if (error === deferred) {
+        phase = "ready";
+        status.textContent = store ? tr("Microsoft Store 有可用更新") : downloaded;
+        return;
+      }
+      phase = "failed";
       showDiagnostics(error);
-      install.textContent = store ? tr("通过商店更新") : tr("下载、安装并重启");
       open.hidden = !store;
       status.textContent = store ? tr("商店更新未完成，可在商店中重试。") :
         tr("更新未完成，当前版本仍可使用。请重新检查或切换更新源。");
-    } finally {toggle(false);}
-  };
+    } finally {
+      showNotice ||= app.page !== "general";
+      renderControls();
+    }
+  }
   setInterval(()=>refresh(false), interval);
   await refresh(false);
 }

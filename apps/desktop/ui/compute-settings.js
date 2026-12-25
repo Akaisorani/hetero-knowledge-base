@@ -9,7 +9,7 @@ export async function bindComputeSettings({ $, app, api, storage, notify }) {
     select.disabled = true;
     try {
       const apply = () => api.invoke("compute_device", { choice });
-      const state = await (choice === null ? apply() : app.withBatchYield(apply));
+      const state = await (choice === null ? apply() : app.withBatchYield(apply, null, false, tr("正在切换计算设备…")));
       if (request !== requestId) return;
       const gpu = state.selected;
       const opts = [new Option(tr("自动选择（索引用显卡，检索用 CPU）"), "auto"), new Option(tr("仅使用 CPU"), "cpu")];

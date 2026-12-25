@@ -35,7 +35,7 @@ const app = {
   hostTab: "dsh", enrichQueue: [], enrichTimer: null, enrichRunning: false,
   maintenanceEpoch: 0, pendingSources: new Set(), hostConnection: null, sourceWorkspace: "",
   scanReports: new Map(), activeScan: false,
-  withBatchYield, batchHolds: 0,
+  withBatchYield, batchHolds: 0, taskLabels: new Map(),
   largeSources: new Map(), largeQueue: new Map(), largeWorker: null, largeDialog: null,
 };
 
@@ -187,14 +187,21 @@ async function perform(request, options = {}) {
     throw error;
   }
 }
-const readTask = (label, callback, cancellable=false) => task(label,callback,cancellable,"read");
+// Maintenance and a foreground read can overlap, and both can outlive the notice banner.
+function setTaskLabel(key, label) {
+  if (label) app.taskLabels.set(key, label);
+  else app.taskLabels.delete(key);
+  app.onTasksChanged?.();
+}
+const readTask = (label, callback, cancellable=false, silent=false) => task(label,callback,cancellable,"read",silent);
 const scanTask = (label, callback) => task(label,callback,false,"maintenance");
-async function task(label, callable, cancellable = false, kind="exclusive") {
+async function task(label, callable, cancellable = false, kind="exclusive", silent=false) {
   if (app.busy && !(kind==="read" && app.maintaining && !app.reading)) return;
   if (kind==="maintenance") app.maintaining=true;
   if (kind==="read") app.reading=true;
   setBusy(true, cancellable);
-  notify(label);
+  setTaskLabel(kind, label);
+  notify(silent ? "" : label);
   try {
     await callable();
   } catch (error) {
@@ -215,6 +222,7 @@ async function task(label, callable, cancellable = false, kind="exclusive") {
         queueMicrotask(preview.open);
     }
     if (!(kind==="maintenance" && app.reading)) setBusy(false);
+    setTaskLabel(kind, null);
   }
 }
 const hideEmpty = (parent, text) => parent.replaceChildren(node("p", text, "empty"));
@@ -907,12 +915,13 @@ function selectSourceForScan(root) {
 async function chooseScanSource() {
   if (app.busy) return;
   setBusy(true);
+  setTaskLabel("exclusive", tr("正在选择扫描目录…"));
   let selected = false;
   try {
     const path = await api.invoke("choose_folder");
     if (path) { selectSourceForScan(visiblePath(path)); selected = true; }
   } catch (error) { notify(String(error), true); }
-  finally { setBusy(false); }
+  finally { setBusy(false); setTaskLabel("exclusive", null); }
   if (selected) $("ingest").focus();
 }
 function projectStorage() { return storage + ".projects." + pathKey(app.settings.workspace); }
@@ -1101,6 +1110,7 @@ function showPreviousScan(root, report) {
 function scanWithDialog(root, extensions = "", conversations = null, source = null) {
   return scanTask(tr("正在扫描数据源…"), async () => {
     if (!root) throw new Error(tr("请选择要扫描的目录或聊天记录文件。"));
+    setTaskLabel("maintenance", tr("正在扫描 @", root));
     $("scan-close").textContent = tr("收起");
     $("scan-root").textContent = root;
     $("scan-result").replaceChildren();
@@ -1243,8 +1253,10 @@ function showLargeDialog(id, root) {
 // Hold the queue through the foreground operation, including its failure path.
 // The backend only acknowledges this ticket. Wait for the outstanding IPC call
 // to settle before taking the source lock or starting the installer.
-async function withBatchYield(operation, sourceId=null, leave=false) {
+async function withBatchYield(operation, sourceId=null, leave=false, label=null) {
   app.batchHolds++;
+  const hold = Symbol();
+  if (label) setTaskLabel(hold, label);
   let completed=false;
   try {
     const job=app.largeWorker;
@@ -1263,6 +1275,7 @@ async function withBatchYield(operation, sourceId=null, leave=false) {
     return value;
   } finally {
     app.batchHolds--;
+    if (label) setTaskLabel(hold, null);
     if (leave && completed) app.restarting=true;
     void pumpLargeScans();
   }
@@ -1652,6 +1665,7 @@ function scheduleMaintenance() {
         for (const source of sources) {
           if (source.sharded) { enqueueLargeScan(workspace,source.source_id,source.root,false); continue; }
           status.textContent = tr("正在维护 @", source.root);
+          setTaskLabel("maintenance", status.textContent);
           try {
             await indexSource(source.root, profiles[sourceKey(workspace, source.root)], null, source);
             completed++;
@@ -1714,6 +1728,7 @@ async function watchSourceChanges(epoch) {
       app.maintaining=true;
       setBusy(true);
       status.textContent = tr("正在增量扫描 @", root);
+      setTaskLabel("maintenance", status.textContent);
       try {
         const { scan, summary, generation, reused } = await indexSource(root, profiles[sourceKey(workspace, root)], null, ready.find(source => source.source_id === id));
         app.lastMaintenance = `${new Date().toLocaleTimeString()} ${reused ? tr("索引无变化") : tr("已发布第 @ 代", generation)} · ${summary.replaceAll("\n", " · ")}${scan.failed_paths ? tr(" · 跳过 @ 个路径", scan.failed_paths) : ""}`;
@@ -1722,6 +1737,7 @@ async function watchSourceChanges(epoch) {
       } finally {
         app.maintaining=false;
         if(!app.reading) setBusy(false);
+        setTaskLabel("maintenance", null);
         void pumpLargeScans();
       }
     }
@@ -2906,7 +2922,7 @@ async function toggleBatch(source,status){
       activity(resume?tr("继续分批扫描"):tr("暂停分批扫描"),source.root);
       renderSources(app.sources);drawLargeScan();
       notify(resume?tr("已继续扫描。"):tr("已暂停。已发布的批次会保留。"));
-    },source.source_id);
+    },source.source_id,false,resume ? tr("正在恢复分批扫描 @", source.root) : tr("正在暂停分批扫描 @", source.root));
   }catch(e){notify(String(e),true);}
 }
 function openCoverage(source,dir="",term=""){
@@ -2960,7 +2976,7 @@ async function loadCoverage(){
                 if(job) app.largeQueue=new Map([[job.id,job],...app.largeQueue]);
                 out.textContent=status?.paused?tr("已排到前面，继续扫描后处理。"):tr("已安排优先批次。盘点后新增的文件将在下次增量扫描时处理。");
               }
-            });
+            },null,false,tr("正在优先索引 @", entry.name));
           }catch(error){control.disabled=false;out.textContent=String(error);}
         });
         row.append(control);

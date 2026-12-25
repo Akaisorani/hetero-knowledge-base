@@ -1,4 +1,4 @@
-"""Validate enterprise model sessions and an isolated GitHub-compatible plugin market."""
+"""Validate enterprise model sessions and isolated GitHub and direct-download plugin markets."""
 
 import argparse
 import hashlib
@@ -20,6 +20,7 @@ from pathlib import Path
 def invoke(kb, env, *args, stdin=None, fail=None):
     result = subprocess.run([kb, *map(str, args)], env=env, text=True, input=stdin,
                             capture_output=True, encoding="utf-8", timeout=40)
+    assert "test-market-secret" not in result.stdout + result.stderr
     assert "opaque-identity-session" not in result.stdout + result.stderr
     assert "fixture-refresh-" not in result.stdout + result.stderr
     assert "fixture-access-" not in result.stdout + result.stderr
@@ -46,6 +47,20 @@ class Mock(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         market = getattr(self.server, "market", {})
+        auth = self.headers.get("Authorization") or self.headers.get("PRIVATE-TOKEN") or self.headers.get("X-Auth-Token")
+        if self.path.startswith("/private/"):
+            expected = "test-market-secret" if self.path.endswith("/header") else "Bearer test-market-secret"
+            if auth != expected:
+                return self.js({}, 403)
+        elif auth:
+            return self.js({}, 401)
+        if self.path == "/login":
+            return self.send(b"<html>Login</html>", kind="text/html")
+        if isinstance(market.get(self.path), str):
+            self.send_response(302)
+            self.send_header("Location", market[self.path])
+            self.end_headers()
+            return
         if self.path not in market:
             return self.js({}, 404)
         value = market[self.path]
@@ -182,6 +197,49 @@ def record(id, revision, text):
                             media_type="text/markdown"), text=text)
 
 
+def verify_direct(kb, root, routes, url, env, catalog, assets):
+    home = root / "direct-market"
+    first, second = [dict(entry, repository="org/team/tools", download_url=url + "/private/" + entry["asset"])
+                     for entry in catalog[:2]]
+    plugin = first["id"]
+    routes["/private/catalog"] = routes["/private/header"] = dict(version=1, releases=[first, second])
+    for i, entry in enumerate([first, second]):
+        routes["/private/" + entry["asset"]] = "/private/asset" + str(i)
+        routes["/private/asset" + str(i)] = assets[i]
+    private = url + "/private/catalog"
+    invoke(kb, env, "plugin", "search", private, fail="403")
+    invoke(kb, env, "plugin", "search", url + "/login", fail="returned HTML")
+    auth = dict(env, KB_PLUGIN_MARKET_ORIGIN=url, KB_PLUGIN_MARKET_TOKEN="test-market-secret")
+    invoke(kb, dict(auth, KB_PLUGIN_MARKET_ORIGIN=url+"1"), "plugin", "search", private, fail="403")
+    for mode in ("private-token", "x-auth-token"):
+        assert len(invoke(kb, dict(auth, KB_PLUGIN_MARKET_AUTH=mode), "plugin", "search", url + "/private/header")) == 2
+    assert len(invoke(kb, auth, "plugin", "search", private)) == 2
+    invoke(kb, auth, "plugin", "install", home, private, plugin, first["release"], first["sha256"])
+    routes["/private/asset1"] = b"tampered"
+    invoke(kb, auth, "plugin", "install", home, private, plugin, second["release"], fail="digest mismatch")
+    routes["/private/asset1"] = assets[1]
+    invoke(kb, auth, "plugin", "install", home, private, plugin, second["release"])
+    assert invoke(kb, auth, "plugin", "rollback", home, plugin)["active"] == first["release"]
+    assert "test-market-secret" not in (home / "registry.json").read_text(encoding="utf-8")
+    routes["/private/asset1"] = "http://127.0.0.1:1/file"
+    invoke(kb, auth, "plugin", "install", root / "redirect", private, plugin, second["release"], fail="unsafe plugin redirect")
+    local = root / "catalog.json"
+    relative = "dist/" + first["asset"]
+    (root / "dist").mkdir()
+    (root / relative).write_bytes(assets[0])
+    for link in ("../bad.zip", "/abs.zip", "file:///tmp/bad.zip", "https://example.org/file?token=aaa",
+                 "http://example.org/file", "//example.org/file", "https://a:b@example.org/file"):
+        local.write_text(json.dumps(dict(version=1, releases=[dict(first, download_url=link)])))
+        invoke(kb, env, "plugin", "search", local, fail="plugin")
+    offline = dict(version=1, releases=[dict(first, download_url=relative)])
+    local.write_text(json.dumps(offline))
+    invoke(kb, env, "plugin", "install", root / "offline", local, plugin, first["release"])
+    routes["/public/catalog"] = offline
+    routes["/public/" + relative] = assets[0]
+    invoke(kb, env, "plugin", "install", root / "public", url + "/public/catalog", plugin, first["release"])
+    print("PASS direct market, read tokens, redirects, local and remote assets, tampering, upgrade and rollback")
+
+
 def verify_market(kb, example, root, server, url, env, desktop):
     first = record("decision", "r1", "Orange adapter uses three retries.")
     deleted = record("obsolete", "r1", "Obsolete meeting announcement.")
@@ -271,8 +329,16 @@ def verify_market(kb, example, root, server, url, env, desktop):
     invoke(kb, env, "plugin", "revoke", home, id, workspace)
     invoke(kb, env, "plugin", "enumerate", home, id, workspace, "handbook", fail="requires trusted-process")
     print("PASS plugin search, download verification, authorization, versioned source, update, and rollback")
+    assets = [routes[f"{roots}/releases/assets/{i}"] for i in (1, 2)]
+    verify_direct(kb, root, routes, url, env, catalog, assets)
     if desktop:
-        env = dict(env, KB_DESKTOP_EXE=str(desktop), KB_GUI_MARKET_CATALOG=url + "/catalog")
+        routes["/private/desktop"] = dict(version=1, releases=[
+            dict(entry, download_url=url + "/private/gui/" + entry["asset"]) for entry in catalog[:2]
+        ])
+        for entry, data in zip(catalog, assets):
+            routes["/private/gui/" + entry["asset"]] = data
+        env = dict(env, KB_DESKTOP_EXE=str(desktop), KB_GUI_MARKET_CATALOG=url + "/private/desktop",
+                   KB_PLUGIN_MARKET_ORIGIN=url, KB_PLUGIN_MARKET_TOKEN="test-market-secret")
         subprocess.run(["node", "apps/desktop/tests/first-library.cjs", "--market"], check=True, env=env, timeout=120)
 
 
@@ -334,7 +400,7 @@ def main():
         root = Path(work)
         url = f"http://127.0.0.1:{server.server_port}"
         env = {name: value for name, value in os.environ.items()
-               if not name.startswith("KB_ENTERPRISE") and name not in ("KB_LLM_API_KEY", "DEEPSEEK_API_KEY",
+               if not name.startswith(("KB_ENTERPRISE", "KB_PLUGIN_MARKET_")) and name not in ("KB_LLM_API_KEY", "DEEPSEEK_API_KEY",
                                                                         "KB_PLUGIN_GITHUB_TOKEN", "KB_ENGINE_MANIFEST")}
         env.update(LOCALAPPDATA=str(root), KB_LLM_PROFILE="plugin-test-" + uuid.uuid4().hex)
         thread = threading.Thread(target=server.serve_forever, daemon=True)

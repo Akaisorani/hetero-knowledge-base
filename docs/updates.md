@@ -6,7 +6,7 @@
 
 | 安装方式 | 操作 |
 | --- | --- |
-| Windows 独立版 | 1.5.0 之前的版本先用当前在线或离线安装包覆盖一次。1.5.0 起，「通用设置 → 应用更新」可关闭自动检查、切换更新源或手动检查。点「下载、安装并重启」前保存工作。 |
+| Windows 独立版 | 1.5.0 之前的版本先用当前在线或离线安装包覆盖一次。1.5.0 起，「通用设置 → 应用更新」可关闭自动检查、切换更新源或手动检查。保存工作后，点导航栏下方的「更新至…」或设置页的「下载、安装并重启」。下载和验证不打断任务。若验证后仍有任务阻止安装，界面会列出这些任务。等任务结束后点「安装并重启」，无需重新下载。 |
 | Microsoft Store | 商店向当前设备提供更新后，使用应用内「通过商店更新」或打开商店更新。商店与 GitHub 发布进度可能不同。 |
 | Linux 完整包 | 独立目录解压一次，执行 `./kb update --check` 查看，再用 `./kb update` 下载、验证并切换。 |
 | Linux 连接包 | 在只含 kb-link 和 dsh-heterokb.tgz 的独立目录运行 `./kb-link update`。 |
@@ -70,7 +70,7 @@ GitHub 备用清单为 `https://github.com/Akaisorani/hetero-knowledge-base/rele
 ID 是当前版本已有 GitHub 草稿的数字编号，上传需 requests 和发布环境的 GH_TOKEN 或 GITHUB_TOKEN。失败后保留成品，待文件齐全重跑 `--check` 即可跳过相同文件。冲突时人工检查，不自动删除。脚本不切换 Latest 或 sas207。发布前仍需完成包级回归、APK 签名核对、标签提交和发布说明复核。草稿上传期间可继续复测，避免并发改写打包输入和产物。
 
 1. Windows、Linux 与连接工具共享稳定版号。同步 Cargo、桌面配置、连接工具及云端信息接口的版本。只有破坏兼容性的通信改动才需要调整协议版本，届时一起更新主机、桌面、Linux 与手机的支持范围。
-2. [Linux 引擎工作流](../.github/workflows/linux-engine.yml) 产出 engine.tar.gz。校验 Actions 工件与提交后，运行 `scripts/stage-linux-runtime.py --out STAGE/bin --cache CACHE` 、`scripts/pack-link-linux.py` 和 `python scripts/stage-linux-link.py --out STAGE --cache CACHE/link` 暂存锁定的 Python 运行时和依赖，再用 `python scripts/assemble-linux.py engine.tar.gz STAGE MODEL OUT/heterokb-linux-x86_64-1.8.0.tar.gz`。STAGE 必须是新建的目录。也可在 Linux 直接运行 [package-linux.sh](../scripts/package-linux.sh)。只压缩目录内容，顶层应直接包含 kb 和 SHA256SUMS。在 Linux 解包，运行 `python3 scripts/verify-linux-package.py BUNDLE`。
+2. [Linux 引擎工作流](../.github/workflows/linux-engine.yml) 产出 engine.tar.gz。校验 Actions 工件与提交后，运行 `scripts/stage-linux-runtime.py --out STAGE/bin --cache CACHE` 、`scripts/pack-link-linux.py` 和 `python scripts/stage-linux-link.py --out STAGE --cache CACHE/link` 暂存锁定的 Python 运行时和依赖，再用 `python scripts/assemble-linux.py engine.tar.gz STAGE MODEL OUT/heterokb-linux-x86_64-1.8.1.tar.gz`。STAGE 必须是新建的目录。也可在 Linux 直接运行 [package-linux.sh](../scripts/package-linux.sh)。只压缩目录内容，顶层应直接包含 kb 和 SHA256SUMS。在 Linux 解包，运行 `python3 scripts/verify-linux-package.py BUNDLE`。
 3. 发布目录 OUT 需要同版 Windows 在线安装程序、Linux 完整包、heterokb-agent-linux.tar.gz。发布账户执行 `python -B scripts/publish-updates.py OUT` 签名并回验 updates.json。脚本使用 Windows 当前账户 DPAPI 保护的本机签名密钥。私钥不得进入仓库、更新服务器、客户端或 GitHub。保留可恢复的发布账户及密钥备份。换签需先安排现有版本可验证的过渡发布。
 4. 复核哈希后加 `--publish` 上传到 sas207。可提前用 `--stage linux` 等仅上传文件。服务只分发 /desktop/updates.json 和清单引用的 /desktop/文件哈希，客户端验证 Ed25519 清单、平台文件名、版本、长度和 SHA-256。sas207 还需匹配已固定的 TLS 公钥。任一来源的安装文件必须与签名清单完全相同。
 5. 按[手机发布流程](../apps/android/updates/README.md)独立提高 versionCode 并沿用原有 APK 签名。GitHub 最新稳定 Release 保留 updates.json、上述三个安装文件、android.json、heterokb-android.apk 和 SHA256SUMS.txt。单独发布某一端时也要保留其他端的有效更新入口。Windows 离线包与独立插件另附。商店 MSIX 单独在 Partner Center 发布。

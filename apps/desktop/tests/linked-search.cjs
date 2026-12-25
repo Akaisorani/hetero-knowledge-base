@@ -55,7 +55,62 @@ async function testUpdateDuringBatch(page) {
   assert.deepEqual(order,["scan","download","cancel","install","scan","download","cancel","install","persisted"]);
 }
 
-async function test(page) {
+async function testBusyUpdate(page, english) {
+  await page.addInitScript(en => {
+    localStorage.setItem("hetero-kb.ui.language", en ? "en" : "zh-CN");
+  }, english);
+  await page.goto("http://localhost/index.html");
+  await page.waitForSelector('body[data-ready="true"]');
+  await page.evaluate(async () => {
+    const core = window.__TAURI__.core, invoke = core.invoke;
+    window.updates = [];
+    core.invoke = async (name, args = {}) => {
+      if (name === "software_update") {
+        if (args.action === "check") return {version:"9.9.9",newer:true,bytes:1,source:"github"};
+        updates.push(args.action);
+        return;
+      }
+      if (name === "perform" && args.request.action === "preview") {
+        return new Promise((_,reject) => { window.endScan = () => reject(Error("mock scan stopped")); });
+      }
+      if (name === "knowledge_links" && args.request.action === "search") {
+        await new Promise(resolve => { window.endSearch = resolve; });
+      }
+      if (name === "cancel_enrichment") updates.push(name);
+      return invoke(name,args);
+    };
+    await document.getElementById("update-check").onclick();
+  });
+  await page.click('[data-page="sources"]');
+  await page.fill("#source-field", "C:\\fixture\\reports");
+  await page.uncheck("#large-directory");
+  await page.click("#ingest");
+  await page.click("#scan-close");
+  await page.click('[data-page="search"]');
+  await page.fill("#question", "evidence");
+  await page.click("#search-form button[type=submit]");
+  const button = page.locator("#update-quick"), tasks = page.locator("#update-summary");
+  assert.equal(await button.innerText(), english ? "Update to 9.9.9" : "更新至 9.9.9");
+  assert.equal(await page.isVisible("#update-notice"), false);
+  await button.click();
+  assert.equal(await page.isVisible("#search-page"), true);
+  await tasks.waitFor();
+  assert.equal(await button.isDisabled(), true);
+  assert.match(await tasks.innerText(), /C:\\fixture\\reports/);
+  assert.match(await tasks.innerText(), english ? /Searching libraries/ : /正在分别检索/);
+  await page.evaluate(() => window.endScan());
+  await page.waitForFunction(() => !document.getElementById("update-tasks").textContent.includes("reports"));
+  assert.equal(await button.isDisabled(), true);
+  await page.evaluate(() => window.endSearch());
+  await tasks.waitFor({state:"hidden"});
+  assert.equal(await button.innerText(), english ? "Install and restart" : "安装并重启");
+  assert.deepEqual(await page.evaluate(() => window.updates), ["download"]);
+  await button.click();
+  await page.waitForFunction(() => window.updates.includes("install"));
+  assert.deepEqual(await page.evaluate(() => window.updates), ["download","cancel_enrichment","install"]);
+}
+
+async function setup(page) {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.route("**/*", route => {
@@ -82,6 +137,7 @@ async function test(page) {
     window.__TAURI__ = {event:{listen:async()=>{}},core:{invoke:async (name,params={})=>{
       const r = params.request || {};
       window.calls.push([name,r]);
+      if(name==="software_update" && params.action==="channel")return {current:"1.0.0",store:false};
       if(name==="defaults")return {workspace:"C:\\fixture",version:"test",model:"C:\\model",fraud:""};
       if(name==="perform"){
         if(r.action==="status")return {active_generation:1,files:1,objects:1};
@@ -111,6 +167,11 @@ async function test(page) {
     }}};
   });
   page.setDefaultTimeout(5000);
+  return errors;
+}
+
+async function test(page) {
+  const errors = await setup(page);
   const calls = action => page.evaluate(a=>window.calls.filter(([,r])=>r.action===a).map(([,r])=>r), action);
   try {
     await page.goto("http://localhost/index.html");
@@ -203,6 +264,16 @@ async function test(page) {
 
 (async()=>{
   const browser=await chromium.launch({headless:true,channel:process.platform==="win32"?"msedge":undefined});
-  try { await test(await browser.newPage()); }
+  try {
+    await test(await browser.newPage());
+    for (const english of [false,true]) {
+      const page = await browser.newPage({viewport:{width:900,height:760}});
+      const errors = await setup(page);
+      await testBusyUpdate(page,english);
+      assert.deepEqual(errors,[]);
+      await page.close();
+    }
+    console.log("Busy update download and manual restart passed in Chinese and English.");
+  }
   finally { await browser.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});
