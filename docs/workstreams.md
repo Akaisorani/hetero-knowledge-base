@@ -15,6 +15,7 @@
 
 ## 按需查看
 
+- [企业流程迭代与验收](enterprise-roadmap.md) · [跨系统证据测试](enterprise-validation.md) · [多核扫描和远端计算](cpu-indexing.md)
 - `python scripts/context.py 04` 取卡首和章节目录，`--section 验收` 只取对应节。也可直接看卡首。换独立目标时用新会话带上卡号、目标与阻塞，原问题的复现、修复和复测尽量放在一起。
 - `git status --short --branch`、`git rev-parse --short HEAD` 后按路径看差异。并行任务协调同一文件的修改，隔离构建目录与测试库。新工作树不含未提交文件。
 - 先用 `git grep -n -I -e 符号 -- 子目录` 缩小范围，在 PowerShell 可接 `| python scripts/context.py -`（最多 40 行、每行 200 字符，正文约 4000 字符，省略处回原文件查看）。查看指定行用 `python scripts/context.py 文件 --start 120`。测试长日志留本地，保留命令退出码，不写入密钥、邀请和私人数据。

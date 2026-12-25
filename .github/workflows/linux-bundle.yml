@@ -11,6 +11,10 @@ on:
         type: choice
         options: [aarch64, x86_64]
         required: true
+      enterprise_checks:
+        description: Run CPU scan and enterprise evidence checks on the packaged engine
+        type: boolean
+        default: false
 permissions:
   actions: read
   contents: read
@@ -78,6 +82,26 @@ jobs:
           assert (backup / "SHA256SUMS").read_bytes() == (app / "SHA256SUMS").read_bytes()
           PY
           sha256sum "$BUNDLE"
+      - name: Compare scan modes and verify enterprise evidence
+        if: inputs.enterprise_checks
+        run: |
+          set -euo pipefail
+          mkdir reports
+          uname -m > reports/arch.txt
+          nproc > reports/cpus.txt
+          sha256sum "$BUNDLE" > reports/bundle.txt
+          python3 -B scripts/benchmark-cpu-scan.py --exe "$PWD/installed/kb" \
+            --threads 1 0 --size 256 --lines 96 --repeats 3 --output reports/cpu.json
+          python3 -B scripts/enterprise_eval.py "$PWD/installed/kb" "$PWD/installed/model" \
+            --report reports/library.json --strict
+          python3 -B scripts/enterprise_eval.py "$PWD/installed/kb" "$PWD/installed/model" \
+            --shards --report reports/shards.json --strict
+      - uses: actions/upload-artifact@v4
+        if: always() && inputs.enterprise_checks
+        with:
+          name: enterprise-${{ inputs.arch }}
+          path: reports/
+          retention-days: 5
       - uses: actions/upload-artifact@v4
         with:
           name: linux-${{ inputs.arch }}-bundle
