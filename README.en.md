@@ -52,13 +52,13 @@ Starting with Windows desktop 1.7.1, install a trusted [model authentication plu
 
 ## Downloads and updates
 
-The [latest release](https://github.com/Akaisorani/hetero-knowledge-base/releases/latest) includes Windows x64 online and offline installers, the full Linux x86_64 bundle and an Android APK. Standalone Windows builds from 1.5.0 onward support General settings → App updates. For older builds, install the current release manually once. Store installations update through Microsoft Store.
+The [latest release](https://github.com/Akaisorani/hetero-knowledge-base/releases/latest) includes Windows x64 online and offline installers, full Linux x86_64 and aarch64 bundles and an Android APK. Standalone Windows builds from 1.5.0 onward support General settings → App updates. For older builds, install the current release manually once. Store installations update through Microsoft Store.
 
 Extract Linux into a dedicated directory and run `./kb update`, or `./kb-link update` for the client alone. Android updates are under Settings. Automatic mode tries sas207 first and falls back to GitHub Releases. [Update instructions in Chinese](docs/updates.md)
 
 ## Connect devices and configure agents
 
-These steps apply to [GitHub v1.8.1](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.8.1). The Store version can differ.
+These steps apply to [GitHub v1.8.2](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.8.2). The Store version can differ.
 
 1. **On the host**, open **Device sharing → Share local libraries**, choose libraries, and select **Share and create code**. Keep the app running. Share the invitation privately. Sharing includes entire libraries. Keep sensitive files in a separate unshared library.
 2. **On another computer**, choose **Device sharing → Join server**. Paste the invitation, select libraries and create a username. Keep the one-time display of your identity key safe. Choose **Use existing identity** on later devices. Select **Search → Choose libraries** to search across devices.

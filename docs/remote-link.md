@@ -1,4 +1,4 @@
-# 跨设备使用知识库 · v1.8.1
+# 跨设备使用知识库 · v1.8.2
 
 Windows 和 Linux 完整包内置[单中心混合联邦](federation.md)。资料所在机器加入中心时可以主动提供本机共享库，默认同步、禁止中心写入。下文介绍仅访问远程库的用法。
 
@@ -33,7 +33,7 @@ Windows 和 Linux 完整包内置[单中心混合联邦](federation.md)。资料
 3. 可选混合或关键词检索，并分别设置是否检索记忆、是否允许保存个人记忆。返回条数根据问题和命中内容自动调整。点「保存设置」。项目自动沉淀另由桌面端「Agent 接入 → 宿主自动沉淀」按目录授权。ChatGPT 本机插件不使用这个多库设置页。
 4. 旧版 dsh-heterokb 0.9.10 有三种互斥的连接入口和一项记忆组件。若旧版提示「请在运行 DSH 的本机打开设置」，这是 1.2.2 对桌面转发的误判。升级时先在 DSH 移除旧版 dsh-heterokb，再添加 1.3.3 的 tgz 文件并重启会话。新版只有一个组件。使用独立 Windows 插件包时，无需安装桌面版。
 
-- 没有桌面版时，优先从[项目发布页](https://github.com/Akaisorani/hetero-knowledge-base/releases)选择 v1.8.1 或更新版本。Windows 需完整解压 heterokb-agent-windows-x64.zip，双击 kb-link.exe 进行交互式加入。Linux 解压 heterokb-agent-linux.tar.gz，保留 kb-link 和配套 DSH 包在同一个目录。放在固定目录，移动后需重新注册。
+- 没有桌面版时，优先从[项目发布页](https://github.com/Akaisorani/hetero-knowledge-base/releases)选择 v1.8.2 或更新版本。Windows 需完整解压 heterokb-agent-windows-x64.zip，双击 kb-link.exe 进行交互式加入。Linux 解压 heterokb-agent-linux.tar.gz，保留 kb-link 和配套 DSH 包在同一个目录。放在固定目录，移动后需重新注册。
 - Linux 轻量包使用系统 /usr/bin/python3 3.8+ 和 cryptography，默认使用加密中继。完整 Linux 节点和 Windows 连接包内置 kb-transport，支持 WebRTC 直连。无需安装 HeteroKB 引擎或模型。Agent 可帮忙解压、安装和设置范围。加入码和密钥在你自己的终端输入，勿写入对话或命令历史。
 
 在解压目录运行下列命令。Windows 使用 .\kb-link.exe 代替 ./kb-link。按实际宿主选择一条 install 命令，DSH 的 profile 需与平时启动的一致。已有同名连接时请先核对路径。

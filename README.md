@@ -50,7 +50,7 @@ v1.5.0 提供[跨库计划优化、营销数据摘要和原表核验示例](docs
 
 ## 下载与更新
 
-[最新发布](https://github.com/Akaisorani/hetero-knowledge-base/releases/latest) 包含 Windows x64 在线和离线安装程序、Linux x86_64 完整包和 Android APK。Windows 独立版从 1.5.0 开始支持在「通用设置 → 应用更新」检查和下载安装。更早版本请先手动安装当前版本。Microsoft Store 安装的应用通过商店更新。
+[最新发布](https://github.com/Akaisorani/hetero-knowledge-base/releases/latest) 包含 Windows x64 在线和离线安装程序、Linux x86_64 和 aarch64 完整包和 Android APK。Windows 独立版从 1.5.0 开始支持在「通用设置 → 应用更新」检查和下载安装。更早版本请先手动安装当前版本。Microsoft Store 安装的应用通过商店更新。
 
 Linux 在独立目录解包后运行 `./kb update`，仅装连接包时用 `./kb-link update`。Android 在「设置 → 应用更新」操作。自动模式优先 sas207，也可选 GitHub Releases。[更新说明与故障排查](docs/updates.md)
 
@@ -60,7 +60,7 @@ v1.8.0 将成员、共享、同步和存储放在「知识库管理 → 知识�
 
 Windows 和 Linux 完整包均已内置[单中心混合联邦](docs/federation.md)。来源电脑可以向中心提供共享库，默认增量同步原件、文本和可用的向量、图谱及视听索引，禁止中心反向写入。中心支持离线混合检索和跨库多跳引用。仅需查询的 Agent 可用轻量包加入中心。
 
-以下步骤对应 [GitHub v1.8.1](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.8.1)。商店版按商店进度更新。
+以下步骤对应 [GitHub v1.8.2](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.8.2)。商店版按商店进度更新。
 
 1. **在资料所在电脑上**，打开「跨设备连接 → 共享本机知识库」，勾选要共享的库，点「共享并生成加入码」。保持应用运行，私下发送完整邀请。共享按整库生效，私人文件请留在未共享的库中。
 2. **在另一台电脑上**，打开「跨设备连接 → 加入服务器」，粘贴邀请，选择库并创建用户名。保存只显示一次的身份密钥，换机时使用「已有身份」。在「知识检索 → 设置检索范围」勾选需要的库即可联合检索。

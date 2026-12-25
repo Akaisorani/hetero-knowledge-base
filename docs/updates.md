@@ -8,7 +8,7 @@
 | --- | --- |
 | Windows 独立版 | 1.5.0 之前的版本先用当前在线或离线安装包覆盖一次。1.5.0 起，「通用设置 → 应用更新」可关闭自动检查、切换更新源或手动检查。保存工作后，点导航栏下方的「更新至…」或设置页的「下载、安装并重启」。下载和验证不打断任务。若验证后仍有任务阻止安装，界面会列出这些任务。等任务结束后点「安装并重启」，无需重新下载。 |
 | Microsoft Store | 商店向当前设备提供更新后，使用应用内「通过商店更新」或打开商店更新。商店与 GitHub 发布进度可能不同。 |
-| Linux 完整包 | 独立目录解压一次，执行 `./kb update --check` 查看，再用 `./kb update` 下载、验证并切换。 |
+| Linux 完整包 | 首次按 `uname -m` 选择 x86_64 或 aarch64 包，在独立目录解压，执行 `./kb update --check` 查看，再用 `./kb update` 下载、验证并切换。 |
 | Linux 连接包 | 在只含 kb-link 和 dsh-heterokb.tgz 的独立目录运行 `./kb-link update`。 |
 | Android | 0.7.2 及以前版本需手动覆盖安装一次。打开「设置 → 应用更新」，或在连接页检查。在系统安装页确认。 |
 
@@ -64,14 +64,14 @@ GitHub 备用清单为 `https://github.com/Akaisorani/hetero-knowledge-base/rele
 | --- | --- |
 | 仅排查源码 | `python -B scripts/release-candidate.py` 检查版本、连接、存储、手机更新、桌面及本机四来源联邦，首个失败即停。需要当前 Release CLI、Node 和 Playwright。 |
 | Windows 组件就绪 | `python -B scripts/release-candidate.py --windows OUT --draft ID` 包含预检。离线包先构建、解包、核验模型及运行时，随后上传与在线包构建重叠。两次打包共用锁。7z 不在 PATH 时加 `--seven-zip 路径`。本地构建省略 `--draft ID`。 |
-| Linux 验收通过 | `python -B scripts/release-candidate.py --linux OUT --draft ID` 可在另一终端提前传完整包。同步执行下方 sas207 暂存与各端升级测试。 |
-| 两路结束且签名和校验表已备齐 | `python -B scripts/release-candidate.py --check OUT --draft ID` 校验十个文件、桌面签名与 APK 大小和哈希，并发补传缺件，核对草稿全量。省略 `--draft ID` 仅本地校验。 |
+| Linux 每个架构验收通过 | `python -B scripts/release-candidate.py --linux OUT --arch ARCH --draft ID` 可在另一终端提前传完整包。同步执行下方 sas207 暂存与各端升级测试。 |
+| 两路结束且签名和校验表已备齐 | `python -B scripts/release-candidate.py --check OUT --draft ID` 校验十一个文件、桌面签名与 APK 大小和哈希，并发补传缺件，核对草稿全量。省略 `--draft ID` 仅本地校验。 |
 
 ID 是当前版本已有 GitHub 草稿的数字编号，上传需 requests 和发布环境的 GH_TOKEN 或 GITHUB_TOKEN。失败后保留成品，待文件齐全重跑 `--check` 即可跳过相同文件。冲突时人工检查，不自动删除。脚本不切换 Latest 或 sas207。发布前仍需完成包级回归、APK 签名核对、标签提交和发布说明复核。草稿上传期间可继续复测，避免并发改写打包输入和产物。
 
 1. Windows、Linux 与连接工具共享稳定版号。同步 Cargo、桌面配置、连接工具及云端信息接口的版本。只有破坏兼容性的通信改动才需要调整协议版本，届时一起更新主机、桌面、Linux 与手机的支持范围。
-2. [Linux 引擎工作流](../.github/workflows/linux-engine.yml) 产出 engine.tar.gz。校验 Actions 工件与提交后，运行 `scripts/stage-linux-runtime.py --out STAGE/bin --cache CACHE` 、`scripts/pack-link-linux.py` 和 `python scripts/stage-linux-link.py --out STAGE --cache CACHE/link` 暂存锁定的 Python 运行时和依赖，再用 `python scripts/assemble-linux.py engine.tar.gz STAGE MODEL OUT/heterokb-linux-x86_64-1.8.1.tar.gz`。STAGE 必须是新建的目录。也可在 Linux 直接运行 [package-linux.sh](../scripts/package-linux.sh)。只压缩目录内容，顶层应直接包含 kb 和 SHA256SUMS。在 Linux 解包，运行 `python3 scripts/verify-linux-package.py BUNDLE`。
-3. 发布目录 OUT 需要同版 Windows 在线安装程序、Linux 完整包、heterokb-agent-linux.tar.gz。发布账户执行 `python -B scripts/publish-updates.py OUT` 签名并回验 updates.json。脚本使用 Windows 当前账户 DPAPI 保护的本机签名密钥。私钥不得进入仓库、更新服务器、客户端或 GitHub。保留可恢复的发布账户及密钥备份。换签需先安排现有版本可验证的过渡发布。
-4. 复核哈希后加 `--publish` 上传到 sas207。可提前用 `--stage linux` 等仅上传文件。服务只分发 /desktop/updates.json 和清单引用的 /desktop/文件哈希，客户端验证 Ed25519 清单、平台文件名、版本、长度和 SHA-256。sas207 还需匹配已固定的 TLS 公钥。任一来源的安装文件必须与签名清单完全相同。
-5. 按[手机发布流程](../apps/android/updates/README.md)独立提高 versionCode 并沿用原有 APK 签名。GitHub 最新稳定 Release 保留 updates.json、上述三个安装文件、android.json、heterokb-android.apk 和 SHA256SUMS.txt。单独发布某一端时也要保留其他端的有效更新入口。Windows 离线包与独立插件另附。商店 MSIX 单独在 Partner Center 发布。
+2. [Linux 引擎工作流](../.github/workflows/linux-engine.yml) 为 x86_64、aarch64 各生成一份引擎。按架构运行[完整包工作流](../.github/workflows/linux-bundle.yml)，填引擎运行 ID 和架构。它核对引擎来源，提取固定版本的同一 E5 模型，并在原生运行器验收解包结果与升级切换。下载对应的 `linux-ARCH-bundle` 工件并校验摘要，将包放在 OUT。也可在目标机器按 [Linux 部署](linux-deployment.md) 本机构建。分步组装时，`stage-linux-runtime.py`、`stage-linux-link.py`、`assemble-linux.py` 均传相同的 `--arch ARCH`，为每个架构使用独立空目录。清单保留旧键 `linux` 对应 x86_64，`linux-aarch64` 对应 ARM64，轻量连接包共用 `client`。
+3. 发布目录 OUT 需要同版 Windows 在线安装程序、Linux x86_64 和 aarch64 完整包、heterokb-agent-linux.tar.gz。发布账户执行 `python -B scripts/publish-updates.py OUT` 签名并回验 updates.json。脚本使用 Windows 当前账户 DPAPI 保护的本机签名密钥。私钥不得进入仓库、更新服务器、客户端或 GitHub。保留可恢复的发布账户及密钥备份。换签需先安排现有版本可验证的过渡发布。
+4. 复核哈希后加 `--publish` 上传到 sas207。可提前用 `--stage linux --stage linux-aarch64` 等仅上传文件。服务只分发 /desktop/updates.json 和清单引用的 /desktop/文件哈希，客户端验证 Ed25519 清单、平台文件名、版本、长度和 SHA-256。sas207 还需匹配已固定的 TLS 公钥。任一来源的安装文件必须与签名清单完全相同。
+5. 按[手机发布流程](../apps/android/updates/README.md)独立提高 versionCode 并沿用原有 APK 签名。GitHub 最新稳定 Release 保留 updates.json、上述四个安装文件、android.json、heterokb-android.apk 和 SHA256SUMS.txt。单独发布某一端时也要保留其他端的有效更新入口。Windows 离线包与独立插件另附。商店 MSIX 单独在 Partner Center 发布。
 6. 分别检查两个来源。Linux 用 `./kb update --check --source github` 和 `--source sas207`。Windows 在通用设置选择两个来源，手机在应用更新页切换。为修复错误发布，请提高版号重新发版，客户端不自动降级。
