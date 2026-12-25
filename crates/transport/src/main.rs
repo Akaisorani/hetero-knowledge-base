@@ -16,7 +16,8 @@ use webrtc::{
     data_channel::{RTCDataChannel, data_channel_state::RTCDataChannelState},
     ice_transport::ice_server::RTCIceServer,
     peer_connection::{
-        configuration::RTCConfiguration, sdp::session_description::RTCSessionDescription,
+        configuration::RTCConfiguration, peer_connection_state::RTCPeerConnectionState,
+        sdp::session_description::RTCSessionDescription,
     },
 };
 
@@ -155,6 +156,16 @@ async fn run() -> Result<()> {
     let (ready, mut channel) = mpsc::channel(1);
     let (packets, rx) = mpsc::channel(32);
     let done = Arc::new(Notify::new());
+    let disconnected = done.clone();
+    pc.on_peer_connection_state_change(Box::new(move |state| {
+        if matches!(
+            state,
+            RTCPeerConnectionState::Failed | RTCPeerConnectionState::Closed
+        ) {
+            disconnected.notify_one();
+        }
+        Box::pin(async {})
+    }));
     let events = Events {
         ready,
         packets,
@@ -195,15 +206,19 @@ async fn run() -> Result<()> {
         },
     )
     .await?;
-    if let Some(dc) = dc {
+    let result = if let Some(dc) = dc {
         tokio::select! {
-            result=outgoing(input,dc)=>result?,
-            result=incoming(output,rx)=>result?,
-            _=done.notified()=>(),
+            result=outgoing(input,dc)=>result,
+            result=incoming(output,rx)=>result,
+            _=done.notified()=>Ok(()),
         }
-    }
+    } else {
+        Ok(())
+    };
+    // Closing stdin is how the desktop ends a one-shot request. Tear down the
+    // data channel even on EOF so the remote host can release its session slot.
     pc.close().await?;
-    Ok(())
+    result
 }
 fn main() {
     // A closed channel can leave an OS stdin read blocked until the parent sees EOF.
