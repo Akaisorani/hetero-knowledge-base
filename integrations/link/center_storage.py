@@ -343,30 +343,30 @@ async def scheduler(center):
         await asyncio.sleep(30)
 
 
-def authorize(home, device):
+def authorize(home, username):
     from federation import state
 
-    if device != "none":
+    # Persist the immutable account ID. Reusing a deleted name grants nothing.
+    account = {}
+    if username is not None:
         with db(state(home), True) as c:
-            require(
-                c.execute(
-                    """SELECT 1 FROM devices d JOIN enrollments e ON d.id=e.device
-                WHERE d.id=? AND d.active AND e.share NOT LIKE 'private:%'""",
-                    (device,),
-                ).fetchone(),
-                "请选择有效的中心共享库设备",
-            )
-    save(home / "center-admin.bin", dict(device=device))
+            row = c.execute("SELECT principal FROM members WHERE name=?",
+                            (username.strip().lower(),)).fetchone()
+        require(row, "请指定已经加入中心的账号")
+        account = dict(principal=row[0])
+    save(home / "center-admin.bin", account)
 
 
 def manage(center, device, args):
     from federation import state
 
     home = center.home
-    require(
-        device and device == load(home, "center-admin.bin").get("device"),
-        "需要中心管理员设备",
-    )
+    principal = load(home, "center-admin.bin").get("principal")
+    with db(state(home), True) as c:
+        row = c.execute("""SELECT m.name FROM members m JOIN enrollments e USING(principal)
+            JOIN devices d ON d.id=e.device WHERE d.id=? AND d.active=1
+            AND e.share NOT LIKE 'private:%' AND m.principal=?""", (device, principal)).fetchone()
+    require(row, "需要中心管理员账号的有效共享库授权")
     op = args["action"]
     if op == "limits":
         configure(home, args["policy"])
@@ -383,15 +383,17 @@ def manage(center, device, args):
         require(op == "status")
     result = inventory(center)[0]
     with db(state(home), True) as c:
+        result["admin_user"] = row[0]
         result["devices"] = [
             dict(
                 device_id=d,
                 username=u,
                 workspace_id=s,
                 write=bool(w),
-                admin=d == device,
+                admin=p == principal and not s.startswith("private:"),
+                current=d == device,
             )
-            for d, u, s, w in c.execute("""SELECT d.id,m.name,e.share,d.can_write FROM devices d
+            for d, u, s, w, p in c.execute("""SELECT d.id,m.name,e.share,d.can_write,m.principal FROM devices d
                 JOIN enrollments e ON d.id=e.device JOIN members m ON e.principal=m.principal WHERE d.active""")
         ]
     return result
@@ -431,8 +433,8 @@ def command(args):
     from federation import Center
 
     center = Center(args.home)
-    if args.admin_device:
-        authorize(args.home, args.admin_device)
+    if args.admin_user is not None or args.clear_admin:
+        authorize(args.home, args.admin_user)
     if args.oss_config:
         provision(args.home, json.loads(args.oss_config.read_bytes()))
     if args.policy:
@@ -440,7 +442,15 @@ def command(args):
     if args.run:
         maintain(center)
     result = inventory(center)[0]
-    result["admin_device"] = load(args.home, "center-admin.bin").get("device")
+    account = load(args.home, "center-admin.bin")
+    result["admin_user"] = None
+    if account.get("principal"):
+        from federation import state
+        with db(state(args.home), True) as c:
+            row = c.execute("SELECT name FROM members WHERE principal=?", (account["principal"],)).fetchone()
+            result["admin_user"] = row[0] if row else None
+    elif account.get("device") not in (None, "none"):
+        result["admin_migration_required"] = True
     if args.recover:
         require(args.id and args.directory, "需指定 --id 和 --directory")
         result["restored_sha256"] = recover(

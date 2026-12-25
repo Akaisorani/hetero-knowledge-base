@@ -31,13 +31,17 @@ export function initLanguage(app) {
   const picker = document.getElementById("language");
   const status = document.getElementById("language-status");
   picker.value = language;
-  picker.onchange = () => {
-    if (app.busy || app.activeScan || app.largeWorker || app.reading || app.enrichRunning) {
+  picker.onchange = async () => {
+    if (app.busy || app.activeScan || app.batchHolds || app.reading || app.enrichRunning) {
       picker.value = language;
       status.textContent = language === "en" ? "Wait for the running task or pause the scan first." : "请等当前任务完成或先暂停扫描。";
       return;
     }
-    localStorage.setItem(key, picker.value);
-    location.reload();
+    try {
+      await app.withBatchYield(()=>{
+        localStorage.setItem(key, picker.value);
+        location.reload();
+      },null,true);
+    } catch(error) { picker.value=language; status.textContent=String(error); }
   };
 }

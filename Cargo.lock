@@ -3518,7 +3518,7 @@ dependencies = [
 
 [[package]]
 name = "kb-agent-bridge"
-version = "1.8.0"
+version = "1.8.1"
 dependencies = [
  "anyhow",
  "axum",
@@ -3536,7 +3536,7 @@ dependencies = [
 
 [[package]]
 name = "kb-catalog"
-version = "1.8.0"
+version = "1.8.1"
 dependencies = [
  "anyhow",
  "rusqlite",
@@ -3545,7 +3545,7 @@ dependencies = [
 
 [[package]]
 name = "kb-center"
-version = "1.8.0"
+version = "1.8.1"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -3563,7 +3563,7 @@ dependencies = [
 
 [[package]]
 name = "kb-cli"
-version = "1.8.0"
+version = "1.8.1"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -3585,7 +3585,7 @@ dependencies = [
 
 [[package]]
 name = "kb-core"
-version = "1.8.0"
+version = "1.8.1"
 dependencies = [
  "anyhow",
  "arrow-array",
@@ -3647,7 +3647,7 @@ dependencies = [
 
 [[package]]
 name = "kb-engine-smoke"
-version = "1.8.0"
+version = "1.8.1"
 dependencies = [
  "anyhow",
  "arrow-array",
@@ -3677,7 +3677,7 @@ dependencies = [
 
 [[package]]
 name = "kb-transport"
-version = "1.8.0"
+version = "1.8.1"
 dependencies = [
  "anyhow",
  "bytes",

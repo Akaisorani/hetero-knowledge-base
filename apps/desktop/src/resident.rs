@@ -193,7 +193,16 @@ impl Pool {
         let response = tokio::select! {
             result=exchange(&mut worker.child,&mut worker.pipe,&payload)=>result,
             error=scheduler::govern(worker.job.as_ref(),false)=>return Some(Err(error)),
-            _=cancel=>return Some(Err("任务已取消。".into())),
+            _=cancel=>{
+                // The caller may immediately acquire the source's scan.lock.
+                // kill_on_drop alone does not wait for the OS to release it.
+                if let Err(error) = worker.child.kill().await
+                    && alive(&mut worker)
+                {
+                    return Some(Err(message(error)));
+                }
+                return Some(Err("任务已取消。".into()));
+            },
         };
         let mut value = match response {
             Ok(v) => v,

@@ -1443,6 +1443,7 @@ fn main() {
             links::knowledge_links,
             source_watch::observe_sources,
             background_scan::scan_large_source,
+            background_scan::cancel_large_scan,
             perform,
             cancel_query
         ])

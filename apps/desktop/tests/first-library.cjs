@@ -1733,6 +1733,59 @@ async function main() {
         source_unchanged: true, workspace_domain_context: true}));
       return;
     }
+    if (process.argv.includes("--interrupt-batch")) {
+      await clickNav("library");
+      await page.locator("#workspace-field").fill(workspace);
+      await page.locator("#model-field").fill("");
+      await page.locator("#test-model").check();
+      await page.locator("#save-settings").click();
+      await waitIdle();
+      await clickNav("sources");
+      await page.locator("#watch-field").uncheck();
+      const input = path.join(scratch,"interrupt-input");
+      await fs.mkdir(input);
+      for(let n=0;n<1024;n+=32) {
+        await Promise.all(Array.from({length:32},(_,i)=>fs.writeFile(path.join(input,(n+i)+".txt"),
+          "sample for checkpoint " + (n+i) + " content".repeat(128))));
+      }
+      const status=()=>JSON.parse(execFileSync(path.join(packagedRuntime,"kb.exe"),
+        ["large-source","list",workspace],{env,encoding:"utf8",windowsHide:true,timeout:10000}));
+      await page.locator("#source-field").fill(input);
+      await page.locator("#large-directory").check();
+      await page.locator("#ingest").click();
+      const stage=page.locator("#large-scan-stage");
+      await stage.filter({hasText:/已完成 [1-9]/}).waitFor({timeout:60000});
+      const published=status()[0].published;
+      await page.click("#large-pause");
+      await stage.filter({hasText:"已暂停"}).waitFor({timeout:10000});
+      assert.ok(status()[0].paused && status()[0].published>=published && status()[0].remaining>0);
+      await page.click("#large-pause");
+      await stage.filter({hasNotText:"已暂停"}).waitFor({timeout:10000});
+      await page.click("#large-scan-background");
+      await clickNav("library");
+      await page.locator("#compute-device").selectOption("cpu");
+      await page.waitForFunction(()=>!document.getElementById("compute-device").disabled);
+      assert.equal(await page.locator("#compute-device").inputValue(),"cpu");
+      await clickNav("sources");
+      await row(input).locator("[data-batch-summary]").filter({hasText:/正在/}).waitFor({timeout:12000});
+      const action = name=>row(input).getByRole("button",{name,exact:true}).click();
+      await action("停用");
+      await waitIdle();
+      assert.equal(status()[0].enabled,false);
+      assert.ok(status()[0].published>=published && status()[0].remaining>0);
+      await action("启用");
+      await waitIdle();
+      await row(input).locator("[data-batch-summary]").filter({hasText:/正在/}).waitFor({timeout:12000});
+      await action("移除索引");
+      await page.locator("#remove-dialog").getByRole("button",{name:"移除索引"}).click();
+      await row(input).waitFor({state:"detached",timeout:12000});
+      assert.equal(status().length,0);
+      assert.equal((await fs.readdir(input)).length,1024);
+      assert.ok(!await page.evaluate(()=>JSON.parse(localStorage.getItem("hetero-kb.settings.v03.large-scans")||"[]").length));
+      assert.deepEqual(errors,[]);
+      console.log("PASS interrupt, pause, resume, disable, re-enable, remove, preserve originals");
+      return;
+    }
     if (process.argv.includes("--scan-queue")) {
       await clickNav("library");
       await page.locator("#workspace-field").fill(workspace);

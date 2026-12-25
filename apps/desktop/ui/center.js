@@ -23,11 +23,12 @@ export function bindCenter({ $, node, button, request, choosePage, ask, secret, 
       data.pinned ? tr("索引占用已达高水位，请增加预算或扩容。") :
       data.draining ? tr("正在归档") : data.checked ? tr("上次检查 @",new Date(data.checked*1000).toLocaleString()) : "";
     el("devices").replaceChildren();
+    if (data.admin_user) el("devices").append(node("strong",tr("中心管理员 · @",data.admin_user)));
     for (const d of data.devices) {
       const row = node("div",undefined,"server-line");
       row.append(node("span",d.username+" · "+(d.workspace_id.startsWith("private:") ? tr("个人库") : d.workspace_id)+
         " · "+d.device_id.slice(0,8)+" · "+tr(d.admin?"管理员":d.write?"读写":"只读")));
-      if (!d.admin) row.append(button(tr("撤销授权"), async()=>{
+      if (!(d.current ?? d.admin)) row.append(button(tr("撤销授权"), async()=>{
         if(await ask(tr("撤销授权"),d.username+" · "+d.workspace_id+" · "+d.device_id)) {
           await run("revoke",{device_id:d.device_id});
         }
@@ -66,7 +67,7 @@ export function bindCenter({ $, node, button, request, choosePage, ask, secret, 
         status.textContent="";
       } else render(data);
     } catch (e) {
-      status.textContent = String(e)+(action==="status" ? tr(" · 管理操作需由服务器通过 kb-link storage --admin-device 授权。") : "");
+      status.textContent = String(e)+(action==="status" ? tr(" · 管理操作需由服务器通过 kb-link storage --admin-user 指定管理员账号。") : "");
     } finally { busy = fields.disabled = picker.disabled = false; }
   }
   el("links").onclick=()=>choosePage("remote");

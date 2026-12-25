@@ -49,7 +49,7 @@ def respond(hub, msg):
     if hub.agent=="codex":
         caps["extensions"]=caps["experimental"]=panel.EXTENSION
     if method=="server/discover":
-        return dict(capabilities=caps,_meta={"io.modelcontextprotocol/serverInfo":dict(name="HeteroKB",version="1.8.0")})
+        return dict(capabilities=caps,_meta={"io.modelcontextprotocol/serverInfo":dict(name="HeteroKB",version="1.8.1")})
     if method=="resources/list" and graphical:
         return dict(resources=[panel.RESOURCE])
     if method=="resources/templates/list" and graphical:
@@ -60,7 +60,7 @@ def respond(hub, msg):
         version=msg["params"].get("protocolVersion")
         if version not in ("2024-11-05","2025-03-26","2025-06-18","2025-11-25"):
             version="2025-11-25"
-        return dict(protocolVersion=version,capabilities=caps,serverInfo=dict(name="HeteroKB",version="1.8.0"))
+        return dict(protocolVersion=version,capabilities=caps,serverInfo=dict(name="HeteroKB",version="1.8.1"))
     if method=="ping":
         return {}
     if method=="tools/list":
@@ -131,7 +131,9 @@ def main():
     parser.add_argument("--version", action="version", version="HKB Link "+VERSION)
     parser.add_argument("--recover",help="Recover a cold file key into --directory (storage --id LIB)")
     parser.add_argument("command",choices=["admin","configure","install","desktop","mcp","tunnel","setup","serve","join","catalog","create","share","invite","devices","unshare","revoke","select","provide","publication","center","storage"])
-    parser.add_argument("--admin-device",help="Central administrator device ID or none")
+    admin = parser.add_mutually_exclusive_group()
+    admin.add_argument("--admin-user",help="Set an enrolled center account as administrator")
+    admin.add_argument("--clear-admin",action="store_true",help="Remove the center administrator")
     parser.add_argument("--oss-config",type=Path,help="Server-local OSS configuration JSON")
     parser.add_argument("--policy",type=Path,help="Storage policy JSON")
     parser.add_argument("--run",action="store_true",help="Run a storage maintenance pass")

@@ -103,7 +103,10 @@ pub fn register(data: &Path, root: &Path, config: Configuration) -> Result<Strin
     if previous.config.exclude != config.exclude || previous.config.extensions != config.extensions {
         let db = plan_db(&previous.directory, true)?.context("missing inventory")?;
         let _guard = scan_lock(&previous.directory)?;
-        ensure!(matches!(status(&previous,Some(&db))?.phase.as_str(),"queued"|"idle"), "请在本轮分批扫描完成后修改文件类型或排除规则");
+        // Mark the inventory stale before updating the separate catalog. A crash
+        // between the writes only causes another reconciliation with the old rules.
+        // Published partitions stay readable and dirty rows remain pending.
+        db.execute("UPDATE pass SET phase='queued',report='' WHERE singleton=1", [])?;
         let mut next = previous.config;
         next.exclude = config.exclude;
         next.extensions = config.extensions;

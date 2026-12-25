@@ -53,6 +53,26 @@ class Versions(unittest.TestCase):
             idx.refresh(dest)
             self.assertFalse(idx.query(dict(query="中文资料")))
 
+    def test_change_rules_during_pass(self):
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t) / "inputs"
+            root.mkdir()
+            for name in ("one.md", "two.md", "three.md", "keep.txt"):
+                (root / name).write_text("RULEFILE " + name)
+
+            def run(command, *args):
+                return json.loads(subprocess.check_output(
+                    [KB, "large-source", command, Path(t) / "workspace", *args],
+                    stderr=subprocess.PIPE, timeout=60,
+                ))
+
+            sid = run("register", root, "md", "test", "--files-per-part", "1")["source_id"]
+            self.assertEqual(run("scan", sid, "--steps", "1")["phase"], "building")
+            self.assertEqual(run("register", root, "txt", "test")["source_id"], sid)
+            self.assertEqual(run("list")[0]["phase"], "queued")
+            result = run("scan", sid)
+            self.assertEqual((result["phase"], result["files"]), ("idle", 1))
+
     def test_delta_resume(self):
         with tempfile.TemporaryDirectory() as t:
             p = Path(t)

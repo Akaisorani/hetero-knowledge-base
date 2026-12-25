@@ -107,11 +107,15 @@ def verify(tmp, stack):
     stop_a = serve("A")
     inv = node("A").admin("join-code", {})
 
-    def join(name):
-        return node(name).dispatch(
+    identities = {}
+
+    def join(name, account=None):
+        username = account or name
+        result = node(name).dispatch(
             dict(
                 action="enroll",
-                username=name + "User",
+                username=username + "User",
+                proof=identities.get(username),
                 gateway=gateway,
                 provide=name in ("B", "E", "F", "G"),
                 server_id=inv["alias"],
@@ -119,7 +123,10 @@ def verify(tmp, stack):
                 ids=[team],
             ),
             True,
-        )["id"]
+        )
+        if result.get("recovery_key"):
+            identities[username] = result["recovery_key"]
+        return result["id"]
 
     device = join("B")
     local = join("Carol")
@@ -170,16 +177,30 @@ def verify(tmp, stack):
     assert "30 seconds" in rpc("get_evidence", library=key, **ref)["excerpt"]
     from center_storage import authorize
     admin = node("Carol").sources[local]
-    authorize(tmp / "A", admin["device_id"])
+    authorize(tmp / "A", "CarolUser")
+    denied(lambda: authorize(tmp / "A", "unknown"))
     info = center_call(admin, "manage", dict(action="status"))
     assert not info["connected"] and len(info["devices"]) == 6
+    assert info["admin_user"] == "caroluser"
+    other = join("Laptop", "Carol")
+    second = node("Laptop").sources[other]
+    info = center_call(second, "manage", dict(action="status"))
+    assert {d["device_id"] for d in info["devices"] if d["admin"]} == {local, other}
+    private = next(s for s in node("Laptop").sources.values() if s["personal"])
+    denied(lambda: center_call(private, "manage", dict(action="status")))
+    center_call(admin, "manage", dict(action="revoke", device_id=other))
+    denied(lambda: center_call(second, "manage", dict(action="status")))
+    assert center_call(admin, "manage", dict(action="status"))["admin_user"] == "caroluser"
+    authorize(tmp / "A", None)
+    denied(lambda: center_call(admin, "manage", dict(action="status")))
+    authorize(tmp / "A", "caroluser")
     denied(lambda: center_call(node("B").sources[device], "manage", dict(action="status")))
     denied(lambda: node("Carol").dispatch(dict(action="center-management",library=local,request={"action":"status"})))
     first = rpc("read_original_block", library=key, offset=0, **ref)
     raw = base64.b64decode(first["data"])
     last = rpc("read_original_block", library=key, offset=len(raw), **ref)
     assert last["end"] and raw + base64.b64decode(last["data"]) == (tmp / "B-inputs/design.md").read_bytes()
-    print("PASS device-bound management and versioned original blocks", flush=True)
+    print("PASS account-bound management across devices, revocation and versioned original blocks", flush=True)
     print("PASS one enrollment, dynamic discovery, MCP search and versioned evidence", flush=True)
     args = dict(
         target=key,

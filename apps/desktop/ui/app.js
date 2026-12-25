@@ -35,6 +35,7 @@ const app = {
   hostTab: "dsh", enrichQueue: [], enrichTimer: null, enrichRunning: false,
   maintenanceEpoch: 0, pendingSources: new Set(), hostConnection: null, sourceWorkspace: "",
   scanReports: new Map(), activeScan: false,
+  withBatchYield, batchHolds: 0,
   largeSources: new Map(), largeQueue: new Map(), largeWorker: null, largeDialog: null,
 };
 
@@ -571,6 +572,7 @@ function saveSettings() {
     app.libraryStatus = null;
     app.pendingSources.clear();
     app.largeSources.clear();
+    app.largeQueue.clear();
     void api.invoke("cancel_enrichment").catch(() => {});
     $("workspace-size-output").textContent = "";
     app.sources = [];
@@ -994,13 +996,24 @@ function clearWorkspaceOutput() {
   hideEmpty($("evidence"), tr("输入问题，搜索已选范围。"));
   clearQueryOutput();
 }
+function repairWorkspace(workspace) {
+  return withBatchYield(async () => {
+    if (!app.settings.testModel) await prepareModel(workspace, app.settings.model);
+    await perform({ action: "repair", workspace });
+    await refreshStatus();
+  });
+}
 function changeSource(source, remove) {
-  task(tr("正在更新来源索引…"), async () => {
+  task(tr("正在更新来源索引…"), () => withBatchYield(async () => {
     const workspace = app.settings.workspace;
     if (source.enabled) await api.invoke("cancel_enrichment");
     const request = remove ? { action: "source_remove" } : { action: "source_set", enabled: !source.enabled };
     await perform({ ...request, workspace, source_id: source.source_id });
-    if (source.sharded && source.enabled && app.largeQueue.delete(source.source_id)) persistLargeJobs();
+    app.pendingSources.delete(source.source_id);
+    if (source.sharded && (remove || source.enabled)) {
+      app.largeQueue.delete(source.source_id);
+      persistLargeJobs();
+    }
     activity(remove ? tr("移除索引") : source.enabled ? tr("停用来源") : tr("启用来源"), source.root);
     if (remove) {
       const key = sourceKey(workspace, source.root);
@@ -1023,9 +1036,12 @@ function changeSource(source, remove) {
     }
     clearWorkspaceOutput();
     await refreshStatus();
-    if (!remove && !source.enabled && !source.sharded) enqueueEnrichment(workspace, source.root);
+    if (!remove && !source.enabled) {
+      if (source.sharded) enqueueLargeScan(workspace,source.source_id,source.root);
+      else enqueueEnrichment(workspace, source.root);
+    }
     notify(remove ? tr("已移除该来源的索引，原件仍保留。") : source.enabled ? tr("已停用来源。") : tr("已启用数据源。"));
-  });
+  },source.source_id));
 }
 const scanStages = {
   reconcile: tr("正在核对已有索引"), discover: tr("正在查找文件"), read: tr("正在核对文件变化"),
@@ -1166,7 +1182,7 @@ function drawLargeScan() {
   meter.hidden=!!status?.error || !!status?.paused && !total;
   const control=$("large-pause");
   control.hidden=!status || (!status.paused && idle);
-  control.textContent=status?.paused?tr("继续"):tr("本批结束后暂停");
+  control.textContent=status?.paused?tr("继续"):tr("暂停");
   control.onclick=()=>toggleBatch({source_id:dialog.id,root:dialog.root},status);
   if (total > 0) { meter.max = total; meter.value = Math.max(0,total - status.remaining); }
   else if (idle) { meter.max = 1; meter.value = 1; }
@@ -1224,9 +1240,43 @@ function showLargeDialog(id, root) {
   if (!$("large-scan-dialog").open) $("large-scan-dialog").show();
   drawLargeScan();
 }
+// Hold the queue through the foreground operation, including its failure path.
+// The backend only acknowledges this ticket. Wait for the outstanding IPC call
+// to settle before taking the source lock or starting the installer.
+async function withBatchYield(operation, sourceId=null, leave=false) {
+  app.batchHolds++;
+  let completed=false;
+  try {
+    const job=app.largeWorker;
+    if (job && (!sourceId || job.id===sourceId)) {
+      job.interrupt=true;
+      // The stop request can reach Rust before the scan registers, or during
+      // a writer retry. A delayed request cannot cancel a later batch.
+      while (app.largeWorker===job && job.inFlight) {
+        if (await api.invoke("cancel_large_scan",{ticket:job.ticket})) break;
+        await Promise.race([job.done,new Promise(resolve=>setTimeout(resolve,25))]);
+      }
+      await job.done;
+    }
+    const value=await operation();
+    completed=true;
+    return value;
+  } finally {
+    app.batchHolds--;
+    if (leave && completed) app.restarting=true;
+    void pumpLargeScans();
+  }
+}
+function savedLargeJobs() {
+  try {
+    const saved=JSON.parse(localStorage.getItem(largeJobsKey) || "[]");
+    return Array.isArray(saved) ? saved.filter(job=>job?.workspace && job.id && job.root) : [];
+  } catch { return []; }
+}
 function persistLargeJobs() {
   const jobs = [...app.largeQueue.values()];
   if (app.largeWorker) jobs.unshift(app.largeWorker);
+  jobs.push(...savedLargeJobs().filter(job=>job.workspace!==app.settings.workspace));
   localStorage.setItem(largeJobsKey,JSON.stringify(jobs.map(({ workspace,id,root,refresh,batchTotal,testModel }) => ({ workspace,id,root,refresh,batchTotal,testModel }))));
 }
 function enqueueLargeScan(workspace, id, root, foreground = false, refresh = true,estimate = "", batchTotal = 0, testModel = app.settings.testModel) {
@@ -1239,17 +1289,32 @@ function enqueueLargeScan(workspace, id, root, foreground = false, refresh = tru
   void pumpLargeScans();
 }
 async function pumpLargeScans() {
-  if (app.largeWorker || app.maintaining || !app.largeQueue.size) return;
+  if (app.largeWorker || app.maintaining || app.batchHolds || app.restarting || !app.largeQueue.size) return;
   const job = app.largeQueue.values().next().value;
   app.largeQueue.delete(job.id);
   app.largeWorker = job;
+  let finish;
+  job.done = new Promise(resolve=>{finish=resolve;});
+  job.interrupt=false;
+  job.ticket=crypto.randomUUID();
   job.since=performance.now();
   persistLargeJobs();
   drawLargeScan();
   try {
-    const status = await withWriterRetry(() => api.invoke("scan_large_source",{
-      workspace:job.workspace,sourceId:job.id,refresh:job.refresh
-    }));
+    const status = await withWriterRetry(async () => {
+      if (job.interrupt) return {interrupted:true};
+      job.inFlight=true;
+      try {
+        return await api.invoke("scan_large_source",{
+          workspace:job.workspace,sourceId:job.id,refresh:job.refresh,ticket:job.ticket
+        });
+      } finally { job.inFlight=false; }
+    });
+    if (status.interrupted) {
+      job.progress=null;
+      app.largeQueue.set(job.id,job);
+      return;
+    }
     status.passTotal = job.batchTotal || status.total_parts;
     // The CLI returns only after a durable partition commit, pause or completion.
     // Reinsert at the tail without restarting inventory or losing the pass total.
@@ -1291,6 +1356,7 @@ async function pumpLargeScans() {
     if (dialog?.id === job.id && !dialog.completed && job.workspace === app.settings.workspace &&
         job.status?.phase === "idle" && !job.status.paused && !job.status.error) dialog.completed = job.status;
     app.largeWorker = null;
+    finish();
     persistLargeJobs();
     if (job.workspace === app.settings.workspace) {
       renderSources(app.sources);
@@ -1301,11 +1367,11 @@ async function pumpLargeScans() {
   }
 }
 function resumeLargeScans() {
-  try {
-    for (const job of JSON.parse(localStorage.getItem(largeJobsKey) || "[]")) {
-      if (job.workspace===app.settings.workspace && job.id && job.root) enqueueLargeScan(job.workspace,job.id,job.root,false,false,"",job.batchTotal,job.testModel);
-    }
-  } catch { localStorage.removeItem(largeJobsKey); }
+  for (const job of savedLargeJobs()) {
+    const status=app.largeSources.get(job.id);
+    if (job.workspace===app.settings.workspace && status?.enabled && !status.paused)
+      enqueueLargeScan(job.workspace,job.id,job.root,false,!!job.refresh,"",job.batchTotal,job.testModel);
+  }
   for (const status of app.largeSources.values()) {
     if (status.enabled && !status.paused && status.phase !== "idle") enqueueLargeScan(app.settings.workspace,status.id,status.root,false,false);
   }
@@ -1522,7 +1588,7 @@ function scheduleEnrichment(delay = 8000) {
     return;
   }
   app.enrichTimer = setTimeout(async () => {
-    if (app.busy || app.reading || app.largeWorker || app.maintaining) { scheduleEnrichment(); return; }
+    if (app.busy || app.reading || app.largeWorker || app.maintaining || app.batchHolds || app.restarting) { scheduleEnrichment(); return; }
     if (!app.sources.some(source => source.enabled && pathKey(source.root) === pathKey(job.root))) {
       app.enrichQueue = app.enrichQueue.filter(item => item !== job);
       saveEnrichment();
@@ -1574,7 +1640,7 @@ function scheduleMaintenance() {
   const due = new Date(Date.now() + interval).toLocaleTimeString();
   status.textContent = [app.lastMaintenance, tr("下次维护 @", due)].filter(Boolean).join(" · ");
   app.maintenanceTimer = setTimeout(async () => {
-    if (app.busy) {
+    if (app.busy || app.batchHolds || app.restarting) {
       app.lastMaintenance = tr("本轮已有任务运行，维护顺延");
     } else {
       await scanTask(tr("正在定时维护数据源…"), async () => {
@@ -1621,7 +1687,7 @@ async function watchSourceChanges(epoch) {
     const warning = changes.warnings[0];
     if (warning) notices.push(warning + tr("。可改用定时增量扫描。"));
     const id = [...app.pendingSources].find(id => id !== app.largeWorker?.id);
-    if (id && !app.busy) {
+    if (id && !app.busy && !app.batchHolds && !app.restarting) {
       app.pendingSources.delete(id);
       const root = paths.get(id);
       const target=ready.find(s=>s.source_id===id);
@@ -2083,11 +2149,7 @@ function searchEvidence(repair = false) {
         hops: (!source && mode === "prepared") || partitioned ? { small: 0, medium: 1, large: 2 }[range] : 0,
         retrieval_mode: mode, source_id: source };
   return (repair ? task : readTask)(repair ? tr("正在补建本地索引，完成后重新检索…") : tr("正在检索证据…"), async () => {
-    if (repair) {
-      if (!app.settings.testModel) await prepareModel(request.workspace, app.settings.model);
-      await perform({ action: "repair", workspace: request.workspace });
-      await refreshStatus();
-    }
+    if (repair) await repairWorkspace(request.workspace);
     $("search-repair").hidden = true;
     try {
       if (mode !== "lexical" && !app.settings.testModel && !repair && !partitioned) {
@@ -2392,7 +2454,7 @@ function bind() {
   $("large-scan-background").addEventListener("click", () => $("large-scan-dialog").close());
   void window.__TAURI__.event.listen("large-scan-progress",({payload}) => {
     const job = app.largeWorker;
-    if (!job) return;
+    if (!job || job.interrupt) return;
     job.progress = payload;
     if (job.workspace === app.settings.workspace) {
       const status = job.status || app.largeSources.get(job.id);
@@ -2402,7 +2464,7 @@ function bind() {
     drawLargeScan();
   });
   void window.__TAURI__.event.listen("large-scan-status",({payload}) => {
-    if (app.largeWorker?.id !== payload.id) return;
+    if (app.largeWorker?.id !== payload.id || app.largeWorker.interrupt) return;
     app.largeWorker.status = payload;
     app.largeWorker.batchTotal = Math.max(app.largeWorker.batchTotal || 0,app.largeWorker.finished + payload.remaining);
     if (app.largeWorker.workspace === app.settings.workspace) {
@@ -2511,12 +2573,15 @@ function bind() {
   }));
   $("save-settings").addEventListener("click", () => task(tr("正在保存设置…"), async () => {
     const previous = app.settings.workspace;
-    saveSettings();
-    if (previous !== app.settings.workspace) {
-      await loadLibrary();
-      await refreshHostConnection(true);
-      await app.refreshLinks();
-    }
+    if (pathKey(previous)!==pathKey($("workspace-field").value.trim())) {
+      await withBatchYield(async ()=>{
+        saveSettings();
+        await loadLibrary();
+        resumeLargeScans();
+        await refreshHostConnection(true);
+        await app.refreshLinks();
+      });
+    } else saveSettings();
     notify(tr("设置已保存。"));
   }));
   $("preview-source").addEventListener("click", () => task(tr("正在本地预览目录…"), previewSource));
@@ -2560,7 +2625,7 @@ function bind() {
     event.preventDefault();
     const restore = restoring();
     const move = moving();
-    task(move ? tr("正在复制并核对知识库…") : restore ? tr("正在核对备份并恢复新知识库…") : tr("正在备份已发布的知识库…"), async () => {
+    task(move ? tr("正在复制并核对知识库…") : restore ? tr("正在核对备份并恢复新知识库…") : tr("正在备份已发布的知识库…"), () => withBatchYield(async () => {
       $("copy-workspace-result").textContent = "";
       const backup = $("backup-field").value.trim();
       const workspace = restore ? $("restore-field").value.trim() : app.settings.workspace;
@@ -2583,6 +2648,7 @@ function bind() {
         $("workspace-field").value = backup;
         saveSettings();
         await refreshStatus();
+        resumeLargeScans();
         void refreshHostConnection(true);
         $("copy-workspace-result").textContent = tr("已切换到 @ · 第 @ 代 · 核对 @ 个文件。旧知识库保留在 @。", backup, report.generation, report.verified_files, workspace);
         notify("");
@@ -2596,11 +2662,12 @@ function bind() {
         resetConversationSelection();
         saveSettings();
         await refreshStatus();
+        resumeLargeScans();
         void refreshHostConnection(true);
       }
       $("copy-workspace-result").textContent = tr("@第 @ 代 · @ 个文件 · @", restore ? tr("已恢复") : tr("已备份"), report.generation, report.verified_files, restore ? workspace : backup);
       notify("");
-    });
+    }));
   });
   $("im-preview").addEventListener("click", () => task(tr("正在读取会话清单…"), previewConversations));
   $("im-choose").addEventListener("click", () => task(tr("正在选择聊天导出…"), async () => {
@@ -2629,15 +2696,16 @@ function bind() {
     const exists = app.sources.find(source => pathKey(source.root) === pathKey(root));
     if(exists?.sharded) $("large-directory").checked=true;
     if (!$("large-directory").checked) return scanWithDialog(root,extensions);
-    return scanTask(tr("正在登记分批目录…"), async () => {
+    return scanTask(tr("正在登记分批目录…"), () => withBatchYield(async () => {
       if (!root) throw new Error(tr("请选择要扫描的目录。"));
       const workspace = app.settings.workspace;
       const { source_id } = await perform({ action:"large_register", workspace, root, extensions:extensions || null,
         model:app.settings.testModel ? null : app.settings.model || null, test_model:app.settings.testModel });
       await refreshStatus();
+      if (app.largeQueue.delete(source_id)) persistLargeJobs();
       enqueueLargeScan(workspace,source_id,root,true);
       notify("");
-    });
+    },exists?.source_id ?? "new"));
   });
   $("im-ingest").addEventListener("click", () => {
     const selection = selectedConversations();
@@ -2646,18 +2714,17 @@ function bind() {
   });
   $("refresh").addEventListener("click", () => task(tr("正在读取状态…"), async () => { await refreshStatus(); notify(""); }));
   $("repair").addEventListener("click", () => task(tr("正在重试索引构建…"), async () => {
-    if (!app.settings.testModel) await prepareModel(app.settings.workspace, app.settings.model);
-    await perform({ action: "repair", workspace: app.settings.workspace });
-    await refreshStatus();
+    await repairWorkspace(app.settings.workspace);
     notify(tr("索引修复完成。"));
   }));
-  $("reembed").addEventListener("click", () => scanTask(tr("正在重建向量索引…"), async () => {
+  $("reembed").addEventListener("click", () => scanTask(tr("正在重建向量索引…"), () => withBatchYield(async () => {
     saveSettings();
     const model = await prepareModel(null, app.settings.model, true);
     await perform({ action: "reembed", workspace: app.settings.workspace, model });
     await refreshStatus();
+    resumeLargeScans();
     notify(tr("模型已应用，新索引已发布。"));
-  }));
+  })));
   bindAnswer();
   $("retrieval-mode").addEventListener("change", () => {
     $("multimodal-options").hidden = $("retrieval-mode").value !== "multimodal";
@@ -2827,14 +2894,19 @@ async function toggleBatch(source,status){
   const workspace=app.settings.workspace;
   const resume=status.paused;
   try{
-    await libraryRequest(resume?"resume":"pause",source);
-    if(workspace!==app.settings.workspace) return;
-    status.paused=!resume;
-    if (!resume && app.largeQueue.delete(source.source_id)) persistLargeJobs();
-    if(resume) enqueueLargeScan(workspace,source.source_id,source.root,false,false);
-    activity(resume?tr("继续分批扫描"):tr("请求在批次结束后暂停"),source.root);
-    renderSources(app.sources);drawLargeScan();
-    notify(resume?tr("已继续扫描。"):tr("正在处理的批次会先完成，随后暂停。"));
+    await withBatchYield(async()=>{
+      if(workspace!==app.settings.workspace) return;
+      await libraryRequest(resume?"resume":"pause",source);
+      if(workspace!==app.settings.workspace) return;
+      status.paused=!resume;
+      const latest=app.largeSources.get(source.source_id);
+      if(latest) latest.paused=!resume;
+      if (!resume && app.largeQueue.delete(source.source_id)) persistLargeJobs();
+      if(resume) enqueueLargeScan(workspace,source.source_id,source.root,false,true);
+      activity(resume?tr("继续分批扫描"):tr("暂停分批扫描"),source.root);
+      renderSources(app.sources);drawLargeScan();
+      notify(resume?tr("已继续扫描。"):tr("已暂停。已发布的批次会保留。"));
+    },source.source_id);
   }catch(e){notify(String(e),true);}
 }
 function openCoverage(source,dir="",term=""){
@@ -2874,17 +2946,21 @@ async function loadCoverage(){
           const out=$("coverage-message");
           out.textContent=tr("正在提交 ")+entry.name;
           try{
-            const response=await libraryRequest("priority",source,{relative:entry.relative});
-            if(c.workspace!==app.settings.workspace) return;
-            activity(tr("优先索引"),entry.name);
-            if(response.done){
-              await refreshStatus();
-              if(app.coverage===c){await loadCoverage();out.textContent=tr("已完成，请重新检索以使用新版本。");}
-            }else{
-              const status=app.largeSources.get(source.source_id);
-              if(!status?.paused) enqueueLargeScan(c.workspace,source.source_id,source.root,false,true);
-              out.textContent=status?.paused?tr("已排到前面，继续扫描后处理。"):tr("已安排优先批次。盘点后新增的文件将在下次增量扫描时处理。");
-            }
+            await withBatchYield(async()=>{
+              const response=await libraryRequest("priority",source,{relative:entry.relative});
+              if(c.workspace!==app.settings.workspace) return;
+              activity(tr("优先索引"),entry.name);
+              if(response.done){
+                await refreshStatus();
+                if(app.coverage===c){await loadCoverage();out.textContent=tr("已完成，请重新检索以使用新版本。");}
+              }else{
+                const status=app.largeSources.get(source.source_id);
+                if(!status?.paused) enqueueLargeScan(c.workspace,source.source_id,source.root,false,true);
+                const job=app.largeQueue.get(source.source_id);
+                if(job) app.largeQueue=new Map([[job.id,job],...app.largeQueue]);
+                out.textContent=status?.paused?tr("已排到前面，继续扫描后处理。"):tr("已安排优先批次。盘点后新增的文件将在下次增量扫描时处理。");
+              }
+            });
           }catch(error){control.disabled=false;out.textContent=String(error);}
         });
         row.append(control);

@@ -16,7 +16,7 @@ export async function bindUpdates({ app, api, $, choosePage }) {
     const lines = String(error).split(/\r?\n/).filter(line => line.startsWith("HKB update "));
     info.textContent = lines.map(line => line.slice("HKB update ".length)).join(" · ");
   }
-  const available = () => !app.busy && !app.reading && !app.maintaining && !app.largeWorker;
+  const available = () => !app.busy && !app.reading && !app.maintaining && !app.batchHolds;
   let running = false, next = null, ready = false;
   $("update-version").textContent = "HKB " + channel.current;
   $("update-origin").hidden = !store;
@@ -103,7 +103,10 @@ export async function bindUpdates({ app, api, $, choosePage }) {
         if (!available()) {status.textContent=wait;return;}
       }
       status.textContent = store ? tr("正在请求 Microsoft Store 更新…") : tr("正在启动安装程序…");
-      await call("install");
+      await app.withBatchYield(async()=>{
+        await api.invoke("cancel_enrichment");
+        await call("install");
+      },null,!store);
       localStorage.removeItem(key());
       if (store) {install.hidden=true;status.textContent=tr("商店已完成检查，请按系统提示重启。");}
     } catch (error) {

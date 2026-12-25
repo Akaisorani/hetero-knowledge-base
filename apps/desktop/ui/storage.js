@@ -81,7 +81,8 @@ export function bindStorage({ $, api, app, node, button, clipboard, confirmProje
     controls();
     message(action === "publish" ? tr("正在核验原件并发布，请保持应用打开…") : tr("正在处理…"));
     try {
-      const data = await api.invoke("object_storage", {request:{action,workspace,connection,model_dir:app.settings.model || null,snapshot:active,...params}});
+      const invoke=()=>api.invoke("object_storage", {request:{action,workspace,connection,model_dir:app.settings.model || null,snapshot:active,...params}});
+      const data = await (action==="publish" ? app.withBatchYield(invoke) : invoke());
       if (workspace !== app.settings.workspace) {
         loaded = "";
         message(tr("知识库已变化，请重新展开对象存储。"),true);

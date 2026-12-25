@@ -11,7 +11,25 @@ use tokio::{process::Child, sync::oneshot};
 use windows_sys::Win32::System::JobObjects::*;
 
 #[derive(Default)]
-pub struct BackgroundScan(Mutex<bool>);
+pub struct BackgroundScan(Mutex<Option<Batch>>);
+
+struct Batch {
+    ticket: String,
+    cancel: Option<oneshot::Sender<()>>,
+}
+
+// A late cancellation must never affect the next partition, even for the same source.
+#[tauri::command]
+pub fn cancel_large_scan(worker: State<'_, BackgroundScan>, ticket: String) -> Result<bool, String> {
+    let mut active = worker.0.lock().map_err(super::message)?;
+    let Some(batch) = active.as_mut().filter(|batch| batch.ticket == ticket) else {
+        return Ok(false);
+    };
+    if let Some(cancel) = batch.cancel.take() {
+        let _ = cancel.send(());
+    }
+    Ok(true)
+}
 
 #[tauri::command]
 pub async fn scan_large_source(
@@ -20,14 +38,16 @@ pub async fn scan_large_source(
     workspace: PathBuf,
     source_id: String,
     refresh: bool,
+    ticket: String,
 ) -> Result<serde_json::Value, String> {
     let executable = super::worker(&app)?;
+    let (sender, receiver) = oneshot::channel();
     {
         let mut running = worker.0.lock().map_err(super::message)?;
-        if *running {
+        if running.is_some() {
             return Err("已有分批扫描正在运行。".into());
         }
-        *running = true;
+        *running = Some(Batch { ticket, cancel: Some(sender) });
     }
     let mut args = vec![
         "large-source".into(),
@@ -41,7 +61,6 @@ pub async fn scan_large_source(
     if refresh {
         args.push("--refresh".into());
     }
-    let (_sender, receiver) = oneshot::channel();
     let result = super::run_worker(
         &executable,
         args,
@@ -55,7 +74,10 @@ pub async fn scan_large_source(
         receiver,
     )
     .await;
-    *worker.0.lock().map_err(super::message)? = false;
+    let batch = worker.0.lock().map_err(super::message)?.take();
+    if result.is_err() && batch.is_some_and(|job| job.cancel.is_none()) {
+        return Ok(serde_json::json!({"interrupted":true}));
+    }
     result
 }
 

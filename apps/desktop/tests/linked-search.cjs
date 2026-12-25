@@ -4,6 +4,57 @@ const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 
+async function testUpdateDuringBatch(page) {
+  const order = await page.evaluate(async () => {
+    const core = window.__TAURI__.core, invoke = core.invoke;
+    const log = [], root = "C:\\batch", id = "mock-scan";
+    let active, fail = true;
+    const el = id => document.getElementById(id);
+    core.invoke = async (name, args = {}) => {
+      if (name === "software_update") {
+        if (args.action === "check") return {version:"9.9.9",newer:true,bytes:1};
+        log.push(args.action);
+        if (args.action === "install" && fail) {
+          fail = false;
+          throw Error("simulated installer failure");
+        }
+        return;
+      }
+      if (name === "perform") {
+        if (args.request.action === "large_register") return {source_id:id};
+        if (args.request.action === "sources") return {sources:[{source_id:id,root,enabled:true,sharded:true}]};
+        if (args.request.action === "large_sources") return [{id,root,enabled:true,phase:"building",
+          remaining:2,total_parts:3,published:1,files:32,objects:32}];
+      }
+      if (name === "scan_large_source") {
+        log.push("scan");
+        return new Promise(resolve => { active = {ticket:args.ticket,resolve}; });
+      }
+      if (name === "cancel_large_scan") {
+        if (!active || active.ticket !== args.ticket) throw Error("wrong ticket");
+        log.push("cancel");
+        active.resolve({interrupted:true});
+        active = null;
+        return true;
+      }
+      return invoke(name,args);
+    };
+    el("source-field").value = root;
+    el("large-directory").checked = true;
+    el("ingest").click();
+    for (let i=0; !active && i<100; ++i) await new Promise(r=>setTimeout(r,10));
+    if (!active) throw Error("scan never started");
+    el("large-scan-background").click();
+    await el("update-check").onclick();
+    await el("update-install").onclick();
+    await el("update-install").onclick();
+    const saved = JSON.parse(localStorage.getItem("hetero-kb.settings.v03.large-scans"));
+    if (saved.some(job=>job.id===id)) log.push("persisted");
+    return log;
+  });
+  assert.deepEqual(order,["scan","download","cancel","install","scan","download","cancel","install","persisted"]);
+}
+
 async function test(page) {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
@@ -45,9 +96,10 @@ async function test(page) {
         }]};
       }
       if(name==="knowledge_links"){
-        if(r.action==="center-management")return {connected:true,used:1048576,cached:0,free:1073741824,cold:3,history:1,
+        if(r.action==="center-management")return {admin_user:"person",connected:true,used:1048576,cached:0,free:1073741824,cold:3,history:1,
           policy:r.request.policy||{enabled:true,capacity_mib:20480,cache_mib:1024,high:80,low:60},
-          devices:[{device_id:"adminDevice",username:"person",workspace_id:"Team",admin:true}]};
+          devices:[{device_id:"adminDevice",username:"person",workspace_id:"Team",admin:true,current:true},
+            {device_id:"otherDevice",username:"person",workspace_id:"Team",admin:true,current:false}]};
         if(r.action==="devices")return {workspaces:[],devices:[]};
         if(r.action==="libraries")return {libraries:structuredClone(libraries)};
         if(r.action==="versions")return {versions:{}};
@@ -130,6 +182,8 @@ async function test(page) {
     await page.click("#center-panel > summary");
     await page.locator("#center-fields").waitFor();
     assert.match(await page.textContent("#center-sources"),/Remote/);
+    assert.match(await page.textContent("#center-devices"),/中心管理员 · person/);
+    assert.equal(await page.locator("#center-devices button").count(),1);
     assert.equal(await page.inputValue("#center-capacity"),"20");
     await page.fill("#center-low","90");
     await page.click("#center-save");
@@ -138,6 +192,7 @@ async function test(page) {
     await page.click("#center-save");
     assert.equal((await calls("center-management")).at(-1).request.policy.low,55);
     assert.equal((await calls("cloud_admin")).length,0);
+    await testUpdateDuringBatch(page);
     assert.deepEqual(errors,[]);
     console.log("Unified search, graph, answer, citation verification and scope reset passed.");
   } catch (error) {

@@ -4,7 +4,7 @@
 
 ## 中心存储
 
-v1.8.0 见[配置与迁移](../center-storage.md)。storage 绑定已有共享设备，密钥留在服务端。test_center_storage.py 覆盖回读失败保留热数据、撤回竞态、跨块回读和历史恢复。verify_federation.py 增加管理隔离和 MCP 原件分块。保留 1.7 老库空闲页复用与撤回后 OSS 密文回收限制。
+v1.8.0 见[配置与迁移](../center-storage.md)。v1.8.1 的 storage --admin-user 绑定已有账号，设备撤权独立生效，密钥留在服务端。test_center_storage.py 覆盖回读失败保留热数据、撤回竞态、跨块回读和历史恢复。verify_federation.py 增加管理隔离和 MCP 原件分块。保留 1.7 老库空闲页复用与撤回后 OSS 密文回收限制。
 
 ## 联邦引擎
 
