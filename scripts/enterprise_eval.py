@@ -236,8 +236,15 @@ def main():
             print(f"{label} packets with unrelated counterpart records: {sum(map(bool, rows.values()))}/{len(rows)}")
             early = conflicts_before_complete(data["retrieval"], rows)
             print(f"{label} counterpart before full evidence: {early}/{len(rows)}")
-    failed = 0
+    # A complete packet with the neighbouring transaction alongside it can
+    # still reverse an approval decision. Track regressions per question.
+    conflicts = counterpart_records(result["retrieval"])
+    failed = sum(bool(v) for v in conflicts.values())
     regressions = []
+    if previous:
+        original = counterpart_records(previous["retrieval"])
+        regressions.extend(case + "/counterpart" for case, files in conflicts.items()
+                           if files and not original[case])
     for group in ("retrieval", "settlement"):
         tests = result[group]
         passed = sum(v["ok"] for v in tests.values())

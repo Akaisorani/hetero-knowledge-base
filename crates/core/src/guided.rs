@@ -845,6 +845,7 @@ pub(super) fn search(
         )
     });
     Ok(EvidenceBundle {
+        unresolved_reference: false,
         timings: SearchTimings::default(),
         generation: view.generation,
         embedding_model: view.model_snapshot.model.clone(),

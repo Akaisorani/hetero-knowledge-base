@@ -72,21 +72,33 @@ def evaluate(args, home):
         path.write_bytes(text.encode("utf8"))
 
     def run(*cmd):
-        result = subprocess.run([args.kb, *cmd, "--data-dir", db], timeout=180, encoding="utf8",
+        tail = [] if cmd[0] == "large-source" else ["--data-dir", db]
+        result = subprocess.run([args.kb, *cmd, *tail], timeout=180, encoding="utf8",
                                 capture_output=True, env=dict(os.environ, KB_ONNX_DEVICE="cpu"))
         if result.returncode:
             raise RuntimeError(result.stderr[-500:])
         return json.loads(result.stdout)
 
     binary = file_digest(args.kb)
-    info = run("ingest", "--root", inputs, "--model-dir", args.model, "--extensions", "txt,md")
-    if info["scan"]["indexed"] != len(INPUTS) or info["scan"]["failed_paths"]:
-        raise RuntimeError(info["scan"])
+    model = json.loads((args.model / "manifest.json").read_text(encoding="utf8"))["id"]
+    if args.shards:
+        source = run("large-source", "register", db, inputs, "all", args.model,
+                     "--files-per-part", "10")["source_id"]
+        info = run("large-source", "scan", db, source)
+        if info["remaining"] or info["files"] != len(INPUTS) or info["report"]["failed_paths"]:
+            raise RuntimeError(info)
+    else:
+        info = run("ingest", "--root", inputs, "--model-dir", args.model, "--extensions", "txt,md")
+        if info["scan"]["indexed"] != len(INPUTS) or info["scan"]["failed_paths"]:
+            raise RuntimeError(info["scan"])
     checked = set()
 
     def ranked(query):
-        hits = run("search", query, "--retrieval-mode", "hybrid", "--hops", "0",
-                   "--limit", "5", "--top-k", "5")["evidence"]
+        response = run("search", query, "--retrieval-mode", "hybrid", "--hops", "0",
+                       "--limit", "5", "--top-k", "5")
+        if response["embedding_model"] != model or response["test_embedding"] or response["retrieval_mode"] != "hybrid":
+            raise RuntimeError("model or mode mismatch")
+        hits = response["evidence"]
         paths = []
         for row in hits[:5]:
             name = Path(row["source"]["path"]).relative_to(inputs).as_posix()
@@ -100,20 +112,20 @@ def evaluate(args, home):
                 checked.add(key)
             if INPUTS[name] in row["excerpt"]:
                 paths.append(name)
-        return paths
+        return paths, response.get("unresolved_reference", False)
 
     results = {}
     for case, (query, expected) in CASES.items():
-        hits = ranked(query)
-        results[case] = {"ranked": hits, "missing": sorted(set(expected) - set(hits))}
+        hits, unresolved = ranked(query)
+        results[case] = {"ranked": hits, "unresolved": unresolved, "missing": sorted(set(expected) - set(hits))}
     gaps = {}
     for case, (query, anchor, prefixes) in GAPS.items():
-        hits = ranked(query)
-        gaps[case] = {"ranked": hits, "anchor_present": anchor in hits,
+        hits, unresolved = ranked(query)
+        gaps[case] = {"ranked": hits, "unresolved": unresolved, "anchor_present": anchor in hits,
                       "unrelated": [name for name in hits if name.startswith(prefixes)]}
     if file_digest(args.kb) != binary:
         raise RuntimeError("executable changed")
-    return {"binary_sha256": binary, "model": info["model"], "input_sha256": digest(INPUTS),
+    return {"binary_sha256": binary, "model": model, "shards": args.shards, "input_sha256": digest(INPUTS),
             "oracle_sha256": digest([CASES, GAPS]), "results": results, "gaps": gaps}
 
 
@@ -122,6 +134,11 @@ if __name__ == "__main__":
     parser.add_argument("kb", type=Path)
     parser.add_argument("model", type=Path)
     parser.add_argument("--report", type=Path, required=True)
+    parser.add_argument("--shards", action="store_true", help="Use 10-file partitions.")
+    parser.add_argument("--require-complete", action="store_true",
+                        help="Require full evidence for complete cases and anchors for missing-record cases.")
+    parser.add_argument("--strict", action="store_true",
+                        help="Also check missing-link warnings and reject unrelated payments or bookings.")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="enterprise-new-") as temp:
         result = evaluate(args, Path(temp).resolve())
@@ -131,3 +148,12 @@ if __name__ == "__main__":
         if row["missing"]:
             print(case, row["missing"])
     print("incomplete scenarios", result["gaps"])
+    incomplete = any(row["missing"] for row in result["results"].values())
+    absent = any(not row["anchor_present"] for row in result["gaps"].values())
+    unrelated = any(row["unrelated"] for row in result["gaps"].values())
+    incorrect_warnings = ([case for case, row in result["results"].items() if row["unresolved"]]
+                          + [case for case, row in result["gaps"].items() if not row["unresolved"]])
+    if incorrect_warnings:
+        print("incorrect missing-link flags", incorrect_warnings)
+    if ((args.require_complete or args.strict) and (incomplete or absent)) or (args.strict and (unrelated or incorrect_warnings)):
+        raise SystemExit(1)

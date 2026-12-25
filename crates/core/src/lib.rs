@@ -170,6 +170,10 @@ pub struct EvidenceBundle {
     pub graph_batches: usize,
     pub graph_truncated: bool,
     pub evidence_truncated: bool,
+    /// A verified record named another number but no separate matching
+    /// evidence was found within the current scope and lookup budget.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub unresolved_reference: bool,
     pub graph_candidates: usize,
     pub graph_pruned: usize,
     pub missing_objects: Vec<String>,
@@ -288,7 +292,7 @@ async fn search_partitions(
         provider = session.provider.take();
         query_vector = session.query_vector.take();
         visual_query = session.visual_query.take();
-        let (hits, timings, found) = match result {
+        let (hits, timings, found, _) = match result {
             Ok(rank) => rank,
             Err(error) => {
                 last_error = Some(error);
@@ -322,9 +326,10 @@ async fn search_partitions(
         best.truncate(candidates);
     }
     if !archive_batch && local.retrieval_mode==RetrievalMode::Hybrid { best=diversity.finish(candidates); }
+    let mut unresolved_reference = false;
     if !indexed.is_empty() {
         let start = std::time::Instant::now();
-        best = tokio::task::spawn_blocking(move || business_refs::trace(best, indexed, anchors, None)).await??;
+        (best, unresolved_reference) = tokio::task::spawn_blocking(move || business_refs::trace(best, indexed, anchors, None)).await??;
         best.truncate(candidates);
         ranking.lexical_ms += start.elapsed().as_secs_f64() * 1e3;
     }
@@ -407,6 +412,7 @@ async fn search_partitions(
     };
     combined.evidence_truncated |= combined.evidence.len() > limit || partial;
     combined.evidence.truncate(limit);
+    combined.unresolved_reference = unresolved_reference;
     combined.context = None;
     combined.source_id = options.source_id;
     combined.timings = ranking;
@@ -436,8 +442,9 @@ impl SearchSession {
         question: &str,
         options: SearchOptions,
     ) -> Result<EvidenceBundle> {
-        let (hits, timings, counts) = self.rank(question, &options,false).await?;
+        let (hits, timings, counts, unresolved) = self.rank(question, &options,false).await?;
         let mut result=self.render(question, options, hits, timings, counts).await?;
+        result.unresolved_reference = unresolved;
         headings::apply(&self.view.workspace,&mut result.evidence)?;
         Ok(result)
     }
@@ -447,7 +454,7 @@ impl SearchSession {
         question: &str,
         options: &SearchOptions,
         across:bool,
-    ) -> Result<(Vec<engines::Hit>, SearchTimings, (usize, usize))> {
+    ) -> Result<(Vec<engines::Hit>, SearchTimings, (usize, usize), bool)> {
         let view = &self.view;
         ensure!(
             view.workspace.active()? == Some(view.generation),
@@ -590,6 +597,7 @@ impl SearchSession {
         };
         timings.lexical_ms = start.elapsed().as_secs_f64() * 1e3;
         let counts = (vector.len(), lexical.len());
+        let mut unresolved = false;
         let mut hits = match mode {
             RetrievalMode::Lexical => lexical,
             RetrievalMode::Vector => vector,
@@ -609,16 +617,18 @@ impl SearchSession {
                     let start = std::time::Instant::now();
                     let target = (view.workspace.root.clone(),view.generation);
                     let source = options.source_id.clone();
-                    hits = tokio::task::spawn_blocking(move || {
+                    let (rows, gap) = tokio::task::spawn_blocking(move || {
                         let rows = hits.into_iter().map(|h| (target.0.clone(), target.1, h)).collect();
                         business_refs::trace(rows, vec![target], anchors, source)
-                    }).await??.into_iter().map(|row| row.2).collect();
+                    }).await??;
+                    hits = rows.into_iter().map(|row| row.2).collect();
+                    unresolved = gap;
                     timings.lexical_ms += start.elapsed().as_secs_f64() * 1e3;
                 }
                 hits.truncate(options.top_k);
             }
         }
-        Ok((hits, timings, counts))
+        Ok((hits, timings, counts, unresolved))
     }
 
     async fn render(
@@ -940,6 +950,7 @@ async fn complete_search(
         });
     }
     Ok(EvidenceBundle {
+        unresolved_reference: false,
         timings: SearchTimings::default(),
         generation,
         embedding_model: model_snapshot.model.clone(),

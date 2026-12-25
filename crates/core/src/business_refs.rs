@@ -19,7 +19,8 @@ fn numbers(text: &str) -> impl Iterator<Item = String> + '_ {
             (2..=16).contains(&prefix.len())
                 && prefix.bytes().all(|b| b.is_ascii_alphabetic())
                 && (2..=20).contains(&serial.len())
-                && serial.bytes().all(|b| b.is_ascii_digit())
+                && serial.bytes().any(|b| b.is_ascii_digit())
+                && serial.bytes().all(|b| b.is_ascii_alphanumeric())
         })
         .take(12)
         .map(str::to_ascii_uppercase)
@@ -34,11 +35,11 @@ pub(super) fn trace(
     targets: Vec<(PathBuf, i64)>,
     mut frontier: Vec<String>,
     source: Option<String>,
-) -> Result<Vec<Candidate>> {
+) -> Result<(Vec<Candidate>, bool)> {
     // Keep the extra work bounded independently of library size. Only the
     // leaves that actually participated in this query can contribute.
     if frontier.is_empty() || targets.len() > 64 {
-        return Ok(candidates);
+        return Ok((candidates, false));
     }
     let single = frontier.len() == 1;
     let mut verified_numbers = BTreeSet::new();
@@ -99,23 +100,13 @@ pub(super) fn trace(
                 {
                     continue;
                 }
-                verified_numbers.extend(refs.iter().cloned());
-                let mut bridges = false;
-                // Large registers and lists of competing orders are not reliable bridges.
-                if refs.len() <= 4 {
-                    for id in &refs {
-                        if !visited.contains(id)
-                            && !refs.iter().any(|r| {
-                                r != id
-                                    && r.split_once('-').map(|p| p.0)
-                                        == id.split_once('-').map(|p| p.0)
-                            })
-                        {
-                            bridges = true;
-                            next.push(id.clone());
-                        }
-                    }
-                }
+                // One parent may enumerate several children of the same
+                // type. Never expand an ambiguous list of sibling parents.
+                let children = children(&refs, &frontier, &visited);
+                let bridges = !children.is_empty();
+                verified_numbers.extend(refs.iter().filter(|id| visited.contains(*id)).cloned());
+                verified_numbers.extend(children.iter().cloned());
+                next.extend(children);
                 linked.insert(key, (*generation, level, bridges));
             }
             if checks >= 24 {
@@ -126,7 +117,9 @@ pub(super) fn trace(
     }
     // For one verified chain keep competing serials in reserve. Keep
     // evidence mentioning both numbers. File type never proves authority.
-    if single && linked.values().any(|&(_, level, _)| level > 0) {
+    let chain = single && verified_numbers.len() > 1;
+    let unresolved = chain && !linked.values().any(|&(_, level, _)| level > 0);
+    if chain {
         let mut groups = BTreeMap::<_, BTreeSet<_>>::new();
         for (path, generation, hit) in &candidates {
             if !linked.contains_key(&(path.clone(), hit.id.clone())) {
@@ -145,16 +138,24 @@ pub(super) fn trace(
                 "generation changed during reference ranking"
             );
             for obj in ws.lookup(generation, &ids)? {
-                if competes(&obj.text, &verified_numbers) {
+                if competes(&obj.text, &verified_numbers)
+                    || (unresolved && only_other_numbers(&obj.text, &verified_numbers))
+                {
                     reserve.insert((path.clone(), obj.id));
                 }
             }
         }
-        for (path, _, hit) in &mut candidates {
+        candidates.retain_mut(|(path, _, hit)| {
             if reserve.contains(&(path.clone(), hit.id.clone())) {
+                // With no corroborating record, do not fill unused slots with
+                // unrelated numbered documents just because the corpus is small.
+                if unresolved {
+                    return false;
+                }
                 hit.score *= 0.25;
             }
-        }
+            true
+        });
     }
     // Anchor first, followed by related documents. Preserve the original
     // hybrid order within each tier, including policy and contextual matches.
@@ -174,7 +175,42 @@ pub(super) fn trace(
         ));
     }
     candidates.sort_by(|a, b| b.2.score.total_cmp(&a.2.score));
-    Ok(candidates)
+    Ok((candidates, unresolved))
+}
+
+fn series(id: &str) -> &str {
+    id.split_once('-').map_or(id, |(prefix, _)| prefix)
+}
+
+fn children(
+    refs: &BTreeSet<String>,
+    frontier: &[String],
+    visited: &BTreeSet<String>,
+) -> Vec<String> {
+    if refs.len() > 4 {
+        return Vec::new();
+    }
+    // The matched parent must be unique within its own series. A register
+    // listing multiple purchase orders cannot assign a receipt to just one.
+    let parents: Vec<_> = frontier.iter().filter(|id| refs.contains(*id)).collect();
+    if parents.len() != 1
+        || refs
+            .iter()
+            .filter(|id| series(id) == series(parents[0]))
+            .count()
+            != 1
+    {
+        return Vec::new();
+    }
+    refs.iter()
+        .filter(|id| !visited.contains(*id))
+        .cloned()
+        .collect()
+}
+
+fn only_other_numbers(text: &str, known: &BTreeSet<String>) -> bool {
+    let mut refs = numbers(text).peekable();
+    refs.peek().is_some() && refs.all(|id| !known.contains(&id))
 }
 
 fn bonus(level: usize, bridges: bool) -> f32 {
@@ -187,8 +223,8 @@ fn competes(text: &str, known: &BTreeSet<String>) -> bool {
         if known.contains(&number) {
             return false;
         }
-        let prefix = number.split_once('-').unwrap().0;
-        same_series |= known.iter().any(|s| s.split_once('-').unwrap().0 == prefix);
+        let prefix = series(&number);
+        same_series |= known.iter().any(|s| series(s) == prefix);
     }
     same_series
 }
@@ -208,5 +244,21 @@ fn require_complete_business_numbers() {
         anchors("查询 po-0004？附上 ABC-25 的手续"),
         ["PO-0004", "ABC-25"]
     );
-    assert!(anchors("2026-01-04 A-1 X-42 _PO-14 PO-134a RG-120-4 v1").is_empty());
+    assert!(anchors("2026-01-04 A-1 X-42 _PO-14 PO-abcd RG-120-4 v1").is_empty());
+}
+
+#[test]
+fn follow_sibling_children_only_with_unique_parent() {
+    let parent = anchors("JOB-P9");
+    let visited = BTreeSet::from(["JOB-P9".to_owned()]);
+    let children_ids = numbers("JOB-P9: PART-072A and PART-72A").collect();
+    assert_eq!(
+        children(&children_ids, &parent, &visited),
+        ["PART-072A", "PART-72A"]
+    );
+    let register = numbers("JOB-P9 JOB-P8 PART-72A").collect();
+    assert!(children(&register, &parent, &visited).is_empty());
+    assert!(only_other_numbers("JOB-P90", &visited));
+    assert!(!only_other_numbers("general policy", &visited));
+    assert!(!only_other_numbers("JOB-P90 replaces JOB-P9", &visited));
 }
