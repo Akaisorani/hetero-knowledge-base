@@ -1,4 +1,4 @@
-//! Local package registry and trusted GitHub catalog client.
+//! Local package registry and trusted plugin catalog client.
 mod distribution;
 mod source;
 
@@ -54,6 +54,11 @@ struct LocalPlugin {
 #[derive(Default, Serialize, Deserialize)]
 struct Registry {
     plugins: BTreeMap<String, LocalPlugin>,
+}
+
+enum Source<'a> {
+    Catalog(&'a str),
+    Local(Vec<u8>),
 }
 
 struct Home {
@@ -129,12 +134,13 @@ impl Home {
 
     async fn install(
         &mut self,
-        catalog: Catalog,
+        input: &str,
         id: &str,
         version: &semver::Version,
         digest: Option<&str>,
     ) -> Result<Value> {
-        let selected = catalog
+        let selected = Catalog::read(input)
+            .await?
             .releases
             .into_iter()
             .find(|item| item.id == id && &item.release == version && item.compatible())
@@ -143,20 +149,22 @@ impl Home {
             digest.is_none_or(|expected| expected == selected.sha256),
             "catalog entry changed after selection"
         );
-        self.install_release(selected, None).await
+        self.install_release(selected, Source::Catalog(input)).await
     }
 
     async fn install_release(
         &mut self,
-        selected: Release,
-        local: Option<Vec<u8>>,
+        mut selected: Release,
+        source: Source<'_>,
     ) -> Result<Value> {
         let id = selected.id.clone();
         let version = selected.release.clone();
         let plugin = self.state.plugins.entry(id.clone()).or_default();
         if let Some(old) = plugin.versions.get(&version) {
             ensure!(
-                old.source == selected,
+                old.source.sha256 == selected.sha256
+                    && old.source.platform == selected.platform
+                    && old.source.requires_host == selected.requires_host,
                 "installed version differs from the pinned catalog entry"
             );
         } else {
@@ -164,10 +172,11 @@ impl Home {
                 plugin.versions.len() < 16,
                 "plugin has too many retained versions"
             );
-            let bytes = match local {
-                Some(bytes) => bytes,
-                None => distribution::download(&selected).await?,
+            let bytes = match source {
+                Source::Local(bytes) => bytes,
+                Source::Catalog(input) => distribution::download(input, &selected).await?,
             };
+            selected.download_url = None;
             let stage = tempfile::Builder::new()
                 .prefix("package-")
                 .tempdir_in(&self.root)?;
@@ -340,7 +349,7 @@ pub(crate) async fn run(args: &[OsString]) -> Result<()> {
         ("list", 2) => serde_json::to_value(&home.state.plugins)?,
         ("install-local", 3) => {
             let (release, bytes) = distribution::local(path(2)?)?;
-            home.install_release(release, Some(bytes)).await?
+            home.install_release(release, Source::Local(bytes)).await?
         }
         ("uninstall", 3) => home.uninstall(text(2)?)?,
         ("model-entry", 5) => {
@@ -353,7 +362,7 @@ pub(crate) async fn run(args: &[OsString]) -> Result<()> {
         }
         ("install", 5 | 6) => {
             home.install(
-                Catalog::read(text(2)?).await?,
+                text(2)?,
                 text(3)?,
                 &semver::Version::parse(text(4)?)?,
                 args.get(5).map(|_| text(5)).transpose()?,

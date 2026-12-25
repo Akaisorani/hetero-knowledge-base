@@ -30,6 +30,8 @@ pub(super) struct Release {
     pub tag: String,
     pub asset: String,
     pub sha256: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub download_url: Option<String>,
 }
 
 impl Release {
@@ -50,28 +52,26 @@ pub(super) struct Catalog {
 impl Catalog {
     pub async fn read(input: &str) -> Result<Self> {
         let bytes = if input.starts_with("https://") || input.starts_with("http://") {
-            let url = Url::parse(input)?;
-            let url = secure(url)?;
-            read_response(
-                http(url.host_str() == Some("127.0.0.1"))?.get(url),
-                INDEX_LIMIT,
-            )
-            .await?
+            fetch_market(stable_url(input)?, INDEX_LIMIT).await?
         } else {
             read_bounded(Path::new(input), INDEX_LIMIT)?
         };
-        let catalog: Self = serde_json::from_slice(&bytes)?;
+        let catalog: Self = serde_json::from_slice(&bytes)
+            .context("expected catalog JSON, check the raw file URL and read access")?;
         ensure!(
             catalog.version == 1 && catalog.releases.len() <= 512,
             "unsupported plugin catalog or size"
         );
         let mut releases = BTreeSet::new();
         for entry in &catalog.releases {
+            if let Some(link) = &entry.download_url {
+                resolve(input, link, &entry.asset)?;
+            }
             let repo = entry.repository.split('/').collect::<Vec<_>>();
             ensure!(
                 component(&entry.id)
                     && entry.id == entry.id.to_ascii_lowercase()
-                    && repo.len() == 2
+                    && (entry.download_url.is_some() || repo.len() == 2)
                     && repo.iter().all(|p| component(p))
                     && component(&entry.tag)
                     && component(&entry.asset)
@@ -143,7 +143,145 @@ async fn read_response(request: reqwest::RequestBuilder, limit: usize) -> Result
     .await
 }
 
-pub(super) async fn download(release: &Release) -> Result<Vec<u8>> {
+// Persistent links may contain routing parameters, never credentials or signed tickets.
+// A signed redirect returned by the server lives only for the duration of this request.
+fn stable_url(input: &str) -> Result<Url> {
+    let url = secure(Url::parse(input)?)?;
+    ensure!(
+        url.query_pairs().all(|(key, _)| matches!(
+            key.as_ref(),
+            "ref"
+                | "download"
+                | "raw"
+                | "inline"
+                | "filepath"
+                | "file_path"
+                | "filePath"
+                | "branch"
+        )),
+        "use a stable plugin URL without credentials or temporary query parameters"
+    );
+    Ok(url)
+}
+
+fn resolve(input: &str, link: &str, asset: &str) -> Result<Option<Url>> {
+    let base = if input.starts_with("https://") || input.starts_with("http://") {
+        Some(stable_url(input)?)
+    } else {
+        None
+    };
+    if link.starts_with("https://") || link.starts_with("http://") {
+        let url = stable_url(link)?;
+        ensure!(
+            url.scheme() == "https" || base.as_ref().is_some_and(|u| u.origin() == url.origin()),
+            "plugin asset must use HTTPS"
+        );
+        return Ok(Some(url));
+    }
+    ensure!(
+        link.split('/').all(component) && link.rsplit('/').next() == Some(asset),
+        "invalid relative plugin asset path"
+    );
+    Ok(base.map(|u| u.join(link)).transpose()?)
+}
+
+fn market_request(client: &Client, url: &Url, allow_auth: bool) -> Result<reqwest::RequestBuilder> {
+    let request = client.get(url.clone()).header("Cache-Control", "no-cache");
+    let (Ok(origin), Ok(token)) = (
+        std::env::var("KB_PLUGIN_MARKET_ORIGIN"),
+        std::env::var("KB_PLUGIN_MARKET_TOKEN"),
+    ) else {
+        return Ok(request);
+    };
+    if !allow_auth
+        || origin.trim_end_matches('/') != url.origin().ascii_serialization()
+        || token.is_empty()
+    {
+        return Ok(request);
+    }
+    Ok(
+        match std::env::var("KB_PLUGIN_MARKET_AUTH")
+            .as_deref()
+            .unwrap_or("bearer")
+        {
+            "bearer" => request.bearer_auth(token),
+            "private-token" => request.header("PRIVATE-TOKEN", token),
+            "x-auth-token" => request.header("X-Auth-Token", token),
+            _ => anyhow::bail!("unsupported KB_PLUGIN_MARKET_AUTH"),
+        },
+    )
+}
+
+async fn fetch_market(mut url: Url, limit: usize) -> Result<Vec<u8>> {
+    let client = http(url.host_str() == Some("127.0.0.1"))?;
+    let mut allow_auth = true;
+    for _ in 0..=3 {
+        let reply = market_request(&client, &url, allow_auth)?
+            .send()
+            .await
+            .map_err(|_| {
+                anyhow::anyhow!("plugin distribution connection failed, check network and TLS")
+            })?;
+        if matches!(reply.status().as_u16(), 301 | 302 | 303 | 307 | 308) {
+            let location = reply
+                .headers()
+                .get("Location")
+                .context("missing plugin redirect")?
+                .to_str()?;
+            let next = secure(url.join(location)?)?;
+            ensure!(
+                next.scheme() == "https" || next.origin() == url.origin(),
+                "unsafe plugin redirect"
+            );
+            allow_auth &= next.origin() == url.origin();
+            url = next;
+            continue;
+        }
+        ensure!(
+            !matches!(reply.status().as_u16(), 401 | 403),
+            "plugin market HTTP {}, check read access and KB_PLUGIN_MARKET_ORIGIN / KB_PLUGIN_MARKET_TOKEN",
+            reply.status()
+        );
+        ensure!(
+            !reply
+                .headers()
+                .get("Content-Type")
+                .and_then(|h| h.to_str().ok())
+                .is_some_and(|mime| mime.to_ascii_lowercase().starts_with("text/html")),
+            "plugin market returned HTML, check the raw download link and read access"
+        );
+        return limited(reply, limit).await;
+    }
+    anyhow::bail!("too many plugin market redirects, check read access")
+}
+
+pub(super) async fn download(input: &str, release: &Release) -> Result<Vec<u8>> {
+    if let Some(link) = &release.download_url {
+        let bytes = match resolve(input, link, &release.asset)? {
+            Some(url) => fetch_market(url, PACKAGE_LIMIT).await?,
+            None => {
+                let root = Path::new(input).canonicalize()?;
+                let root = root.parent().context("missing catalog directory")?;
+                let path = link
+                    .split('/')
+                    .fold(root.to_owned(), |path, part| path.join(part));
+                ensure!(
+                    path.canonicalize()?.starts_with(root),
+                    "plugin asset outside catalog directory"
+                );
+                read_bounded(&path, PACKAGE_LIMIT)?
+            }
+        };
+        ensure!(
+            hash(&bytes) == release.sha256,
+            "downloaded plugin digest mismatch"
+        );
+        return Ok(bytes);
+    }
+    github_asset(release).await
+}
+
+async fn github_asset(release: &Release) -> Result<Vec<u8>> {
     let root = std::env::var("KB_PLUGIN_TEST_GITHUB_API").unwrap_or_else(|_| API.into());
     let mut base = secure(Url::parse(&root)?)?;
     let official = base.as_str() == format!("{API}/");
@@ -265,6 +403,7 @@ pub(super) fn local(path: &Path) -> Result<(Release, Vec<u8>)> {
         repository: "local".into(),
         asset: "package.zip".into(),
         sha256: hash(&bytes),
+        download_url: None,
     };
     ensure!(
         release.compatible(),
