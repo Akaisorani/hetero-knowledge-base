@@ -1,4 +1,4 @@
-//! Cooperative source I/O pacing for desktop-launched maintenance only.
+//! CPU ceilings for scans and cooperative I/O pacing for desktop maintenance.
 use std::{
     io::{Read, Result},
     sync::{Mutex, OnceLock},
@@ -35,12 +35,46 @@ struct Clock {
     due: [Instant; 2],
 }
 static CLOCK: OnceLock<Option<Mutex<Clock>>> = OnceLock::new();
+fn scan_limit(cpus: usize, mode: Option<&str>, requested: Option<usize>) -> usize {
+    let ceiling = match mode {
+        Some("eco") => 1,
+        Some("balanced") => (cpus * 3 / 10).clamp(1, 8),
+        Some("performance") => (cpus * 55 / 100).max(1),
+        _ => cpus,
+    };
+    ceiling
+        .min(requested.filter(|&n| n > 0).unwrap_or(cpus))
+        .clamp(1, 128)
+}
+
+pub(crate) fn scan_threads() -> usize {
+    scan_limit(
+        std::thread::available_parallelism().map_or(1, usize::from),
+        std::env::var("KB_DESKTOP_WORK").ok().as_deref(),
+        std::env::var("KB_SCAN_THREADS")
+            .ok()
+            .and_then(|s| s.parse().ok()),
+    )
+}
+
 pub(crate) fn threads() -> usize {
-    match std::env::var("KB_DESKTOP_WORK").as_deref() {
+    let limit = match std::env::var("KB_DESKTOP_WORK").as_deref() {
         Ok("eco") => 1,
         Ok("balanced") => 2,
         _ => 4,
-    }
+    };
+    limit.min(scan_threads())
+}
+
+#[test]
+fn scan_budget_respects_machine_and_desktop_limits() {
+    assert_eq!(scan_limit(96, None, None), 96);
+    assert_eq!(scan_limit(128, None, Some(192)), 128);
+    assert_eq!(scan_limit(128, None, Some(12)), 12);
+    assert_eq!(scan_limit(16, Some("eco"), Some(8)), 1);
+    assert_eq!(scan_limit(16, Some("balanced"), None), 4);
+    assert_eq!(scan_limit(16, Some("performance"), None), 8);
+    assert_eq!(scan_limit(1, None, Some(0)), 1);
 }
 
 pub(crate) fn charge(bytes: usize, entries: usize) {

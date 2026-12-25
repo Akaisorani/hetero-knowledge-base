@@ -112,6 +112,7 @@ pub struct VectorBuild {
     pub encode_ms: u64,
     pub write_ms: u64,
     pub total_ms: u64,
+    pub workers: usize,
     pub calls: usize,
     pub windows: usize,
     pub max_rows: usize,
@@ -127,7 +128,7 @@ pub async fn write_vectors(
     write_impl(path, snapshot, previous, None, false, None).await
 }
 
-pub(crate) type ProviderCache = Arc<std::sync::Mutex<Option<crate::embedding::Provider>>>;
+pub(crate) type ProviderCache = Arc<std::sync::Mutex<Option<crate::embedding::pool::Pool>>>;
 
 pub(crate) async fn write_vectors_using(
     path: &Path,
@@ -238,13 +239,21 @@ async fn write_impl(
                 .map_err(|_| anyhow::anyhow!("embedding worker interrupted"))?;
             let start = Instant::now();
             if slot.is_none() {
-                *slot = Some(crate::embedding::Provider::open(&snapshot)?);
+                *slot = Some(crate::embedding::pool::Pool::open(&snapshot)?);
             }
-            build.model_open_ms = start.elapsed().as_millis() as u64;
             let encoder = slot.as_mut().context("embedding provider unavailable")?;
+            if let Some(source) = encoder.remote_source() {
+                ensure!(snapshot.model == crate::embedding::E5_ID && snapshot.local_model.is_some(),
+                    "remote indexing requires the pinned E5 model");
+                ensure!(missing.iter().all(|&i| objects[i].source.source_id == source),
+                    "refusing to send passages from another source; rebuild that source locally first");
+            }
+            let input_bytes = missing.iter().map(|&i| objects[i].text.len()).sum();
+            encoder.prepare(missing.len(), input_bytes)?;
+            build.model_open_ms = start.elapsed().as_millis() as u64;
             encoder.take_stats();
             let start = Instant::now();
-            for chunk in missing.chunks(128) {
+            for chunk in missing.chunks(encoder.batch_size()) {
                 let texts = chunk
                     .iter()
                     .map(|&i| objects[i].text.as_str())
@@ -264,6 +273,7 @@ async fn write_impl(
             build.max_rows = stats.max_rows;
             build.tokens = stats.tokens;
             build.padding = stats.padded;
+            build.workers = encoder.len();
             build.backend = encoder.backend();
         }
         // One contiguous Arrow-compatible buffer, with no intermediate Vec<Option<f32>>.

@@ -1,6 +1,8 @@
-//! Pinned E5 inference. No network client or automatic downloads.
+//! Pinned local E5 inference. Only explicit ingest-ssh jobs use a remote worker.
 pub mod assets;
 mod batch;
+pub(crate) mod pool;
+pub mod remote;
 use std::{
     fs,
     path::{Path, PathBuf},

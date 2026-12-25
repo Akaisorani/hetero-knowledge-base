@@ -12,13 +12,22 @@ const PAD: i64 = 1; // XLM-R <pad>
 const TOKEN_LIMIT: usize = 8192;
 const ATTENTION_LIMIT: usize = 2 * 1024 * 1024;
 
-#[derive(Default, Clone, Copy, Debug)]
+#[derive(Default, Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Stats {
     pub calls: usize,
     pub windows: usize,
     pub tokens: usize,
     pub padded: usize,
     pub max_rows: usize,
+}
+impl Stats {
+    pub fn merge(&mut self, other: Self) {
+        self.calls += other.calls;
+        self.windows += other.windows;
+        self.tokens += other.tokens;
+        self.padded += other.padded;
+        self.max_rows = self.max_rows.max(other.max_rows);
+    }
 }
 struct Window {
     item: usize,
@@ -34,7 +43,7 @@ fn tokens(tokenizer: &Tokenizer, text: &str) -> Result<Vec<u32>> {
 
 pub(super) struct Encoder {
     pub session: ModelSession,
-    tokenizer: Tokenizer,
+    pub(super) tokenizer: std::sync::Arc<Tokenizer>,
     prefixes: [Vec<u32>; 2],
     type_ids: bool,
     pub stats: Stats,
@@ -63,9 +72,19 @@ impl Encoder {
             .any(|i| i.name == "token_type_ids");
         Ok(Self {
             session,
-            tokenizer,
+            tokenizer: std::sync::Arc::new(tokenizer),
             prefixes,
             type_ids,
+            stats: Stats::default(),
+        })
+    }
+
+    pub(super) fn sibling(&self) -> Result<Self> {
+        Ok(Self {
+            session: self.session.cpu_sibling()?,
+            tokenizer: self.tokenizer.clone(),
+            prefixes: self.prefixes.clone(),
+            type_ids: self.type_ids,
             stats: Stats::default(),
         })
     }

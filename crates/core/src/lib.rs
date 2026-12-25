@@ -25,6 +25,7 @@ pub mod large_source;
 pub mod media;
 mod lexical;
 mod shard_rank;
+mod business_refs;
 pub mod model;
 pub mod multimodal_search;
 mod natural_facts;
@@ -64,7 +65,7 @@ use store::Workspace;
 pub use store::WorkspaceStatus;
 
 mod indexing;
-pub use indexing::{IngestReport,active_local_model,ingest,ingest_with_model,reembed,repair,status};
+pub use indexing::{IngestReport,active_local_model,ingest,ingest_with_model,ingest_with_ssh,reembed,repair,status};
 pub(crate) use indexing::{build_generation,ingest_with_verified_model};
 
 #[derive(Debug, Clone)]
@@ -257,6 +258,10 @@ async fn search_partitions(
     } else {
         options.top_k.saturating_mul(2).clamp(1, 100)
     };
+    let anchors = if !archive_batch && local.retrieval_mode == RetrievalMode::Hybrid {
+        business_refs::anchors(question)
+    } else { Vec::new() };
+    let mut indexed = Vec::new();
     for target in targets {
         let mut session = match SearchSession::open(&target).await {
             Ok(session) => session,
@@ -301,6 +306,7 @@ async fn search_partitions(
             first = Some((target.clone(), generation));
         }
         if !archive_batch && local.retrieval_mode==RetrievalMode::Hybrid {
+            if !anchors.is_empty() { indexed.push((target.clone(), generation)); }
             diversity.merge(&session.view, target, hits,candidates)?;
             continue;
         }
@@ -316,6 +322,12 @@ async fn search_partitions(
         best.truncate(candidates);
     }
     if !archive_batch && local.retrieval_mode==RetrievalMode::Hybrid { best=diversity.finish(candidates); }
+    if !indexed.is_empty() {
+        let start = std::time::Instant::now();
+        best = tokio::task::spawn_blocking(move || business_refs::trace(best, indexed, anchors, None)).await??;
+        best.truncate(candidates);
+        ranking.lexical_ms += start.elapsed().as_secs_f64() * 1e3;
+    }
     let Some(first) = first else {
         return Err(last_error.unwrap_or_else(|| anyhow::anyhow!("no published partition")));
     };
@@ -591,7 +603,20 @@ impl SearchSession {
         };
         if mode==RetrievalMode::Hybrid {
             shard_rank::refine_hybrid(view,question,&mut hits,across)?;
-            if !across {hits.truncate(options.top_k);}
+            if !across {
+                let anchors = business_refs::anchors(question);
+                if !anchors.is_empty() && crate::archive::batch_root()?.is_none() {
+                    let start = std::time::Instant::now();
+                    let target = (view.workspace.root.clone(),view.generation);
+                    let source = options.source_id.clone();
+                    hits = tokio::task::spawn_blocking(move || {
+                        let rows = hits.into_iter().map(|h| (target.0.clone(), target.1, h)).collect();
+                        business_refs::trace(rows, vec![target], anchors, source)
+                    }).await??.into_iter().map(|row| row.2).collect();
+                    timings.lexical_ms += start.elapsed().as_secs_f64() * 1e3;
+                }
+                hits.truncate(options.top_k);
+            }
         }
         Ok((hits, timings, counts))
     }

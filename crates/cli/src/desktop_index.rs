@@ -24,6 +24,9 @@ pub(super) async fn dispatch(args: &[String]) -> Result<Value> {
     }
 }
 pub(super) async fn ingest(args: &[OsString]) -> Result<Value> {
+    ingest_job(args, None).await
+}
+pub(super) async fn ingest_job(args: &[OsString], ssh: Option<kb_core::embedding::remote::Target>) -> Result<Value> {
     let mut values = std::collections::BTreeMap::new();
     ensure!(args.len().is_multiple_of(2), "option requires a value");
     for pair in args.chunks_exact(2) {
@@ -121,6 +124,10 @@ pub(super) async fn ingest(args: &[OsString]) -> Result<Value> {
         values.contains_key("--embedding"),
     )
     .await?;
-    let report = kb_core::ingest_with_model(&data, &root, options, selected).await?;
+    let report = if let Some(target) = ssh {
+        kb_core::ingest_with_ssh(&data, &root, options, selected, target).await?
+    } else {
+        kb_core::ingest_with_model(&data, &root, options, selected).await?
+    };
     Ok(serde_json::to_value(report)?)
 }

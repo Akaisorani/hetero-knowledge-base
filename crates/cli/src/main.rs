@@ -83,7 +83,10 @@ fn emit_scan_progress(progress: kb_core::ingestion::ScanProgress<'_>) {
 fn main() -> Result<()> {
     let args = std::env::args_os().skip(1).collect::<Vec<_>>();
     let command = args.first().and_then(|a| a.to_str()).unwrap_or("--help");
-    if matches!(command, "ingest"|"large-source"|"reembed"|"vision-index"|"vision-search"|"model-prepare") { kb_core::embedding::assets::enable(); }
+    if matches!(command, "ingest"|"ingest-ssh"|"large-source"|"reembed"|"vision-index"|"vision-search"|"model-prepare") { kb_core::embedding::assets::enable(); }
+    if command == "e5-worker" && args.len() == 1 {
+        return kb_core::embedding::remote::serve();
+    }
     let runtime = tokio::runtime::Runtime::new()?;
     let result = runtime.block_on(run(command, &args));
     if matches!(command, "sql" | "ask" | "index-agent" | "__maintain-facts") && result.is_err() {
@@ -229,7 +232,7 @@ async fn run(command: &str, args: &[std::ffi::OsString]) -> Result<()> {
                 "kb federate MANIFEST|COLLECTION search QUERY [MODE] | sql SELECT | evidence LEAF ID VERSION"
             );
             println!(
-                "kb table DATA_DIR QUESTION [SOURCE_ID]\nkb ingest --root PATH [--data-dir PATH] [--max-files N] [--extensions pdf,docx,pptx,md,txt] [--model-dir PATH | --embedding test]\nkb reembed --model-dir PATH [--data-dir PATH]\nkb search QUERY [--data-dir PATH] [--retrieval-mode vector|lexical|hybrid|contextual|guided|prepared] [--source-id ID] [--focus-object ID] [--top-k N] [--hops N] [--limit N] [--baseline]\nkb status [--data-dir PATH]\nkb repair [--data-dir PATH]\nkb smoke [--data-dir PATH]\n\nKnowledge workspace defaults to .local/knowledge.\nNew workspaces use local multilingual-e5-small from .local/models/multilingual-e5-small. Run scripts/setup-local-model.ps1 first. Existing workspaces retain their published model unless explicitly changed.\nIngest only reads the authorized root. PDF and Office extraction preserve page, slide or line locations. Set KB_OCR_TESSERACT to enable local OCR on image-only PDF pages."
+                "kb table DATA_DIR QUESTION [SOURCE_ID]\nkb ingest-ssh ABSOLUTE_SSH_CONFIG HOST_ALIAS --root PATH [ingest options] (sends text passages to trusted host)\nkb ingest --root PATH [--data-dir PATH] [--max-files N] [--extensions pdf,docx,pptx,md,txt] [--model-dir PATH | --embedding test]\nkb reembed --model-dir PATH [--data-dir PATH]\nkb search QUERY [--data-dir PATH] [--retrieval-mode vector|lexical|hybrid|contextual|guided|prepared] [--source-id ID] [--focus-object ID] [--top-k N] [--hops N] [--limit N] [--baseline]\nkb status [--data-dir PATH]\nkb repair [--data-dir PATH]\nkb smoke [--data-dir PATH]\n\nKnowledge workspace defaults to .local/knowledge.\nNew workspaces use local multilingual-e5-small from .local/models/multilingual-e5-small. Run scripts/setup-local-model.ps1 first. Existing workspaces retain their published model unless explicitly changed.\nIngest only reads the authorized root. PDF and Office extraction preserve page, slide or line locations. Set KB_OCR_TESSERACT to enable local OCR on image-only PDF pages."
             );
             println!(
                 "File-type policy: ingest --extensions md,txt (replaces the indexed file-type selection for this root)."
@@ -329,6 +332,12 @@ async fn run(command: &str, args: &[std::ffi::OsString]) -> Result<()> {
                     .context("verify persisted smoke fixture")?;
                 println!("{}", serde_json::to_string_pretty(&report)?);
             }
+        }
+        "ingest-ssh" if args.len() >= 5 => {
+            let target = kb_core::embedding::remote::Target::new(
+                PathBuf::from(&args[1]), args[2].to_str().context("invalid SSH alias")?,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&desktop_index::ingest_job(&args[3..], Some(target)).await?)?);
         }
         "ingest" => println!("{}",serde_json::to_string_pretty(&desktop_index::ingest(&args[1..]).await?)?),
         "search" | "status" | "repair" | "reembed" => {

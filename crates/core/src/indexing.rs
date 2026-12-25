@@ -46,6 +46,23 @@ pub(crate) async fn ingest_with_verified_model(
     selected_model: Option<Option<embedding::LocalModel>>,
     provider: Option<engines::ProviderCache>,
 ) -> Result<IngestReport> {
+    ingest_impl(data,authorized_root,options,selected_model,provider,None).await
+}
+
+/// Only the one-shot CLI can pass an explicit trusted processor for one source.
+pub async fn ingest_with_ssh(
+    data: &Path, authorized_root: &Path, options: ScanOptions,
+    selected_model: Option<Option<embedding::LocalModel>>, target: embedding::remote::Target,
+) -> Result<IngestReport> {
+    ensure!(authorized_root.is_dir() && !matches!(selected_model, Some(None)), "SSH indexing requires a directory and E5");
+    ingest_impl(data,authorized_root,options,selected_model,None,Some(target)).await
+}
+
+async fn ingest_impl(
+    data: &Path, authorized_root: &Path, options: ScanOptions,
+    selected_model: Option<Option<embedding::LocalModel>>, provider: Option<engines::ProviderCache>,
+    target: Option<embedding::remote::Target>,
+) -> Result<IngestReport> {
     let data = data.to_owned();
     let root = authorized_root.to_owned();
     let send = options.progress;
@@ -58,6 +75,10 @@ pub(crate) async fn ingest_with_verified_model(
         })
         .await??;
     if !report.reused_generation {
+        let provider = target.map(|target| {
+            let pool = embedding::pool::Pool::ssh(target, report.source_id.clone());
+            std::sync::Arc::new(std::sync::Mutex::new(Some(pool)))
+        }).or(provider);
         build_generation_using(
             &workspace,
             generation.context("missing generation")?,

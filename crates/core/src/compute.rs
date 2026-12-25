@@ -81,6 +81,17 @@ impl ModelSession {
         })
     }
 
+    pub(crate) fn cpu_sibling(&self) -> Result<Self> {
+        ensure!(!self.is_gpu(), "cannot replicate a GPU session");
+        Ok(Self {
+            inner: build(&self.model, None)?,
+            model: self.model.clone(),
+            device: None,
+            kind: self.kind,
+            reported: true,
+        })
+    }
+
     pub fn label(&self) -> String {
         self.device
             .map_or_else(|| "cpu".to_owned(), |id| format!("dml:{id}"))
