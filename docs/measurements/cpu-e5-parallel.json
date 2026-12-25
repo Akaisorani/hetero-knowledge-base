@@ -1,0 +1,178 @@
+{
+  "cpu_count": 16,
+  "system": "Windows",
+  "arch": "AMD64",
+  "sha256": {
+    "before": "2a3b9e4e448912e820a682863c36df1689647bce7d27e271548d33c201d1b4cf",
+    "auto": "16659ec08d4648da1b2afb6282c9793b0890c702733931d517d64a6e6963a4ec"
+  },
+  "kind": "bulk",
+  "files": 384,
+  "medians": {
+    "before": {
+      "elapsed_ms": 15420,
+      "model_open_ms": 1212,
+      "encode_ms": 12696,
+      "write_ms": 17,
+      "peak_mib": 769
+    },
+    "auto": {
+      "elapsed_ms": 12612,
+      "model_open_ms": 1909,
+      "encode_ms": 8947,
+      "write_ms": 19,
+      "peak_mib": 1530
+    }
+  },
+  "runs": {
+    "before": [
+      {
+        "elapsed_ms": 15420,
+        "peak_mib": 790,
+        "incremental": false,
+        "linked_bytes": 0,
+        "rows_written": 384,
+        "cached_vectors": 0,
+        "encoded": 384,
+        "reused": 0,
+        "previous_index_unavailable": false,
+        "backend": "cpu",
+        "model_open_ms": 1155,
+        "encode_ms": 12879,
+        "write_ms": 9,
+        "total_ms": 14266,
+        "calls": 384,
+        "windows": 384,
+        "max_rows": 1,
+        "tokens": 92913,
+        "padding": 0
+      },
+      {
+        "elapsed_ms": 15366,
+        "peak_mib": 769,
+        "incremental": false,
+        "linked_bytes": 0,
+        "rows_written": 384,
+        "cached_vectors": 0,
+        "encoded": 384,
+        "reused": 0,
+        "previous_index_unavailable": false,
+        "backend": "cpu",
+        "model_open_ms": 1320,
+        "encode_ms": 12696,
+        "write_ms": 18,
+        "total_ms": 14248,
+        "calls": 384,
+        "windows": 384,
+        "max_rows": 1,
+        "tokens": 92913,
+        "padding": 0
+      },
+      {
+        "elapsed_ms": 16115,
+        "peak_mib": 767,
+        "incremental": false,
+        "linked_bytes": 0,
+        "rows_written": 384,
+        "cached_vectors": 0,
+        "encoded": 384,
+        "reused": 0,
+        "previous_index_unavailable": false,
+        "backend": "cpu",
+        "model_open_ms": 1212,
+        "encode_ms": 12616,
+        "write_ms": 17,
+        "total_ms": 14044,
+        "calls": 384,
+        "windows": 384,
+        "max_rows": 1,
+        "tokens": 92913,
+        "padding": 0
+      }
+    ],
+    "auto": [
+      {
+        "elapsed_ms": 12612,
+        "peak_mib": 1530,
+        "incremental": false,
+        "linked_bytes": 0,
+        "rows_written": 384,
+        "cached_vectors": 0,
+        "encoded": 384,
+        "reused": 0,
+        "previous_index_unavailable": false,
+        "backend": "cpu",
+        "model_open_ms": 1921,
+        "encode_ms": 9048,
+        "write_ms": 20,
+        "total_ms": 11224,
+        "workers": 2,
+        "calls": 384,
+        "windows": 384,
+        "max_rows": 1,
+        "tokens": 92913,
+        "padding": 0
+      },
+      {
+        "elapsed_ms": 13128,
+        "peak_mib": 1567,
+        "incremental": false,
+        "linked_bytes": 0,
+        "rows_written": 384,
+        "cached_vectors": 0,
+        "encoded": 384,
+        "reused": 0,
+        "previous_index_unavailable": false,
+        "backend": "cpu",
+        "model_open_ms": 1909,
+        "encode_ms": 8947,
+        "write_ms": 19,
+        "total_ms": 11095,
+        "workers": 2,
+        "calls": 384,
+        "windows": 384,
+        "max_rows": 1,
+        "tokens": 92913,
+        "padding": 0
+      },
+      {
+        "elapsed_ms": 12068,
+        "peak_mib": 1388,
+        "incremental": false,
+        "linked_bytes": 0,
+        "rows_written": 384,
+        "cached_vectors": 0,
+        "encoded": 384,
+        "reused": 0,
+        "previous_index_unavailable": false,
+        "backend": "cpu",
+        "model_open_ms": 1895,
+        "encode_ms": 8802,
+        "write_ms": 18,
+        "total_ms": 10961,
+        "workers": 2,
+        "calls": 384,
+        "windows": 384,
+        "max_rows": 1,
+        "tokens": 92913,
+        "padding": 0
+      }
+    ]
+  },
+  "top5": {
+    "before": [
+      "record-45.md",
+      "record-15.md",
+      "record-150.md",
+      "record-225.md",
+      "record-156.md"
+    ],
+    "auto": [
+      "record-45.md",
+      "record-15.md",
+      "record-150.md",
+      "record-225.md",
+      "record-156.md"
+    ]
+  }
+}

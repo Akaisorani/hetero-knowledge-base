@@ -68,3 +68,19 @@ $model = (Resolve-Path .local/models/multilingual-e5-small).Path
 
 - [文件扫描原始数据](measurements/cpu-scan.json) 在 Windows x64、16 逻辑核上，512 份合成资料、4999 个对象，预读输入后轮换顺序建空库。三轮中位数，扫描从 1296 降到 217 ms，发现至发布完成从 3188 降到 2183 ms，进程峰值工作集约从 155 到 165 MiB。使用测试向量。优化后发布仍约需 1934 ms。
 - `python -B scripts/verify-ssh-index.py $kb $model` 使用 Paramiko 临时回环服务、独立临时密钥、系统 SSH 和真实 CPU 模型。临时服务只接收固定命令，不对外监听。检验过滤、错误模型、断开、重试和代际保留。此项不代表真实跨网吞吐。
+- [真实 E5 原始数据](measurements/cpu-e5-parallel.json) 使用同一台 Ryzen 7 8845H 的 16 个逻辑处理器，进程内只启用 CPU。384 份合成 Markdown，92,913 个有效词元。基线与最终候选交替各建三次空库，候选自动启用两个会话。中位数如下。
+
+| 项目 | v1.8.2 基线 | 本轮候选 |
+| --- | ---: | ---: |
+| CLI 全过程，含启动、解析和发布 | 15.420 s | 12.612 s |
+| 模型打开 | 1.212 s | 1.909 s |
+| 编码 | 12.696 s | 8.947 s |
+| 向量写入 | 17 ms | 19 ms |
+| 每 50 ms 采样的进程峰值工作集 | 769 MiB | 1530 MiB |
+
+同题纯向量检索前五个文件及顺序相同。完整建库耗时缩短 18.2%，编码耗时缩短 29.5%，本次样本的内存开销约翻倍。内存不足或任务较小时可设置 `KB_E5_WORKERS=1` 保留文件并行。两组测试负载、向量模型和测量范围不同，不叠加百分比。尚未覆盖真实业务目录、长时间运行、跨机网络、GPU 回归和 96/128 核 ARM。
+
+~~~powershell
+python -B scripts/benchmark-cpu-scan.py --before $old --exe $kb --size 512 --lines 192 --threads 1 0 --repeats 3 --output .local/scan.json
+python -B scripts/benchmark-cpu-e5.py --before $old --exe $kb --model $model --size 384 --repeats 3 --output .local/cpu-e5.json
+~~~
