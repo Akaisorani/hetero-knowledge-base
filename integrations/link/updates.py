@@ -22,7 +22,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
-VERSION = "1.8.1"
+VERSION = "1.8.2"
 PUBLIC = bytes.fromhex("cba7727aff7ffc8272972a073411a00ae00e3afc2c59295e680df32ccc07fdfc")
 PIN = "e1be896af7761861c4220b7b94fb81caa56a40614954736d3233098f4ff6355b"
 HOST = "hkb.akaisora.tech"

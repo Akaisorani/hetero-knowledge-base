@@ -44,6 +44,12 @@ HKB 1.7.1 Windows 桌面版支持把账号登录、凭据管理、模型发现�
 - activate 应先用目标模型完成结构化 JSON 连接测试。只有通过后才返回 active 与 connection，后续成功响应需保持相同连接，直至退出或再次激活。仅接受 IPv4 回环随机端口和 /v1 路径，secret 为每次激活独立生成的 32 至 1024 个可打印无空格 ASCII 字符。插件只绑定 127.0.0.1，验证 Host、Bearer 临时凭据和模型 ID，拒绝浏览器跨域请求。远端凭据仅由插件使用。
 - 宿主重新校验当前版本授权和包文件后，将连接交给本知识库的单次工作进程，绕开常驻模型任务缓存。工作进程向 /v1/chat/completions 发送 OpenAI 兼容的非流式请求。插件负责协议转换和流式聚合，返回 choices[0].message.content 中的完整 JSON 字符串与 finish_reason=stop。存在强制企业连接时不允许使用插件。宿主不向 WebView 返回 connection。
 
+## 结构化回答与错误提示
+
+综合问答等结构化任务使用 `response_format.type=json_object`。插件可以按当前模型目录的最大输出与剩余上下文设置上游输出预算。请勿将上下文窗口直接用作输出上限。聚合推理流时只回传最终正文，若上游给出了推理用量，可在调用状态中另行报告。截断和不完整的 JSON 不可作为完整回答使用。
+
+HKB 1.8.2 将桌面插件回环请求的响应上限从 128 KiB 提高到 2 MiB。其他模型连接维持原上限。插件在非成功 HTTP 响应中可附加 `X-HKB-Model-Error`，值使用固定代码 `output_limit`、`context_limit`、`policy`、`empty_output`、`incomplete_stream`、`invalid_json`、`rate_limit` 或 `upstream`。宿主只显示预设提示，不展示原始响应。旧宿主仍可在「查看调用状态」查看插件提供的 `errorHint`。
+
 ## 验证
 
 运行 `python -B scripts/verify-plugin-platform.py --kb target/release/kb.exe --example target/debug/kb-demo-virtual-source.exe`，验证安装、授权隔离、协议混用、篡改、回滚和卸载，并回归旧来源及企业认证。测试清单内的假入口仅用于文件和权限校验。

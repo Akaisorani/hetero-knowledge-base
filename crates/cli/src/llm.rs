@@ -413,6 +413,22 @@ pub(super) async fn configure(mode: &str, options: Options<'_>, timeout: u64) ->
     Ok(report)
 }
 
+// Only accept the fixed diagnostic vocabulary on local plugin connections.
+// Never display arbitrary error text, headers or bodies returned by an upstream service.
+fn plugin_error_hint(code: &str) -> Option<&'static str> {
+    Some(match code {
+        "output_limit" => "模型输出达到上限，未完成回答。请缩小问题范围或选择输出上限更大的模型",
+        "context_limit" => "模型上下文不足，请减少输入或选择上下文更大的模型",
+        "policy" => "模型访问受限，请核对使用权限或更换模型",
+        "empty_output" => "模型没有返回正文，请检查推理设置或更换模型",
+        "incomplete_stream" => "模型响应流中断，请重试",
+        "invalid_json" => "模型未返回有效的结构化回答，请重试或更换模型",
+        "rate_limit" => "模型服务限流，请稍后重试",
+        "upstream" => "上游模型请求失败，请在 LLM 配置中查看调用状态",
+        _ => return None,
+    })
+}
+
 pub(super) struct Client {
     http: reqwest::Client,
     endpoint: Url,
@@ -568,7 +584,18 @@ impl Client {
             response = self.send(&body, streaming, Some(&rejected)).await?.0;
         }
         let status = response.status();
+        let plugin = self.enterprise.is_none()
+            && self.endpoint.scheme() == "http"
+            && self.endpoint.host_str() == Some("127.0.0.1")
+            && std::env::var("KB_LLM_PROFILE").is_ok_and(|p| p.starts_with("provider-"));
         if !status.is_success() {
+            if plugin
+                && let Some(hint) = response.headers().get("x-hkb-model-error")
+                    .and_then(|value| value.to_str().ok())
+                    .and_then(plugin_error_hint)
+            {
+                bail!("模型插件返回 HTTP {}。{hint}。", status.as_u16());
+            }
             let hint = match status.as_u16() {
                 400 | 422 => "请检查协议、模型名称和服务支持的请求格式",
                 401 | 403 if self.enterprise.is_some() => "请检查企业登录和模型访问权限",
@@ -592,7 +619,11 @@ impl Client {
             }
         })? {
             received += chunk.len();
-            ensure!(received <= 128 * 1024, "LLM response exceeds 128 KiB");
+            if plugin {
+                ensure!(received <= 2 * 1024 * 1024, "模型插件响应超过 2 MiB，请缩小问题范围");
+            } else {
+                ensure!(received <= 128 * 1024, "LLM response exceeds 128 KiB");
+            }
             if streaming {
                 if events.feed(&chunk)? {
                     break;
@@ -659,6 +690,12 @@ impl Client {
 pub(crate) mod enterprise;
 mod sse;
 mod vault;
+
+#[test]
+fn plugin_diagnostics_never_echo_remote_messages() {
+    assert!(plugin_error_hint("output_limit").unwrap().contains("输出"));
+    assert!(plugin_error_hint("arbitrary remote error").is_none());
+}
 
 #[test]
 fn deepseek_json_schema_requires_an_explicit_format_instruction() {
