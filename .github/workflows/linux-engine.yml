@@ -43,7 +43,9 @@ jobs:
         run: |
           cargo build --locked -p kb-cli -p kb-agent-bridge --message-format=json-render-diagnostics > build.jsonl
           mkdir -p engine/bin
-          cp target/debug/{kb,kb-agent-bridge} engine/bin/
+          cargo test --locked -p kb-center -p kb-transport
+          cargo build --locked -p kb-center -p kb-transport
+          cp target/debug/{kb,kb-agent-bridge,kb-center,kb-transport} engine/bin/
           # Old cache entries can contain several versions of the native library.
           out=$(jq -ser 'map(select(.reason == "build-script-executed" and (.package_id | contains("#lbug@")))) | .[0].out_dir' build.jsonl)
           lib=$(find "$out" -type f -name 'liblbug.so*' -print -quit)

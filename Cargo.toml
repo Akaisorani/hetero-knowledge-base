@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/catalog", "crates/core", "crates/engine-sdk", "crates/engine-smoke", "crates/cli", "crates/agent-bridge", "examples/sqlite-plugin"]
+members = ["crates/transport", "crates/center", "crates/catalog", "crates/core", "crates/engine-sdk", "crates/engine-smoke", "crates/cli", "crates/agent-bridge", "examples/sqlite-plugin"]
 resolver = "2"
 
 [workspace.package]

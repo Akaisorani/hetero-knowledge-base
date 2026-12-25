@@ -18,6 +18,11 @@ fs4 = "=0.13.1"
 kb-catalog.workspace = true
 kb-engine-sdk.workspace = true
 lancedb.workspace = true
+# Same native libraries already pinned by LanceDB. Expose the replica dataset API.
+lance = { version = "=13.0.0", default-features = false }
+lance-index = { version = "=13.0.0", default-features = false }
+lance-linalg = { version = "=13.0.0", default-features = false }
+base64 = "0.22"
 lbug.workspace = true
 regex.workspace = true
 chrono = { version = "0.4", default-features = false, features = ["std", "serde"] }

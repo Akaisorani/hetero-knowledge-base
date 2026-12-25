@@ -39,6 +39,7 @@ mod preparation;
 pub mod proactive;
 mod python_imports;
 pub mod related;
+pub mod replica;
 pub mod scoped;
 mod store;
 pub mod unified;

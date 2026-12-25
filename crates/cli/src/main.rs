@@ -107,6 +107,7 @@ async fn run(command: &str, args: &[std::ffi::OsString]) -> Result<()> {
             println!("{}", serde_json::to_string(&profile)?);
         }
         "__archive-worker" if args.len() == 1 => kb_core::archive_worker::serve().await?,
+        "__replica" if args.len() == 1 => kb_core::replica::serve().await?,
         "memory-curate" => curate::run(&args[1..]).await?,
         "answer" | "methods" => answer::run(command, &args[1..]).await?,
         "dossier" => dossier::run(&args[1..]).await?,

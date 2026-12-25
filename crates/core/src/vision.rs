@@ -212,6 +212,14 @@ fn patch_grid(width: u32, height: u32) -> (usize, usize) {
     grid(low)
 }
 
+pub(crate) fn replica_query(dir: &Path, query: &str, profile: Profile) -> Result<Vec<f32>> {
+    match profile {
+        Profile::Fixed => verify_files(dir, &ASSETS[1..], true)?,
+        Profile::NaFlexInt8 => verify_files(dir, &NAFLEX_INT8_ASSETS[2..], false)?,
+    }
+    encode_query(dir, query, profile)
+}
+
 fn encode_query(dir: &Path, query: &str, profile: Profile) -> Result<Vec<f32>> {
     let mut tokenizer = Tokenizer::from_file(dir.join("tokenizer.json"))
         .map_err(|error| anyhow::anyhow!("invalid vision tokenizer: {error}"))?;

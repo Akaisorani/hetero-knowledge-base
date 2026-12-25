@@ -176,10 +176,13 @@ impl Provider {
             .pop()
             .context("empty embedding result")
     }
+    pub(crate) fn for_model(model: &LocalModel) -> Result<Self> {
+        Self::open(&Snapshot { model:model.id.clone(),local_model:Some(model.clone()),files:vec![],edges:vec![],
+            im_scopes:Default::default(),im_history:Default::default() })
+    }
     pub fn memory_passages(model: &LocalModel, texts: &[&str]) -> Result<Vec<Vec<f32>>> {
         ensure!(texts.len()<=80,"memory embedding batch too large");
-        Self::open(&Snapshot { model:model.id.clone(),local_model:Some(model.clone()),files:vec![],edges:vec![],
-            im_scopes:Default::default(),im_history:Default::default() })?.passages(texts)
+        Self::for_model(model)?.passages(texts)
     }
     pub(crate) fn passages(&mut self, texts: &[&str]) -> Result<Vec<Vec<f32>>> {
         self.encode(texts, false)
