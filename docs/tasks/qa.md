@@ -1,6 +1,6 @@
 # 07　独立验收与质量回归
 
-[协作索引](../workstreams.md) · [企业流程验收](../enterprise-validation.md)固定了 30 份输入、12 道检索与 4 道统计。**下一步另留出未见过的平台、编号冲突和缺证据题**，把检索、模型回答和动作审批分开计分。验收会话维护输入和预期，产品缺陷回到对应实现会话修复。
+[协作索引](../workstreams.md) · [企业流程验收](../enterprise-validation.md)固定了 30 份输入、12 道检索与 4 道统计。第二批 26 份退款与外勤输入另含 6 道检索和 2 道缺记录题。**下一步留出新流程，把检索、模型回答、缺证据时的拒答和动作审批分开计分**。验收会话维护输入和预期，产品缺陷回到对应实现会话修复。
 
 ## 当前实现与设计
 
@@ -26,7 +26,7 @@
 
 ## 验收标准与命令
 
-- [企业检查器](../../scripts/enterprise_eval.py)在临时库运行 `python -B scripts/enterprise_eval.py $kb $model`，另加 `--shards` 复测分片。`--baseline` 与基线 JSON 逐题对照，`--strict` 要求全通过。混合检索只算前五条内必需证据齐备且版本回读一致。结算流水另查筛选参数、笔数和金额。更换来源后单独测同号隔离与旧引用失效。结果与局限见[实测记录](../enterprise-validation.md)。
+- [企业检查器](../../scripts/enterprise_eval.py)在临时库运行 `python -B scripts/enterprise_eval.py $kb $model`，另加 `--shards` 复测分片。`--baseline` 与基线 JSON 逐题对照，`--strict` 要求全通过。混合检索只算前五条内必需证据齐备且版本回读一致。结算流水另查筛选参数、笔数和金额。增加来源后单独测同号隔离与旧引用失效。第二批运行 `python -B scripts/enterprise_holdout.py $kb $model --report .local/holdout.json`。候选三首批混合两种索引均为 12/12 和 4/4，第二批首次留出 3/6，两道缺记录题均混入近似单据。结果与局限见[实测记录](../enterprise-validation.md)。
 
 先在仓库根设置[测试变量](../workstreams.md)。Python 需要 openpyxl，真实混合检索需要本地 E5。缺少样本时才运行第一条生成命令。默认不设置 `KB_TABLE_TEST_KEY_FILE`，以免触发在线请求。
 
