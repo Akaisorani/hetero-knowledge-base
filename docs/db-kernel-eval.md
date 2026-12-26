@@ -48,3 +48,20 @@ python -B scripts/db_kernel_eval.py $kb $model --holdout --shards --baseline doc
 | 华为云 GaussDB [存储 FAQ，2026-01-23](https://support.huaweicloud.com/gaussdb_faq/gaussdb_01_394.html)、[指定分片扩容，2026-12-08](https://support.huaweicloud.com/usermanual-gaussdb/gaussdb_01_0195.html)、[实例扩容，2026-10-21](https://support.huaweicloud.com/intl/zh-cn/usermanual-gaussdb/gaussdb_01_165.html) | 模拟分布式独立部署的三分片盘满只读告警，核查实际阈值、主备条件、指定分片的扩容要求和维护限制。另设集中式 V2.0-9.0.0、32 vCPU 实例，要求对照两种扩容文档的单片上限。现场数值自编，文档来自不同站点，实际额度需另核对部署区域、版本及控制台。 |
 
 [普通基线](measurements/db-kernel-base-holdout.json)找齐 4/7 题、命中 20/23 份必需证据。[两片基线](measurements/db-kernel-base-holdout-shards.json)同为 4/7 题、命中 19/23 份。两者都漏掉删除清理的块管理细节和集中式实例容量上限。普通索引还漏掉回滚可见性实现，分片索引则漏掉 FULL 维护手册及指定分片的容量对照。只比较总通过率会掩盖两种索引的差异。
+
+## 首轮候选
+
+Debug 程序 `e8d28220ea4a`。只比较结果正确性，未将 Debug 与 Release 的耗时作比较。下表每项均在新建库中运行一次，箭头左侧为基线。
+
+| 题组与报告 | 全部必需材料齐备 | 命中必需材料 |
+| --- | --- | --- |
+| [首批普通](measurements/db-kernel-candidate1.json) | 3/8 → 7/8 | 20/26 → 24/26 |
+| [首批分片](measurements/db-kernel-candidate1-shards.json) | 3/8 → 7/8 | 20/26 → 24/26 |
+| [留出普通](measurements/db-kernel-candidate1-holdout.json) | 4/7 → 6/7 | 20/23 → 22/23 |
+| [留出分片](measurements/db-kernel-candidate1-holdout-shards.json) | 4/7 → 5/7 | 19/23 → 20/23 |
+
+四组均未丢失基线已命中的必需材料。两种索引都补齐了 MERGE 规划器、远程备份、外连接重检和 BM25 删除问题。仍有以下反例。
+
+- 并发 UPDATE 0 的自然语言题优先返回外连接改动，未关联正确的触发器修复和代码。精确函数名问法能命中。
+- 集中式 28 TB 的问题两种模式都漏了对应版本与规格上限，分片还缺分布式对照材料。首条命中的是实例描述，不能据此确定扩容可行。
+- Ustore 旧库问题的两片检索依然找不到 FULL 清理的锁约束，不能直接据提交说明判断运维窗口。

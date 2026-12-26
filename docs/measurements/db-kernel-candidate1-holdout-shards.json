@@ -1,0 +1,110 @@
+{
+  "binary_sha256": "e8d28220ea4a88781e301da124273e7c7f88709af19458928bf68fba34e92816",
+  "model": "multilingual-e5-small@614241f6-fp32-mean-l2-window480-v1",
+  "mode": "hybrid",
+  "k": 5,
+  "hops": 0,
+  "shards": true,
+  "holdout": true,
+  "input_sha256": "c7c5151bd4305722eaa8fa23db02b346c58d683d492eff2a13cf03e008493675",
+  "oracle_sha256": "ffc94adbe9e359585b85d021ba6538833c0ceffb6f954dd2f14509401328f856",
+  "files": 20,
+  "verified_objects": 20,
+  "complete": 5,
+  "total": 7,
+  "expected_documents": 23,
+  "missing_documents": 3,
+  "cases": {
+    "vacuum": {
+      "stage": "pass",
+      "ranked": [
+        "changes/index.md",
+        "review/fsm.md",
+        "tests/chunks.md",
+        "review/chunks.md",
+        "changes/rollback.md"
+      ],
+      "missing": []
+    },
+    "rollback": {
+      "stage": "pass",
+      "ranked": [
+        "changes/rollback.md",
+        "tests/visibility.md",
+        "review/visibility.md",
+        "tests/chunks.md",
+        "review/chunks.md"
+      ],
+      "missing": []
+    },
+    "history": {
+      "stage": "pass",
+      "ranked": [
+        "changes/second.md",
+        "tests/cluster.md",
+        "review/maintenance.md",
+        "review/ddl.md",
+        "changes/first.md"
+      ],
+      "missing": []
+    },
+    "full": {
+      "stage": "retrieval",
+      "ranked": [
+        "review/maintenance.md",
+        "changes/second.md",
+        "review/ddl.md",
+        "tests/cluster.md",
+        "cloud/other.txt"
+      ],
+      "missing": [
+        "manual/vacuum.md"
+      ]
+    },
+    "read-only": {
+      "stage": "pass",
+      "ranked": [
+        "cloud/threshold.md",
+        "cloud/alert.txt",
+        "cloud/faq.md",
+        "review/visibility.md",
+        "review/chunks.md"
+      ],
+      "missing": []
+    },
+    "window": {
+      "stage": "pass",
+      "ranked": [
+        "cloud/window.md",
+        "cloud/alert.txt",
+        "cloud/shard.md",
+        "cloud/instance.md",
+        "manual/vacuum.md"
+      ],
+      "missing": []
+    },
+    "limit": {
+      "stage": "retrieval",
+      "ranked": [
+        "cloud/other.txt",
+        "tests/cluster.md",
+        "changes/second.md",
+        "review/ddl.md",
+        "review/maintenance.md"
+      ],
+      "missing": [
+        "cloud/instance.md",
+        "cloud/shard.md"
+      ]
+    }
+  },
+  "delta": {
+    "baseline_sha256": "bcb4e68df526b917eb1ad868298f6aed6bcdd692da51f72d40911d86f3f3a453",
+    "lost": {},
+    "gained": {
+      "vacuum": [
+        "review/chunks.md"
+      ]
+    }
+  }
+}
