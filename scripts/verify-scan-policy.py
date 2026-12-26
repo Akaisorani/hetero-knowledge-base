@@ -174,6 +174,22 @@ with TemporaryDirectory() as temp:
         and "NextIteration" not in content
     )
     assert catalog(limit=1)[0]["commits"] == 1
+    write("test/regress/recall.sql", "INDEPENDENTBODY")
+    git("add", "test/regress/recall.sql")
+    git("commit", "-m", "regression")
+    git("switch", "main")
+    git("merge", "--no-ff", "-m", "!407 Fix planner order", "feature/recall")
+    _, merged = catalog(limit=1)
+    assert "!407" in merged and "第一父提交" in merged
+    assert "测试路径 test/regress/recall.sql" in merged
+    git("switch", "-c", "feature/mixed")
+    write("src/code.md", "INDEPENDENTBODY v3")
+    write("private/info.md", "changed")
+    git("commit", "-am", "restricted")
+    git("switch", "main")
+    git("merge", "--no-ff", "-m", "REDACTEDCANARY", "feature/mixed")
+    _, mixed = catalog(limit=1)
+    assert "未收录提交标题" in mixed and "private/info.md" not in mixed
     print(
         "PASS Git branch, remote redaction, incremental update, title suppression, path exclusions + retention"
     )

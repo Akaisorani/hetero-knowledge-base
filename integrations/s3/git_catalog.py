@@ -107,7 +107,7 @@ def build(root, base, scope, limit=50, exclude="", titles=True):
         for r in read(root, "remote").splitlines()
         if re.fullmatch(r"[\w.-]{1,64}", r) and safe(r)
     ][:12]
-    fmt = "%x1e%H%x00%cI%x00" + ("%s" if titles else "") + "%x00"
+    fmt = "%x1e%H%x00%cI%x00%P%x00" + ("%s" if titles else "") + "%x00"
     data = read(
         root,
         "log",
@@ -115,6 +115,7 @@ def build(root, base, scope, limit=50, exclude="", titles=True):
         "--no-ext-diff",
         "--no-textconv",
         "--no-renames",
+        "--diff-merges=first-parent",
         "--name-only",
         "-z",
         "--format=" + fmt,
@@ -131,10 +132,10 @@ def build(root, base, scope, limit=50, exclude="", titles=True):
     }
     truncated = 0
     for block in data.split("\x1e")[1:]:
-        fields = block.split("\0", 3)
-        if len(fields) != 4 or not re.fullmatch("[0-9a-f]{40,64}", fields[0]):
+        fields = block.split("\0", 4)
+        if len(fields) != 5 or not re.fullmatch("[0-9a-f]{40,64}", fields[0]):
             raise ValueError("提交中有无法解析的控制字符。")
-        oid, date, title, raw = fields
+        oid, date, parents, title, raw = fields
         paths = [s for s in raw.removeprefix("\0").removeprefix("\n").split("\0") if s]
         visible = [
             p for p in paths if p and safe(p) == p and not rules.excluded(p, tree=True)
@@ -143,13 +144,19 @@ def build(root, base, scope, limit=50, exclude="", titles=True):
             continue
         subject = safe(title) if titles and len(paths) == len(visible) else ""
         truncated += int(len(visible) > 64)
+        # Keep the same visibility and path budget for the regression hints.
+        # A path is not evidence that any check was actually run.
+        changed = []
+        for p in visible[:64]:
+            test = re.search(r"(?:^|/)(?:tests?|regress|isolation|specs?|qa)(?:/|_)|[_.](?:spec|test)\.", p, re.I)
+            changed.append(f"测试路径 {p}" if test else p)
         lines = [
             f"Git 提交 {oid[:12]} · {label}",
             subject or "未收录提交标题",
             f"提交号 {oid}",
             f"提交时间 {date}",
-            "变更路径（最多 64 条）",
-            *[safe(p) for p in visible[:64]],
+            "合并变更路径（相对第一父提交，最多 64 条）" if " " in parents else "变更路径（最多 64 条）",
+            *changed,
         ]
         records[oid + ".txt"] = "\n".join(lines) + "\n"
     directory = base / (
