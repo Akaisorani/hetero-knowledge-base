@@ -331,6 +331,17 @@ pub(super) async fn source_evidence(
             if read_complete && p.allow_excerpts {
                 result["text"] = row["text"].clone();
             }
+            // Technical search can center an excerpt on a late call site.
+            // A fixed prefix would make that quote impossible to recheck.
+            // Only expose the already authorized, bounded native code chunk.
+            if p.allow_excerpts && row["kind"] == "chunk"
+                && let Some(name) = result["file_name"].as_str()
+                && matches!(Path::new(name).extension().and_then(|s| s.to_str()),
+                    Some("cpp" | "cc" | "c" | "h" | "hpp" | "rs" | "py" | "java" | "go" | "js" | "ts" | "sql"))
+                && let Some(text) = row["text"].as_str().filter(|s| s.len() <= 2000)
+            {
+                result["excerpt"] = json!(text);
+            }
             Ok(result)
         }
         Some("stale" | "version_mismatch") => Err(Fault("stale_evidence").into()),
@@ -773,6 +784,10 @@ pub(crate) async fn dispatch(
                         (row["object_id"].as_str(), row["source"]["version"].as_i64())
                     {
                         let mut citation = citation(p, row, id, ver);
+                        if p.allow_excerpts && mode == Some("hybrid") && row["excerpt_start_byte"].is_number() {
+                            citation["excerpt_start_byte"] = row["excerpt_start_byte"].clone();
+                            citation["excerpt_end_byte"] = row["excerpt_end_byte"].clone();
+                        }
                         if bounded {
                             citation["retrieval"] = json!({
                                 "relation": row["relation"],
