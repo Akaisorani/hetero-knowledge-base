@@ -1,13 +1,13 @@
 # 05　记忆、主动维护与长期任务
 
-[协作索引](../workstreams.md) · 已验证跨进程差旅审批、报销纠错、撤销与策略复用。**下一步用不同任务族测多周交接**，关注旧证据失效、授权变化和旧建议误用。
+[协作索引](../workstreams.md) · 已用模拟差旅、报销及家庭搬家验证跨进程交接、纠错、撤销和策略复用。**下一步用真实宿主和未见任务测长期效果**，对照误用旧事实、重复操作、完成率和耗时。
 
 ## 当前实现与设计
 
 - [捕获](../../crates/agent-bridge/src/capture.rs) 和 [记忆存储](../../crates/agent-bridge/src/memory.rs) 管理个人偏好、事实、任务记录、版本和反馈。宿主事件自动记录与手动保存的授权不同。界面弱化项目概念，底层身份、来源与目录边界仍需保留。
 - [主题与整理](../../crates/agent-bridge/src/memory/) 结合词项、证据关联和向量提出候选。可按设置用模型整理，接受前验证成员、出处与授权。配置模型后的默认行为及关闭方式见[记忆整理](../memory-organization.md)。派生主题需要能回到当前原文，不能覆盖私有原始记录。
 - [任务接续](../../crates/agent-bridge/src/backend/tasks.rs) 提供 `save_task_step`、`list_active_tasks`、`resume_task` 和 `forget_task`。写入带修订号，恢复逐条核对证据，仅复用连续有效步骤。失败或证据变化需要重新检查。可迁移的是成功步骤的顺序，新任务需重新求证结论。
-- `active` 和 `blocked` 共享 128 个未完成名额，均需写 next。列表只给元数据。恢复后以顶层 next 为准，阻塞时须先复核等待事项。原件未变但判断错误时，未完成任务可用 replace_from 从指定步骤开始重做，后续记录一并替换。证据失效时仍须从 resume_at 重做。阻塞步骤不训练路由。
+- `active` 和 `blocked` 共享 128 个未完成名额，均需写 next。列表只给元数据。恢复时清空已过时的步骤 next，以顶层 next 为准。阻塞时须先复核等待事项。原件未变但判断错误时，未完成任务可用 replace_from 从指定步骤开始重做，后续记录一并替换。证据失效时仍须从 resume_at 重做。策略忽略阻塞步骤，仅在已完成路径匹配且还有后续时给出 routes 和 remaining_routes。
 - 仅在确认撤销时给未完成任务写 `cancelled`，仍需当前证据和匹配的修订号。此操作停止接续，不会代为退订、撤单或删历史。旧步骤不再返回，撤销证据失效也不恢复旧行动。最近的撤销和失败会阻止旧策略迁移。取消记录仍适用 200 条已结束记录的保留上限。旧版桥不识别新状态，避免混用。
 - [关系记忆视图](../../crates/core/src/unified/memory.rs) 服务于结构化查询与反馈。[主动维护](../../crates/core/src/proactive.rs) 与桌面调度有独立的资源和授权约束。SQL 执行耗时反馈由 [04](query.md) 维护，不能作为个人事实。
 
@@ -37,11 +37,13 @@
 - 并发写入产生可处理的版本冲突。中间步骤证据变化后只复用此前有效步骤。不同身份、来源或库无交叉读取。停用记忆后不继续自动读写。
 - 无效引文、恶意整理建议和模型返回前的撤权均不能产生有效写入。删除后索引、图谱与恢复路径均不可再取回该记录。
 - [差旅交接专测](../../crates/agent-bridge/tests/daily_handoff.py) 每次工具调用都重开桥进程，模拟业务日期，只导入 inputs。1.8.3 桥 3e87821a7ced 为 1/5，候选 debug 为 5/5，覆盖越权和旧写入、审批阻塞与原件变化、同证据更正、报销撤销、策略迁移。旧记录读取及 128/200 容量边界单测 2/2。按宿主指定步骤验证，未测自主规划或真实时间跨度。
+- [搬家专测](../../crates/agent-bridge/tests/moving_handoff.py) 模拟四周，0866a44 为 1/6，二轮 debug 为 6/6。搬家入口从 5 号门改到 7 号门后，旧步骤仍带旧的派车建议。另有水电线上办理路径被推荐给须先现场勘查的宽带申请。回归覆盖改期、已结束任务、策略分歧、剩余步骤和训练原件失效。
 - `fb70c49` 记录的复测中，已有 release 程序通过以下五项。包含 18 步恢复、两次训练后的两次迁移、替换及备份删除标记、撤权和跨批次语义候选。142 条记录的三组跨语言候选从 0/3 变为 3/3，使用本地 E5 和模拟模型，仅证明该样例。
 
 ```powershell
 cargo test -p kb-agent-bridge --locked --offline --lib backend::tasks::tests
 python -B crates/agent-bridge/tests/daily_handoff.py $bridge $kb
+python -B crates/agent-bridge/tests/moving_handoff.py $bridge $kb
 python -B crates/agent-bridge/tests/long_task.py $bridge $kb
 python -B crates/agent-bridge/tests/task_transfer.py $bridge $kb
 python -B crates/agent-bridge/tests/memory_lifecycle.py --kb $kb --bridge $bridge

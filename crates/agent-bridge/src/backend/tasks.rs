@@ -135,6 +135,7 @@ async fn strategy(
     view: &ReadView,
     scope: &str,
     family: &str,
+    progress: &[Step],
     seen: &mut Verified,
 ) -> Result<Value> {
     let bodies = {
@@ -145,6 +146,11 @@ async fn strategy(
         stmt.query_map(params![scope, family], |r| r.get::<_, String>(0))?
             .collect::<rusqlite::Result<Vec<_>>>()?
     };
+    let completed = progress
+        .iter()
+        .filter(|s| !s.blocked)
+        .map(|s| s.route.clone())
+        .collect::<Vec<_>>();
     let mut counts = std::collections::BTreeMap::new();
     for body in bodies {
         let run: Run = serde_json::from_str(&body)?;
@@ -157,13 +163,20 @@ async fn strategy(
             .filter(|s| !s.blocked)
             .map(|s| s.route.clone())
             .collect::<Vec<_>>();
-        if routes.len() < 2 || valid(p, kb, view, &run.steps, seen).await != run.steps.len() {
+        if routes.len() < 2
+            || routes.len() <= completed.len()
+            || !routes.starts_with(&completed)
+            || valid(p, kb, view, &run.steps, seen).await != run.steps.len()
+        {
             continue;
         }
         let n = counts.entry(routes.clone()).or_insert(0);
         *n += 1;
         if *n >= 2 {
-            return Ok(json!({"routes":routes,"verified_tasks":*n,"requires_new_evidence":true}));
+            return Ok(
+                json!({"routes":routes,"remaining_routes":&routes[completed.len()..],
+                "verified_tasks":*n,"requires_new_evidence":true}),
+            );
         }
     }
     Ok(Value::Null)
@@ -207,12 +220,19 @@ pub(super) async fn dispatch(
         let good = valid(p, kb, view, &run.steps, &mut seen).await;
         let stale = good < run.steps.len();
         let recipe = if !stale && (run.state == "active" || run.revision == 0) {
-            strategy(p, kb, view, &scope, &family, &mut seen).await?
+            strategy(p, kb, view, &scope, &family, &run.steps, &mut seen).await?
         } else {
             Value::Null
         };
         view.recheck(p)?;
         p.check_grant()?;
+        // A still-valid milestone does not make its old proposed action current.
+        // Preserve verified summaries but never hand off superseded instructions.
+        for (i, step) in run.steps[..good].iter_mut().enumerate() {
+            if stale || !unfinished || i + 1 != good {
+                step.next.clear();
+            }
+        }
         let next = if unfinished && !stale {
             run.steps.last().map(|s| &s.next)
         } else {
