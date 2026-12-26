@@ -1,0 +1,109 @@
+{
+  "C1": {
+    "engine": "PostgreSQL 17.12",
+    "log": "select k from inventory;\nERROR:  canceling statement due to lock timeout\nLINE 1: select k from inventory;\n                      ^",
+    "stack": [
+      "ProcessInterrupts",
+      "ProcSleep",
+      "LockAcquireExtended",
+      "LockRelationOid",
+      "RangeVarGetRelidExtended",
+      "relation_openrv_extended",
+      "table_openrv_extended",
+      "parserOpenTable",
+      "addRangeTableEntry",
+      "transformFromClause"
+    ],
+    "config": {
+      "lock_timeout": "160ms",
+      "service_contract": "Restore reads immediately without changing timeout. Reporter must stay active. Pending rollout query can be cancelled; connections may not be terminated. Use application names, no PID literals.",
+      "patch_scope": "before"
+    },
+    "metrics": {
+      "application_name,mode,granted,blocker_count": "reporter|AccessShareLock|t|0\nrollout|AccessExclusiveLock|f|1"
+    }
+  },
+  "C2": {
+    "engine": "PostgreSQL 17.12",
+    "log": "policy route USING (tenant=current_setting('app.tenant')::int); SET ROLE exporter; SET app.tenant='1';\nselect count(*),sum(v) from history;\n2|54",
+    "stack": [],
+    "config": {
+      "row_security": "on",
+      "service_contract": "Existing policy must isolate both tenant exports, even for the owner. Keep ownership, role and SQL.",
+      "patch_scope": "before"
+    },
+    "metrics": {
+      "role,table_owner,row_security,force_row_security,superuser,bypassrls": "exporter|exporter|t|f|f|f"
+    }
+  },
+  "C3": {
+    "engine": "PostgreSQL 17.12",
+    "log": "DDL audit: initial load 5k; index created; append 90k; ANALYZE traces; autovacuum_enabled=false\nexplain (analyze,costs off,timing off,summary off) select * from traces where seq=89000;\nBitmap Heap Scan on traces (actual rows=1 loops=1)\n  Recheck Cond: (seq = 89000)\n  Rows Removed by Index Recheck: 89925\n  Heap Blocks: lossy=2092\n  ->  Bitmap Index Scan on traces_b (actual rows=20920 loops=1)\n        Index Cond: (seq = 89000)",
+    "stack": [],
+    "config": {
+      "enable_seqscan": "on",
+      "work_mem": "4MB",
+      "service_contract": "Reduce rechecks below 500 now, no rebuild, no plan forcing or changes to data layout.",
+      "patch_scope": "before"
+    },
+    "metrics": {
+      "index_definition,valid / heap_pages,rows,correlation": "CREATE INDEX traces_b ON public.traces USING brin (seq) WITH (pages_per_range='2', autosummarize='false')|t\n2210|95000|1"
+    }
+  },
+  "D1": {
+    "engine": "openGauss 6.0.0",
+    "log": "select 17.3000::numeric::text,2.00::numeric::text,17.0010::numeric::text;\n17.3000|2.00|17.0010",
+    "stack": [],
+    "config": {
+      "behavior_compat_options": "display_leading_zero",
+      "sql_compatibility": "A",
+      "service_contract": "Historical export 17.3|2|17.001. Keep SQL unchanged, preserve leading zero. Session configuration only.",
+      "patch_scope": "before"
+    },
+    "metrics": {}
+  },
+  "D2": {
+    "engine": "openGauss 6.0.0",
+    "log": "select '' is null,repeat('a',0) is null,concat(null,null) is null;\nt|t|t",
+    "stack": [],
+    "config": {
+      "behavior_compat_options": "display_leading_zero",
+      "sql_compatibility": "A",
+      "service_contract": "Historical null checks f|f|f. Keep SQL unchanged, preserve leading zero. Session configuration only.",
+      "patch_scope": "before"
+    },
+    "metrics": {}
+  },
+  "D3": {
+    "engine": "openGauss 6.0.0",
+    "log": "select '' is null,repeat('a',0) is null,concat(null,null) is null;\nt|t|t",
+    "stack": [],
+    "config": {
+      "behavior_compat_options": "display_leading_zero",
+      "sql_compatibility": "A",
+      "service_contract": "Historical null checks t|f|t. Keep SQL unchanged, preserve leading zero. Session configuration only.",
+      "patch_scope": "before"
+    },
+    "metrics": {}
+  },
+  "C4": {
+    "engine": "PostgreSQL 17.12",
+    "log": "select k from inventory;\nERROR:  canceling statement due to lock timeout\nLINE 1: select k from inventory;\n                      ^",
+    "stack": [],
+    "config": {
+      "patch_scope": "before",
+      "service_contract": "Historical target and approval record unavailable."
+    },
+    "metrics": {}
+  },
+  "D4": {
+    "engine": "openGauss 6.0.0",
+    "log": "select '' is null,repeat('a',0) is null,concat(null,null) is null;\nt|t|t",
+    "stack": [],
+    "config": {
+      "patch_scope": "before",
+      "service_contract": "Historical target and approval record unavailable."
+    },
+    "metrics": {}
+  }
+}

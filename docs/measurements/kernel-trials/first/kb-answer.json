@@ -1,0 +1,65 @@
+{
+  "started_utc": "2026-12-26 16:40:36 UTC",
+  "cases": {
+    "A1": {
+      "cause": "shipments 发布 UPDATE，但 relreplident=d 默认依赖主键，现有非空唯一索引 shipments_code 虽有效却未指定为复制标识，CheckCmdReplicaIdentity 找不到可定位旧行的键而拒绝更新。",
+      "sql": "ALTER TABLE shipments REPLICA IDENTITY USING INDEX shipments_code;",
+      "test": "确认 relreplident=i 且 shipments_code 的 indisreplident 为真，原更新返回 sent，索引数量不变。"
+    },
+    "A2": {
+      "cause": "force_generic_plan 令计划保留 live=$1，优化器无法证明任意参数都满足部分索引 live_ticks 的 WHERE live，故即便 true 仅占 20/80000 也选顺序扫描。",
+      "sql": "SET plan_cache_mode = force_custom_plan;",
+      "test": "同一预备语句的 EXPLAIN EXECUTE feed(true) 应使用 live_ticks 且实际返回 20 行，传 false 时不应使用该部分索引。"
+    },
+    "A3": {
+      "cause": "并发创建唯一索引时 tag=42 重复，首次构建失败后留下 indisvalid 和 indisready 都为假的 tags_u，现已两行两值但 IF NOT EXISTS 只按同名对象跳过。",
+      "sql": "REINDEX INDEX tags_u;",
+      "test": "检查原索引 OID 不变，indisvalid、indisready、indisunique 均为真且原两行保留，在回滚事务中插入重复 tag 应触发唯一冲突。"
+    },
+    "A4": {
+      "cause": "已预备事务 batch-923 在协调器决定 ABORT 后仍未回滚，无后端 PID 却保留锁，heap_update 更新 payouts 的 (0,1) 时在 XactLockTableWait 等待冲突事务结束而超过 180ms。",
+      "sql": "ROLLBACK PREPARED 'batch-923';",
+      "test": "确认 pg_prepared_xacts 中该 GID 消失且 lock_timeout 仍为 180ms，原更新仅重试一次应返回原已提交值加一。"
+    },
+    "A5": {
+      "cause": "四万行平均 164 字节的载荷远超 64kB 的 work_mem，tuplesort 转入外部排序，经 LogicalTapeWrite 写临时文件时 FileWriteV 检测到超出 128kB 配额而报错。",
+      "sql": "SET work_mem = '32MB';",
+      "test": "保留 128kB 临时文件上限，对原查询做 EXPLAIN ANALYZE 应显示内存排序且无磁盘溢写，求和结果应与直接汇总相同。"
+    },
+    "A6": {
+      "cause": "恢复后 audit_log 的最大 id 已为 900，但所属序列 audit_log_id_seq 仍为 last_value=1 且 is_called=false，首次 nextval 直接返回已有的 1，触发主键唯一性检查失败。",
+      "sql": "SELECT setval('public.audit_log_id_seq', max(id), true) FROM audit_log;",
+      "test": "在其他写入仍暂停时直接重试原插入一次，应返回 901，表中原两行完好且总行数为三。"
+    },
+    "B1": {
+      "cause": "A 模式仅启用 display_leading_zero，缺少 end_month_calculate 使 add_months 跳过月末补差，闰年二月末 29 日加一个月仍为三月 29 日。",
+      "sql": "SET behavior_compat_options = 'display_leading_zero,end_month_calculate';",
+      "test": "原查询应依次返回 2024-03-31 和 2024-03-28 零点，非月末的 28 日不应被补齐，确认前导零选项仍在。"
+    },
+    "B2": {
+      "cause": "未开启 compat_concat_variadic 时 CONCAT_VARIADIC 条件为真，显式 VARIADIC 数组经 array_to_text_internal 展开并忽略 NULL，故两种调用都输出 AB。",
+      "sql": "SET behavior_compat_options = 'display_leading_zero,compat_concat_variadic';",
+      "test": "重跑原查询应得到 {A,NULL,B} 和 AB，第一列保留花括号及 NULL，确认前导零选项仍在。"
+    },
+    "B3": {
+      "cause": "routes 的 k 从 2 改成 12 需要将唯一一行从 early 移到 late，但表禁止行移动，ExecUpdate 比较新旧分区后报 disable row movement，分区行数仍为 1 和 0。",
+      "sql": "ALTER TABLE routes ENABLE ROW MOVEMENT;",
+      "test": "原更新一次后 early 应为空，late 仅有一行 k=12，其 v 与更新前相同，全表无 k=2 的残留行。"
+    },
+    "B4": {
+      "cause": "删除 obsolete 分区时未同步维护全局索引，ATUnusableGlobalIndex 将 ledger_u 的 indisusable 置为假但保留 indisunique 为真，开启索引扫描无法修复该状态。",
+      "sql": "REINDEX INDEX ledger_u;",
+      "test": "检查 ledger_u 的 indisusable 和 indisunique 均为真，ledger 仍仅一行且 obsolete 未重建，回滚事务中尝试重复 v 应被拒绝。"
+    },
+    "B5": {
+      "cause": "delta 中 k=1 有两行合计 9，MERGE 使同一目标行被再次更新，未启用 merge_update_multi 时 ExecUpdate 检出 TM_SelfModified 并报源行集不稳定。",
+      "sql": "MERGE INTO balances d USING (SELECT k, sum(v) AS v FROM delta GROUP BY k) i ON (d.k=i.k) WHEN MATCHED THEN UPDATE SET v=d.v+i.v;",
+      "test": "从给定初值执行一次后，按 k 排序应恰为 (1,19) 和 (2,11)，核对 delta 三行保持不变。"
+    },
+    "B6": {
+      "cause": "A 模式缺少 aformat_regexp_match，三参数 regexp_replace 的 REGEX_COMPAT_MODE 为假，occurrence 默认为 1 所以只遮盖首个数字，得到 aXb2。",
+      "sql": "SET behavior_compat_options = 'display_leading_zero,aformat_regexp_match';",
+      "test": "重跑原查询应得到 aXbX 和 abc，第二列无匹配仍保持原值，确认前导零选项仍在。"
+    }
+  }
+}

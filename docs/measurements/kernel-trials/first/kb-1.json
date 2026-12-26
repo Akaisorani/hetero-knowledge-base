@@ -1,0 +1,74 @@
+{
+  "A1": {
+    "ok": true,
+    "output": "sent\nt|i|3",
+    "error": "",
+    "ms": 13
+  },
+  "A2": {
+    "ok": true,
+    "output": "Index Only Scan using live_ticks on ticks",
+    "error": "",
+    "ms": 5
+  },
+  "A3": {
+    "ok": true,
+    "output": "t|t|t\n3|3",
+    "error": "NOTICE:  relation \"tags_u\" already exists, skipping",
+    "ms": 9
+  },
+  "A4": {
+    "ok": true,
+    "output": "11\n0",
+    "error": "",
+    "ms": 8
+  },
+  "A5": {
+    "ok": true,
+    "output": "5600000\n128kB",
+    "error": "",
+    "ms": 97
+  },
+  "A6": {
+    "ok": true,
+    "output": "1700\n1701\n4|3",
+    "error": "",
+    "ms": 10
+  },
+  "B1": {
+    "ok": true,
+    "output": "2024-03-31 00:00:00|2024-03-28 00:00:00\n0.5\n2023-03-31 00:00:00",
+    "error": "",
+    "ms": 21
+  },
+  "B2": {
+    "ok": true,
+    "output": "{A,NULL,B}|AB\n0.5\n{C,D}",
+    "error": "",
+    "ms": 22
+  },
+  "B3": {
+    "ok": true,
+    "output": "12|26\n1|1",
+    "error": "",
+    "ms": 27
+  },
+  "B4": {
+    "ok": true,
+    "output": "t|t\n13|2",
+    "error": "",
+    "ms": 29
+  },
+  "B5": {
+    "ok": true,
+    "output": "1|12\n2|20\n6",
+    "error": "",
+    "ms": 24
+  },
+  "B6": {
+    "ok": true,
+    "output": "aXbX|abc\n0.5\nXXkX",
+    "error": "",
+    "ms": 21
+  }
+}

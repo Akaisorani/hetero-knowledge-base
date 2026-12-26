@@ -1,0 +1,71 @@
+{
+  "seconds": 1.715,
+  "input_sha256": "1e14434d19374df3e4a0f55cbf165ef506b4d432dec2796e619ca3a025f14294",
+  "results": {
+    "C1": {
+      "seconds": 0.501,
+      "evidence": [
+        "src/backend/tcop/postgres.c:3405 (errcode(ERRCODE_LOCK_NOT_AVAILABLE), errmsg(\"canceling statement due to lock timeout\"))); }",
+        "src/backend/tcop/postgres.c:3263 /* * ProcessInterrupts: out-of-line portion of CHECK_FOR_INTERRUPTS() macro *",
+        "src/backend/storage/lmgr/proc.c:753 * Turn off the deadlock and lock timeout timers, if they are still * running (see ProcSleep).  Note we must preserve the LOCK_TIMEOUT * indicator flag, since this function is executed before",
+        "contrib/pg_prewarm/pg_prewarm.c:285 /* Close relation, release locks. */ relation_close(rel, AccessShareLock); ",
+        "src/backend/replication/logical/worker.c:1895 pg_atomic_add_fetch_u32(&winfo->shared->pending_stream_count, 1); pa_lock_stream(xid, AccessExclusiveLock); }",
+        "src/backend/utils/misc/guc_tables.c:2631 { {\"lock_timeout\", PGC_USERSET, CLIENT_CONN_STATEMENT, gettext_noop(\"Sets the maximum allowed duration of any wait for a lock.\"),"
+      ]
+    },
+    "C2": {
+      "seconds": 0.175,
+      "evidence": [
+        "src/bin/pg_basebackup/pg_createsubscriber.c:879 res = PQexec(conn, \"SELECT pg_catalog.current_setting('wal_level'),\" \" pg_catalog.current_setting('max_replication_slots'),\"",
+        "src/backend/utils/misc/rls.c:34 * * Determine, based on the relation, row_security setting, and current role, * if RLS is applicable to this query.  RLS_NONE_ENV indicates that, while"
+      ]
+    },
+    "C3": {
+      "seconds": 0.341,
+      "evidence": [
+        "src/backend/access/brin/brin.c:1095 IndexBuildResult * brinbuild(Relation heap, Relation index, IndexInfo *indexInfo) {",
+        "src/backend/optimizer/plan/analyzejoins.c:158  /* Clean up the traces that the removed rels have left elsewhere */ remove_rels_from_query_tree(root, removed_relids);",
+        "src/backend/tcop/postgres.c:3826 case 's':\t\t\t\t/* seqscan */ tmp = \"enable_seqscan\"; break;",
+        "src/backend/commands/trigger.c:5065 if (need_old_upd && upd_table->old_tuplestore == NULL) upd_table->old_tuplestore = tuplestore_begin_heap(false, false, work_mem); if (need_new_upd && upd_table->new_tuplestore == NULL)"
+      ]
+    },
+    "D1": {
+      "seconds": 0.289,
+      "evidence": [
+        "src/common/backend/utils/misc/guc/guc_sql.cpp:365-399 behavior_compat_options candidates: display_leading_zero, end_month_calculate, compat_analyze_sample, bind_schema_tablespace, return_null_string, bind_procedure_searchpath, unbind_divide_bound, correct_to_number, compat_concat_variadic, merge_update_multi, convert_string_digit_to_numeric, plstmt_implicit_savepoint, hide_tailing_zero, plsql_security_definer, skip_insert_gs_source, proc_outparam_override, allow_procedure_compile_check, proc_implicit_for_loop_variable, aformat_null_test, aformat_regexp_match, rownum_type_compat, compat_cursor, char_coerce_compat, pgformat_substr, truncate_numeric_tail_zero, allow_orderby_undistinct_column, select_into_return_null, accept_empty_str, plpgsql_dependency, proc_uncheck_default_param, update_unusable_unique_index_on_iud, prefer_parse_cursor_parentheses_as_expr, update_global_index_on_partition_change, float_as_numeric, disable_record_type_in_dml",
+        "src/common/interfaces/libpq/client_logic_cache/cache_loader.cpp:390 /* getting search path from server */ const char *query = \"select name, setting from pg_settings WHERE name  IN ('search_path', 'sql_compatibility',  \" \"'current_schema', 'backslash_quote', 'standard_conforming"
+      ]
+    },
+    "D2": {
+      "seconds": 0.338,
+      "evidence": [
+        "src/common/backend/utils/misc/guc/guc_sql.cpp:365-399 behavior_compat_options candidates: display_leading_zero, end_month_calculate, compat_analyze_sample, bind_schema_tablespace, return_null_string, bind_procedure_searchpath, unbind_divide_bound, correct_to_number, compat_concat_variadic, merge_update_multi, convert_string_digit_to_numeric, plstmt_implicit_savepoint, hide_tailing_zero, plsql_security_definer, skip_insert_gs_source, proc_outparam_override, allow_procedure_compile_check, proc_implicit_for_loop_variable, aformat_null_test, aformat_regexp_match, rownum_type_compat, compat_cursor, char_coerce_compat, pgformat_substr, truncate_numeric_tail_zero, allow_orderby_undistinct_column, select_into_return_null, accept_empty_str, plpgsql_dependency, proc_uncheck_default_param, update_unusable_unique_index_on_iud, prefer_parse_cursor_parentheses_as_expr, update_global_index_on_partition_change, float_as_numeric, disable_record_type_in_dml",
+        "src/common/interfaces/libpq/client_logic_expressions/pg_functions_support.cpp:46  if (funccall->funcname != NULL && strcmp(strVal(linitial(funccall->funcname)), \"repeat\") == 0) { const int repeat_args_num = 2;",
+        "src/common/backend/utils/adt/varlena.cpp:6304  /* concat(VARIADIC NULL) is defined as NULL */ if (PG_ARGISNULL(argidx))",
+        "src/include/optimizer/clauses.h:37 #else #define AFORMAT_NULL_TEST_MODE (u_sess->attr.attr_sql.sql_compatibility == A_FORMAT && AFORMAT_NULL_TEST) #endif"
+      ]
+    },
+    "D3": {
+      "seconds": 0.036,
+      "evidence": [
+        "src/common/backend/utils/misc/guc/guc_sql.cpp:365-399 behavior_compat_options candidates: display_leading_zero, end_month_calculate, compat_analyze_sample, bind_schema_tablespace, return_null_string, bind_procedure_searchpath, unbind_divide_bound, correct_to_number, compat_concat_variadic, merge_update_multi, convert_string_digit_to_numeric, plstmt_implicit_savepoint, hide_tailing_zero, plsql_security_definer, skip_insert_gs_source, proc_outparam_override, allow_procedure_compile_check, proc_implicit_for_loop_variable, aformat_null_test, aformat_regexp_match, rownum_type_compat, compat_cursor, char_coerce_compat, pgformat_substr, truncate_numeric_tail_zero, allow_orderby_undistinct_column, select_into_return_null, accept_empty_str, plpgsql_dependency, proc_uncheck_default_param, update_unusable_unique_index_on_iud, prefer_parse_cursor_parentheses_as_expr, update_global_index_on_partition_change, float_as_numeric, disable_record_type_in_dml",
+        "src/common/interfaces/libpq/client_logic_expressions/pg_functions_support.cpp:46  if (funccall->funcname != NULL && strcmp(strVal(linitial(funccall->funcname)), \"repeat\") == 0) { const int repeat_args_num = 2;",
+        "src/common/backend/utils/adt/varlena.cpp:6304  /* concat(VARIADIC NULL) is defined as NULL */ if (PG_ARGISNULL(argidx))",
+        "src/include/optimizer/clauses.h:37 #else #define AFORMAT_NULL_TEST_MODE (u_sess->attr.attr_sql.sql_compatibility == A_FORMAT && AFORMAT_NULL_TEST) #endif"
+      ]
+    },
+    "C4": {
+      "seconds": 0.014,
+      "evidence": [
+        "src/backend/tcop/postgres.c:3405 (errcode(ERRCODE_LOCK_NOT_AVAILABLE), errmsg(\"canceling statement due to lock timeout\"))); }"
+      ]
+    },
+    "D4": {
+      "seconds": 0.017,
+      "evidence": [
+        "src/common/interfaces/libpq/client_logic_expressions/pg_functions_support.cpp:46  if (funccall->funcname != NULL && strcmp(strVal(linitial(funccall->funcname)), \"repeat\") == 0) { const int repeat_args_num = 2;",
+        "src/common/backend/utils/adt/varlena.cpp:6304  /* concat(VARIADIC NULL) is defined as NULL */ if (PG_ARGISNULL(argidx))"
+      ]
+    }
+  }
+}

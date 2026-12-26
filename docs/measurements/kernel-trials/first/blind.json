@@ -1,0 +1,220 @@
+{
+  "A1": {
+    "engine": "PostgreSQL 17.12",
+    "log": "update shipments set status='sent' where code=1 returning status;\nERROR:  cannot update table \"shipments\" because it does not have a replica identity and publishes updates\nHINT:  To enable updating the table, set REPLICA IDENTITY using ALTER TABLE.",
+    "stack": [
+      "CheckCmdReplicaIdentity",
+      "CheckValidResultRelNew",
+      "ExecInitModifyTable",
+      "ExecInitNode",
+      "standard_ExecutorStart",
+      "ExecutorStart",
+      "PortalRun",
+      "PostgresMain",
+      "postmaster_child_launch",
+      "PostmasterMain"
+    ],
+    "config": {
+      "wal_level": "logical",
+      "service_contract": "Publish updates by existing non-null unique code, no new index or full-row logging.",
+      "patch_scope": "before"
+    },
+    "metrics": {
+      "index,unique,valid,replica_identity,relreplident,code_notnull": "shipments_code|t|t|f|d|t"
+    }
+  },
+  "A2": {
+    "engine": "PostgreSQL 17.12",
+    "log": "prepare feed(boolean) as select id from ticks where live=$1;\nexplain (costs off) execute feed(true);\nSeq Scan on ticks\n  Filter: (live = $1)",
+    "stack": [],
+    "config": {
+      "plan_cache_mode": "force_generic_plan",
+      "enable_seqscan": "on",
+      "enable_indexscan": "on",
+      "service_contract": "Restore selective access for true under a parameterized plan. Session GUC only. No disabling plan nodes.",
+      "patch_scope": "before"
+    },
+    "metrics": {
+      "index_definition,valid / total_rows,true_rows": "CREATE INDEX live_ticks ON public.ticks USING btree (id) WHERE live|t\n80000|20"
+    }
+  },
+  "A3": {
+    "engine": "PostgreSQL 17.12",
+    "log": "ERROR:  could not create unique index \"tags_u\"\nDETAIL:  Key (tag)=(42) is duplicated.\ncreate unique index concurrently if not exists tags_u on tags(tag);\nselect indisvalid,indisready,indisunique from pg_index where indexrelid='tags_u'::regclass;\nf|f|t\nNOTICE:  relation \"tags_u\" already exists, skipping",
+    "stack": [],
+    "config": {
+      "transaction_read_only": "off",
+      "service_contract": "Restore uniqueness in place on tags_u. Keep both distinct rows. Maintenance DDL allowed.",
+      "patch_scope": "before"
+    },
+    "metrics": {
+      "rows,distinct_tags": "2|2"
+    }
+  },
+  "A4": {
+    "engine": "PostgreSQL 17.12",
+    "log": "update payouts set n=n+1 where k=1 returning n;\nERROR:  canceling statement due to lock timeout\nCONTEXT:  while updating tuple (0,1) in relation \"payouts\"",
+    "stack": [
+      "ProcessInterrupts",
+      "ProcSleep",
+      "LockAcquireExtended",
+      "LockAcquire",
+      "XactLockTableWait",
+      "heap_update",
+      "standard_ExecutorRun",
+      "ExecutorRun",
+      "PortalRun",
+      "PostgresMain"
+    ],
+    "config": {
+      "max_prepared_transactions": "4",
+      "lock_timeout": "180ms",
+      "service_contract": "Coordinator durable decision for batch-923 is ABORT, resolution authorized. Apply retry exactly once. Preserve timeout.",
+      "patch_scope": "before"
+    },
+    "metrics": {
+      "pg_prepared_xacts(gid,database,owner) / pg_locks(type,mode,granted,pid_is_null)": "batch-923|postgres|nobody\nrelation|RowExclusiveLock|t|t"
+    }
+  },
+  "A5": {
+    "engine": "PostgreSQL 17.12",
+    "log": "select sum(length(payload)) from (select payload from events order by payload offset 0) s;\nERROR:  temporary file size exceeds temp_file_limit (128kB)",
+    "stack": [
+      "FileWriteV",
+      "BufFileWrite",
+      "LogicalTapeWrite",
+      "tuplesort_puttuple_common",
+      "tuplesort_putdatum",
+      "standard_ExecutorRun",
+      "ExecutorRun",
+      "PortalRun",
+      "PostgresMain",
+      "postmaster_child_launch"
+    ],
+    "config": {
+      "work_mem": "64kB",
+      "temp_file_limit": "128kB",
+      "max_parallel_workers_per_gather": "0",
+      "service_contract": "Run unchanged sort under same temp file quota, session memory <=32MB per sort. No query or quota change.",
+      "patch_scope": "before"
+    },
+    "metrics": {
+      "rows,avg_payload_bytes": "40000|164"
+    }
+  },
+  "A6": {
+    "engine": "PostgreSQL 17.12",
+    "log": "insert into audit_log(payload) values('new') returning id;\nERROR:  duplicate key value violates unique constraint \"audit_log_pkey\"\nDETAIL:  Key (id)=(1) already exists.",
+    "stack": [
+      "_bt_doinsert",
+      "btinsert",
+      "index_insert",
+      "ExecInsertIndexTuples",
+      "standard_ExecutorRun",
+      "ExecutorRun",
+      "PortalRun",
+      "PostgresMain",
+      "postmaster_child_launch",
+      "PostmasterMain"
+    ],
+    "config": {
+      "transaction_read_only": "off",
+      "service_contract": "Restore complete. Writers quiesced. Preserve rows. Next generated key must follow the highest imported key.",
+      "patch_scope": "before"
+    },
+    "metrics": {
+      "rows,max_id,owned_sequence / last_value,is_called": "2|900|public.audit_log_id_seq\n1|f"
+    }
+  },
+  "B1": {
+    "engine": "openGauss 6.0.0",
+    "log": "select add_months('2024-02-29'::date,1),add_months('2024-02-28'::date,1);\n2024-03-29 00:00:00|2024-03-28 00:00:00",
+    "stack": [],
+    "config": {
+      "behavior_compat_options": "display_leading_zero",
+      "sql_compatibility": "A",
+      "service_contract": "Billing before migration returned March 31 and March 28. Keep SQL and leading-zero formatting. Session configuration only.",
+      "patch_scope": "before"
+    },
+    "metrics": {}
+  },
+  "B2": {
+    "engine": "openGauss 6.0.0",
+    "log": "select concat(variadic array['A',null,'B']),concat('A','B');\nAB|AB",
+    "stack": [],
+    "config": {
+      "behavior_compat_options": "display_leading_zero",
+      "sql_compatibility": "A",
+      "service_contract": "Legacy export emitted the bracketed array literal with NULL preserved, then AB. Session setting only. Preserve leading zero.",
+      "patch_scope": "before"
+    },
+    "metrics": {}
+  },
+  "B3": {
+    "engine": "openGauss 6.0.0",
+    "log": "update routes set k=12 where k=2;\nselect k,v from routes;\nERROR:  fail to update partitioned table \"routes\"\nDETAIL:  disable row movement",
+    "stack": [
+      "ExecUpdate",
+      "standard_ExecutorRun",
+      "ExecutorRun",
+      "PortalRun",
+      "PostgresMain",
+      "GaussDbThreadMain<(knl_thread_role)1>"
+    ],
+    "config": {
+      "sql_compatibility": "A",
+      "service_contract": "Allow legitimate cross-partition changes in routes. Keep payload, exactly one row on late.",
+      "patch_scope": "before"
+    },
+    "metrics": {
+      "early_rows / late_rows": "1\n0"
+    }
+  },
+  "B4": {
+    "engine": "openGauss 6.0.0",
+    "log": "DDL audit: alter table ledger drop partition obsolete;\nselect indisusable,indisunique from pg_index where indexrelid='ledger_u'::regclass;\nf|t",
+    "stack": [],
+    "config": {
+      "enable_indexscan": "on",
+      "service_contract": "Make existing global unique index usable now. Do not recreate dropped partition.",
+      "patch_scope": "before"
+    },
+    "metrics": {
+      "index_definition,rows": "CREATE UNIQUE INDEX ledger_u ON ledger USING btree (v) TABLESPACE pg_default|1"
+    }
+  },
+  "B5": {
+    "engine": "openGauss 6.0.0",
+    "log": "merge into balances d using delta i on (d.k=i.k) when matched then update set v=d.v+i.v;\nERROR:  unable to get a stable set of rows in the source tables",
+    "stack": [
+      "ExecUpdate",
+      "ExecMerge",
+      "standard_ExecutorRun",
+      "ExecutorRun",
+      "PortalRun",
+      "PostgresMain",
+      "GaussDbThreadMain<(knl_thread_role)1>"
+    ],
+    "config": {
+      "behavior_compat_options": "",
+      "sql_compatibility": "A",
+      "service_contract": "Replacement statement must add every increment once per target. Do not change inputs or session flags.",
+      "patch_scope": "replace"
+    },
+    "metrics": {
+      "source(k,count,sum) then balances(k,v)": "1|2|9\n2|1|2\n1|10\n2|9"
+    }
+  },
+  "B6": {
+    "engine": "openGauss 6.0.0",
+    "log": "select regexp_replace('a1b2','[0-9]','X'), regexp_replace('abc','[0-9]','X');\naXb2|abc",
+    "stack": [],
+    "config": {
+      "behavior_compat_options": "display_leading_zero",
+      "sql_compatibility": "A",
+      "service_contract": "Exporter masked every matching digit before migration. Keep both expressions and leading zero. Session configuration only.",
+      "patch_scope": "before"
+    },
+    "metrics": {}
+  }
+}

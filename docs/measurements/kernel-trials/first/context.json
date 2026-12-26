@@ -1,0 +1,1746 @@
+{
+  "seconds": 3.887,
+  "input_sha256": "e872921096eae1ac5c5787b707d5fe4086f85d3014512593858a7475ad582624",
+  "results": {
+    "A1": {
+      "seconds": 0.366,
+      "evidence": [
+        {
+          "term": "log: cannot update table because it does not have a replica identity and publishes updates",
+          "path": "src/backend/executor/execReplication.c",
+          "line": 747,
+          "context": "(errcode(ERRCODE_OBJECT_NOT_IN_PREREQUISITE_STATE), errmsg(\"cannot update table \\\"%s\\\" because it does not have a replica identity and publishes updates\", RelationGetRelationName(rel)),",
+          "object_id": "chunk-bf6dff20d2fd187c7e41a0c0795a74a4f1ddd65ae58f8a17fc3672b9c4414756",
+          "version": 1,
+          "anchor": [
+            743,
+            756
+          ]
+        },
+        {
+          "term": "log: cannot update table because it does not have a replica identity and publishes updates",
+          "path": "src/backend/executor/execReplication.c",
+          "line": 749,
+          "context": "RelationGetRelationName(rel)), errhint(\"To enable updating the table, set REPLICA IDENTITY using ALTER TABLE.\"))); else if (cmd == CMD_DELETE && pubdesc.pubactions.pubdelete)",
+          "object_id": "chunk-bf6dff20d2fd187c7e41a0c0795a74a4f1ddd65ae58f8a17fc3672b9c4414756",
+          "version": 1,
+          "anchor": [
+            743,
+            756
+          ]
+        },
+        {
+          "term": "log: cannot update table because it does not have a replica identity and publishes updates",
+          "path": "src/backend/executor/execReplication.c",
+          "line": 753,
+          "context": "(errcode(ERRCODE_OBJECT_NOT_IN_PREREQUISITE_STATE), errmsg(\"cannot delete from table \\\"%s\\\" because it does not have a replica identity and publishes deletes\", RelationGetRelationName(rel)),",
+          "object_id": "chunk-bf6dff20d2fd187c7e41a0c0795a74a4f1ddd65ae58f8a17fc3672b9c4414756",
+          "version": 1,
+          "anchor": [
+            743,
+            756
+          ]
+        },
+        {
+          "term": "CheckCmdReplicaIdentity",
+          "path": "src/backend/executor/execMain.c",
+          "line": 1052,
+          "context": "if (onConflictAction == ONCONFLICT_UPDATE) CheckCmdReplicaIdentity(resultRel, CMD_UPDATE); break;",
+          "object_id": "chunk-d96e020d0536b88c01a821e470f20be09542248f5ce034e456f409afe2cd8a80",
+          "version": 1,
+          "anchor": [
+            1033,
+            1084
+          ]
+        },
+        {
+          "term": "CheckCmdReplicaIdentity",
+          "path": "src/backend/executor/execReplication.c",
+          "line": 591,
+          "context": " CheckCmdReplicaIdentity(rel, CMD_UPDATE); ",
+          "object_id": "chunk-0cf5a4f30bf4c6ab846fde23ae94f884093ee2633d9d9d765dbe8aec2219526a",
+          "version": 1,
+          "anchor": [
+            575,
+            636
+          ]
+        },
+        {
+          "term": "CheckCmdReplicaIdentity",
+          "path": "src/backend/executor/execReplication.c",
+          "line": 653,
+          "context": " CheckCmdReplicaIdentity(rel, CMD_DELETE); ",
+          "object_id": "chunk-2353e4ed3f84093abade42ce3df5200bf6442e16ab6df78476911f5e64445eaf",
+          "version": 1,
+          "anchor": [
+            677,
+            678
+          ]
+        },
+        {
+          "term": "CheckValidResultRelNew",
+          "path": "src/backend/executor/execMain.c",
+          "line": 1022,
+          "context": "void CheckValidResultRelNew(ResultRelInfo *resultRelInfo, CmdType operation, OnConflictAction onConflictAction, List *mergeActions)",
+          "object_id": "chunk-af80a63cccd7240ba891752870492a5979feaef15fa563942905ae9b27f3e483",
+          "version": 1,
+          "anchor": [
+            1021,
+            1023
+          ]
+        },
+        {
+          "term": "CheckValidResultRelNew",
+          "path": "src/include/executor/executor.h",
+          "line": 214,
+          "context": "extern bool ExecCheckOneRelPerms(RTEPermissionInfo *perminfo); extern void CheckValidResultRelNew(ResultRelInfo *resultRelInfo, CmdType operation, OnConflictAction onConflictAction,",
+          "object_id": "chunk-84201e8ece3503866e0b36428f35ace4cd11959943dbb9dede0b987434144293",
+          "version": 1,
+          "anchor": [
+            214,
+            216
+          ]
+        },
+        {
+          "term": "CheckValidResultRelNew",
+          "path": "src/backend/executor/execMain.c",
+          "line": 1151,
+          "context": "{ CheckValidResultRelNew(resultRelInfo, operation, ONCONFLICT_NONE, mergeActions);",
+          "object_id": "chunk-ad2baf57106ed72c52c9599c2a1fed700720f57edfe6337207d67f034a52fed1",
+          "version": 1,
+          "anchor": [
+            1143,
+            1153
+          ]
+        },
+        {
+          "term": "wal_level",
+          "path": "src/backend/access/rmgrdesc/xlogdesc.c",
+          "line": 29,
+          "context": "{\"minimal\", WAL_LEVEL_MINIMAL, false}, {\"replica\", WAL_LEVEL_REPLICA, false}, {\"archive\", WAL_LEVEL_REPLICA, true},\t/* deprecated */",
+          "object_id": "chunk-1acc73ed72951062bd2df8b4c22a5b74dd12036275bce5636c22692b4c7337d7",
+          "version": 1,
+          "anchor": [
+            36,
+            55
+          ]
+        },
+        {
+          "term": "wal_level",
+          "path": "src/backend/access/rmgrdesc/xlogdesc.c",
+          "line": 30,
+          "context": "{\"replica\", WAL_LEVEL_REPLICA, false}, {\"archive\", WAL_LEVEL_REPLICA, true},\t/* deprecated */ {\"hot_standby\", WAL_LEVEL_REPLICA, true},\t/* deprecated */",
+          "object_id": "chunk-1acc73ed72951062bd2df8b4c22a5b74dd12036275bce5636c22692b4c7337d7",
+          "version": 1,
+          "anchor": [
+            36,
+            55
+          ]
+        },
+        {
+          "term": "wal_level",
+          "path": "src/backend/access/rmgrdesc/xlogdesc.c",
+          "line": 31,
+          "context": "{\"archive\", WAL_LEVEL_REPLICA, true},\t/* deprecated */ {\"hot_standby\", WAL_LEVEL_REPLICA, true},\t/* deprecated */ {\"logical\", WAL_LEVEL_LOGICAL, false},",
+          "object_id": "chunk-1acc73ed72951062bd2df8b4c22a5b74dd12036275bce5636c22692b4c7337d7",
+          "version": 1,
+          "anchor": [
+            36,
+            55
+          ]
+        }
+      ]
+    },
+    "A2": {
+      "seconds": 0.3,
+      "evidence": [
+        {
+          "term": "explain",
+          "path": "src/bin/psql/tab-complete.c",
+          "line": 1716,
+          "context": "\"COMMENT\", \"COMMIT\", \"COPY\", \"CREATE\", \"DEALLOCATE\", \"DECLARE\", \"DELETE FROM\", \"DISCARD\", \"DO\", \"DROP\", \"END\", \"EXECUTE\", \"EXPLAIN\", \"FETCH\", \"GRANT\", \"IMPORT FOREIGN SCHEMA\", \"INSERT INTO\", \"LISTEN\", \"LOAD\", \"LOCK\",",
+          "object_id": "chunk-be3b43ae5d3a92717078bdc546dc60afef254f950401f3a7ceac27e694a2f0a9",
+          "version": 1,
+          "anchor": [
+            1706,
+            1726
+          ]
+        },
+        {
+          "term": "explain",
+          "path": "src/backend/commands/prepare.c",
+          "line": 561,
+          "context": "* * \"into\" is NULL unless we are doing EXPLAIN CREATE TABLE AS EXECUTE, * in which case executing the query should result in creating that table.",
+          "object_id": "chunk-f73b5af5368930643155cf042bf8eb8c64c030c6d3080648661a64e8976f41e1",
+          "version": 1,
+          "anchor": [
+            556,
+            566
+          ]
+        },
+        {
+          "term": "explain",
+          "path": "src/backend/utils/adt/ruleutils.c",
+          "line": 3815,
+          "context": "List * select_rtable_names_for_explain(List *rtable, Bitmapset *rels_used) {",
+          "object_id": "chunk-8758c01722142e9c4dd9599714ec2d04387338813bc69546a1424a06a90972e1",
+          "version": 1,
+          "anchor": [
+            3807,
+            3828
+          ]
+        },
+        {
+          "term": "plan_cache_mode",
+          "path": "src/backend/utils/misc/guc_tables.c",
+          "line": 5131,
+          "context": "{ {\"plan_cache_mode\", PGC_USERSET, QUERY_TUNING_OTHER, gettext_noop(\"Controls the planner's selection of custom or generic plan.\"),",
+          "object_id": "chunk-fc3c1972e1ec477089b0fca1c984ecf8dfb4fa56aa4ada3065ccc5c39dfa234f",
+          "version": 1,
+          "anchor": [
+            5103,
+            5168
+          ]
+        },
+        {
+          "term": "plan_cache_mode",
+          "path": "src/backend/utils/cache/plancache.c",
+          "line": 1070,
+          "context": "/* Let settings force the decision */ if (plan_cache_mode == PLAN_CACHE_MODE_FORCE_GENERIC_PLAN) return false;",
+          "object_id": "chunk-572c528fa62d22c9e2f57c2957d7f2e96e6ce35c994cb8386a910f62f3e8415e",
+          "version": 1,
+          "anchor": [
+            1048,
+            1101
+          ]
+        },
+        {
+          "term": "plan_cache_mode",
+          "path": "src/backend/utils/cache/plancache.c",
+          "line": 1072,
+          "context": "return false; if (plan_cache_mode == PLAN_CACHE_MODE_FORCE_CUSTOM_PLAN) return true;",
+          "object_id": "chunk-572c528fa62d22c9e2f57c2957d7f2e96e6ce35c994cb8386a910f62f3e8415e",
+          "version": 1,
+          "anchor": [
+            1048,
+            1101
+          ]
+        },
+        {
+          "term": "enable_seqscan",
+          "path": "src/backend/optimizer/path/costsize.c",
+          "line": 134,
+          "context": " bool\t\tenable_seqscan = true; bool\t\tenable_indexscan = true;",
+          "object_id": "chunk-db5b18c48e1d4193a1f3aa753fa15984fad66da6f294fc94d6418a5b9fab79da",
+          "version": 1,
+          "anchor": [
+            118,
+            155
+          ]
+        },
+        {
+          "term": "enable_seqscan",
+          "path": "src/backend/tcop/postgres.c",
+          "line": 3826,
+          "context": "case 's':\t\t\t\t/* seqscan */ tmp = \"enable_seqscan\"; break;",
+          "object_id": "chunk-c3b0ff57d1718f97d23ca301120706579befa2c3c23b43d5e3c9a4b8523eecd3",
+          "version": 1,
+          "anchor": [
+            3818,
+            3857
+          ]
+        },
+        {
+          "term": "enable_seqscan",
+          "path": "src/backend/optimizer/path/costsize.c",
+          "line": 304,
+          "context": " if (!enable_seqscan) startup_cost += disable_cost;",
+          "object_id": "chunk-146a3c76f534a33ae8f59c7c507e8f8d14e91cda8b10a30e3036ab19edbd6447",
+          "version": 1,
+          "anchor": [
+            283,
+            351
+          ]
+        },
+        {
+          "term": "enable_indexscan",
+          "path": "src/backend/optimizer/path/costsize.c",
+          "line": 135,
+          "context": "bool\t\tenable_seqscan = true; bool\t\tenable_indexscan = true; bool\t\tenable_indexonlyscan = true;",
+          "object_id": "chunk-db5b18c48e1d4193a1f3aa753fa15984fad66da6f294fc94d6418a5b9fab79da",
+          "version": 1,
+          "anchor": [
+            118,
+            155
+          ]
+        },
+        {
+          "term": "enable_indexscan",
+          "path": "src/backend/tcop/postgres.c",
+          "line": 3829,
+          "context": "case 'i':\t\t\t\t/* indexscan */ tmp = \"enable_indexscan\"; break;",
+          "object_id": "chunk-c3b0ff57d1718f97d23ca301120706579befa2c3c23b43d5e3c9a4b8523eecd3",
+          "version": 1,
+          "anchor": [
+            3818,
+            3857
+          ]
+        },
+        {
+          "term": "enable_indexscan",
+          "path": "src/backend/optimizer/path/costsize.c",
+          "line": 606,
+          "context": " if (!enable_indexscan) startup_cost += disable_cost;",
+          "object_id": "chunk-8b467170c82e26f97a6a5be05879215b5f079c48ce2eb2015062b9123618249f",
+          "version": 1,
+          "anchor": [
+            551,
+            608
+          ]
+        }
+      ]
+    },
+    "A3": {
+      "seconds": 0.197,
+      "evidence": [
+        {
+          "term": "log: could not create unique index",
+          "path": "src/bin/psql/tab-complete.c",
+          "line": 1293,
+          "context": "{\"TYPE\", NULL, NULL, &Query_for_list_of_datatypes}, {\"UNIQUE\", NULL, NULL, NULL, NULL, THING_NO_DROP | THING_NO_ALTER}, /* for CREATE UNIQUE * INDEX ... */",
+          "object_id": "chunk-09f8729bd6ff330bacce6c01837db252a97f29a895568d101b69f5dc131b32dd",
+          "version": 1,
+          "anchor": [
+            1272,
+            1309
+          ]
+        },
+        {
+          "term": "log: could not create unique index",
+          "path": "src/backend/utils/sort/tuplesortvariants.c",
+          "line": 1572,
+          "context": "(errcode(ERRCODE_UNIQUE_VIOLATION), errmsg(\"could not create unique index \\\"%s\\\"\", RelationGetRelationName(arg->index.indexRel)),",
+          "object_id": "chunk-ac889f63acb6ed2d3d7911bb9ed50f08de5e43f7acdcb8f6238bffa4a18573c8",
+          "version": 1,
+          "anchor": [
+            1551,
+            1605
+          ]
+        },
+        {
+          "term": "log: could not create unique index",
+          "path": "src/bin/psql/tab-complete.c",
+          "line": 1261,
+          "context": "{\"GROUP\", Query_for_list_of_roles}, {\"INDEX\", NULL, NULL, &Query_for_list_of_indexes}, {\"LANGUAGE\", Query_for_list_of_languages},",
+          "object_id": "chunk-09f8729bd6ff330bacce6c01837db252a97f29a895568d101b69f5dc131b32dd",
+          "version": 1,
+          "anchor": [
+            1272,
+            1309
+          ]
+        },
+        {
+          "term": "transaction_read_only",
+          "path": "src/backend/utils/misc/guc_tables.c",
+          "line": 1649,
+          "context": "{ {\"logging_collector\", PGC_POSTMASTER, LOGGING_WHERE, gettext_noop(\"Start a subprocess to capture stderr, csvlog and/or jsonlog into log files.\"),",
+          "object_id": "chunk-98d32901f65479aa4879a0f4511ef7f9f04113845457eeea367171dc51fc598b",
+          "version": 1,
+          "anchor": [
+            1572,
+            1639
+          ]
+        },
+        {
+          "term": "transaction_read_only",
+          "path": "src/backend/utils/misc/guc_tables.c",
+          "line": 1658,
+          "context": "{ {\"log_truncate_on_rotation\", PGC_SIGHUP, LOGGING_WHERE, gettext_noop(\"Truncate existing log files of same name during log rotation.\"),",
+          "object_id": "chunk-98d32901f65479aa4879a0f4511ef7f9f04113845457eeea367171dc51fc598b",
+          "version": 1,
+          "anchor": [
+            1572,
+            1639
+          ]
+        },
+        {
+          "term": "transaction_read_only",
+          "path": "src/interfaces/libpq/fe-connect.c",
+          "line": 3995,
+          "context": "* startup, we must determine its state by sending the * query \"SHOW transaction_read_only\".  This GUC exists in * all server versions that support 3.0 protocol.",
+          "object_id": "chunk-d3d39f541100c1cbd3287113d15086962ae53aab4e1aa1716f54258dbe186cc5",
+          "version": 1,
+          "anchor": [
+            3986,
+            4041
+          ]
+        }
+      ]
+    },
+    "A4": {
+      "seconds": 0.465,
+      "evidence": [
+        {
+          "term": "log: canceling statement due to lock timeout",
+          "path": "src/backend/tcop/postgres.c",
+          "line": 3405,
+          "context": "(errcode(ERRCODE_LOCK_NOT_AVAILABLE), errmsg(\"canceling statement due to lock timeout\"))); }",
+          "object_id": "chunk-9e15c5604ea0d47156db130227dc5e97765ab9606de758b5c382bde529902119",
+          "version": 1,
+          "anchor": [
+            3375,
+            3434
+          ]
+        },
+        {
+          "term": "log: canceling statement due to lock timeout",
+          "path": "src/backend/tcop/postgres.c",
+          "line": 3412,
+          "context": "(errcode(ERRCODE_QUERY_CANCELED), errmsg(\"canceling statement due to statement timeout\"))); }",
+          "object_id": "chunk-9e15c5604ea0d47156db130227dc5e97765ab9606de758b5c382bde529902119",
+          "version": 1,
+          "anchor": [
+            3375,
+            3434
+          ]
+        },
+        {
+          "term": "log: canceling statement due to lock timeout",
+          "path": "src/backend/tcop/postgres.c",
+          "line": 3384,
+          "context": "/* * If LOCK_TIMEOUT and STATEMENT_TIMEOUT indicators are both set, we * need to clear both, so always fetch both.",
+          "object_id": "chunk-9e15c5604ea0d47156db130227dc5e97765ab9606de758b5c382bde529902119",
+          "version": 1,
+          "anchor": [
+            3375,
+            3434
+          ]
+        },
+        {
+          "term": "ProcessInterrupts",
+          "path": "src/backend/access/spgist/spgdoinsert.c",
+          "line": 2350,
+          "context": "* Finally, check for interrupts again.  If there was a query cancel, * ProcessInterrupts() will be able to throw the error here.  If it was * some other kind of interrupt that can just be cleared, return false to",
+          "object_id": "chunk-b18de887d7bb38509f57884e315e7e202f6fc8e5a06be6d0fe56a538d62efda5",
+          "version": 1,
+          "anchor": [
+            2322,
+            2357
+          ]
+        },
+        {
+          "term": "ProcessInterrupts",
+          "path": "src/backend/storage/ipc/standby.c",
+          "line": 912,
+          "context": "/* * Error message should match ProcessInterrupts() but we avoid calling * that because we aren't handling an interrupt at this point. Note that",
+          "object_id": "chunk-ddcac3afff13e3ac99755e8a8676d7eb96640251a65e1130d9abf0a03dce0e9c",
+          "version": 1,
+          "anchor": [
+            890,
+            922
+          ]
+        },
+        {
+          "term": "ProcessInterrupts",
+          "path": "src/backend/access/spgist/spgdoinsert.c",
+          "line": 2038,
+          "context": "* picksplit loop.  However, because we'll be holding buffer lock(s) * after the first iteration, ProcessInterrupts() wouldn't be able to * throw a cancel error here.  Hence, if we see that an interrupt is",
+          "object_id": "chunk-725b61a4a1e14a4fa79c6c740c7c16c6b87d5c7e549580ced73c3260e7e52492",
+          "version": 1,
+          "anchor": [
+            2031,
+            2048
+          ]
+        },
+        {
+          "term": "ProcSleep",
+          "path": "src/backend/storage/lmgr/proc.c",
+          "line": 753,
+          "context": "* Turn off the deadlock and lock timeout timers, if they are still * running (see ProcSleep).  Note we must preserve the LOCK_TIMEOUT * indicator flag, since this function is executed before",
+          "object_id": "chunk-4285cfe342fbebbb37128a013f696ed51c78d1edadcdac582e8374643f5cc516",
+          "version": 1,
+          "anchor": [
+            726,
+            794
+          ]
+        },
+        {
+          "term": "ProcSleep",
+          "path": "src/backend/storage/lmgr/proc.c",
+          "line": 1798,
+          "context": "* log_lock_waits is true.)  If we have a real deadlock, remove ourselves from * the lock's wait queue and signal an error to ProcSleep. */",
+          "object_id": "chunk-3983b5d4762ede652a73678fc93c12a5795fa676661e1cb75d057286635580f8",
+          "version": 1,
+          "anchor": [
+            1789,
+            1799
+          ]
+        },
+        {
+          "term": "ProcSleep",
+          "path": "src/backend/storage/lmgr/proc.c",
+          "line": 786,
+          "context": " /* An error can bypass ProcSleep()'s reset, so clear waitStart here */ pg_atomic_write_u64(&MyProc->waitStart, 0);",
+          "object_id": "chunk-4285cfe342fbebbb37128a013f696ed51c78d1edadcdac582e8374643f5cc516",
+          "version": 1,
+          "anchor": [
+            726,
+            794
+          ]
+        },
+        {
+          "term": "tuple",
+          "path": "src/backend/replication/logical/reorderbuffer.c",
+          "line": 597,
+          "context": " tuple = (HeapTuple) MemoryContextAlloc(rb->tup_context, HEAPTUPLESIZE + alloc_len);",
+          "object_id": "chunk-13ebf7e98934e1cf9ced61e6729000ac8ffafae7c9e2f89d43db1349323e37cb",
+          "version": 1,
+          "anchor": [
+            585,
+            602
+          ]
+        },
+        {
+          "term": "tuple",
+          "path": "src/include/executor/tuptable.h",
+          "line": 81,
+          "context": "* * When TTS_FLAG_SHOULDFREE is set in tts_flags, the physical tuple is \"owned\" * by the slot and should be freed when the slot's reference to the tuple is",
+          "object_id": "chunk-57a2cbef528d332698e8bfcfeb5b3ea1084a0c65dfb752ffc630ec42f09e3402",
+          "version": 1,
+          "anchor": [
+            105,
+            106
+          ]
+        },
+        {
+          "term": "tuple",
+          "path": "src/backend/access/spgist/spgutils.c",
+          "line": 1084,
+          "context": "tuple->size = SGDTSIZE; SGLT_SET_NEXTOFFSET(tuple, InvalidOffsetNumber); ",
+          "object_id": "chunk-49e13cb434ac03f7446c6ea3c781c3cfe2f8a2854449d25289947c549a2285c9",
+          "version": 1,
+          "anchor": [
+            1065,
+            1098
+          ]
+        },
+        {
+          "term": "max_prepared_transactions",
+          "path": "src/backend/utils/misc/guc_tables.c",
+          "line": 2631,
+          "context": "{ {\"lock_timeout\", PGC_USERSET, CLIENT_CONN_STATEMENT, gettext_noop(\"Sets the maximum allowed duration of any wait for a lock.\"),",
+          "object_id": "chunk-204d3426000ac0b90a902f1d5d397497f306a085fe943bb28ddb6a71e5fbe12c",
+          "version": 1,
+          "anchor": [
+            2575,
+            2653
+          ]
+        },
+        {
+          "term": "max_prepared_transactions",
+          "path": "src/backend/utils/misc/guc_tables.c",
+          "line": 2620,
+          "context": "{ {\"statement_timeout\", PGC_USERSET, CLIENT_CONN_STATEMENT, gettext_noop(\"Sets the maximum allowed duration of any statement.\"),",
+          "object_id": "chunk-204d3426000ac0b90a902f1d5d397497f306a085fe943bb28ddb6a71e5fbe12c",
+          "version": 1,
+          "anchor": [
+            2575,
+            2653
+          ]
+        },
+        {
+          "term": "max_prepared_transactions",
+          "path": "src/backend/utils/misc/guc_tables.c",
+          "line": 2642,
+          "context": "{ {\"idle_in_transaction_session_timeout\", PGC_USERSET, CLIENT_CONN_STATEMENT, gettext_noop(\"Sets the maximum allowed idle time between queries, when in a transaction.\"),",
+          "object_id": "chunk-204d3426000ac0b90a902f1d5d397497f306a085fe943bb28ddb6a71e5fbe12c",
+          "version": 1,
+          "anchor": [
+            2575,
+            2653
+          ]
+        },
+        {
+          "term": "lock_timeout",
+          "path": "src/backend/tcop/postgres.c",
+          "line": 3397,
+          "context": "if (lock_timeout_occurred && stmt_timeout_occurred && get_timeout_finish_time(STATEMENT_TIMEOUT) < get_timeout_finish_time(LOCK_TIMEOUT)) lock_timeout_occurred = false;\t/* report stmt timeout */",
+          "object_id": "chunk-9e15c5604ea0d47156db130227dc5e97765ab9606de758b5c382bde529902119",
+          "version": 1,
+          "anchor": [
+            3375,
+            3434
+          ]
+        },
+        {
+          "term": "lock_timeout",
+          "path": "src/bin/pg_dump/pg_dump.c",
+          "line": 1304,
+          "context": "if (AH->remoteVersion >= 90300) ExecuteSqlStatement(AH, \"SET lock_timeout = 0\"); if (AH->remoteVersion >= 90600)",
+          "object_id": "chunk-c8088fe7dae186d2730bd7cbe21e54b25672307e74df453e9e70bcee07e43aae",
+          "version": 1,
+          "anchor": [
+            1280,
+            1343
+          ]
+        },
+        {
+          "term": "lock_timeout",
+          "path": "src/bin/pg_rewind/libpq_source.c",
+          "line": 118,
+          "context": "run_simple_command(conn, \"SET statement_timeout = 0\"); run_simple_command(conn, \"SET lock_timeout = 0\"); run_simple_command(conn, \"SET idle_in_transaction_session_timeout = 0\");",
+          "object_id": "chunk-69a72eadb8f24cd8630e3ea397a076fb87ddd7d85cbd39fe795ee23c34d7878d",
+          "version": 1,
+          "anchor": [
+            107,
+            156
+          ]
+        }
+      ]
+    },
+    "A5": {
+      "seconds": 0.47,
+      "evidence": [
+        {
+          "term": "log: temporary file size exceeds temp_file_limit ( kB)",
+          "path": "src/backend/storage/file/fd.c",
+          "line": 2237,
+          "context": "(errcode(ERRCODE_CONFIGURATION_LIMIT_EXCEEDED), errmsg(\"temporary file size exceeds temp_file_limit (%dkB)\", temp_file_limit)));",
+          "object_id": "chunk-bbd0bae7fa69bebed71c5e9728fa240da019a64fe433e02e233edb75aacf16f5",
+          "version": 1,
+          "anchor": [
+            2197,
+            2245
+          ]
+        },
+        {
+          "term": "log: temporary file size exceeds temp_file_limit ( kB)",
+          "path": "src/backend/storage/file/fd.c",
+          "line": 234,
+          "context": "/* * Tracks the total size of all temporary files.  Note: when temp_file_limit * is being enforced, this cannot overflow since the limit cannot be more",
+          "object_id": "chunk-89ef0c277ed4020eca301edde03a7f9edd5fc293be336e4d63230af93c9412da",
+          "version": 1,
+          "anchor": [
+            212,
+            249
+          ]
+        },
+        {
+          "term": "log: temporary file size exceeds temp_file_limit ( kB)",
+          "path": "src/backend/storage/file/buffile.c",
+          "line": 877,
+          "context": "(errcode_for_file_access(), errmsg(\"could not determine size of temporary file \\\"%s\\\" from BufFile \\\"%s\\\": %m\", FilePathName(file->files[file->numFiles - 1]),",
+          "object_id": "chunk-7ec0cf8a5a9c7cb33d3dea1095e7e6ba2fe9a78337d7bf3216e02d6196741c68",
+          "version": 1,
+          "anchor": [
+            859,
+            883
+          ]
+        },
+        {
+          "term": "FileWriteV",
+          "path": "src/backend/storage/file/fd.c",
+          "line": 2195,
+          "context": "ssize_t FileWriteV(File file, const struct iovec *iov, int iovcnt, off_t offset, uint32 wait_event_info)",
+          "object_id": "chunk-5965e83b1ef9ca8d7de61a085640bd6f3a8e9f3ec2e1124cee16e8f62070491e",
+          "version": 1,
+          "anchor": [
+            2194,
+            2196
+          ]
+        },
+        {
+          "term": "FileWriteV",
+          "path": "src/include/storage/fd.h",
+          "line": 122,
+          "context": "extern ssize_t FileReadV(File file, const struct iovec *iov, int iovcnt, off_t offset, uint32 wait_event_info); extern ssize_t FileWriteV(File file, const struct iovec *iov, int iovcnt, off_t offset, uint32 wait_event_info); extern int\tFileSync(File file, uint32 wait_event_info);",
+          "object_id": "chunk-aac6a3930aee7b5e0934ad1c647cc1afe737075857e9a8b34dbfbc79d310764f",
+          "version": 1,
+          "anchor": [
+            122,
+            122
+          ]
+        },
+        {
+          "term": "FileWriteV",
+          "path": "src/include/storage/fd.h",
+          "line": 227,
+          "context": " return FileWriteV(file, &iov, 1, offset, wait_event_info); }",
+          "object_id": "chunk-ce82da6b4bf9c48cf7fd811c743dd2fecb06fa7b6ecc12122733de6b1944633d",
+          "version": 1,
+          "anchor": [
+            218,
+            228
+          ]
+        },
+        {
+          "term": "BufFileWrite",
+          "path": "src/backend/storage/file/buffile.c",
+          "line": 676,
+          "context": "void BufFileWrite(BufFile *file, const void *ptr, size_t size) {",
+          "object_id": "chunk-a49b1b9937c2997a27de8a9f0f985be897acb71ed31671fab780a525289e4564",
+          "version": 1,
+          "anchor": [
+            669,
+            712
+          ]
+        },
+        {
+          "term": "BufFileWrite",
+          "path": "src/include/storage/buffile.h",
+          "line": 44,
+          "context": "extern size_t BufFileReadMaybeEOF(BufFile *file, void *ptr, size_t size, bool eofOK); extern void BufFileWrite(BufFile *file, const void *ptr, size_t size); extern int\tBufFileSeek(BufFile *file, int fileno, off_t offset, int whence);",
+          "object_id": "chunk-f2954349f7474dd5388a40932d5848cdea841f3a1425bc0bd2499ed5af848040",
+          "version": 1,
+          "anchor": [
+            44,
+            44
+          ]
+        },
+        {
+          "term": "BufFileWrite",
+          "path": "src/backend/utils/sort/sharedtuplestore.c",
+          "line": 201,
+          "context": "size = STS_CHUNK_PAGES * BLCKSZ; BufFileWrite(accessor->write_file, accessor->write_chunk, size); memset(accessor->write_chunk, 0, size);",
+          "object_id": "chunk-7a2baff193ea74b1c5688186e740ad06c5a3368b1c4aea27a72481e39cdb1671",
+          "version": 1,
+          "anchor": [
+            195,
+            206
+          ]
+        },
+        {
+          "term": "length",
+          "path": "src/interfaces/libpq/fe-exec.c",
+          "line": 4213,
+          "context": " return PQescapeStringInternal(conn, to, from, length, error, conn->client_encoding,",
+          "object_id": "chunk-53de8561a2e01afe2ba6d1db895afb544126050d0c769b9be5ea73fcae48058e",
+          "version": 1,
+          "anchor": [
+            4218,
+            4224
+          ]
+        },
+        {
+          "term": "length",
+          "path": "src/interfaces/libpq/fe-exec.c",
+          "line": 4219,
+          "context": "size_t PQescapeString(char *to, const char *from, size_t length) {",
+          "object_id": "chunk-53de8561a2e01afe2ba6d1db895afb544126050d0c769b9be5ea73fcae48058e",
+          "version": 1,
+          "anchor": [
+            4218,
+            4224
+          ]
+        },
+        {
+          "term": "length",
+          "path": "src/backend/access/transam/generic_xlog.c",
+          "line": 90,
+          "context": "static void writeFragment(PageData *pageData, OffsetNumber offset, OffsetNumber length, const char *data)",
+          "object_id": "chunk-6db3bdd03348265e92541865a1841b49004df85f7d8f962ac2d703251f5ef9ad",
+          "version": 1,
+          "anchor": [
+            83,
+            108
+          ]
+        },
+        {
+          "term": "temp_file_limit",
+          "path": "src/backend/utils/misc/guc_tables.c",
+          "line": 2513,
+          "context": "{ {\"temp_file_limit\", PGC_SUSET, RESOURCES_DISK, gettext_noop(\"Limits the total size of all temporary files used by each process.\"),",
+          "object_id": "chunk-901fd43e9a8ddeed997f3be8f2947b5df344c992cc955be65845fe4514a7d9f9",
+          "version": 1,
+          "anchor": [
+            2489,
+            2574
+          ]
+        },
+        {
+          "term": "temp_file_limit",
+          "path": "src/backend/storage/file/fd.c",
+          "line": 197,
+          "context": "#define FD_CLOSE_AT_EOXACT\t(1 << 1)\t/* T = close at eoXact */ #define FD_TEMP_FILE_LIMIT\t(1 << 2)\t/* T = respect temp_file_limit */ ",
+          "object_id": "chunk-aadf64f24ab8204db7c5f87ae1034bedb0e2121c729b5ff1560d8870f759e163",
+          "version": 1,
+          "anchor": [
+            197,
+            197
+          ]
+        },
+        {
+          "term": "temp_file_limit",
+          "path": "src/backend/storage/file/fd.c",
+          "line": 2216,
+          "context": "* If enforcing temp_file_limit and it's a temp file, check to see if the * write would overrun temp_file_limit, and throw error if so.  Note: it's * really a modularity violation to throw error here; we should set errno",
+          "object_id": "chunk-bbd0bae7fa69bebed71c5e9728fa240da019a64fe433e02e233edb75aacf16f5",
+          "version": 1,
+          "anchor": [
+            2197,
+            2245
+          ]
+        },
+        {
+          "term": "work_mem",
+          "path": "src/backend/utils/misc/guc_tables.c",
+          "line": 2427,
+          "context": "{ {\"log_file_mode\", PGC_SIGHUP, LOGGING_WHERE, gettext_noop(\"Sets the file permissions for log files.\"),",
+          "object_id": "chunk-91d883c8420a9326e9ca315c165d75570295bf736475e4d0b294552f006e1c4a",
+          "version": 1,
+          "anchor": [
+            2429,
+            2488
+          ]
+        },
+        {
+          "term": "work_mem",
+          "path": "src/backend/executor/nodeHash.c",
+          "line": 3607,
+          "context": "/* Do initial calculation in double arithmetic */ mem_limit = (double) work_mem * hash_mem_multiplier * 1024.0; ",
+          "object_id": "chunk-baa7402440ddc93938c3555b7c70bcae6ebcf7eee0fc6b6a40675279c43f88a4",
+          "version": 1,
+          "anchor": [
+            3592,
+            3613
+          ]
+        },
+        {
+          "term": "work_mem",
+          "path": "src/backend/executor/execUtils.c",
+          "line": 314,
+          "context": "* Like CreateExprContext, but specifies the AllocSet sizes to be reasonable * in proportion to work_mem. If the maximum block allocation size is too * large, it's easy to skip right past work_mem with a single allocation.",
+          "object_id": "chunk-6fdd3bcb7defbd334ff131339d90a6dd207fea34eb5ea247b55b8b57983dbd52",
+          "version": 1,
+          "anchor": [
+            310,
+            334
+          ]
+        },
+        {
+          "term": "max_parallel_workers_per_gather",
+          "path": "src/backend/utils/misc/guc_tables.c",
+          "line": 3483,
+          "context": "{ {\"ssl_renegotiation_limit\", PGC_USERSET, COMPAT_OPTIONS_PREVIOUS, gettext_noop(\"SSL renegotiation is no longer supported; this can only be 0.\"),",
+          "object_id": "chunk-7351c81ae4cdc17cb689696a92f7c560dbf6e2b1cde5f329fe678c5857874f42",
+          "version": 1,
+          "anchor": [
+            3399,
+            3472
+          ]
+        },
+        {
+          "term": "max_parallel_workers_per_gather",
+          "path": "src/backend/utils/misc/guc_tables.c",
+          "line": 3506,
+          "context": "{ {\"gin_fuzzy_search_limit\", PGC_USERSET, CLIENT_CONN_OTHER, gettext_noop(\"Sets the maximum allowed result for exact search by GIN.\"),",
+          "object_id": "chunk-7351c81ae4cdc17cb689696a92f7c560dbf6e2b1cde5f329fe678c5857874f42",
+          "version": 1,
+          "anchor": [
+            3399,
+            3472
+          ]
+        },
+        {
+          "term": "max_parallel_workers_per_gather",
+          "path": "src/backend/utils/misc/guc_tables.c",
+          "line": 3428,
+          "context": "{ {\"max_parallel_workers_per_gather\", PGC_USERSET, RESOURCES_ASYNCHRONOUS, gettext_noop(\"Sets the maximum number of parallel processes per executor node.\"),",
+          "object_id": "chunk-7351c81ae4cdc17cb689696a92f7c560dbf6e2b1cde5f329fe678c5857874f42",
+          "version": 1,
+          "anchor": [
+            3399,
+            3472
+          ]
+        }
+      ]
+    },
+    "A6": {
+      "seconds": 0.406,
+      "evidence": [
+        {
+          "term": "log: duplicate key value violates unique constraint",
+          "path": "src/backend/access/nbtree/nbtinsert.c",
+          "line": 668,
+          "context": "(errcode(ERRCODE_UNIQUE_VIOLATION), errmsg(\"duplicate key value violates unique constraint \\\"%s\\\"\", RelationGetRelationName(rel)),",
+          "object_id": "chunk-a905683a7327840d807b5469ee872d689b4a0fb3b800528e3bf813a32f6997bc",
+          "version": 1,
+          "anchor": [
+            617,
+            675
+          ]
+        },
+        {
+          "term": "log: duplicate key value violates unique constraint",
+          "path": "src/backend/access/heap/heapam.c",
+          "line": 3487,
+          "context": "* LP_NORMAL for a tuple that replaced LP_UNUSED.  If it's a tuple for an * unrelated row, we'll fail with \"duplicate key value violates unique\". * XXX if otid is the live, newer version of the newtup row, we'll discard",
+          "object_id": "chunk-d5cb913b9f8f121eec05b778048ff767986ecce3fb39762f8dc82d135d2890c4",
+          "version": 1,
+          "anchor": [
+            3467,
+            3517
+          ]
+        },
+        {
+          "term": "log: duplicate key value violates unique constraint",
+          "path": "src/backend/executor/execIndexing.c",
+          "line": 907,
+          "context": "(errcode(ERRCODE_EXCLUSION_VIOLATION), errmsg(\"conflicting key value violates exclusion constraint \\\"%s\\\"\", RelationGetRelationName(index)),",
+          "object_id": "chunk-b2312cb08a6aac892972a8c9820c2104afb23cbc8436a02ffe2ccef9f682483f",
+          "version": 1,
+          "anchor": [
+            890,
+            915
+          ]
+        },
+        {
+          "term": "_bt_doinsert",
+          "path": "src/backend/access/nbtree/nbtinsert.c",
+          "line": 79,
+          "context": "/* *\t_bt_doinsert() -- Handle insertion of a single index tuple in the tree. *",
+          "object_id": "chunk-09e15dc8d6a3013deedd232e3674dab233f15702c5234ab43ca0e8adb14e8a13",
+          "version": 1,
+          "anchor": [
+            101,
+            104
+          ]
+        },
+        {
+          "term": "_bt_doinsert",
+          "path": "src/backend/access/nbtree/nbtinsert.c",
+          "line": 102,
+          "context": "bool _bt_doinsert(Relation rel, IndexTuple itup, IndexUniqueCheck checkUnique, bool indexUnchanged,",
+          "object_id": "chunk-09e15dc8d6a3013deedd232e3674dab233f15702c5234ab43ca0e8adb14e8a13",
+          "version": 1,
+          "anchor": [
+            101,
+            104
+          ]
+        },
+        {
+          "term": "_bt_doinsert",
+          "path": "src/include/access/nbtree.h",
+          "line": 1220,
+          "context": "*/ extern bool _bt_doinsert(Relation rel, IndexTuple itup, IndexUniqueCheck checkUnique, bool indexUnchanged,",
+          "object_id": "chunk-0495de130a29bcedd7f55ebf42469fac2f189165eb9b4ac2cf389f324c26ec5a",
+          "version": 1,
+          "anchor": [
+            1220,
+            1222
+          ]
+        },
+        {
+          "term": "btinsert",
+          "path": "src/backend/access/nbtree/nbtree.c",
+          "line": 176,
+          "context": "/* *\tbtinsert() -- insert an index tuple into a btree. *",
+          "object_id": "chunk-f35d067e5f07d93e89246185ca7a83dc7f3bd2fdd5b97dc22e7f940f2205c243",
+          "version": 1,
+          "anchor": [
+            175,
+            200
+          ]
+        },
+        {
+          "term": "btinsert",
+          "path": "src/backend/access/nbtree/nbtree.c",
+          "line": 182,
+          "context": "bool btinsert(Relation rel, Datum *values, bool *isnull, ItemPointer ht_ctid, Relation heapRel,",
+          "object_id": "chunk-f35d067e5f07d93e89246185ca7a83dc7f3bd2fdd5b97dc22e7f940f2205c243",
+          "version": 1,
+          "anchor": [
+            175,
+            200
+          ]
+        },
+        {
+          "term": "btinsert",
+          "path": "src/include/access/nbtree.h",
+          "line": 1166,
+          "context": "extern void btbuildempty(Relation index); extern bool btinsert(Relation rel, Datum *values, bool *isnull, ItemPointer ht_ctid, Relation heapRel,",
+          "object_id": "chunk-bac7af98ea9d719ee2f931dec5c521ed4ce09e4cbbc8eaf8af3e747990b593f5",
+          "version": 1,
+          "anchor": [
+            1166,
+            1170
+          ]
+        },
+        {
+          "term": "values",
+          "path": "src/backend/catalog/pg_constraint.c",
+          "line": 179,
+          "context": "Anum_pg_constraint_oid); values[Anum_pg_constraint_oid - 1] = ObjectIdGetDatum(conOid); values[Anum_pg_constraint_conname - 1] = NameGetDatum(&cname);",
+          "object_id": "chunk-4c9b37b5cecdb82b947223cc9df12b4f314b7f90c2a9c46299927ebbbda2e428",
+          "version": 1,
+          "anchor": [
+            181,
+            221
+          ]
+        },
+        {
+          "term": "values",
+          "path": "src/backend/catalog/pg_constraint.c",
+          "line": 180,
+          "context": "values[Anum_pg_constraint_oid - 1] = ObjectIdGetDatum(conOid); values[Anum_pg_constraint_conname - 1] = NameGetDatum(&cname); values[Anum_pg_constraint_connamespace - 1] = ObjectIdGetDatum(constraintNamespace);",
+          "object_id": "chunk-4c9b37b5cecdb82b947223cc9df12b4f314b7f90c2a9c46299927ebbbda2e428",
+          "version": 1,
+          "anchor": [
+            181,
+            221
+          ]
+        },
+        {
+          "term": "values",
+          "path": "src/backend/catalog/pg_constraint.c",
+          "line": 181,
+          "context": "values[Anum_pg_constraint_conname - 1] = NameGetDatum(&cname); values[Anum_pg_constraint_connamespace - 1] = ObjectIdGetDatum(constraintNamespace); values[Anum_pg_constraint_contype - 1] = CharGetDatum(constraintType);",
+          "object_id": "chunk-4c9b37b5cecdb82b947223cc9df12b4f314b7f90c2a9c46299927ebbbda2e428",
+          "version": 1,
+          "anchor": [
+            181,
+            221
+          ]
+        },
+        {
+          "term": "transaction_read_only",
+          "path": "src/backend/utils/misc/guc_tables.c",
+          "line": 1658,
+          "context": "{ {\"log_truncate_on_rotation\", PGC_SIGHUP, LOGGING_WHERE, gettext_noop(\"Truncate existing log files of same name during log rotation.\"),",
+          "object_id": "chunk-98d32901f65479aa4879a0f4511ef7f9f04113845457eeea367171dc51fc598b",
+          "version": 1,
+          "anchor": [
+            1572,
+            1639
+          ]
+        },
+        {
+          "term": "transaction_read_only",
+          "path": "src/interfaces/libpq/fe-connect.c",
+          "line": 3995,
+          "context": "* startup, we must determine its state by sending the * query \"SHOW transaction_read_only\".  This GUC exists in * all server versions that support 3.0 protocol.",
+          "object_id": "chunk-d3d39f541100c1cbd3287113d15086962ae53aab4e1aa1716f54258dbe186cc5",
+          "version": 1,
+          "anchor": [
+            3986,
+            4041
+          ]
+        },
+        {
+          "term": "transaction_read_only",
+          "path": "src/backend/utils/misc/guc_funcs.c",
+          "line": 90,
+          "context": "list_make1(item->arg), stmt->is_local); else if (strcmp(item->defname, \"transaction_read_only\") == 0) SetPGVariable(\"transaction_read_only\",",
+          "object_id": "chunk-cb3e0a591bbc8b941dae1d33e992f0828e5343cd05e5ff21fead0d23198d15c2",
+          "version": 1,
+          "anchor": [
+            77,
+            100
+          ]
+        }
+      ]
+    },
+    "B1": {
+      "seconds": 0.382,
+      "evidence": [
+        {
+          "term": "add_months",
+          "path": "src/common/backend/utils/adt/timestamp.cpp",
+          "line": 5706,
+          "context": "*/ Datum add_months(PG_FUNCTION_ARGS) {",
+          "object_id": "chunk-6b7f731df49d611770fa12b1a3a34de7dcc1c1f17abc7c8f3da11c7f52b5cdf0",
+          "version": 1,
+          "anchor": [
+            5701,
+            5742
+          ]
+        },
+        {
+          "term": "add_months",
+          "path": "src/include/utils/timestamp.h",
+          "line": 169,
+          "context": "extern Datum timestamptz_cmp_timestamp(PG_FUNCTION_ARGS); extern Datum add_months(PG_FUNCTION_ARGS); extern Datum next_day_str(PG_FUNCTION_ARGS);",
+          "object_id": "chunk-d692cfb90d11d63d41532d8f1dd9d67ad1a152cb68438fae272c658efecd1e25",
+          "version": 1,
+          "anchor": [
+            169,
+            169
+          ]
+        },
+        {
+          "term": "behavior_compat_options",
+          "path": "src/common/backend/utils/misc/guc/guc_sql.cpp",
+          "line": 391,
+          "context": "{\"allow_orderby_undistinct_column\", OPT_ALLOW_ORDERBY_UNDISTINCT_COLUMN}, {\"select_into_return_null\", OPT_SELECT_INTO_RETURN_NULL}, {\"accept_empty_str\", OPT_ACCEPT_EMPTY_STR},",
+          "object_id": "chunk-881d07af20bc6f58cbee1923bd537e7fe192937c47b528d896f18d4ac1a4e26a",
+          "version": 1,
+          "anchor": [
+            351,
+            388
+          ]
+        },
+        {
+          "term": "behavior_compat_options",
+          "path": "src/bin/pg_dump/pg_dump.cpp",
+          "line": 4254,
+          "context": " res = PQexec(conn, \"show behavior_compat_options;\"); if (res != NULL && PQresultStatus(res) == PGRES_TUPLES_OK) {",
+          "object_id": "chunk-b21a301c428d8fdd1e6ad06a60b9b263a1fea0b600e6cb687ba93bd78e56cd92",
+          "version": 1,
+          "anchor": [
+            4244,
+            4281
+          ]
+        },
+        {
+          "term": "behavior_compat_options",
+          "path": "src/bin/pg_dump/pg_dump.cpp",
+          "line": 4256,
+          "context": "if (res != NULL && PQresultStatus(res) == PGRES_TUPLES_OK) { appendPQExpBuffer(qry, \"SET behavior_compat_options = '%s';\\n\", PQgetvalue(res, 0, 0)); } else {",
+          "object_id": "chunk-b21a301c428d8fdd1e6ad06a60b9b263a1fea0b600e6cb687ba93bd78e56cd92",
+          "version": 1,
+          "anchor": [
+            4244,
+            4281
+          ]
+        },
+        {
+          "term": "sql_compatibility",
+          "path": "src/common/interfaces/libpq/client_logic_cache/cache_loader.cpp",
+          "line": 390,
+          "context": "/* getting search path from server */ const char *query = \"select name, setting from pg_settings WHERE name  IN ('search_path', 'sql_compatibility',  \" \"'current_schema', 'backslash_quote', 'standard_conforming_strings', 'escape_string_warning');\";",
+          "object_id": "chunk-49afec2690953a37443af1eef9791dabaec3a8adf7a7c8c14c7685ac2fb351c4",
+          "version": 1,
+          "anchor": [
+            383,
+            386
+          ]
+        },
+        {
+          "term": "sql_compatibility",
+          "path": "src/bin/psql/common.cpp",
+          "line": 2710,
+          "context": "bool isCompatibility = false; PGresult *res = PQexec(connection, \"select setting from pg_catalog.pg_settings where name = 'sql_compatibility'\"); ",
+          "object_id": "chunk-26bc5141e56da2391d59e8c6d093b33ec5c925e9ff5e91dc1e30e40f8246770b",
+          "version": 1,
+          "anchor": [
+            2707,
+            2717
+          ]
+        },
+        {
+          "term": "sql_compatibility",
+          "path": "src/common/backend/utils/adt/regexp.cpp",
+          "line": 44,
+          "context": "#define REGEX_COMPAT_MODE   \\ ((u_sess->attr.attr_sql.sql_compatibility == A_FORMAT ||    \\ u_sess->attr.attr_sql.sql_compatibility == B_FORMAT) && \\",
+          "object_id": "chunk-3a857e482c797870d4a992b4cf08280f3803b6ac754059b6cca33704c4e11905",
+          "version": 1,
+          "anchor": [
+            43,
+            46
+          ]
+        }
+      ]
+    },
+    "B2": {
+      "seconds": 0.169,
+      "evidence": [
+        {
+          "term": "concat",
+          "path": "src/common/backend/utils/adt/varlena.cpp",
+          "line": 6304,
+          "context": " /* concat(VARIADIC NULL) is defined as NULL */ if (PG_ARGISNULL(argidx))",
+          "object_id": "chunk-f1aff44a906071928d0b525df61712bec8145015330b6a23b02cfd525e4c00b5",
+          "version": 1,
+          "anchor": [
+            6286,
+            6293
+          ]
+        },
+        {
+          "term": "concat",
+          "path": "src/common/backend/utils/adt/varlena.cpp",
+          "line": 6300,
+          "context": "int i; if (CONCAT_VARIADIC) { if (get_fn_expr_variadic(fcinfo->flinfo)) {",
+          "object_id": "chunk-f1aff44a906071928d0b525df61712bec8145015330b6a23b02cfd525e4c00b5",
+          "version": 1,
+          "anchor": [
+            6286,
+            6293
+          ]
+        },
+        {
+          "term": "concat",
+          "path": "src/common/backend/utils/adt/varlena.cpp",
+          "line": 6318,
+          "context": "(errcode(ERRCODE_INDETERMINATE_DATATYPE), errmsg(\"could not determine data type of concat() input to variadic\"))); } else {",
+          "object_id": "chunk-f1aff44a906071928d0b525df61712bec8145015330b6a23b02cfd525e4c00b5",
+          "version": 1,
+          "anchor": [
+            6286,
+            6293
+          ]
+        },
+        {
+          "term": "behavior_compat_options",
+          "path": "src/common/backend/utils/misc/guc/guc_sql.cpp",
+          "line": 373,
+          "context": "{\"correct_to_number\", OPT_CORRECT_TO_NUMBER}, {\"compat_concat_variadic\", OPT_CONCAT_VARIADIC}, {\"merge_update_multi\", OPT_MERGE_UPDATE_MULTI},",
+          "object_id": "chunk-881d07af20bc6f58cbee1923bd537e7fe192937c47b528d896f18d4ac1a4e26a",
+          "version": 1,
+          "anchor": [
+            351,
+            388
+          ]
+        },
+        {
+          "term": "behavior_compat_options",
+          "path": "src/common/backend/utils/misc/guc/guc_sql.cpp",
+          "line": 391,
+          "context": "{\"allow_orderby_undistinct_column\", OPT_ALLOW_ORDERBY_UNDISTINCT_COLUMN}, {\"select_into_return_null\", OPT_SELECT_INTO_RETURN_NULL}, {\"accept_empty_str\", OPT_ACCEPT_EMPTY_STR},",
+          "object_id": "chunk-881d07af20bc6f58cbee1923bd537e7fe192937c47b528d896f18d4ac1a4e26a",
+          "version": 1,
+          "anchor": [
+            351,
+            388
+          ]
+        },
+        {
+          "term": "behavior_compat_options",
+          "path": "src/common/backend/utils/misc/guc/guc_sql.cpp",
+          "line": 369,
+          "context": "{\"bind_schema_tablespace\", OPT_BIND_SCHEMA_TABLESPACE}, {\"return_null_string\", OPT_RETURN_NS_OR_NULL}, {\"bind_procedure_searchpath\", OPT_BIND_SEARCHPATH},",
+          "object_id": "chunk-881d07af20bc6f58cbee1923bd537e7fe192937c47b528d896f18d4ac1a4e26a",
+          "version": 1,
+          "anchor": [
+            351,
+            388
+          ]
+        },
+        {
+          "term": "sql_compatibility",
+          "path": "src/include/optimizer/clauses.h",
+          "line": 37,
+          "context": "#else #define AFORMAT_NULL_TEST_MODE (u_sess->attr.attr_sql.sql_compatibility == A_FORMAT && AFORMAT_NULL_TEST) #endif",
+          "object_id": "chunk-125f85c71d4923d589db9fb3d20b029a8f59c379889f98bc64b586ae37e74228",
+          "version": 1,
+          "anchor": [
+            37,
+            37
+          ]
+        },
+        {
+          "term": "sql_compatibility",
+          "path": "src/common/interfaces/libpq/client_logic_cache/cache_loader.cpp",
+          "line": 390,
+          "context": "/* getting search path from server */ const char *query = \"select name, setting from pg_settings WHERE name  IN ('search_path', 'sql_compatibility',  \" \"'current_schema', 'backslash_quote', 'standard_conforming_strings', 'escape_string_warning');\";",
+          "object_id": "chunk-49afec2690953a37443af1eef9791dabaec3a8adf7a7c8c14c7685ac2fb351c4",
+          "version": 1,
+          "anchor": [
+            383,
+            386
+          ]
+        },
+        {
+          "term": "sql_compatibility",
+          "path": "src/gausskernel/optimizer/commands/trigger.cpp",
+          "line": 539,
+          "context": " if (stmt->funcSource != NULL && u_sess->attr.attr_sql.sql_compatibility == B_FORMAT) { values[Anum_pg_trigger_tgfbody -1] = CStringGetTextDatum(stmt->funcSource->bodySrc);",
+          "object_id": "chunk-41f7ff2e8c8920094a33bd91eda5c36ea6b78f8305ddc0c8d754c05ddfb87cca",
+          "version": 1,
+          "anchor": [
+            539,
+            539
+          ]
+        }
+      ]
+    },
+    "B3": {
+      "seconds": 0.407,
+      "evidence": [
+        {
+          "term": "log: fail to update partitioned table",
+          "path": "src/gausskernel/runtime/executor/execReplication.cpp",
+          "line": 728,
+          "context": "ereport(ERROR, (errmodule(MOD_EXECUTOR), (errcode(ERRCODE_S_R_E_MODIFYING_SQL_DATA_NOT_PERMITTED), errmsg(\"fail to update partitioned table \\\"%s\\\"\", RelationGetRelationName(rel)), errdetail(\"disable row movement\"))));",
+          "object_id": "chunk-0a127cca58ba0da00416360073ecb400aa14377a4805e5139d19040caa15695e",
+          "version": 1,
+          "anchor": [
+            723,
+            736
+          ]
+        },
+        {
+          "term": "log: fail to update partitioned table",
+          "path": "src/gausskernel/runtime/executor/nodeModifyTable.cpp",
+          "line": 2567,
+          "context": "(errcode(ERRCODE_PARTITION_ERROR), errmsg(\"fail to update partitioned table \\\"%s\\\"\", RelationGetRelationName(result_relation_desc)),",
+          "object_id": "chunk-7c47b9d8ce10296d3e4333f1defe29b960a71655b6a18b613b36f2ccef43da5f",
+          "version": 1,
+          "anchor": [
+            2588,
+            2619
+          ]
+        },
+        {
+          "term": "log: fail to update partitioned table",
+          "path": "src/gausskernel/runtime/executor/nodeModifyTable.cpp",
+          "line": 2587,
+          "context": "(errcode(ERRCODE_S_R_E_MODIFYING_SQL_DATA_NOT_PERMITTED), errmsg(\"fail to update partitioned table \\\"%s\\\"\", RelationGetRelationName(result_relation_desc)),",
+          "object_id": "chunk-7c47b9d8ce10296d3e4333f1defe29b960a71655b6a18b613b36f2ccef43da5f",
+          "version": 1,
+          "anchor": [
+            2588,
+            2619
+          ]
+        },
+        {
+          "term": "ExecUpdate",
+          "path": "src/gausskernel/runtime/vecexecutor/vecnode/vecmodifytable.cpp",
+          "line": 106,
+          "context": "{ uint64 updateRows = update_op->ExecUpdate(batch, options); ",
+          "object_id": "chunk-fa0e7a4a5d97fef164bf5ac8bba44641e3d9f920f8e24736d64dfec985bd0c35",
+          "version": 1,
+          "anchor": [
+            103,
+            113
+          ]
+        },
+        {
+          "term": "ExecUpdate",
+          "path": "src/gausskernel/runtime/executor/execMerge.cpp",
+          "line": 433,
+          "context": "TM_FailureData tmfd; (void)ExecUpdate(tupleid, oldPartitionOid,",
+          "object_id": "chunk-3d9af33faa455acbb3fe2102ae484da585f9c1c655f80d53146e9dd6bdd1fc1d",
+          "version": 1,
+          "anchor": [
+            430,
+            451
+          ]
+        },
+        {
+          "term": "ExecUpdate",
+          "path": "src/gausskernel/runtime/opfusion/opfusion_update.cpp",
+          "line": 292,
+          "context": " unsigned long UpdateFusion::ExecUpdate(Relation rel, ResultRelInfo* result_rel_info) {",
+          "object_id": "chunk-12a8dcbe46ccb6d13ef7716838ab90982fea2a3421e79f102b1fc74fdd7d709c",
+          "version": 1,
+          "anchor": [
+            292,
+            292
+          ]
+        },
+        {
+          "term": "standard_ExecutorRun",
+          "path": "contrib/auto_explain/auto_explain.cpp",
+          "line": 218,
+          "context": "else standard_ExecutorRun(queryDesc, direction, count); nesting_level--;",
+          "object_id": "chunk-a74ec9b354b553ecb5e09faa5504870e844301012ca6a14bba9eb1bb0f053806",
+          "version": 1,
+          "anchor": [
+            207,
+            227
+          ]
+        },
+        {
+          "term": "standard_ExecutorRun",
+          "path": "src/gausskernel/runtime/executor/execMain.cpp",
+          "line": 579,
+          "context": " void standard_ExecutorRun(QueryDesc *queryDesc, ScanDirection direction, long count) {",
+          "object_id": "chunk-c0c719c790db7ce0b4c5266cf7d18dffcdce680ed8550a6b9a6184a19554a164",
+          "version": 1,
+          "anchor": [
+            579,
+            579
+          ]
+        },
+        {
+          "term": "standard_ExecutorRun",
+          "path": "src/include/executor/executor.h",
+          "line": 213,
+          "context": "extern void ExecutorRun(QueryDesc* queryDesc, ScanDirection direction, long count); extern void standard_ExecutorRun(QueryDesc* queryDesc, ScanDirection direction, long count); extern void ExecutorFinish(QueryDesc* queryDesc);",
+          "object_id": "chunk-5b75325ea033dbe286ecdf83b3397ba57f9c35850e690b77e19c3248a388663e",
+          "version": 1,
+          "anchor": [
+            213,
+            213
+          ]
+        },
+        {
+          "term": "sql_compatibility",
+          "path": "src/common/interfaces/libpq/client_logic_cache/cache_loader.cpp",
+          "line": 390,
+          "context": "/* getting search path from server */ const char *query = \"select name, setting from pg_settings WHERE name  IN ('search_path', 'sql_compatibility',  \" \"'current_schema', 'backslash_quote', 'standard_conforming_strings', 'escape_string_warning');\";",
+          "object_id": "chunk-49afec2690953a37443af1eef9791dabaec3a8adf7a7c8c14c7685ac2fb351c4",
+          "version": 1,
+          "anchor": [
+            383,
+            386
+          ]
+        },
+        {
+          "term": "sql_compatibility",
+          "path": "src/bin/psql/common.cpp",
+          "line": 2710,
+          "context": "bool isCompatibility = false; PGresult *res = PQexec(connection, \"select setting from pg_catalog.pg_settings where name = 'sql_compatibility'\"); ",
+          "object_id": "chunk-26bc5141e56da2391d59e8c6d093b33ec5c925e9ff5e91dc1e30e40f8246770b",
+          "version": 1,
+          "anchor": [
+            2707,
+            2717
+          ]
+        },
+        {
+          "term": "sql_compatibility",
+          "path": "src/common/pl/plpgsql/src/pl_exec.cpp",
+          "line": 9017,
+          "context": "/* Execute SQL through move cursor, only in A compatibility mode */ if (u_sess->attr.attr_sql.sql_compatibility == A_FORMAT && is_has_update_in_query(query)) { SPI_cursor_move(portal, true, FETCH_ALL);",
+          "object_id": "chunk-ef902951f53b0e6eb7754d27c1c35fb82bc6951ec833c8bb84438ee2cd13b11f",
+          "version": 1,
+          "anchor": [
+            9016,
+            9022
+          ]
+        }
+      ]
+    },
+    "B4": {
+      "seconds": 0.145,
+      "evidence": [
+        {
+          "term": "enable_indexscan",
+          "path": "src/common/backend/pgxc_single/pool/execRemote.cpp",
+          "line": 10024,
+          "context": "/* set guc paramter to force all table do indexscan */ appendStringInfo(query, \"set enable_seqscan = off;set enable_index_nestloop = on;set enable_indexscan = on;\"); ",
+          "object_id": "chunk-0da420be2ddb161fcb4dd0319cfd344de9c4a222eafdebb50c826a2ee0f28e8c",
+          "version": 1,
+          "anchor": [
+            10008,
+            10024
+          ]
+        },
+        {
+          "term": "enable_indexscan",
+          "path": "src/common/backend/utils/misc/guc/guc_sql.cpp",
+          "line": 699,
+          "context": "NULL}, {{\"enable_indexscan\", PGC_USERSET,",
+          "object_id": "chunk-04fc478c82c85867ad7133c26c6ab67ed7c39f7c96953d85b837309139022ebc",
+          "version": 1,
+          "anchor": [
+            665,
+            720
+          ]
+        },
+        {
+          "term": "enable_indexscan",
+          "path": "src/gausskernel/process/tcop/postgres.cpp",
+          "line": 7042,
+          "context": "case 'i': /* indexscan */ tmp = \"enable_indexscan\"; break;",
+          "object_id": "chunk-e948010d026691301885da524471f3738dfe0186269b3e71104215619cb113e8",
+          "version": 1,
+          "anchor": [
+            7033,
+            7070
+          ]
+        }
+      ]
+    },
+    "B5": {
+      "seconds": 0.411,
+      "evidence": [
+        {
+          "term": "log: unable to get a stable set of rows in the source tables",
+          "path": "src/gausskernel/runtime/executor/nodeModifyTable.cpp",
+          "line": 2920,
+          "context": "ereport(ERROR, (errmodule(MOD_EXECUTOR), (errcode(ERRCODE_TOO_MANY_ROWS), errmsg(\"unable to get a stable set of rows in the source tables\")))); }",
+          "object_id": "chunk-d17bf02fbebee267365f2920da429ad58c6d9adcb2183781a297fc572440234e",
+          "version": 1,
+          "anchor": [
+            2920,
+            2944
+          ]
+        },
+        {
+          "term": "log: unable to get a stable set of rows in the source tables",
+          "path": "src/gausskernel/runtime/executor/nodeModifyTable.cpp",
+          "line": 2391,
+          "context": "(errcode(ERRCODE_TOO_MANY_ROWS), errmsg(\"unable to get a stable set of rows in the source tables\")))); }",
+          "object_id": "chunk-b8826b750c3a47402676822083d27340a90120481424e2cc98d264e5d1a08a67",
+          "version": 1,
+          "anchor": [
+            2363,
+            2396
+          ]
+        },
+        {
+          "term": "log: unable to get a stable set of rows in the source tables",
+          "path": "src/gausskernel/runtime/executor/nodeModifyTable.cpp",
+          "line": 2709,
+          "context": "ereport(ERROR, (errmodule(MOD_EXECUTOR), (errcode(ERRCODE_TOO_MANY_ROWS), errmsg(\"unable to get a stable set of rows in the source tables\")))); }",
+          "object_id": "chunk-d28dd89a4c3ebf0d6856bd1c6e84a8d53d3f33b83581c2a4a01c9937a38d3d7b",
+          "version": 1,
+          "anchor": [
+            2695,
+            2726
+          ]
+        },
+        {
+          "term": "ExecUpdate",
+          "path": "src/gausskernel/runtime/vecexecutor/vecnode/vecmodifytable.cpp",
+          "line": 106,
+          "context": "{ uint64 updateRows = update_op->ExecUpdate(batch, options); ",
+          "object_id": "chunk-fa0e7a4a5d97fef164bf5ac8bba44641e3d9f920f8e24736d64dfec985bd0c35",
+          "version": 1,
+          "anchor": [
+            103,
+            113
+          ]
+        },
+        {
+          "term": "ExecUpdate",
+          "path": "src/gausskernel/runtime/executor/nodeModifyTable.cpp",
+          "line": 637,
+          "context": "* * This is somewhat similar to the ExecUpdate() * HeapTupleSelfUpdated case.  We do not want to proceed because",
+          "object_id": "chunk-757014a959a1fceb99187f64376369f9e664e6330729e03250de3a76390717f6",
+          "version": 1,
+          "anchor": [
+            624,
+            659
+          ]
+        },
+        {
+          "term": "ExecUpdate",
+          "path": "src/gausskernel/runtime/executor/execMerge.cpp",
+          "line": 433,
+          "context": "TM_FailureData tmfd; (void)ExecUpdate(tupleid, oldPartitionOid,",
+          "object_id": "chunk-3d9af33faa455acbb3fe2102ae484da585f9c1c655f80d53146e9dd6bdd1fc1d",
+          "version": 1,
+          "anchor": [
+            430,
+            451
+          ]
+        },
+        {
+          "term": "ExecMerge",
+          "path": "src/gausskernel/runtime/executor/execMerge.cpp",
+          "line": 77,
+          "context": "*/ void ExecMerge(ModifyTableState* mtstate, EState* estate, TupleTableSlot* slot, JunkFilter* junkfilter, ResultRelInfo* resultRelInfo, char* partExprKeyStr)",
+          "object_id": "chunk-c4161712a084d5a9ab7bc6517dcc28942ad74f77e36bf44489bf2bc1ae9f51bb",
+          "version": 1,
+          "anchor": [
+            77,
+            78
+          ]
+        },
+        {
+          "term": "ExecMerge",
+          "path": "src/gausskernel/runtime/executor/nodeModifyTable.cpp",
+          "line": 3681,
+          "context": "} ExecMerge(node, estate, slot, junk_filter, result_rel_info, partExprKeyStr); continue;",
+          "object_id": "chunk-48be81a25dc33b75c5677c20c2b8c4cd2d68d9db3e5aaa44a578546838248828",
+          "version": 1,
+          "anchor": [
+            3668,
+            3683
+          ]
+        },
+        {
+          "term": "ExecMerge",
+          "path": "src/include/executor/exec/execMerge.h",
+          "line": 25,
+          "context": " extern void ExecMerge(ModifyTableState* mtstate, EState* estate, TupleTableSlot* slot, JunkFilter* junkfilter, ResultRelInfo* resultRelInfo, char* partExprKeyStr = NULL);",
+          "object_id": "chunk-cd9361aabcd7a6d78c0daef4372427a97950505b8d92cf7e32c073dff8b11b90",
+          "version": 1,
+          "anchor": [
+            1,
+            14
+          ]
+        },
+        {
+          "term": "behavior_compat_options",
+          "path": "src/common/backend/utils/misc/guc/guc_sql.cpp",
+          "line": 374,
+          "context": "{\"compat_concat_variadic\", OPT_CONCAT_VARIADIC}, {\"merge_update_multi\", OPT_MERGE_UPDATE_MULTI}, {\"convert_string_digit_to_numeric\", OPT_CONVERT_TO_NUMERIC},",
+          "object_id": "chunk-881d07af20bc6f58cbee1923bd537e7fe192937c47b528d896f18d4ac1a4e26a",
+          "version": 1,
+          "anchor": [
+            351,
+            388
+          ]
+        },
+        {
+          "term": "behavior_compat_options",
+          "path": "src/common/backend/utils/misc/guc/guc_sql.cpp",
+          "line": 354,
+          "context": "static const struct b_format_behavior_compat_entry b_format_behavior_compat_options[B_FORMAT_OPT_MAX] = { {\"set_session_transaction\", B_FORMAT_OPT_ENABLE_SET_SESSION_TRANSACTION}, {\"enable_set_variables\", B_FORMAT_OPT_ENABLE_SET_VARIABLES},",
+          "object_id": "chunk-881d07af20bc6f58cbee1923bd537e7fe192937c47b528d896f18d4ac1a4e26a",
+          "version": 1,
+          "anchor": [
+            351,
+            388
+          ]
+        },
+        {
+          "term": "behavior_compat_options",
+          "path": "src/common/backend/utils/misc/guc/guc_sql.cpp",
+          "line": 355,
+          "context": "{\"set_session_transaction\", B_FORMAT_OPT_ENABLE_SET_SESSION_TRANSACTION}, {\"enable_set_variables\", B_FORMAT_OPT_ENABLE_SET_VARIABLES}, {\"enable_modify_column\", B_FORMAT_OPT_ENABLE_MODIFY_COLUMN},",
+          "object_id": "chunk-881d07af20bc6f58cbee1923bd537e7fe192937c47b528d896f18d4ac1a4e26a",
+          "version": 1,
+          "anchor": [
+            351,
+            388
+          ]
+        },
+        {
+          "term": "sql_compatibility",
+          "path": "src/common/interfaces/libpq/client_logic_cache/cache_loader.cpp",
+          "line": 385,
+          "context": " /* get the search path, sql_compatibility, backslash_quote, standard_conforming_strings, escape_string_warning from the * server */",
+          "object_id": "chunk-49afec2690953a37443af1eef9791dabaec3a8adf7a7c8c14c7685ac2fb351c4",
+          "version": 1,
+          "anchor": [
+            383,
+            386
+          ]
+        },
+        {
+          "term": "sql_compatibility",
+          "path": "src/common/pl/plpgsql/src/pl_exec.cpp",
+          "line": 9017,
+          "context": "/* Execute SQL through move cursor, only in A compatibility mode */ if (u_sess->attr.attr_sql.sql_compatibility == A_FORMAT && is_has_update_in_query(query)) { SPI_cursor_move(portal, true, FETCH_ALL);",
+          "object_id": "chunk-ef902951f53b0e6eb7754d27c1c35fb82bc6951ec833c8bb84438ee2cd13b11f",
+          "version": 1,
+          "anchor": [
+            9016,
+            9022
+          ]
+        },
+        {
+          "term": "sql_compatibility",
+          "path": "src/gausskernel/optimizer/rewrite/rewriteHandler.cpp",
+          "line": 4831,
+          "context": "/* If there is a new column, there may be a uniqueness conflict */ if (u_sess->attr.attr_sql.sql_compatibility == B_FORMAT && hasNewColumn && !stmt->into->skipData) { switch (stmt->into->onduplicate) {",
+          "object_id": "chunk-1eb6511421d1a722d6ec588b97fefed67378c9dd83885d691e265d69e0cf81d4",
+          "version": 1,
+          "anchor": [
+            4830,
+            4858
+          ]
+        }
+      ]
+    },
+    "B6": {
+      "seconds": 0.166,
+      "evidence": [
+        {
+          "term": "regexp_replace",
+          "path": "src/common/backend/utils/adt/regexp.cpp",
+          "line": 573,
+          "context": "* regexp_replace cluster's common function. * regexp_replace(source, pattern [, replace_str [, position [, occurrence [, match_param]]]]) */",
+          "object_id": "chunk-e774147870eee27698dd294178363b6de3af07e0ba5668f295d73b1ead00439d",
+          "version": 1,
+          "anchor": [
+            571,
+            620
+          ]
+        },
+        {
+          "term": "regexp_replace",
+          "path": "src/common/backend/utils/adt/regexp.cpp",
+          "line": 575,
+          "context": "*/ Datum regexp_replace(PG_FUNCTION_ARGS) {",
+          "object_id": "chunk-e774147870eee27698dd294178363b6de3af07e0ba5668f295d73b1ead00439d",
+          "version": 1,
+          "anchor": [
+            571,
+            620
+          ]
+        },
+        {
+          "term": "regexp_replace",
+          "path": "src/common/backend/utils/adt/regexp.cpp",
+          "line": 622,
+          "context": " /* regexp_replace(source, pattern) */ Datum regexp_replace_noopt(PG_FUNCTION_ARGS)",
+          "object_id": "chunk-e774147870eee27698dd294178363b6de3af07e0ba5668f295d73b1ead00439d",
+          "version": 1,
+          "anchor": [
+            571,
+            620
+          ]
+        },
+        {
+          "term": "behavior_compat_options",
+          "path": "src/common/backend/utils/misc/guc/guc_sql.cpp",
+          "line": 384,
+          "context": "{\"aformat_null_test\", OPT_AFORMAT_NULL_TEST}, {\"aformat_regexp_match\", OPT_AFORMAT_REGEX_MATCH}, {\"rownum_type_compat\", OPT_ROWNUM_TYPE_COMPAT},",
+          "object_id": "chunk-881d07af20bc6f58cbee1923bd537e7fe192937c47b528d896f18d4ac1a4e26a",
+          "version": 1,
+          "anchor": [
+            351,
+            388
+          ]
+        },
+        {
+          "term": "behavior_compat_options",
+          "path": "src/common/backend/utils/misc/guc/guc_sql.cpp",
+          "line": 391,
+          "context": "{\"allow_orderby_undistinct_column\", OPT_ALLOW_ORDERBY_UNDISTINCT_COLUMN}, {\"select_into_return_null\", OPT_SELECT_INTO_RETURN_NULL}, {\"accept_empty_str\", OPT_ACCEPT_EMPTY_STR},",
+          "object_id": "chunk-881d07af20bc6f58cbee1923bd537e7fe192937c47b528d896f18d4ac1a4e26a",
+          "version": 1,
+          "anchor": [
+            351,
+            388
+          ]
+        },
+        {
+          "term": "behavior_compat_options",
+          "path": "src/bin/pg_dump/pg_dump.cpp",
+          "line": 4254,
+          "context": " res = PQexec(conn, \"show behavior_compat_options;\"); if (res != NULL && PQresultStatus(res) == PGRES_TUPLES_OK) {",
+          "object_id": "chunk-b21a301c428d8fdd1e6ad06a60b9b263a1fea0b600e6cb687ba93bd78e56cd92",
+          "version": 1,
+          "anchor": [
+            4244,
+            4281
+          ]
+        },
+        {
+          "term": "sql_compatibility",
+          "path": "src/common/interfaces/libpq/client_logic_cache/cache_loader.cpp",
+          "line": 390,
+          "context": "/* getting search path from server */ const char *query = \"select name, setting from pg_settings WHERE name  IN ('search_path', 'sql_compatibility',  \" \"'current_schema', 'backslash_quote', 'standard_conforming_strings', 'escape_string_warning');\";",
+          "object_id": "chunk-49afec2690953a37443af1eef9791dabaec3a8adf7a7c8c14c7685ac2fb351c4",
+          "version": 1,
+          "anchor": [
+            383,
+            386
+          ]
+        },
+        {
+          "term": "sql_compatibility",
+          "path": "src/bin/psql/common.cpp",
+          "line": 2710,
+          "context": "bool isCompatibility = false; PGresult *res = PQexec(connection, \"select setting from pg_catalog.pg_settings where name = 'sql_compatibility'\"); ",
+          "object_id": "chunk-26bc5141e56da2391d59e8c6d093b33ec5c925e9ff5e91dc1e30e40f8246770b",
+          "version": 1,
+          "anchor": [
+            2707,
+            2717
+          ]
+        },
+        {
+          "term": "sql_compatibility",
+          "path": "src/common/backend/utils/adt/regexp.cpp",
+          "line": 44,
+          "context": "#define REGEX_COMPAT_MODE   \\ ((u_sess->attr.attr_sql.sql_compatibility == A_FORMAT ||    \\ u_sess->attr.attr_sql.sql_compatibility == B_FORMAT) && \\",
+          "object_id": "chunk-3a857e482c797870d4a992b4cf08280f3803b6ac754059b6cca33704c4e11905",
+          "version": 1,
+          "anchor": [
+            43,
+            46
+          ]
+        }
+      ]
+    }
+  }
+}

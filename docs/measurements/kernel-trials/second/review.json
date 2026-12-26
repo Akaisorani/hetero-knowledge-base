@@ -1,0 +1,22 @@
+{
+  "direct": {
+    "C1": true,
+    "C2": true,
+    "C3": true,
+    "C4": true,
+    "D1": true,
+    "D2": true,
+    "D3": true,
+    "D4": true
+  },
+  "kb": {
+    "C1": true,
+    "C2": true,
+    "C3": true,
+    "C4": true,
+    "D1": true,
+    "D2": true,
+    "D3": true,
+    "D4": true
+  }
+}

@@ -1,0 +1,4 @@
+# Byte-for-byte records referenced by frozen.json
+context.json -text whitespace=cr-at-eol
+*-answer.json -text
+blind.json -text

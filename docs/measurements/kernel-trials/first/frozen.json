@@ -1,0 +1,21 @@
+{
+  "input_sha256": "e872921096eae1ac5c5787b707d5fe4086f85d3014512593858a7475ad582624",
+  "context_sha256": "930c48dfe184bb02053414b57e4b5d3f8d2c9d9f2a8a6772ba648f02ac2ccc68",
+  "retrieval_seconds": 3.887,
+  "arms": {
+    "direct": {
+      "sha256": "f211af56fe0a252ef053a04eca1cfabc07193a77c9526442cc0f98b1e219e8ea",
+      "started": "2026-12-26T16:40:19+00:00",
+      "finished": "2026-12-26T16:42:21.275587+00:00",
+      "seconds": 122.276,
+      "total_seconds": 122.276
+    },
+    "kb": {
+      "sha256": "ef46c4ef7eb040257e1e09a30dcde23f51d657d6f3a5e14758ef90da2f97beda",
+      "started": "2026-12-26T16:40:36+00:00",
+      "finished": "2026-12-26T16:42:42.608181+00:00",
+      "seconds": 126.608,
+      "total_seconds": 130.495
+    }
+  }
+}

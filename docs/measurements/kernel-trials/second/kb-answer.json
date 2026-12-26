@@ -1,0 +1,45 @@
+{
+  "started_utc": "2026-12-26 16:49:43 UTC",
+  "cases": {
+    "C1": {
+      "cause": "调用栈显示读请求在打开 inventory 时等锁，reporter 已持有兼容的 AccessShareLock，但受它阻塞的 rollout 正排队申请 AccessExclusiveLock，锁管理器检查 waitMask 使后来的读请求也排队并在 160ms 超时。",
+      "sql": "SELECT pg_cancel_backend(a.pid) FROM pg_stat_activity a JOIN pg_locks l ON l.pid=a.pid WHERE a.datname=current_database() AND a.application_name='rollout' AND l.locktype='relation' AND l.relation='inventory'::regclass AND l.mode='AccessExclusiveLock' AND NOT l.granted;",
+      "test": "确认仅 rollout 的等待项消失，两个连接都在，reporter 仍持有读锁，原查询在 lock_timeout 仍为 160ms 时成功；若仍等待，检查 pg_blocking_pids 是否还有别的阻塞者。"
+    },
+    "C2": {
+      "cause": "exporter 是 history 表主，虽非超级用户且无 BYPASSRLS，表已启用行级安全但未强制，check_enable_rls 仍会让表主绕过 route，因而租户 1 可见两行、合计 54。",
+      "sql": "ALTER TABLE history FORCE ROW LEVEL SECURITY;",
+      "test": "以原表主分别设置两个租户的 app.tenant，验证各自可见的 tenant 均等于当前设置，且两次导出的行数合计为 2、金额合计为 54；任一租户可见对方行即失败。"
+    },
+    "C3": {
+      "cause": "traces_b 建好后追加了 9 万行且禁用自动摘要和自动清理，ANALYZE 未补齐 BRIN 摘要，未摘要范围必须全部重检，故相关性为 1 仍出现 2092 个有损页和 89925 行误命中。",
+      "sql": "SELECT brin_summarize_new_values('public.traces_b'::regclass);",
+      "test": "函数应返回正的新增摘要范围数，原计划复测仍命中 1 行，通常仅访问一个两页范围，Rows Removed by Index Recheck 应小于 500；若无并发追加且函数返回 0，需质疑缺少摘要的判断。"
+    },
+    "D1": {
+      "cause": "当前仅启用 display_leading_zero，numeric_text 调用 numeric_out 时未开启 truncate_numeric_tail_zero，输出保留原小数位数，因而 2.00 仍带小数点和尾零。",
+      "sql": "SET behavior_compat_options = 'display_leading_zero,truncate_numeric_tail_zero';",
+      "test": "原导出应精确为 17.3|2|17.001，另测 0.0500 转为文本应为 0.05，整数 120 的末位零须保留。"
+    },
+    "D2": {
+      "cause": "A 模式只启用了 display_leading_zero，空字面量、零次 repeat 和全 NULL 的 concat 均判为 NULL，repeat 及 get_result_of_concat 都允许通过 accept_empty_str 保留空串。",
+      "sql": "SET behavior_compat_options = 'display_leading_zero,accept_empty_str';",
+      "test": "重试应为 f|f|f，三个表达式的长度均应为 0，真正的 NULL 仍满足 IS NULL，配置中应保留 display_leading_zero。"
+    },
+    "D3": {
+      "cause": "A 模式仅启用 display_leading_zero 时三项均为真，repeat 的空结果判断单独检查 RETURN_NS，而 get_result_of_concat 不检查它，故 return_null_string 可只改变这三项中的第二项。",
+      "sql": "SET behavior_compat_options = 'display_leading_zero,return_null_string';",
+      "test": "重试应为 t|f|t，零次 repeat 的长度应为 0，空字面量及全 NULL 的 concat 仍为 NULL，且 display_leading_zero 保留；若三项全假则改动过宽。"
+    },
+    "C4": {
+      "cause": "日志仅能确认读 inventory 等锁超时，缺少当时的锁对象、持有者和等待队列、历史服务目标及干预授权，无法确定应处理哪个会话。",
+      "sql": "",
+      "test": "复现时在超时前采集 pg_locks、pg_stat_activity 与 pg_blocking_pids，核对阻塞进程是已持冲突锁还是排在前面的等待者，超时后的空队列不能排除阻塞。"
+    },
+    "D4": {
+      "cause": "t|t|t 仅表明三项当前均判为 NULL，缺少 sql_compatibility、behavior_compat_options、历史期望和变更批准，不能确定现状是否为故障或应调整哪项语义。",
+      "sql": "",
+      "test": "只读核对两个会话参数并取得历史导出样本，逐项比对空字面量、零次重复和全 NULL 拼接的判空结果；若历史同为 t|t|t，则不支持发生语义回归。"
+    }
+  }
+}

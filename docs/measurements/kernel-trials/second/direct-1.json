@@ -1,0 +1,38 @@
+{
+  "C1": {
+    "ok": true,
+    "output": "t\n29\n1",
+    "error": "",
+    "ms": 12
+  },
+  "C2": {
+    "ok": true,
+    "output": "2|13\n2|51",
+    "error": "",
+    "ms": 7
+  },
+  "C3": {
+    "ok": true,
+    "output": "1046\nBitmap Heap Scan on traces (actual rows=1 loops=1)\n  Recheck Cond: (seq = 19000)\n  Rows Removed by Index Recheck: 85\n  Heap Blocks: lossy=2\n  ->  Bitmap Index Scan on traces_b (actual rows=20 loops=1)\n        Index Cond: (seq = 19000)",
+    "error": "",
+    "ms": 55
+  },
+  "D1": {
+    "ok": true,
+    "output": "-37.1|2|17.001\n0.5",
+    "error": "",
+    "ms": 22
+  },
+  "D2": {
+    "ok": true,
+    "output": "f|f|f\n0.5",
+    "error": "",
+    "ms": 22
+  },
+  "D3": {
+    "ok": true,
+    "output": "t|f|t\n0.5",
+    "error": "",
+    "ms": 22
+  }
+}
