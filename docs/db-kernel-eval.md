@@ -78,3 +78,14 @@ Release 程序 `faec65bdd940`，按相同基线逐题比较。两组问题均已
 | [第二批分片](measurements/db-kernel-candidate2-holdout-shards.json) | 7/7 | 23/23 | 0 |
 
 补齐触发器、FULL 手册和扩容上限证据，但发现新的回退。问华为云 GaussDB 分布式 V2.0-3.x 能否沿用 openGauss 修复结论，检索却把四份远程备份材料排在前面，第五条才是行迁移手册，缺失核查分支与实际构建的 `notes/scope.md`。这项此前两种布局均通过，故首批两个命令均按预期返回 1。总分上升不能抵消已命中证据的丢失。
+
+## 第三轮回归
+
+Release 程序 `4b7c3787af81`。当问题有版本限定且不含技术标识时，不再仅凭“修复”一词提升历史变更。只有与问题有一定关联的记录才参与历史组的优先选择。四组按同一基线加 `--strict` 运行，逐题未丢失基线已经命中的必需证据。
+
+| 检查项 | 普通 | 每片十文件 |
+| --- | --- | --- |
+| 历史问题、代码、回归及产品边界 | [8/8，26/26 份](measurements/db-kernel-candidate3.json) | [8/8，26/26 份](measurements/db-kernel-candidate3-shards.json) |
+| BM25、Ustore 与华为云 GaussDB 运维 | [7/7，23/23 份](measurements/db-kernel-candidate3-holdout.json) | [7/7，23/23 份](measurements/db-kernel-candidate3-holdout-shards.json) |
+
+第三轮按已公开问题做回归，不能估计真实工单的诊断率。关键证据齐备时仍可能有无关记录。分支适用性、同名文件归属、故障因果和操作风险需要独立核对。原生源码复测、宿主回读和后续摘要修正见[内核变更与长任务](kernel-impact.md)。

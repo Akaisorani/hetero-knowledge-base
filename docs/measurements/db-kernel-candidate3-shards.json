@@ -1,0 +1,129 @@
+{
+  "binary_sha256": "4b7c3787af818b609c2cfc8aaa3ad60bfe832af800e303356ad087273009d2e5",
+  "model": "multilingual-e5-small@614241f6-fp32-mean-l2-window480-v1",
+  "mode": "hybrid",
+  "k": 5,
+  "hops": 0,
+  "shards": true,
+  "holdout": false,
+  "input_sha256": "6449facf0bfac5247dc22ecc9d43f18d70a5259662c8e4a65d80e3d41dea4005",
+  "oracle_sha256": "16607bba854bc30b05591ec629bdc287dcff8b51d7cdde7498eb0f6539744bfb",
+  "files": 20,
+  "verified_objects": 20,
+  "complete": 8,
+  "total": 8,
+  "expected_documents": 26,
+  "missing_documents": 0,
+  "cases": {
+    "merge-triage": {
+      "stage": "pass",
+      "ranked": [
+        "changes/merge.md",
+        "qa/partition.md",
+        "review/planner.md",
+        "alerts/storage.txt",
+        "alerts/triggers.txt"
+      ],
+      "missing": []
+    },
+    "merge-review": {
+      "stage": "pass",
+      "ranked": [
+        "changes/merge.md",
+        "qa/partition.md",
+        "review/planner.md",
+        "changes/epq.md",
+        "review/epq.md"
+      ],
+      "missing": []
+    },
+    "trigger": {
+      "stage": "pass",
+      "ranked": [
+        "changes/trigger.md",
+        "qa/isolation.md",
+        "review/trigger.md",
+        "alerts/triggers.txt",
+        "changes/epq.md"
+      ],
+      "missing": []
+    },
+    "trigger-review": {
+      "stage": "pass",
+      "ranked": [
+        "changes/trigger.md",
+        "qa/isolation.md",
+        "review/trigger.md",
+        "alerts/triggers.txt",
+        "manual/gaussdb.md"
+      ],
+      "missing": []
+    },
+    "backup-triage": {
+      "stage": "pass",
+      "ranked": [
+        "changes/agent.md",
+        "review/files.md",
+        "qa/backup.md",
+        "review/backup.md",
+        "manual/backup.md"
+      ],
+      "missing": []
+    },
+    "backup-review": {
+      "stage": "pass",
+      "ranked": [
+        "changes/agent.md",
+        "review/files.md",
+        "review/backup.md",
+        "qa/backup.md",
+        "alerts/backup.txt"
+      ],
+      "missing": []
+    },
+    "epq": {
+      "stage": "pass",
+      "ranked": [
+        "changes/epq.md",
+        "review/epq.md",
+        "alerts/triggers.txt",
+        "changes/parent.md",
+        "review/trigger.md"
+      ],
+      "missing": []
+    },
+    "product-boundary": {
+      "stage": "pass",
+      "ranked": [
+        "manual/gaussdb.md",
+        "notes/scope.md",
+        "manual/row.md",
+        "changes/merge.md",
+        "changes/trigger.md"
+      ],
+      "missing": []
+    }
+  },
+  "delta": {
+    "baseline_sha256": "bcb4e68df526b917eb1ad868298f6aed6bcdd692da51f72d40911d86f3f3a453",
+    "lost": {},
+    "gained": {
+      "merge-triage": [
+        "review/planner.md"
+      ],
+      "trigger": [
+        "changes/trigger.md",
+        "review/trigger.md"
+      ],
+      "backup-triage": [
+        "review/backup.md"
+      ],
+      "backup-review": [
+        "qa/backup.md"
+      ],
+      "epq": [
+        "review/epq.md"
+      ]
+    }
+  }
+}
