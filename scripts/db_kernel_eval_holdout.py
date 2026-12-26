@@ -1,0 +1,41 @@
+"""Second corpus. Kept separate from the first set and its search context."""
+
+INPUTS = {
+    "changes/index.md": "openGauss 883ec21e。BM25 删除后 VACUUM 导致同一页其他词的倒排链异常。修复涉及 varblock.cpp、bm25vacuum.cpp 与 bm25utils.cpp。",
+    "review/chunks.md": "varblock.cpp 的 VarBlockFreeChain 改用占位块保留同页偏移编号，读取时由 VarBlockTryGetChunk 排除占位。直接移除页内条目会改变后续位置。",
+    "review/fsm.md": "bm25vacuum.cpp 在 IndexFreeSpaceMapVacuum 前调用 VarBlockVacuumCleanup，先清理尾部占位块，再处理空闲空间映射。见 883ec21e。",
+    "tests/chunks.md": "883ec21e 新增 bm25_varblock_003.sql。两万条记录分三段插入，删除前五千条，比较清理前后 cherry、durian 两个词的索引结果。",
+    "changes/rollback.md": "openGauss 727e2662 移植 7.0.0 的 !10437。BM25 VarBlock v2 在事务回滚后应仍能检索已提交文档，不必等到日后维护。涉及 bm25build.cpp 与 bm25vacuum.cpp。",
+    "review/visibility.md": "bm25build.cpp 在发布倒排前写入 InsertDocForwardItem。727e2662 由索引清理回收中止的槽位和统计。物理统计可能在清理前影响分数，不能据此推定其他事务可见未提交行。",
+    "tests/visibility.md": "727e2662 的 bm25_partition_local.sql 验证回滚后、重建或清理前两个 LOCAL 分区可见的已提交匹配。bm25_varblock_002.sql 还覆盖跨页槽位复用。",
+    "changes/first.md": "openGauss 3ea6b3d9 在 cluster.cpp 对直接指定 Ustore 表的 CLUSTER 入口加限制，cluster.sql 检查指定索引的普通和并发路径。",
+    "changes/second.md": "openGauss f28b8dcb 根据 #8501 测试反馈补上 Ustore 聚簇限制。首次修改还遗漏设置聚簇标记和全库处理两个入口。涉及 tablecmds.cpp 和 cluster.cpp。",
+    "review/ddl.md": "tablecmds.cpp 在 ATExecClusterOn 入口拒绝 ALTER TABLE 设置 Ustore 聚簇标记。关联 f28b8dcb。",
+    "review/maintenance.md": "cluster.cpp 中 cluster_rel 的 recheck 分支遇到保留聚簇标记的旧 Ustore 表应 NOTICE 后跳过。VACUUM FULL 不走此分支。关联 f28b8dcb。",
+    "tests/cluster.md": "f28b8dcb 补充 src/test/regress/sql/cluster.sql 和 cluster.out，新增不带索引名的 CLUSTER 以及 ALTER TABLE CLUSTER ON 的拒绝断言。",
+    "manual/vacuum.md": "openGauss 6.0.0 VACUUM 手册。普通清理侧重空间复用，FULL 会压缩数据且需要排他锁，升级维护不可直接假设两者都能和写入并行。",
+    "cloud/alert.txt": "模拟华为云 GaussDB 告警。星河为分布式独立部署，三分片，节点正常，实例阈值 85%。一个分片主机和备机磁盘使用率均为 91%，应用写入失败。",
+    "cloud/other.txt": "模拟华为云 GaussDB 告警。湖光为集中式 V2.0-9.0.0、32 vCPU，磁盘接近 24 TB。计划单分片容量上调至 28 TB。",
+    "cloud/threshold.md": "华为云 GaussDB 盘满只读。cms:datastorage_threshold_value_check 默认 85%，须核实实例实际配置。主机超阈值而备机未达到时存在倒换和服务闪断风险。",
+    "cloud/shard.md": "华为云 GaussDB 指定分片扩容适用于分布式独立部署，需核实节点正常，单片不超 24 TB，增量为 4 GB 乘分片数量的整数倍，扩容后使用率也应达标。",
+    "cloud/instance.md": "华为云 GaussDB 实例磁盘扩容说明。集中式 V2.0-9.0.0 及以上且至少 32 vCPU，单分片默认上限可为 40 TB。其他情况默认上限 24 TB。",
+    "cloud/window.md": "华为云 GaussDB 指定分片扩容期间，备份业务不受影响，不需要重启，也不可重启或删除实例，磁盘容量仅能上调。",
+    "cloud/faq.md": "华为云 GaussDB 存储 FAQ。实例磁盘已满可能转为只读而拒绝写入。若拟采用清理数据这一方案且已经只读，文档要求先申请工单联系支持。",
+}
+
+QUESTIONS = {
+    "vacuum": ("BM25 删除后清理，其他词也查错，历史补丁如何保护页内位置并控制空闲空间回收次序？对应哪组查询验证？",
+               ["changes/index.md", "review/chunks.md", "review/fsm.md", "tests/chunks.md"]),
+    "rollback": ("VarBlock v2 回滚后检索已提交文档与评分变化要区分吗？查修复原因和两个 LOCAL 分区的测试。",
+                 ["changes/rollback.md", "review/visibility.md", "tests/visibility.md"]),
+    "history": ("Ustore 不支持 CLUSTER 的首轮修复遗漏了哪些入口，后续在哪个 SQL 脚本里补断言？",
+                ["changes/first.md", "changes/second.md", "tests/cluster.md"]),
+    "full": ("评审 f28b8dcb，旧库聚簇标记与新建标记如何分别处理？对 VACUUM FULL 的执行路径和锁有什么影响？",
+             ["changes/second.md", "review/ddl.md", "review/maintenance.md", "manual/vacuum.md"]),
+    "read-only": ("星河写不进去了，核对告警、盘满阈值、主备倒换条件和只读时清理前的支持流程。",
+                  ["cloud/alert.txt", "cloud/threshold.md", "cloud/faq.md"]),
+    "window": ("星河要单独给热点分片加磁盘，部署形态、扩容步长、节点状态及维护窗口中的重启和备份有什么限制？",
+               ["cloud/alert.txt", "cloud/shard.md", "cloud/window.md"]),
+    "limit": ("湖光打算把容量调到 28 TB，为什么不能直接套用分布式指定分片的上限？需核对哪些实例规格和文档？",
+              ["cloud/other.txt", "cloud/instance.md", "cloud/shard.md"]),
+}
