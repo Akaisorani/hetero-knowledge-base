@@ -1,0 +1,617 @@
+{
+  "archive": "9cf136a703d8ee2f83465c43be4e9e8e7930c82b0bfba13be7e2537be769ac55",
+  "files": 2392,
+  "input": "f4aac303601f789bfbc81cc8c2d8fc1f6061a6a200bd9543e39d9ab142f7ba0b",
+  "objects": 101505,
+  "targets": {
+    "p11": [
+      "src/backend/executor/execPartition.c",
+      332,
+      "ExecFindPartition"
+    ],
+    "p12": [
+      "src/backend/utils/adt/ri_triggers.c",
+      2679,
+      "ri_ReportViolation"
+    ],
+    "p13": [
+      "src/backend/catalog/heap.c",
+      3611,
+      "heap_truncate_check_FKs"
+    ],
+    "p14": [
+      "src/backend/utils/cache/plancache.c",
+      755,
+      "RevalidateCachedQuery"
+    ],
+    "p15": [
+      "src/backend/utils/misc/guc.c",
+      6989,
+      "call_enum_check_hook"
+    ],
+    "p16": [
+      "src/backend/replication/logical/logical.c",
+      162,
+      "CheckLogicalDecodingRequirements"
+    ],
+    "p17": [
+      "src/backend/access/transam/twophase.c",
+      377,
+      "MarkAsPreparing"
+    ],
+    "p18": [
+      "src/backend/catalog/namespace.c",
+      606,
+      "RangeVarGetRelidExtended"
+    ]
+  },
+  "arms": {
+    "source": {
+      "scores": {
+        "top1": 7,
+        "top5": 7,
+        "near": 5,
+        "total": 8,
+        "abstained": 0,
+        "insufficient": 0
+      },
+      "sha256": "456a735a70781ce7bf30f133872fb35f9d978c30c5169d0652f1a0babc6a24cd",
+      "hits": {
+        "p11": [
+          [
+            "src/backend/executor/execPartition.c",
+            327
+          ],
+          [
+            "src/backend/executor/execMain.c",
+            1957
+          ],
+          [
+            "src/backend/utils/cache/relcache.c",
+            4695
+          ],
+          [
+            "src/backend/commands/tablecmds.c",
+            2775
+          ],
+          [
+            "src/backend/executor/execUtils.c",
+            1401
+          ]
+        ],
+        "p12": [
+          [
+            "src/backend/utils/adt/ri_triggers.c",
+            2669
+          ],
+          [
+            "src/backend/catalog/heap.c",
+            3606
+          ],
+          [
+            "src/backend/commands/tablecmds.c",
+            11968
+          ],
+          [
+            "src/bin/pgbench/pgbench.c",
+            5253
+          ],
+          [
+            "contrib/postgres_fdw/postgres_fdw.c",
+            1765
+          ]
+        ],
+        "p13": [
+          [
+            "src/backend/catalog/heap.c",
+            3606
+          ],
+          [
+            "src/backend/commands/tablecmds.c",
+            11489
+          ],
+          [
+            "src/backend/utils/adt/ri_triggers.c",
+            328
+          ],
+          [
+            "src/backend/catalog/pg_constraint.c",
+            1262
+          ],
+          [
+            "src/backend/executor/nodeModifyTable.c",
+            2257
+          ]
+        ],
+        "p14": [
+          [
+            "src/backend/utils/cache/plancache.c",
+            755
+          ],
+          [
+            "src/bin/pg_dump/pg_dump.c",
+            19059
+          ],
+          [
+            "src/backend/optimizer/util/pathnode.c",
+            2727
+          ],
+          [
+            "src/backend/commands/functioncmds.c",
+            1210
+          ],
+          [
+            "src/pl/plpgsql/src/pl_exec.c",
+            3082
+          ]
+        ],
+        "p15": [
+          [
+            "src/backend/commands/variable.c",
+            592
+          ],
+          [
+            "src/backend/utils/time/snapmgr.c",
+            1433
+          ],
+          [
+            "src/backend/replication/walsender.c",
+            1339
+          ],
+          [
+            "src/bin/pg_dump/pg_dump.c",
+            1355
+          ],
+          [
+            "src/interfaces/ecpg/test/expected/sql-show.c",
+            137
+          ]
+        ],
+        "p16": [
+          [
+            "src/backend/replication/logical/logical.c",
+            162
+          ],
+          [
+            "src/backend/replication/logical/decode.c",
+            177
+          ],
+          [
+            "src/backend/replication/slot.c",
+            1582
+          ],
+          [
+            "src/backend/replication/logical/snapbuild.c",
+            1491
+          ],
+          [
+            "src/bin/pg_basebackup/pg_recvlogical.c",
+            84
+          ]
+        ],
+        "p17": [
+          [
+            "src/backend/access/transam/twophase.c",
+            376
+          ],
+          [
+            "src/backend/commands/dbcommands.c",
+            3114
+          ],
+          [
+            "src/backend/storage/ipc/procarray.c",
+            3865
+          ],
+          [
+            "src/backend/storage/lmgr/proc.c",
+            238
+          ],
+          [
+            "src/backend/storage/lmgr/lock.c",
+            2722
+          ]
+        ],
+        "p18": [
+          [
+            "src/backend/catalog/namespace.c",
+            600
+          ],
+          [
+            "src/backend/commands/lockcmds.c",
+            143
+          ],
+          [
+            "src/bin/pg_dump/parallel.c",
+            1323
+          ],
+          [
+            "src/backend/access/heap/heapam.c",
+            5237
+          ],
+          [
+            "src/backend/access/heap/heapam_handler.c",
+            468
+          ]
+        ]
+      }
+    },
+    "plain": {
+      "scores": {
+        "top1": 4,
+        "top5": 6,
+        "near": 2,
+        "total": 8,
+        "abstained": 0,
+        "insufficient": 0
+      },
+      "sha256": "7b2c592cd810568f037e02f7f4dfccf78c0c7b8171e333df20c906cb41682b85",
+      "hits": {
+        "p11": [
+          [
+            "src/backend/utils/cache/relcache.c",
+            1090
+          ],
+          [
+            "src/backend/utils/cache/partcache.c",
+            292
+          ],
+          [
+            "src/backend/executor/nodeWindowAgg.c",
+            2194
+          ],
+          [
+            "src/backend/executor/execPartition.c",
+            1349
+          ],
+          [
+            "src/backend/executor/execMain.c",
+            2685
+          ]
+        ],
+        "p12": [
+          [
+            "src/backend/utils/adt/ri_triggers.c",
+            2656
+          ],
+          [
+            "src/bin/pgbench/pgbench.c",
+            5256
+          ],
+          [
+            "contrib/postgres_fdw/postgres_fdw.c",
+            1765
+          ],
+          [
+            "src/backend/commands/tablecmds.c",
+            10402
+          ],
+          [
+            "src/bin/psql/tab-complete.c",
+            2388
+          ]
+        ],
+        "p13": [
+          [
+            "src/bin/pgbench/pgbench.c",
+            5256
+          ],
+          [
+            "src/backend/commands/tablecmds.c",
+            12795
+          ],
+          [
+            "src/backend/utils/adt/ri_triggers.c",
+            1676
+          ],
+          [
+            "src/bin/pg_dump/pg_dump.h",
+            490
+          ],
+          [
+            "src/backend/commands/typecmds.c",
+            3641
+          ]
+        ],
+        "p14": [
+          [
+            "src/bin/pg_dump/pg_dump.c",
+            19059
+          ],
+          [
+            "src/backend/commands/prepare.c",
+            167
+          ],
+          [
+            "src/backend/utils/cache/plancache.c",
+            1325
+          ],
+          [
+            "src/backend/executor/execTuples.c",
+            1903
+          ],
+          [
+            "src/pl/tcl/pltcl.c",
+            1012
+          ]
+        ],
+        "p15": [
+          [
+            "src/backend/commands/variable.c",
+            631
+          ],
+          [
+            "src/bin/pg_dump/pg_dump.c",
+            1355
+          ],
+          [
+            "src/bin/psql/tab-complete.c",
+            4572
+          ],
+          [
+            "src/include/storage/shm_mq.h",
+            46
+          ],
+          [
+            "src/backend/utils/activity/backend_status.c",
+            241
+          ]
+        ],
+        "p16": [
+          [
+            "src/backend/replication/logical/logical.c",
+            162
+          ],
+          [
+            "src/backend/access/table/tableam.c",
+            247
+          ],
+          [
+            "src/include/replication/logical.h",
+            3
+          ],
+          [
+            "contrib/test_decoding/test_decoding.c",
+            4
+          ],
+          [
+            "src/backend/access/transam/xact.c",
+            90
+          ]
+        ],
+        "p17": [
+          [
+            "src/backend/access/transam/twophase.c",
+            376
+          ],
+          [
+            "src/backend/storage/lmgr/lock.c",
+            2722
+          ],
+          [
+            "src/backend/access/transam/xlog.c",
+            5777
+          ],
+          [
+            "src/include/storage/proc.h",
+            140
+          ],
+          [
+            "src/bin/pg_upgrade/check.c",
+            1175
+          ]
+        ],
+        "p18": [
+          [
+            "src/backend/catalog/namespace.c",
+            600
+          ],
+          [
+            "src/bin/pg_basebackup/pg_createsubscriber.c",
+            822
+          ],
+          [
+            "src/backend/commands/vacuum.c",
+            2061
+          ],
+          [
+            "src/backend/storage/smgr/md.c",
+            1158
+          ],
+          [
+            "src/pl/plpython/plpy_planobject.c",
+            44
+          ]
+        ]
+      }
+    },
+    "kb": {
+      "scores": {
+        "top1": 7,
+        "top5": 7,
+        "near": 5,
+        "total": 8,
+        "abstained": 0,
+        "insufficient": 0
+      },
+      "sha256": "0b5ab5a280742fd9a0ab8dd060c4293f28c80ffc3e66b4c48d657c67a9fbef20",
+      "hits": {
+        "p11": [
+          [
+            "src/backend/executor/execPartition.c",
+            327
+          ],
+          [
+            "src/backend/utils/cache/relcache.c",
+            4695
+          ],
+          [
+            "src/backend/commands/tablecmds.c",
+            2775
+          ],
+          [
+            "src/backend/executor/execUtils.c",
+            1401
+          ],
+          [
+            "src/backend/parser/parse_utilcmd.c",
+            1245
+          ]
+        ],
+        "p12": [
+          [
+            "src/backend/utils/adt/ri_triggers.c",
+            2669
+          ],
+          [
+            "src/backend/catalog/heap.c",
+            3606
+          ],
+          [
+            "src/backend/commands/tablecmds.c",
+            11968
+          ],
+          [
+            "src/bin/pgbench/pgbench.c",
+            5253
+          ],
+          [
+            "contrib/postgres_fdw/postgres_fdw.c",
+            1765
+          ]
+        ],
+        "p13": [
+          [
+            "src/backend/catalog/heap.c",
+            3606
+          ],
+          [
+            "src/backend/commands/tablecmds.c",
+            11489
+          ],
+          [
+            "src/backend/utils/adt/ri_triggers.c",
+            2656
+          ],
+          [
+            "src/bin/pgbench/pgbench.c",
+            5253
+          ],
+          [
+            "src/bin/pg_dump/pg_dump.h",
+            490
+          ]
+        ],
+        "p14": [
+          [
+            "src/backend/utils/cache/plancache.c",
+            755
+          ],
+          [
+            "src/bin/pg_dump/pg_dump.c",
+            19059
+          ],
+          [
+            "src/pl/plpgsql/src/pl_exec.c",
+            3082
+          ],
+          [
+            "src/backend/commands/prepare.c",
+            167
+          ],
+          [
+            "src/backend/catalog/pg_operator.c",
+            482
+          ]
+        ],
+        "p15": [
+          [
+            "src/backend/commands/variable.c",
+            592
+          ],
+          [
+            "src/backend/utils/time/snapmgr.c",
+            1433
+          ],
+          [
+            "src/backend/replication/walsender.c",
+            1339
+          ],
+          [
+            "src/bin/pg_dump/pg_dump.c",
+            1355
+          ],
+          [
+            "src/interfaces/ecpg/test/expected/sql-show.c",
+            137
+          ]
+        ],
+        "p16": [
+          [
+            "src/backend/replication/logical/logical.c",
+            162
+          ],
+          [
+            "src/backend/access/table/tableam.c",
+            247
+          ],
+          [
+            "src/backend/replication/pgoutput/pgoutput.c",
+            1743
+          ],
+          [
+            "src/backend/access/transam/xact.c",
+            5824
+          ],
+          [
+            "src/include/replication/logical.h",
+            3
+          ]
+        ],
+        "p17": [
+          [
+            "src/backend/access/transam/twophase.c",
+            376
+          ],
+          [
+            "src/backend/commands/dbcommands.c",
+            3114
+          ],
+          [
+            "src/backend/storage/ipc/procarray.c",
+            3865
+          ],
+          [
+            "src/backend/storage/lmgr/proc.c",
+            238
+          ],
+          [
+            "src/backend/storage/lmgr/lock.c",
+            2722
+          ]
+        ],
+        "p18": [
+          [
+            "src/backend/catalog/namespace.c",
+            600
+          ],
+          [
+            "src/backend/commands/lockcmds.c",
+            143
+          ],
+          [
+            "src/bin/pg_dump/parallel.c",
+            1323
+          ],
+          [
+            "src/backend/access/heap/heapam.c",
+            5275
+          ],
+          [
+            "src/backend/access/heap/heapam_handler.c",
+            468
+          ]
+        ]
+      }
+    }
+  }
+}

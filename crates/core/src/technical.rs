@@ -116,7 +116,42 @@ fn code(o: &Object) -> bool {
     )
 }
 
+fn log_span(text: &str, terms: &Terms) -> Option<Range<usize>> {
+    let mut best = (0, false, 0);
+    let mut offset = 0;
+    for line in text.split_inclusive('\n') {
+        let hits = words(line).intersection(terms).count();
+        let literal = line.contains('"');
+        if (hits, literal) > (best.0, best.1) {
+            best = (hits, literal, offset);
+        }
+        offset += line.len();
+    }
+    if best.0 == 0 {
+        return None;
+    }
+    let start = text.floor_char_boundary(
+        best.2
+            .saturating_sub(400)
+            .min(text.len().saturating_sub(1200)),
+    );
+    Some(start..text.floor_char_boundary((start + 1200).min(text.len())))
+}
+
+#[test]
+fn late_diagnostic_preserves_byte_offsets() {
+    let text = format!(
+        "// unexpected block\n{}\nreport(\"unexpected block %d\")\n{}",
+        "前".repeat(600),
+        "后".repeat(600)
+    );
+    let range = log_span(&text, &words("unexpected block 42")).unwrap();
+    assert!(range.len() <= 1200 && text[range].contains("unexpected block %d"));
+    assert!(log_span(&text, &words("unrelated")).is_none());
+}
+
 pub(super) struct Query {
+    log_terms: Option<Terms>,
     ids: Terms,
     refs: Terms,
     terms: Terms,
@@ -128,7 +163,11 @@ pub(super) struct Query {
 
 impl Query {
     pub fn new(q: &str, mode: RetrievalMode, skip: bool) -> Option<Self> {
-        if skip || mode != RetrievalMode::Hybrid {
+        let log_terms = q.strip_prefix("log: ").map(words);
+        if skip
+            || !(mode == RetrievalMode::Hybrid
+                || (mode == RetrievalMode::Lexical && log_terms.is_some()))
+        {
             return None;
         }
         let lower = q.to_ascii_lowercase();
@@ -164,7 +203,8 @@ impl Query {
             .take(4)
             .map(|c| c["unit"].to_ascii_lowercase())
             .collect::<Terms>();
-        if ids.is_empty() && refs.is_empty() && !history && units.is_empty() {
+        if log_terms.is_none() && ids.is_empty() && refs.is_empty() && !history && units.is_empty()
+        {
             return None;
         }
         // A paired reader/writer protocol often names only one side in the question.
@@ -187,6 +227,7 @@ impl Query {
             .map(str::to_ascii_lowercase)
             .collect();
         Some(Self {
+            log_terms,
             ids,
             keywords,
             refs,
@@ -200,6 +241,11 @@ impl Query {
     /// Retain the literal span including nearby conditions. Offsets are UTF-8
     /// bytes relative to the original object, never to a normalized string.
     pub fn excerpt(&self, o: &Object) -> Option<Range<usize>> {
+        if let Some(terms) = &self.log_terms
+            && code(o)
+        {
+            return log_span(&o.text, terms);
+        }
         if !code(o) || self.ids.is_empty() {
             return None;
         }

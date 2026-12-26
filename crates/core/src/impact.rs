@@ -15,6 +15,7 @@ const MAX_FILES: usize = 64;
 const MAX_ORIGINS: usize = 64;
 const PER_SYMBOL: usize = 20;
 
+mod indirect;
 mod probes;
 #[cfg(test)]
 mod tests;
@@ -143,11 +144,19 @@ fn site(o: &Object, symbol: &str) -> Option<Site> {
     let line = o.source.start_line + o.text[..pos].bytes().filter(|b| *b == b'\n').count();
     let start = o.text.ceil_char_boundary(pos.saturating_sub(150));
     let end = o.text.floor_char_boundary((pos + 330).min(o.text.len()));
-    let value = json!({"symbol":symbol,"role":role,"owner":owner,"line":line,
+    let mut value = json!({"symbol":symbol,"role":role,"owner":owner,"line":line,
         "file_name":name,"file_id":o.source.file_id,"source_id":o.source.source_id,
         "object_id":o.id,"file_version":o.source.version,"start_line":o.source.start_line,
         "end_line":o.source.end_line,"excerpt":&o.text[start..end],"excerpt_start_byte":start,
         "excerpt_end_byte":end});
+    if code && role != "owner_context" {
+        indirect::annotate(
+            &mut value,
+            &masked(&o.text)[start..end],
+            pos - start,
+            symbol,
+        );
+    }
     Some(Site {
         role,
         owner: owner.map(str::to_owned),
@@ -306,7 +315,46 @@ pub fn analyze(data: &Path, symbol: &str, state: Option<&str>) -> Result<Value> 
     for caller in next.iter().take(2) {
         sites.extend(scan(caller, 8)?);
     }
+    let mut aliases = BTreeSet::new();
+    let mut edges = vec![];
+    let mut alias_truncated = false;
+    for i in 0..sites.len() {
+        let Some(key) = sites[i].value["binding"]["name"]
+            .as_str()
+            .map(str::to_owned)
+        else {
+            continue;
+        };
+        if !aliases.contains(&key) {
+            if aliases.len() >= 2 {
+                alias_truncated = true;
+                continue;
+            }
+            aliases.insert(key.clone());
+            if key != symbol
+                && Some(key.as_str()) != state
+                && !next.iter().take(2).any(|c| c == &key)
+            {
+                let hits = scan(&key, 8)?;
+                sites.extend(hits);
+            }
+        }
+        indirect::connect(&sites, i, &key, &mut edges);
+    }
     let mut checks = vec![];
+    if !aliases.is_empty() {
+        checks.push("verify_binding_scope_and_preprocessed_calls");
+    }
+    if sites
+        .iter()
+        .any(|s| s.value.get("local_directives").is_some())
+    {
+        checks.push("verify_compilation_flags_and_active_branch");
+    }
+    let transitions = indirect::transitions(&sites, state);
+    if !transitions.is_empty() {
+        checks.push("verify_shared_identity_thread_entry_and_synchronization");
+    }
     if !sites
         .iter()
         .any(|s| s.role == "definition" && s.value["symbol"] == symbol)
@@ -327,7 +375,8 @@ pub fn analyze(data: &Path, symbol: &str, state: Option<&str>) -> Result<Value> 
     Ok(
         json!({"symbol":symbol,"state":state,"generation":budget.generations.get(&0),
         "probes":probes,
-        "truncated":budget.truncated || next.len()>2,"stale_files":budget.stale,
+        "indirect_candidates":edges,"state_candidates":transitions,
+        "truncated":budget.truncated || next.len()>2 || alias_truncated,"stale_files":budget.stale,
         "expanded_callers":next.into_iter().take(2).collect::<Vec<_>>(),
         "evidence":sites.into_iter().map(|s|s.value).collect::<Vec<_>>(),
         "checks":checks,"basis":"static_candidates_only"}),

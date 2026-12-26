@@ -74,7 +74,7 @@ def tests():
 
 
 @contextmanager
-def cluster(bindir, tmp):
+def cluster(bindir, tmp, *, connection=False):
     # No inherited service, data directory, host or startup settings.
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith("PG")}
     with socket.socket() as sock:
@@ -101,7 +101,11 @@ def cluster(bindir, tmp):
     ctl = ['pg_ctl', *data, '-w']
     try:
         call(*ctl, '-l', str(tmp / 'server.log'), '-o', f'-p {port} -h 127.0.0.1', 'start')
-        yield call
+        if connection:
+            yield dict(user='replay', password=env['PGPASSWORD'], host='127.0.0.1',
+                       port=int(port), dbname='postgres', connect_timeout=4)
+        else:
+            yield call
     finally:
         if (tmp / 'data/postmaster.pid').exists():
             call(*ctl, '-m', 'fast', 'stop')

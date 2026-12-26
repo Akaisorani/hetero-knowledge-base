@@ -4,7 +4,7 @@
 
 ## 当前实现与设计
 
-- [数据库案例](../db-kernel-eval.md) 前两批已公开。[第三批](../kernel-impact.md)冻结 3 个 openGauss 原函数补丁与 3 个 PostgreSQL 整库补丁。原函数 39 项、实机 33 项，精度扩展另计，六题只供回归。另查授权与重扫、普通与分片回读。交接测试见[05](memory.md)。下一批用未见整仓版本、运行日志和故障时间线，隔离解封后的知识卡，区分候选召回、定位机制、修复正确性与实际执行。
+- [数据库案例](../db-kernel-eval.md) 前两批已公开。[第三批](../kernel-impact.md)冻结 3 个 openGauss 原函数补丁与 3 个 PostgreSQL 整库补丁。原函数 39 项、实机 33 项，精度扩展另计，六题只供回归。另查授权与重扫、普通与分片回读。交接测试见[05](memory.md)。[全树复测](../kernel-full.md)对比 24 题日志定位，日志词法与无库扫描均命中 19 处目标附近。下一批隔离机制卡，用未见版本和故障时间线分别验收 Agent 诊断、修复与执行。
 - [独立样本生成器](../../apps/desktop/tests/table_oracle.py) 生成双工作表、七份快报、两份各 12,003 行的流水。18 题由 1 道对账、7 道快报、10 道统计组成。`oracle.json` 与 `inputs` 分开。首次生成后以 `--check` 校验，不在对照中途重生成。
 - [输出检查器](../../apps/desktop/tests/check_table_engine.py) 对比普通和分片索引、完整数字、统计、指定来源、文件变化及故意不完整的模型输出。[三行表](../../apps/desktop/tests/table_recall.py) 检查模型输入和行级引用。[边界表](../../apps/desktop/tests/table_limits.py) 检查 30,001 行、跨行字段、停用与改小重扫。
 - [桌面用例](../../apps/desktop/tests/first-library.cjs) 检查用户可见行为。脚本通过只证明所断言的内容。网页模拟、宿主原生窗口、真实模型、模拟模型和线上网络分别标注。

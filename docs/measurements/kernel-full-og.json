@@ -1,0 +1,473 @@
+{
+  "archive": "7414b336cab9d2d91baee6d1bbdf1825911496e4ec176606e34c13ffc1416263",
+  "files": 4863,
+  "input": "44407e935133e0c4d3c43f93a99c5462bfbfb51e74f819b2dd751a93ae3e6a18",
+  "objects": 250561,
+  "targets": {
+    "o01": [
+      "src/gausskernel/storage/access/transam/xlog.cpp",
+      10686
+    ],
+    "o02": [
+      "src/gausskernel/storage/replication/walsender.cpp",
+      3290
+    ],
+    "o03": [
+      "src/gausskernel/storage/replication/walsender.cpp",
+      4265
+    ],
+    "o04": [
+      "src/gausskernel/storage/replication/walreceiverfuncs.cpp",
+      738
+    ],
+    "o05": [
+      "src/gausskernel/process/tcop/postgres.cpp",
+      11776
+    ],
+    "o06": [
+      "src/gausskernel/optimizer/commands/user.cpp",
+      4361
+    ],
+    "o07": null
+  },
+  "arms": {
+    "source": {
+      "scores": {
+        "top1": 5,
+        "top5": 6,
+        "near": 6,
+        "total": 6,
+        "abstained": 1,
+        "insufficient": 1
+      },
+      "sha256": "da482c608e2a00be125154ef68f3a51224af74756320c32e57142d39fc839904",
+      "hits": {
+        "o01": [
+          [
+            "src/gausskernel/storage/access/transam/xlog.cpp",
+            10686
+          ],
+          [
+            "src/bin/pg_resetxlog/pg_resetxlog.cpp",
+            464
+          ],
+          [
+            "src/bin/pg_rewind/pg_rewind.cpp",
+            319
+          ],
+          [
+            "contrib/pagehack/pagehack.cpp",
+            4419
+          ],
+          [
+            "src/gausskernel/optimizer/commands/explain.cpp",
+            12191
+          ]
+        ],
+        "o02": [
+          [
+            "src/gausskernel/storage/replication/walsender.cpp",
+            3290
+          ],
+          [
+            "src/include/replication/walprotocol.h",
+            274
+          ],
+          [
+            "src/gausskernel/storage/access/transam/xlog.cpp",
+            19230
+          ],
+          [
+            "src/gausskernel/process/postmaster/postmaster.cpp",
+            6642
+          ],
+          [
+            "src/gausskernel/storage/replication/datasender.cpp",
+            257
+          ]
+        ],
+        "o03": [
+          [
+            "src/gausskernel/storage/replication/walsender.cpp",
+            4265
+          ],
+          [
+            "src/gausskernel/storage/access/transam/xlog.cpp",
+            18204
+          ],
+          [
+            "src/gausskernel/storage/ipc/standby.cpp",
+            1100
+          ],
+          [
+            "src/gausskernel/storage/replication/walreceiverfuncs.cpp",
+            807
+          ],
+          [
+            "src/gausskernel/process/postmaster/postmaster.cpp",
+            3960
+          ]
+        ],
+        "o04": [
+          [
+            "src/gausskernel/storage/replication/walreceiverfuncs.cpp",
+            738
+          ],
+          [
+            "src/include/replication/walreceiver.h",
+            212
+          ],
+          [
+            "src/bin/pg_rewind/parsexlog.cpp",
+            575
+          ],
+          [
+            "src/gausskernel/storage/replication/walreceiver.cpp",
+            2006
+          ],
+          [
+            "src/bin/pg_probackup/help.cpp",
+            408
+          ]
+        ],
+        "o05": [
+          [
+            "src/gausskernel/process/tcop/postgres.cpp",
+            11776
+          ],
+          [
+            "src/bin/initdb/initdb.cpp",
+            4181
+          ],
+          [
+            "src/bin/psql/command.cpp",
+            2879
+          ],
+          [
+            "src/common/interfaces/libpq/client_logic_hooks/column_hook_executor.h",
+            70
+          ],
+          [
+            "src/gausskernel/optimizer/commands/user.cpp",
+            5852
+          ]
+        ],
+        "o06": [
+          [
+            "src/bin/initdb/initdb.cpp",
+            5448
+          ],
+          [
+            "src/gausskernel/cbb/utils/aes/cipherfn.cpp",
+            1147
+          ],
+          [
+            "src/gausskernel/optimizer/commands/user.cpp",
+            4361
+          ],
+          [
+            "src/common/backend/parser/analyze.cpp",
+            1782
+          ],
+          [
+            "src/gausskernel/optimizer/plan/planagg.cpp",
+            580
+          ]
+        ],
+        "o07": []
+      }
+    },
+    "plain": {
+      "scores": {
+        "top1": 3,
+        "top5": 5,
+        "near": 1,
+        "total": 6,
+        "abstained": 1,
+        "insufficient": 1
+      },
+      "sha256": "2c69a9344dd453c51bd5c75e2e540dec74b3f8f6ab92b6d470a5638c63f9f83f",
+      "hits": {
+        "o01": [
+          [
+            "src/gausskernel/storage/access/transam/xlog.cpp",
+            9867
+          ],
+          [
+            "src/bin/pg_resetxlog/pg_resetxlog.cpp",
+            464
+          ],
+          [
+            "contrib/pagehack/pagehack.cpp",
+            4419
+          ],
+          [
+            "src/gausskernel/optimizer/commands/explain.cpp",
+            12191
+          ],
+          [
+            "src/bin/pg_controldata/pg_controldata.cpp",
+            83
+          ]
+        ],
+        "o02": [
+          [
+            "src/include/replication/walprotocol.h",
+            274
+          ],
+          [
+            "src/gausskernel/storage/replication/walsender.cpp",
+            3224
+          ],
+          [
+            "src/gausskernel/process/postmaster/postmaster.cpp",
+            7207
+          ],
+          [
+            "src/gausskernel/storage/access/transam/xlog.cpp",
+            19220
+          ],
+          [
+            "src/common/backend/libpq/hba.cpp",
+            2304
+          ]
+        ],
+        "o03": [
+          [
+            "src/gausskernel/storage/replication/walsender.cpp",
+            4218
+          ],
+          [
+            "src/gausskernel/storage/access/transam/xlog.cpp",
+            18204
+          ],
+          [
+            "src/common/backend/utils/misc/guc/guc_storage.cpp",
+            2893
+          ],
+          [
+            "src/gausskernel/ddes/adapter/ss_switchover.cpp",
+            75
+          ],
+          [
+            "src/gausskernel/storage/replication/walreceiver.cpp",
+            875
+          ]
+        ],
+        "o04": [
+          [
+            "src/gausskernel/storage/replication/walreceiverfuncs.cpp",
+            738
+          ],
+          [
+            "src/bin/pg_rewind/parsexlog.cpp",
+            575
+          ],
+          [
+            "src/gausskernel/storage/access/transam/xact.cpp",
+            7888
+          ],
+          [
+            "src/gausskernel/storage/access/transam/twophase.cpp",
+            3698
+          ],
+          [
+            "src/bin/pg_ctl/backup.cpp",
+            2258
+          ]
+        ],
+        "o05": [
+          [
+            "src/bin/psql/command.cpp",
+            2879
+          ],
+          [
+            "src/common/interfaces/libpq/client_logic_hooks/column_hook_executor.h",
+            70
+          ],
+          [
+            "src/gausskernel/optimizer/commands/user.cpp",
+            5852
+          ],
+          [
+            "src/common/backend/libpq/auth.cpp",
+            1114
+          ],
+          [
+            "src/bin/pg_basebackup/pg_basebackup.cpp",
+            327
+          ]
+        ],
+        "o06": [
+          [
+            "src/common/backend/utils/misc/guc/guc_network.cpp",
+            1570
+          ],
+          [
+            "src/gausskernel/optimizer/commands/user.cpp",
+            2880
+          ],
+          [
+            "src/common/backend/catalog/pg_operator.cpp",
+            81
+          ],
+          [
+            "src/gausskernel/runtime/executor/execReplication.cpp",
+            498
+          ],
+          [
+            "src/common/backend/utils/adt/varlena.cpp",
+            6660
+          ]
+        ],
+        "o07": []
+      }
+    },
+    "kb": {
+      "scores": {
+        "top1": 5,
+        "top5": 6,
+        "near": 6,
+        "total": 6,
+        "abstained": 1,
+        "insufficient": 1
+      },
+      "sha256": "93f1630371d10640018e163b27088feee1dd9c6efa5425a46a4c94b45ae00f8b",
+      "hits": {
+        "o01": [
+          [
+            "src/gausskernel/storage/access/transam/xlog.cpp",
+            10686
+          ],
+          [
+            "src/bin/pg_resetxlog/pg_resetxlog.cpp",
+            464
+          ],
+          [
+            "src/bin/pg_rewind/pg_rewind.cpp",
+            574
+          ],
+          [
+            "contrib/pagehack/pagehack.cpp",
+            4419
+          ],
+          [
+            "src/gausskernel/optimizer/commands/explain.cpp",
+            12191
+          ]
+        ],
+        "o02": [
+          [
+            "src/gausskernel/storage/replication/walsender.cpp",
+            3290
+          ],
+          [
+            "src/include/replication/walprotocol.h",
+            274
+          ],
+          [
+            "src/gausskernel/storage/access/transam/xlog.cpp",
+            19230
+          ],
+          [
+            "src/gausskernel/process/postmaster/postmaster.cpp",
+            6642
+          ],
+          [
+            "src/gausskernel/ddes/adapter/ss_dms_callback.cpp",
+            469
+          ]
+        ],
+        "o03": [
+          [
+            "src/gausskernel/storage/replication/walsender.cpp",
+            4265
+          ],
+          [
+            "src/gausskernel/storage/ipc/standby.cpp",
+            1100
+          ],
+          [
+            "src/gausskernel/storage/replication/walreceiverfuncs.cpp",
+            807
+          ],
+          [
+            "src/gausskernel/process/postmaster/postmaster.cpp",
+            3960
+          ],
+          [
+            "src/include/knl/knl_thread.h",
+            2459
+          ]
+        ],
+        "o04": [
+          [
+            "src/gausskernel/storage/replication/walreceiverfuncs.cpp",
+            738
+          ],
+          [
+            "src/include/replication/walreceiver.h",
+            212
+          ],
+          [
+            "src/bin/pg_rewind/parsexlog.cpp",
+            575
+          ],
+          [
+            "src/gausskernel/storage/access/transam/extreme_rto/xlog_read.cpp",
+            665
+          ],
+          [
+            "src/gausskernel/storage/access/transam/ondemand_extreme_rto/xlog_read.cpp",
+            399
+          ]
+        ],
+        "o05": [
+          [
+            "src/gausskernel/process/tcop/postgres.cpp",
+            11776
+          ],
+          [
+            "src/bin/psql/command.cpp",
+            2879
+          ],
+          [
+            "src/common/interfaces/libpq/client_logic_hooks/column_hook_executor.h",
+            70
+          ],
+          [
+            "src/gausskernel/optimizer/commands/user.cpp",
+            5852
+          ],
+          [
+            "src/common/backend/libpq/auth.cpp",
+            1114
+          ]
+        ],
+        "o06": [
+          [
+            "src/bin/initdb/initdb.cpp",
+            5448
+          ],
+          [
+            "src/gausskernel/cbb/utils/aes/cipherfn.cpp",
+            1147
+          ],
+          [
+            "src/gausskernel/optimizer/commands/user.cpp",
+            4361
+          ],
+          [
+            "src/common/backend/parser/analyze.cpp",
+            1782
+          ],
+          [
+            "src/common/backend/utils/adt/regexp.cpp",
+            886
+          ]
+        ],
+        "o07": []
+      }
+    }
+  }
+}

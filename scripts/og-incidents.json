@@ -1,0 +1,12 @@
+{
+  "version": "6.0.0-798b1578",
+  "incidents": {
+    "o01": {"log": "database system was not properly shut down; automatic recovery in progress", "metrics": "redo_start=0/4002F98, redo_done=0/4008978"},
+    "o02": {"log": "received fast switchover request from standby"},
+    "o03": {"log": "The WAL sender in primary has done the switchover waiting for the standby's promotion."},
+    "o04": {"log": "latest valid record at 0/3000058, wal receiver start point at 0/4000000"},
+    "o05": {"log": "Please use \"ALTER ROLE \"nobody\" PASSWORD 'password';\" to set the password of the user before other operations!"},
+    "o06": {"log": "Password can't contain more than 32 characters."},
+    "o07": {"metrics": "replication_lag=unknown"}
+  }
+}

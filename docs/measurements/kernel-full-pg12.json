@@ -1,0 +1,759 @@
+{
+  "archive": "9cf136a703d8ee2f83465c43be4e9e8e7930c82b0bfba13be7e2537be769ac55",
+  "files": 2392,
+  "input": "e0525aa4d1fcb106dab3aa4600b545f417f5bfaf980f7874b91f04d4308fe5f8",
+  "objects": 101505,
+  "targets": {
+    "p01": [
+      "src/backend/tcop/postgres.c",
+      3405,
+      "ProcessInterrupts"
+    ],
+    "p02": [
+      "src/backend/tcop/postgres.c",
+      3412,
+      "ProcessInterrupts"
+    ],
+    "p03": [
+      "src/backend/executor/nodeModifyTable.c",
+      2425,
+      "ExecUpdate"
+    ],
+    "p04": [
+      "src/backend/storage/lmgr/predicate.c",
+      4658,
+      "OnConflict_CheckForSerializationFailure"
+    ],
+    "p05": [
+      "src/backend/tcop/utility.c",
+      411,
+      "PreventCommandIfReadOnly"
+    ],
+    "p06": [
+      "src/backend/access/nbtree/nbtinsert.c",
+      673,
+      "_bt_check_unique"
+    ],
+    "p07": [
+      "src/backend/executor/nodeModifyTable.c",
+      2629,
+      "ExecOnConflictUpdate"
+    ],
+    "p08": [
+      "src/backend/executor/execMain.c",
+      2095,
+      "ExecConstraints"
+    ],
+    "p09": [
+      "src/backend/storage/lmgr/deadlock.c",
+      1135,
+      "DeadLockReport"
+    ],
+    "p10": [
+      "src/backend/commands/tablecmds.c",
+      4314,
+      "CheckTableNotInUse"
+    ]
+  },
+  "arms": {
+    "source": {
+      "scores": {
+        "top1": 9,
+        "top5": 10,
+        "near": 8,
+        "total": 10,
+        "abstained": 0,
+        "insufficient": 0
+      },
+      "sha256": "cd19f717ca880a36b5aea610f72fa9a0623f3f5402619b66675cef99f82ce068",
+      "hits": {
+        "p01": [
+          [
+            "src/backend/tcop/postgres.c",
+            3405
+          ],
+          [
+            "src/backend/storage/ipc/standby.c",
+            920
+          ],
+          [
+            "src/backend/replication/walreceiver.c",
+            679
+          ],
+          [
+            "src/bin/pg_dump/pg_dump.c",
+            430
+          ],
+          [
+            "src/bin/pg_dump/pg_dumpall.c",
+            165
+          ]
+        ],
+        "p02": [
+          [
+            "src/backend/tcop/postgres.c",
+            3412
+          ],
+          [
+            "src/backend/storage/ipc/standby.c",
+            920
+          ],
+          [
+            "src/backend/replication/walreceiver.c",
+            679
+          ],
+          [
+            "src/backend/replication/logical/worker.c",
+            3748
+          ],
+          [
+            "src/backend/replication/walsender.c",
+            2833
+          ]
+        ],
+        "p03": [
+          [
+            "src/backend/commands/trigger.c",
+            3484
+          ],
+          [
+            "src/backend/executor/nodeLockRows.c",
+            228
+          ],
+          [
+            "src/backend/executor/nodeModifyTable.c",
+            336
+          ],
+          [
+            "src/backend/storage/lmgr/predicate.c",
+            3991
+          ],
+          [
+            "src/backend/access/heap/heapam_handler.c",
+            413
+          ]
+        ],
+        "p04": [
+          [
+            "src/backend/storage/lmgr/predicate.c",
+            3991
+          ],
+          [
+            "src/backend/commands/trigger.c",
+            3484
+          ],
+          [
+            "src/backend/executor/nodeLockRows.c",
+            228
+          ],
+          [
+            "src/backend/executor/nodeModifyTable.c",
+            336
+          ],
+          [
+            "src/common/exec.c",
+            217
+          ]
+        ],
+        "p05": [
+          [
+            "src/backend/tcop/utility.c",
+            410
+          ],
+          [
+            "src/backend/commands/variable.c",
+            552
+          ],
+          [
+            "src/backend/utils/time/snapmgr.c",
+            1563
+          ],
+          [
+            "src/backend/utils/mmgr/portalmem.c",
+            1298
+          ],
+          [
+            "src/backend/storage/lmgr/predicate.c",
+            1538
+          ]
+        ],
+        "p06": [
+          [
+            "src/backend/access/nbtree/nbtinsert.c",
+            668
+          ],
+          [
+            "src/backend/access/heap/heapam.c",
+            3487
+          ],
+          [
+            "src/backend/executor/execIndexing.c",
+            907
+          ],
+          [
+            "src/backend/utils/adt/json.c",
+            1711
+          ],
+          [
+            "src/backend/utils/adt/jsonb_util.c",
+            1962
+          ]
+        ],
+        "p07": [
+          [
+            "src/backend/executor/nodeModifyTable.c",
+            2627
+          ],
+          [
+            "src/backend/rewrite/rewriteManip.c",
+            1815
+          ],
+          [
+            "src/backend/rewrite/rewriteHandler.c",
+            4455
+          ],
+          [
+            "src/backend/commands/copyfrom.c",
+            382
+          ],
+          [
+            "src/backend/optimizer/util/plancat.c",
+            840
+          ]
+        ],
+        "p08": [
+          [
+            "src/backend/executor/execMain.c",
+            2092
+          ],
+          [
+            "src/backend/executor/execExprInterp.c",
+            3943
+          ],
+          [
+            "src/backend/utils/adt/domains.c",
+            196
+          ],
+          [
+            "src/backend/commands/tablecmds.c",
+            6323
+          ],
+          [
+            "src/backend/catalog/heap.c",
+            2469
+          ]
+        ],
+        "p09": [
+          [
+            "src/backend/storage/lmgr/deadlock.c",
+            1132
+          ],
+          [
+            "src/include/storage/lock.h",
+            511
+          ],
+          [
+            "src/backend/storage/lmgr/proc.c",
+            1282
+          ],
+          [
+            "src/backend/utils/activity/pgstat_database.c",
+            122
+          ],
+          [
+            "src/backend/commands/async.c",
+            914
+          ]
+        ],
+        "p10": [
+          [
+            "src/backend/commands/tablecmds.c",
+            4313
+          ],
+          [
+            "src/backend/commands/extension.c",
+            2243
+          ],
+          [
+            "contrib/postgres_fdw/shippable.c",
+            59
+          ],
+          [
+            "src/backend/catalog/heap.c",
+            3843
+          ],
+          [
+            "src/tools/pg_bsd_indent/lexi.c",
+            66
+          ]
+        ]
+      }
+    },
+    "plain": {
+      "scores": {
+        "top1": 7,
+        "top5": 9,
+        "near": 2,
+        "total": 10,
+        "abstained": 0,
+        "insufficient": 0
+      },
+      "sha256": "7fcd2f876d70013d48c9371ea011893fdaf7f0ea45898ea8eedc15a087a272f0",
+      "hits": {
+        "p01": [
+          [
+            "src/backend/tcop/postgres.c",
+            3294
+          ],
+          [
+            "src/backend/replication/syncrep.c",
+            321
+          ],
+          [
+            "src/include/nodes/parsenodes.h",
+            3944
+          ],
+          [
+            "src/test/isolation/isolationtester.c",
+            867
+          ],
+          [
+            "src/backend/commands/trigger.c",
+            6653
+          ]
+        ],
+        "p02": [
+          [
+            "src/backend/tcop/postgres.c",
+            3294
+          ],
+          [
+            "src/backend/replication/syncrep.c",
+            321
+          ],
+          [
+            "src/backend/commands/trigger.c",
+            6653
+          ],
+          [
+            "src/fe_utils/connect_utils.c",
+            155
+          ],
+          [
+            "src/backend/utils/misc/timeout.c",
+            819
+          ]
+        ],
+        "p03": [
+          [
+            "src/backend/executor/nodeModifyTable.c",
+            2649
+          ],
+          [
+            "src/backend/storage/lmgr/predicate.c",
+            4715
+          ],
+          [
+            "src/backend/access/heap/heapam_handler.c",
+            413
+          ],
+          [
+            "src/backend/access/transam/slru.c",
+            1074
+          ],
+          [
+            "src/backend/commands/indexcmds.c",
+            4546
+          ]
+        ],
+        "p04": [
+          [
+            "src/backend/storage/lmgr/predicate.c",
+            3991
+          ],
+          [
+            "src/backend/executor/nodeModifyTable.c",
+            2649
+          ],
+          [
+            "src/backend/access/transam/xlog.c",
+            3454
+          ],
+          [
+            "src/backend/access/transam/slru.c",
+            1074
+          ],
+          [
+            "src/backend/access/transam/timeline.c",
+            362
+          ]
+        ],
+        "p05": [
+          [
+            "src/backend/tcop/utility.c",
+            410
+          ],
+          [
+            "src/backend/storage/lmgr/predicate.c",
+            1538
+          ],
+          [
+            "src/common/stringinfo.c",
+            71
+          ],
+          [
+            "src/bin/pg_dump/pg_dump.c",
+            1349
+          ],
+          [
+            "src/backend/access/transam/xact.c",
+            3085
+          ]
+        ],
+        "p06": [
+          [
+            "src/backend/utils/adt/jsonb_util.c",
+            1962
+          ],
+          [
+            "src/backend/parser/parse_utilcmd.c",
+            2298
+          ],
+          [
+            "src/backend/executor/execExprInterp.c",
+            3943
+          ],
+          [
+            "src/backend/utils/adt/ri_triggers.c",
+            2646
+          ],
+          [
+            "src/backend/utils/adt/json.c",
+            975
+          ]
+        ],
+        "p07": [
+          [
+            "src/backend/executor/nodeModifyTable.c",
+            2608
+          ],
+          [
+            "src/backend/rewrite/rewriteHandler.c",
+            4428
+          ],
+          [
+            "src/pl/plpgsql/src/pl_exec.c",
+            5188
+          ],
+          [
+            "src/bin/scripts/vacuumdb.c",
+            432
+          ],
+          [
+            "src/include/nodes/primnodes.h",
+            2337
+          ]
+        ],
+        "p08": [
+          [
+            "src/backend/executor/execExprInterp.c",
+            3943
+          ],
+          [
+            "src/backend/executor/execMain.c",
+            2218
+          ],
+          [
+            "src/backend/catalog/heap.c",
+            2469
+          ],
+          [
+            "src/backend/commands/tablecmds.c",
+            214
+          ],
+          [
+            "src/backend/replication/pgoutput/pgoutput.c",
+            1218
+          ]
+        ],
+        "p09": [
+          [
+            "src/include/storage/lock.h",
+            511
+          ],
+          [
+            "src/backend/storage/lmgr/proc.c",
+            1282
+          ],
+          [
+            "src/backend/utils/activity/pgstat_database.c",
+            122
+          ],
+          [
+            "src/backend/storage/lmgr/deadlock.c",
+            1069
+          ],
+          [
+            "src/backend/storage/lmgr/s_lock.c",
+            86
+          ]
+        ],
+        "p10": [
+          [
+            "src/backend/commands/tablecmds.c",
+            4313
+          ],
+          [
+            "src/backend/utils/mmgr/portalmem.c",
+            487
+          ],
+          [
+            "src/include/nodes/plannodes.h",
+            532
+          ],
+          [
+            "src/bin/scripts/common.c",
+            70
+          ],
+          [
+            "src/pl/plperl/plperl.c",
+            309
+          ]
+        ]
+      }
+    },
+    "kb": {
+      "scores": {
+        "top1": 9,
+        "top5": 10,
+        "near": 8,
+        "total": 10,
+        "abstained": 0,
+        "insufficient": 0
+      },
+      "sha256": "a08b3d5e0348e2e77e6a7db02a1c4e6518623a22e45174a2b0ee1c8b2b28833c",
+      "hits": {
+        "p01": [
+          [
+            "src/backend/tcop/postgres.c",
+            3405
+          ],
+          [
+            "src/backend/storage/ipc/standby.c",
+            920
+          ],
+          [
+            "contrib/postgres_fdw/connection.c",
+            1498
+          ],
+          [
+            "src/backend/replication/syncrep.c",
+            321
+          ],
+          [
+            "src/backend/storage/lmgr/proc.c",
+            1659
+          ]
+        ],
+        "p02": [
+          [
+            "src/backend/tcop/postgres.c",
+            3412
+          ],
+          [
+            "src/backend/storage/ipc/standby.c",
+            920
+          ],
+          [
+            "src/backend/replication/logical/worker.c",
+            3748
+          ],
+          [
+            "src/backend/replication/walsender.c",
+            2833
+          ],
+          [
+            "contrib/postgres_fdw/connection.c",
+            1498
+          ]
+        ],
+        "p03": [
+          [
+            "src/backend/commands/trigger.c",
+            3484
+          ],
+          [
+            "src/backend/executor/nodeLockRows.c",
+            228
+          ],
+          [
+            "src/backend/executor/nodeModifyTable.c",
+            2649
+          ],
+          [
+            "src/backend/storage/lmgr/predicate.c",
+            3991
+          ],
+          [
+            "src/backend/access/heap/heapam_handler.c",
+            413
+          ]
+        ],
+        "p04": [
+          [
+            "src/backend/storage/lmgr/predicate.c",
+            3991
+          ],
+          [
+            "src/backend/commands/trigger.c",
+            3484
+          ],
+          [
+            "src/backend/executor/nodeLockRows.c",
+            228
+          ],
+          [
+            "src/backend/executor/nodeModifyTable.c",
+            2649
+          ],
+          [
+            "src/backend/access/transam/xlog.c",
+            3454
+          ]
+        ],
+        "p05": [
+          [
+            "src/backend/tcop/utility.c",
+            410
+          ],
+          [
+            "src/backend/commands/variable.c",
+            552
+          ],
+          [
+            "src/backend/utils/time/snapmgr.c",
+            1563
+          ],
+          [
+            "src/backend/utils/mmgr/portalmem.c",
+            1298
+          ],
+          [
+            "src/backend/storage/lmgr/predicate.c",
+            1538
+          ]
+        ],
+        "p06": [
+          [
+            "src/backend/access/nbtree/nbtinsert.c",
+            668
+          ],
+          [
+            "src/backend/access/heap/heapam.c",
+            3487
+          ],
+          [
+            "src/backend/executor/execIndexing.c",
+            907
+          ],
+          [
+            "src/backend/utils/adt/json.c",
+            1711
+          ],
+          [
+            "src/backend/utils/adt/jsonb_util.c",
+            1962
+          ]
+        ],
+        "p07": [
+          [
+            "src/backend/executor/nodeModifyTable.c",
+            2627
+          ],
+          [
+            "src/backend/rewrite/rewriteManip.c",
+            1815
+          ],
+          [
+            "src/backend/rewrite/rewriteHandler.c",
+            4455
+          ],
+          [
+            "src/pl/plpgsql/src/pl_exec.c",
+            5188
+          ],
+          [
+            "src/bin/scripts/vacuumdb.c",
+            432
+          ]
+        ],
+        "p08": [
+          [
+            "src/backend/executor/execMain.c",
+            2092
+          ],
+          [
+            "src/backend/executor/execExprInterp.c",
+            3943
+          ],
+          [
+            "src/backend/utils/adt/domains.c",
+            196
+          ],
+          [
+            "src/backend/commands/tablecmds.c",
+            6323
+          ],
+          [
+            "src/backend/catalog/heap.c",
+            2469
+          ]
+        ],
+        "p09": [
+          [
+            "src/backend/storage/lmgr/deadlock.c",
+            1132
+          ],
+          [
+            "src/include/storage/lock.h",
+            511
+          ],
+          [
+            "src/backend/storage/lmgr/proc.c",
+            1282
+          ],
+          [
+            "src/backend/utils/activity/pgstat_database.c",
+            122
+          ],
+          [
+            "src/backend/commands/async.c",
+            914
+          ]
+        ],
+        "p10": [
+          [
+            "src/backend/commands/tablecmds.c",
+            4313
+          ],
+          [
+            "src/backend/catalog/heap.c",
+            3843
+          ],
+          [
+            "src/backend/catalog/dependency.c",
+            1150
+          ],
+          [
+            "src/backend/utils/mmgr/portalmem.c",
+            487
+          ],
+          [
+            "src/bin/pg_upgrade/pg_upgrade.h",
+            55
+          ]
+        ]
+      }
+    }
+  }
+}

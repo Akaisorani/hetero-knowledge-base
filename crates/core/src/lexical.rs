@@ -208,6 +208,24 @@ pub(crate) fn reader(directory: &Path) -> Result<Connection> {
     )?)
 }
 
+// Log lines often contain instance-specific names or numbers in place of
+// printf arguments. Boost intact runs on either side without requiring them.
+fn log_phrases(line: &str) -> Vec<String> {
+    let mut words = Vec::new();
+    tokenize(line, |term| {
+        if words.len() < QUERY_TERMS {
+            words.push(term.to_owned());
+        }
+    });
+    [2, 4]
+        .into_iter()
+        .flat_map(|n| words.windows(n))
+        .map(|run| format!("\"{}\"", run.join(" ")))
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect()
+}
+
 fn search_terms(
     directory: &Path,
     question: &str,
@@ -218,6 +236,8 @@ fn search_terms(
     let db = reader(directory)?;
     let mut seen = BTreeSet::new();
     let mut query = vec![];
+    let log = question.strip_prefix("log: ");
+    let question = log.unwrap_or(question);
     tokenize(question, |term| {
         if query.len() < QUERY_TERMS
             && (!contextual || significant(term))
@@ -230,6 +250,9 @@ fn search_terms(
     });
     if query.is_empty() {
         return Ok(vec![]);
+    }
+    if let Some(line) = log {
+        query.extend(log_phrases(line));
     }
     let sql = if contextual {
         // Earlier published generations do not have the additional index.
@@ -291,6 +314,13 @@ pub(crate) fn fuse_rankings(branches: &[(&[Hit], f32)], limit: usize) -> Vec<Hit
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn log_terms_are_bounded_quoted_and_ordered() {
+        let phrases = log_phrases("A \" OR * b c");
+        assert!(phrases.contains(&"\"a or b c\"".to_owned()));
+        assert!(!phrases.contains(&"\"b or\"".to_owned()));
+        assert_eq!(log_phrases(&"word ".repeat(10000)).len(), 2);
+    }
     #[test]
     fn tokens_preserve_identifiers_and_short_terms() {
         let mut tokens = vec![];
