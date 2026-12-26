@@ -26,6 +26,7 @@ pub mod media;
 mod lexical;
 mod shard_rank;
 mod business_refs;
+mod technical;
 pub mod model;
 pub mod multimodal_search;
 mod natural_facts;
@@ -265,6 +266,7 @@ async fn search_partitions(
     let anchors = if !archive_batch && local.retrieval_mode == RetrievalMode::Hybrid {
         business_refs::anchors(question)
     } else { Vec::new() };
+    let technical = technical::Query::new(question, local.retrieval_mode, archive_batch || !anchors.is_empty());
     let mut indexed = Vec::new();
     for target in targets {
         let mut session = match SearchSession::open(&target).await {
@@ -310,7 +312,7 @@ async fn search_partitions(
             first = Some((target.clone(), generation));
         }
         if !archive_batch && local.retrieval_mode==RetrievalMode::Hybrid {
-            if !anchors.is_empty() { indexed.push((target.clone(), generation)); }
+            if !anchors.is_empty() || technical.is_some() { indexed.push((target.clone(), generation)); }
             diversity.merge(&session.view, target, hits,candidates)?;
             continue;
         }
@@ -329,7 +331,12 @@ async fn search_partitions(
     let mut unresolved_reference = false;
     if !indexed.is_empty() {
         let start = std::time::Instant::now();
-        (best, unresolved_reference) = tokio::task::spawn_blocking(move || business_refs::trace(best, indexed, anchors, None)).await??;
+        (best, unresolved_reference) = tokio::task::spawn_blocking(move || {
+            if let Some(query) = technical {
+                return Ok((query.rank(best, indexed, None)?, false));
+            }
+            business_refs::trace(best, indexed, anchors, None)
+        }).await??;
         best.truncate(candidates);
         ranking.lexical_ms += start.elapsed().as_secs_f64() * 1e3;
     }
@@ -613,12 +620,17 @@ impl SearchSession {
             shard_rank::refine_hybrid(view,question,&mut hits,across)?;
             if !across {
                 let anchors = business_refs::anchors(question);
-                if !anchors.is_empty() && crate::archive::batch_root()?.is_none() {
+                let archive = crate::archive::batch_root()?.is_some();
+                let technical = technical::Query::new(question, mode, archive || !anchors.is_empty());
+                if !archive && (!anchors.is_empty() || technical.is_some()) {
                     let start = std::time::Instant::now();
                     let target = (view.workspace.root.clone(),view.generation);
                     let source = options.source_id.clone();
                     let (rows, gap) = tokio::task::spawn_blocking(move || {
                         let rows = hits.into_iter().map(|h| (target.0.clone(), target.1, h)).collect();
+                        if let Some(query) = technical {
+                            return Ok((query.rank(rows, vec![target], source)?, false));
+                        }
                         business_refs::trace(rows, vec![target], anchors, source)
                     }).await??;
                     hits = rows.into_iter().map(|row| row.2).collect();
@@ -648,7 +660,8 @@ impl SearchSession {
             tokio::task::spawn_blocking(move || guided::search(&view, &question, hits, options))
                 .await??
         } else {
-            complete_search(view, hits, options, None).await?
+            let technical = technical::Query::new(question, mode, crate::archive::batch_root()?.is_some() || !business_refs::anchors(question).is_empty());
+            complete_search(view, hits, options, None, technical.as_ref()).await?
         };
         if let Ok(Some(text)) = agent_context::read_root(&view.workspace.root) {
             for row in &mut bundle.evidence {
@@ -782,6 +795,7 @@ async fn complete_search(
     hits: Vec<engines::Hit>,
     options: SearchOptions,
     control: Option<&unified::Control>,
+    technical: Option<&technical::Query>,
 ) -> Result<EvidenceBundle> {
     let SearchView {
         workspace,
@@ -926,6 +940,7 @@ async fn complete_search(
     for (root, id, relation, score) in joined.into_iter().take(options.limit) {
         let object = metadata[id.as_str()];
         let link = by_link[&(root.as_str(), id.as_str(), relation.as_str())];
+        let span = technical.and_then(|q| q.excerpt(object));
         evidence.push(Evidence {
             summary_title: crate::headings::label(object),
             domain_fields: Vec::new(),
@@ -941,9 +956,10 @@ async fn complete_search(
             confidence: link.confidence,
             depth: link.depth,
             source: object.source.clone(),
-            excerpt: object.text.chars().take(600).collect(),
-            excerpt_start_byte: None,
-            excerpt_end_byte: None,
+            excerpt: span.as_ref().map(|r| object.text[r.clone()].to_owned())
+                .unwrap_or_else(|| object.text.chars().take(600).collect()),
+            excerpt_start_byte: span.as_ref().map(|r| r.start),
+            excerpt_end_byte: span.map(|r| r.end),
             path: Vec::new(),
             preparation: None,
             message: preparation::chat_context(object),

@@ -152,7 +152,7 @@ fn evidence_plan(source: Arc<Source>, question: String, options: SearchOptions) 
                         );
                     }
                     let view = source.view().await.map_err(external)?;
-                    let result = complete_search(view, hits, options, Some(&source.control))
+                    let result = complete_search(view, hits, options, Some(&source.control), None)
                         .await
                         .map_err(external)?;
                     let rows = result.evidence;
