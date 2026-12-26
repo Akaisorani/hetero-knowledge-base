@@ -17,6 +17,8 @@ struct Step {
     summary: String,
     next: String,
     evidence: Vec<Reference>,
+    #[serde(default)]
+    blocked: bool,
 }
 #[derive(Serialize, Deserialize, Default)]
 struct Run {
@@ -24,6 +26,10 @@ struct Run {
     state: String,
     family: String,
     revision: i64,
+    // A cancellation is a stop signal, not the next milestone. Its proof can
+    // supersede invalidated steps, even when the 32-step journal is full.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    cancellation: Option<Step>,
 }
 
 fn open(p: &Profile, write: bool) -> Result<Option<Connection>> {
@@ -85,10 +91,10 @@ fn save(p: &Profile, scope: &str, id: &str, run: &Run) -> Result<()> {
         ],
     )?;
     // Never evict an unfinished task to make space for a new task.
-    tx.execute("DELETE FROM runs WHERE rowid IN (SELECT rowid FROM runs WHERE scope=? AND state!='active' ORDER BY updated DESC,rowid DESC LIMIT -1 OFFSET 200)",[scope])?;
+    tx.execute("DELETE FROM runs WHERE rowid IN (SELECT rowid FROM runs WHERE scope=? AND state NOT IN ('active','blocked') ORDER BY updated DESC,rowid DESC LIMIT -1 OFFSET 200)",[scope])?;
     ensure!(
         tx.query_row(
-            "SELECT count(*) FROM runs WHERE scope=? AND state='active'",
+            "SELECT count(*) FROM runs WHERE scope=? AND state IN ('active','blocked')",
             [scope],
             |r| r.get::<_, i64>(0)
         )? <= 128,
@@ -121,7 +127,7 @@ async fn valid(
     }
     steps.len()
 }
-// A recent failed run is a barrier. Never share the earlier task's facts,
+// A recent failed or cancelled run is a barrier. Never share the earlier task's facts,
 // identifiers or text with a new task, only a verified sequence of route names.
 async fn strategy(
     p: &Profile,
@@ -135,7 +141,7 @@ async fn strategy(
         let Some(db) = open(p, false)? else {
             return Ok(Value::Null);
         };
-        let mut stmt=db.prepare("SELECT body FROM runs WHERE scope=? AND family=? AND state!='active' AND updated>unixepoch()-7776000 ORDER BY updated DESC,rowid DESC LIMIT 6")?;
+        let mut stmt=db.prepare("SELECT body FROM runs WHERE scope=? AND family=? AND state NOT IN ('active','blocked') AND updated>unixepoch()-7776000 ORDER BY updated DESC,rowid DESC LIMIT 6")?;
         stmt.query_map(params![scope, family], |r| r.get::<_, String>(0))?
             .collect::<rusqlite::Result<Vec<_>>>()?
     };
@@ -145,10 +151,15 @@ async fn strategy(
         if run.state != "success" {
             break;
         }
-        if run.steps.len() < 2 || valid(p, kb, view, &run.steps, seen).await != run.steps.len() {
+        let routes = run
+            .steps
+            .iter()
+            .filter(|s| !s.blocked)
+            .map(|s| s.route.clone())
+            .collect::<Vec<_>>();
+        if routes.len() < 2 || valid(p, kb, view, &run.steps, seen).await != run.steps.len() {
             continue;
         }
-        let routes = run.steps.into_iter().map(|s| s.route).collect::<Vec<_>>();
         let n = counts.entry(routes.clone()).or_insert(0);
         *n += 1;
         if *n >= 2 {
@@ -179,8 +190,21 @@ pub(super) async fn dispatch(
         Fault("invalid_arguments")
     );
     let mut seen = Verified::new();
-    let good = valid(p, kb, view, &run.steps, &mut seen).await;
+    if run.state == "cancelled" {
+        // Losing access to the withdrawal notice must never revive a cancelled
+        // action or reveal earlier payment / booking instructions.
+        ensure!(!write, Fault("revision_conflict"));
+        let proof = run.cancellation.as_slice();
+        let current = !proof.is_empty() && valid(p, kb, view, proof, &mut seen).await == 1;
+        view.recheck(p)?;
+        p.check_grant()?;
+        return Ok(json!({"task_id":id,"family":family,"revision":run.revision,
+          "state":"cancelled","steps":[],"resume_at":null,"next":null,"strategy":null,
+          "cancellation":if current {run.cancellation.as_ref()} else {None}}));
+    }
+    let unfinished = matches!(run.state.as_str(), "active" | "blocked");
     if !write {
+        let good = valid(p, kb, view, &run.steps, &mut seen).await;
         let stale = good < run.steps.len();
         let recipe = if !stale && (run.state == "active" || run.revision == 0) {
             strategy(p, kb, view, &scope, &family, &mut seen).await?
@@ -189,9 +213,14 @@ pub(super) async fn dispatch(
         };
         view.recheck(p)?;
         p.check_grant()?;
+        let next = if unfinished && !stale {
+            run.steps.last().map(|s| &s.next)
+        } else {
+            None
+        };
         return Ok(json!({"task_id":id,"family":family,"revision":run.revision,
           "state":if stale{"recheck"}else if run.revision==0{"new"}else{run.state.as_str()},
-          "steps":&run.steps[..good],"resume_at":good+1,"strategy":recipe}));
+          "steps":&run.steps[..good],"resume_at":good+1,"next":next,"strategy":recipe}));
     }
     ensure!(
         a["expected_revision"].as_i64() == Some(run.revision),
@@ -199,20 +228,34 @@ pub(super) async fn dispatch(
     );
     let state = query_text(a, "state", 12)?;
     ensure!(
-        matches!(state, "active" | "success" | "failed"),
+        matches!(
+            state,
+            "active" | "blocked" | "cancelled" | "success" | "failed"
+        ),
         Fault("invalid_arguments")
     );
-    if good < run.steps.len() {
-        ensure!(
-            a["replace_from"].as_u64() == Some(good as u64 + 1),
-            Fault("stale_evidence")
-        );
-        run.steps.truncate(good);
+    if state == "cancelled" {
+        ensure!(unfinished, Fault("revision_conflict"));
+        ensure!(a.get("replace_from").is_none(), Fault("invalid_arguments"));
     } else {
-        ensure!(
-            a.get("replace_from").is_none() && (run.revision == 0 || run.state == "active"),
-            Fault("revision_conflict")
-        );
+        let good = valid(p, kb, view, &run.steps, &mut seen).await;
+        if good < run.steps.len() {
+            ensure!(
+                a["replace_from"].as_u64() == Some(good as u64 + 1),
+                Fault("stale_evidence")
+            );
+            run.steps.truncate(good);
+        } else {
+            ensure!(run.revision == 0 || unfinished, Fault("revision_conflict"));
+            // A correction may invalidate downstream conclusions even when
+            // the original receipt hasn't changed. Replace the whole suffix.
+            if let Some(pos) = a.get("replace_from") {
+                let pos = pos.as_u64().ok_or(Fault("invalid_arguments"))?;
+                ensure!((1..=good as u64).contains(&pos), Fault("invalid_arguments"));
+                run.steps.truncate(pos as usize - 1);
+            }
+        }
+        ensure!(run.steps.len() < 32, Fault("invalid_arguments"));
     }
     let route = query_text(a, "route", 24)?;
     ensure!(
@@ -235,13 +278,12 @@ pub(super) async fn dispatch(
     ensure!(
         !refs.is_empty()
             && refs.len() <= 4
-            && run.steps.len() < 32
             && refs
                 .iter()
                 .all(|r| r.object_id.len() <= 160 && r.file_version > 0),
         Fault("invalid_arguments")
     );
-    let next = if state == "active" {
+    let next = if matches!(state, "active" | "blocked") {
         query_text(a, "next", 320)?
     } else {
         ""
@@ -251,12 +293,17 @@ pub(super) async fn dispatch(
         summary: query_text(a, "summary", 512)?.to_owned(),
         next: next.to_owned(),
         evidence: refs,
+        blocked: state == "blocked",
     };
     ensure!(
         valid(p, kb, view, std::slice::from_ref(&step), &mut seen).await == 1,
         Fault("stale_evidence")
     );
-    run.steps.push(step);
+    if state == "cancelled" {
+        run.cancellation = Some(step);
+    } else {
+        run.steps.push(step);
+    }
     run.state = state.to_owned();
     run.family = family;
     run.revision += 1;
@@ -289,14 +336,73 @@ pub(super) fn manage(p: &Profile, name: &str, a: &Value) -> Result<Value> {
     let Some(db) = open(p, false)? else {
         return Ok(json!({"tasks":[]}));
     };
-    let mut stmt=db.prepare("SELECT id,family,revision,updated FROM runs WHERE scope=? AND state='active' ORDER BY updated DESC,rowid DESC LIMIT 128")?;
+    let mut stmt=db.prepare("SELECT id,family,revision,updated,state FROM runs WHERE scope=? AND state IN ('active','blocked') ORDER BY updated DESC,rowid DESC LIMIT 128")?;
     let rows = stmt
         .query_map([scope], |r| {
             Ok(
                 json!({"task_id":r.get::<_,String>(0)?,"family":r.get::<_,String>(1)?,
-         "revision":r.get::<_,i64>(2)?,"updated":r.get::<_,i64>(3)?}),
+         "revision":r.get::<_,i64>(2)?,"updated":r.get::<_,i64>(3)?,"state":r.get::<_,String>(4)?}),
             )
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(json!({"tasks":rows}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn read_progress_from_before_blocked_and_cancelled_states() {
+        let run: Run = serde_json::from_value(json!({
+            "family":"old","revision":1,"state":"active",
+            "steps":[{"route":"verify","summary":"receipt","next":"check policy",
+                "evidence":[{"object_id":"synthetic","file_version":2}]}]
+        }))
+        .unwrap();
+        assert!(!run.steps[0].blocked);
+        assert!(run.cancellation.is_none());
+    }
+
+    #[test]
+    fn blocked_tasks_share_unfinished_quota_and_survive_history_rotation() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let p: Profile = serde_json::from_value(json!({
+            "version":1,"workspace_id":"travel","scope_id":"office","principal_id":"owner",
+            "data_dir":dir.path(),"allow_memory":true,"allow_excerpts":true
+        }))?;
+        let scope = crate::feedback::scope(&p);
+        let mut run = Run {
+            state: "blocked".into(),
+            family: "invoice".into(),
+            revision: 1,
+            ..Run::default()
+        };
+        save(&p, &scope, "waiting", &run)?;
+        let db = open(&p, true)?.unwrap();
+        // Complete enough tasks to rotate the terminal history, then fill the
+        // rest of the unfinished slots. Force “waiting” to be the oldest row.
+        db.execute("UPDATE runs SET updated=0", [])?;
+        for (state, n) in [("success", 200), ("active", 127)] {
+            db.execute(
+                "WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<?)
+                 INSERT INTO runs SELECT ?,?||i,1,'invoice',?,'{}',i FROM seq",
+                params![n, scope, state, state],
+            )?;
+        }
+        run.state = "success".into();
+        save(&p, &scope, "completed", &run)?;
+        assert_eq!(load(&p, &scope, "waiting")?.state, "blocked");
+        let count: i64 = db.query_row("SELECT count(*) FROM runs", [], |row| row.get(0))?;
+        assert_eq!(count, 328);
+        for state in ["blocked", "active"] {
+            run.state = state.into();
+            assert_eq!(
+                save(&p, &scope, "extra", &run).unwrap_err().to_string(),
+                "task_limit"
+            );
+            assert_eq!(load(&p, &scope, "extra")?.revision, 0);
+        }
+        Ok(())
+    }
 }
