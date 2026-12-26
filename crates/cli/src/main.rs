@@ -238,6 +238,7 @@ async fn run(command: &str, args: &[std::ffi::OsString]) -> Result<()> {
                 "File-type policy: ingest --extensions md,txt (replaces the indexed file-type selection for this root)."
             );
             println!("{}", sql::HELP);
+            println!("kb impact --symbol NAME [--state FIELD_OR_ENUM] --data-dir PATH");
             println!(
                 "kb answer --question TEXT --data-dir PATH [--source ID ...] [--learn]\nkb memory-curate --profile PATH --data-dir DIR --share-memory yes\nkb methods --data-dir DIR [--source ID ...] [--withdraw RECORD --revision N]\nkb dossier --data-dir DIR --source ID --query TERM [--git ROOT] [--markdown]\nkb evidence --object-id ID [--file-version N] [--data-dir PATH]\nkb preview --root DIR [--extensions CSV]\nkb sources [--data-dir PATH]\nkb source-set --source-id ID --enabled yes|no [--data-dir PATH]\nkb source-remove --source-id ID [--data-dir PATH]\nkb backup --data-dir WORKSPACE --backup-dir NEW_DIR\nkb restore --backup-dir BACKUP --data-dir NEW_DIR"
             );
@@ -283,7 +284,7 @@ async fn run(command: &str, args: &[std::ffi::OsString]) -> Result<()> {
         "__mcp-view" => mcp_worker::view(&args[1..]).await?,
         "__mcp-catalog" if args.len() == 1 => println!("{}", kb_core::unified::catalog(false)),
         "insights" | "sql" | "catalog" | "ask" | "index-agent" | "facts" | "llm-config" | "fraud-init"
-        | "fraud-bench" | "evidence" | "preview" | "sources" | "source-set" | "source-remove"
+        | "fraud-bench" | "impact" | "evidence" | "preview" | "sources" | "source-set" | "source-remove"
         | "backup" | "restore" | "workspace-migrate" | "workspace-size" | "agent-context" => {
             Box::pin(sql::run(command, &args[1..])).await?
         }

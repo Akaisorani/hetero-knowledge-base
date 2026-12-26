@@ -12,6 +12,7 @@ mod decisions;
 mod compute;
 pub mod embedding;
 mod engineering;
+pub mod impact;
 mod engines;
 pub mod facts;
 mod graph_weight;

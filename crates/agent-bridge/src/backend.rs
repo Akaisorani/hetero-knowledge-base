@@ -644,6 +644,20 @@ pub(crate) async fn dispatch(
             }
             Ok(v)
         }
+        "analyze_change" => {
+            let mut args = vec!["impact".into(), "--data-dir".into(), data];
+            for key in ["symbol", "state"] {
+                if key == "symbol" || a.get(key).is_some() {
+                    let id = query_text(a, key, 96)?;
+                    if id.len() < 2 || id.as_bytes()[0].is_ascii_digit()
+                        || !id.bytes().all(|b| b == b'_' || b.is_ascii_alphanumeric()) {
+                        return Err(Fault("invalid_arguments").into());
+                    }
+                    args.extend([format!("--{key}"), id.into()]);
+                }
+            }
+            worker(p, kb, args, None).await
+        }
         "search_derived_knowledge" => derived_search(p, kb, data, a).await,
         "report_retrieval_feedback"=>{
             if !p.allow_write || !p.allow_excerpts {return Err(Fault("permission_denied").into())}

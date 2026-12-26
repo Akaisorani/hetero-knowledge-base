@@ -55,6 +55,7 @@ impl ReadView {
             "query_sql" => args["mode"] != "plan",
             "query_knowledge"
             | "search_knowledge"
+            | "analyze_change"
             | "resume_task" | "save_task_step"
             | "report_retrieval_feedback"
             | "search_related"

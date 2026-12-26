@@ -252,6 +252,7 @@ impl Client {
                     "save_task_step" => "save_task_step",
                     "report_retrieval_feedback" => "feedback",
                     "search_knowledge" => "search",
+                    "analyze_change" => "impact",
                     "search_derived_knowledge" => "derived",
                     "search_related" => "related",
                     "query_knowledge" => "ask",

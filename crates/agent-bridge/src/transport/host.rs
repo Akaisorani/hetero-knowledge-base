@@ -355,6 +355,7 @@ async fn query(State(host): State<Host>, h: HeaderMap, Json(req): Json<Query>) -
         "resume_task" => "resume_task",
         "feedback" => "report_retrieval_feedback",
         "search" => "search_knowledge",
+        "impact" => "analyze_change",
         "derived" => "search_derived_knowledge",
         "related" => "search_related",
         "sql" => "query_sql",

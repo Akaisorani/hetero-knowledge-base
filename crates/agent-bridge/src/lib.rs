@@ -249,6 +249,12 @@ pub fn list_tools(p: &Profile) -> Vec<Value> {
     }
     if p.native_read() && p.allow_excerpts {
         add(
+            "analyze_change",
+            "Review one C/C++ symbol and optional state field or enum. Inspect versioned definition, possible callers, writes, nearby control flow and historical references. Static candidates only. Verify with get_evidence, a reproducer and a negative control.",
+            &[("symbol", "string"), ("state", "string")],
+            &["symbol"],
+        );
+        add(
             "search_derived_knowledge",
             "Find evidence-backed derived memories, dated project claims, conflicts and handoff candidates. Restricted results describe the granted materials. Read original evidence by object_id and file_version. A possible restatement is uncertain.",
             &[

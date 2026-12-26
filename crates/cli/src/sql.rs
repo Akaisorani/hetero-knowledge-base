@@ -34,6 +34,7 @@ pub async fn run(command: &str, args: &[OsString]) -> Result<()> {
             "--data-dir",
         ],
         "catalog" => &["--data-dir", "--fraud-dir"],
+        "impact" => &["--data-dir", "--symbol", "--state"],
         "evidence" => &["--data-dir", "--object-id", "--file-version","--slide-images"],
         "visual-evidence" | "audio-evidence" => &["--data-dir", "--object-id", "--file-version"],
         "visual-answer" => &[
@@ -349,6 +350,10 @@ pub async fn run(command: &str, args: &[OsString]) -> Result<()> {
                 json!({"mime_type":"image/jpeg","image_base64":STANDARD.encode(&jpegs[0]),"citation":citations[0]})
             };
             println!("{output}");
+        }
+        "impact" => {
+            let symbol = string("--symbol")?.context("impact requires --symbol")?;
+            println!("{}", kb_core::impact::analyze(&data, symbol, string("--state")?)?);
         }
         "evidence" => {
             let id = string("--object-id")?.context("evidence requires --object-id")?;

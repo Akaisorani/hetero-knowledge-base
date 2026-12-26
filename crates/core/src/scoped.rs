@@ -233,7 +233,18 @@ fn project(
             .into_owned();
         for object in &mut file.objects {
             object.source.path.clone_from(&path);
-            if Some(object.title.as_str()) == old_title || object.title == file.relative_path {
+            // Keep the language and indexed symbol trail usable for change
+            // review without retaining the original basename in the title.
+            if object.kind == "chunk"
+                && let Some(name) = old_title
+                && let Some(ext) = Path::new(name).extension().and_then(|s| s.to_str())
+                && matches!(ext.to_ascii_lowercase().as_str(),
+                    "c" | "cc" | "cpp" | "cxx" | "h" | "hpp" | "sql" | "spec" | "out" | "md" | "txt" | "diff" | "patch")
+            {
+                let trail = object.title.strip_prefix(name)
+                    .filter(|s| s.starts_with(" › ")).unwrap_or("");
+                object.title = format!("{}.{ext}{trail}", file.id);
+            } else if Some(object.title.as_str()) == old_title || object.title == file.relative_path {
                 object.title.clone_from(&file.id);
             }
             if let Some(message) = &mut object.message {
