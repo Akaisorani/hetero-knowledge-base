@@ -65,3 +65,16 @@ Debug 程序 `e8d28220ea4a`。只比较结果正确性，未将 Debug 与 Releas
 - 并发 UPDATE 0 的自然语言题优先返回外连接改动，未关联正确的触发器修复和代码。精确函数名问法能命中。
 - 集中式 28 TB 的问题两种模式都漏了对应版本与规格上限，分片还缺分布式对照材料。首条命中的是实例描述，不能据此确定扩容可行。
 - Ustore 旧库问题的两片检索依然找不到 FULL 清理的锁约束，不能直接据提交说明判断运维窗口。
+
+## 第二轮回归
+
+Release 程序 `faec65bdd940`，按相同基线逐题比较。两组问题均已公开，以下成绩只作回归。
+
+| 题组与报告 | 全部必需材料齐备 | 命中必需材料 | 基线已有证据丢失 |
+| --- | --- | --- | --- |
+| [首批普通](measurements/db-kernel-candidate2.json) | 7/8 | 25/26 | 1 |
+| [首批分片](measurements/db-kernel-candidate2-shards.json) | 7/8 | 25/26 | 1 |
+| [第二批普通](measurements/db-kernel-candidate2-holdout.json) | 7/7 | 23/23 | 0 |
+| [第二批分片](measurements/db-kernel-candidate2-holdout-shards.json) | 7/7 | 23/23 | 0 |
+
+补齐触发器、FULL 手册和扩容上限证据，但发现新的回退。问华为云 GaussDB 分布式 V2.0-3.x 能否沿用 openGauss 修复结论，检索却把四份远程备份材料排在前面，第五条才是行迁移手册，缺失核查分支与实际构建的 `notes/scope.md`。这项此前两种布局均通过，故首批两个命令均按预期返回 1。总分上升不能抵消已命中证据的丢失。

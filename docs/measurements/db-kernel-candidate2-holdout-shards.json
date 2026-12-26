@@ -1,0 +1,112 @@
+{
+  "binary_sha256": "faec65bdd9403ca43fe887b24f90d3f0369e2e7bff02128c8263a41ab8ac2556",
+  "model": "multilingual-e5-small@614241f6-fp32-mean-l2-window480-v1",
+  "mode": "hybrid",
+  "k": 5,
+  "hops": 0,
+  "shards": true,
+  "holdout": true,
+  "input_sha256": "c7c5151bd4305722eaa8fa23db02b346c58d683d492eff2a13cf03e008493675",
+  "oracle_sha256": "ffc94adbe9e359585b85d021ba6538833c0ceffb6f954dd2f14509401328f856",
+  "files": 20,
+  "verified_objects": 20,
+  "complete": 7,
+  "total": 7,
+  "expected_documents": 23,
+  "missing_documents": 0,
+  "cases": {
+    "vacuum": {
+      "stage": "pass",
+      "ranked": [
+        "changes/index.md",
+        "review/fsm.md",
+        "tests/chunks.md",
+        "review/chunks.md",
+        "changes/rollback.md"
+      ],
+      "missing": []
+    },
+    "rollback": {
+      "stage": "pass",
+      "ranked": [
+        "changes/rollback.md",
+        "tests/visibility.md",
+        "review/visibility.md",
+        "tests/chunks.md",
+        "review/chunks.md"
+      ],
+      "missing": []
+    },
+    "history": {
+      "stage": "pass",
+      "ranked": [
+        "changes/second.md",
+        "tests/cluster.md",
+        "review/maintenance.md",
+        "review/ddl.md",
+        "changes/first.md"
+      ],
+      "missing": []
+    },
+    "full": {
+      "stage": "pass",
+      "ranked": [
+        "review/maintenance.md",
+        "changes/second.md",
+        "review/ddl.md",
+        "tests/cluster.md",
+        "manual/vacuum.md"
+      ],
+      "missing": []
+    },
+    "read-only": {
+      "stage": "pass",
+      "ranked": [
+        "cloud/threshold.md",
+        "cloud/alert.txt",
+        "cloud/faq.md",
+        "review/visibility.md",
+        "review/chunks.md"
+      ],
+      "missing": []
+    },
+    "window": {
+      "stage": "pass",
+      "ranked": [
+        "cloud/window.md",
+        "cloud/alert.txt",
+        "cloud/shard.md",
+        "cloud/instance.md",
+        "manual/vacuum.md"
+      ],
+      "missing": []
+    },
+    "limit": {
+      "stage": "pass",
+      "ranked": [
+        "cloud/other.txt",
+        "cloud/instance.md",
+        "cloud/shard.md",
+        "tests/cluster.md",
+        "changes/second.md"
+      ],
+      "missing": []
+    }
+  },
+  "delta": {
+    "baseline_sha256": "bcb4e68df526b917eb1ad868298f6aed6bcdd692da51f72d40911d86f3f3a453",
+    "lost": {},
+    "gained": {
+      "vacuum": [
+        "review/chunks.md"
+      ],
+      "full": [
+        "manual/vacuum.md"
+      ],
+      "limit": [
+        "cloud/instance.md",
+        "cloud/shard.md"
+      ]
+    }
+  }
+}
