@@ -943,7 +943,7 @@ fn scan_using(
             name => {
                 let structural = crate::chunking::profile(name);
                 let previous = prior
-                    .filter(|file| file.hash == digest && structural.is_some())
+                    .filter(|file| file.hash == digest && structural.is_some() && !crate::chunking::native_source(name))
                     .filter(|file| {
                         matches!(
                             (name, file.parser_profile.as_deref()),

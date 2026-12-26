@@ -334,6 +334,12 @@ fn inventory(
                 return Ok(());
             }
             let mut stamp = stamp(metadata);
+            if path.extension().and_then(|s| s.to_str())
+                .is_some_and(|ext| crate::chunking::native_source(&ext.to_ascii_lowercase()))
+            {
+                stamp.push(':');
+                stamp.push_str(crate::chunking::NATIVE_PROFILE);
+            }
             if path.extension().is_some_and(|x|x.eq_ignore_ascii_case("pptx")) { stamp.push_str(":pptx-v3"); }
             if path.extension().is_some_and(|x|x.eq_ignore_ascii_case("pdf")) { stamp.push_str(":pdf-v2"); }
             if matches!(crate::media::format(path), Some(crate::media::Format::Video(_) | crate::media::Format::Audio(_))) {

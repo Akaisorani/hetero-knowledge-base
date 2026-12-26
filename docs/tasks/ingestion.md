@@ -39,3 +39,10 @@ python -B apps/desktop/tests/windows_long_paths.py $kb
 
 
 [CPU 扫描对照](../measurements/cpu-scan.json) 使用 Windows x64、16 个逻辑处理器、测试向量，`--before $old --exe $kb --size 512 --lines 192 --threads 1 0 --repeats 3`，预读输入后交替建空库。512 份合成 Python、Markdown、CSV 和 Word 共 4999 个对象，九次均无失败，正文命中且禁用文件标记未命中。三轮中位数，原版、候选串行和自动并行的发现到发布前分别为 1296、1290、217 ms。原版到自动并行，发现至发布完成从 3188 降至 2183 ms，进程峰值工作集从 155 升至 165 MiB。CLI 总耗时 4138 和 2483 ms 含启动波动。自动并行后发布阶段约 1934 ms，需要单独分析，不能由合成扫描推断 E5、OCR 或 ARM 机器速度。
+
+
+## C/C++ 数据库内核代码
+
+- [原生代码分块](../../crates/core/src/chunking/native.rs) 识别宏、类型、原型、定义，穿过头文件保护、命名空间和可恢复的语法错误，保留原始字节与行号。定义所在正文块提供符号，长函数的后续块保留函数名。跨文件 `MENTIONS` 仅在同一来源内指向唯一原生定义，重名保守跳过。这是标识符关联，不能证明运行时调用。普通扫描与分片刷新通过 `c-family-ast-v2` 重解析，旧引用需按实际对象版本复核。超过 1 MiB 或结构块超过 1800 时退回字节分块。
+- [openGauss 固定版本](https://github.com/opengauss-mirror/openGauss-server/tree/b819313c570b401168e282a20b1b1e0a68d21a95/src/gausskernel/storage/buffer) 的 bufmgr.cpp、buf_table.cpp、freelist.cpp、bufmgr.h、buf_internals.h 仅作为输入。[验证脚本](../../scripts/verify-kernel-definitions.py) 校验 SHA256，十题按文件、定义行和原文范围核对。运行 `python -B scripts/verify-kernel-definitions.py --kb $kb --download`，本地副本用 `--inputs <含 src 的目录>` 替换下载。纯词法、零跳、测试向量，旧版首位 3/10、前五 6/10。首轮开发版首位 6/10、前五 9/10，仍漏 BufferDesc，随后拆出大型类型定义的起始声明。已见样例仅作回归。
+- 设 `KB_NATIVE_FIXTURES` 为上述版本的 src 目录，运行 `cargo test -p kb-core --lib --locked --offline chunking:: -- --include-ignored`。六项通过，含同名来源、连续宏、重扫和密集头文件。实际 walsender.cpp 522 块，第 3101 行归入 ProcessStandbyReplyMessage。xlog.cpp 1210 块，第 15001 行归入 xlog_redo。后续补测条件编译下的重载、跨分片定义和超长文件。

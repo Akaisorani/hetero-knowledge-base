@@ -3,12 +3,20 @@ use pulldown_cmark::{Event, Options, Parser as Markdown, Tag};
 use std::ops::Range;
 use tree_sitter::{Language, Node, Parser};
 
+mod native;
+
 const LIMIT: usize = 2_000;
+pub(crate) const NATIVE_PROFILE: &str = "c-family-ast-v2";
+
+pub(crate) fn native_source(extension: &str) -> bool {
+    matches!(extension, "c" | "cc" | "cpp" | "h" | "hpp")
+}
 pub(super) const STRUCTURED_TEXT_LIMIT: usize = 2 * 1024 * 1024;
 
 pub(super) struct Span {
     pub bytes: Range<usize>,
     pub trail: String,
+    pub symbol: Option<String>,
 }
 
 pub(super) fn profile(extension: &str) -> Option<String> {
@@ -19,6 +27,7 @@ pub(super) fn profile(extension: &str) -> Option<String> {
         "md" | "markdown" => Some("markdown-structure-v1".into()),
         "docx" => Some("office-docx-outline-v2".into()),
         "py" => Some("python-import-ast-v2".into()),
+        name if native_source(name) => Some(NATIVE_PROFILE.into()),
         name if grammar(name).is_some() => Some("code-ast-v1".into()),
         _ => None,
     }
@@ -28,8 +37,8 @@ fn grammar(extension: &str) -> Option<Language> {
     Some(match extension {
         "rs" => tree_sitter_rust::LANGUAGE.into(),
         "py" => tree_sitter_python::LANGUAGE.into(),
-        "c" | "h" => tree_sitter_c::LANGUAGE.into(),
-        "cc" | "cpp" | "hpp" => tree_sitter_cpp::LANGUAGE.into(),
+        "c" => tree_sitter_c::LANGUAGE.into(),
+        "cc" | "cpp" | "hpp" | "h" => tree_sitter_cpp::LANGUAGE.into(),
         "js" => tree_sitter_javascript::LANGUAGE.into(),
         "ts" => tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into(),
         "java" => tree_sitter_java::LANGUAGE.into(),
@@ -95,6 +104,7 @@ fn write_spans(
             out.push(Span {
                 bytes: start..end,
                 trail: trail.into(),
+                symbol: None,
             });
         }
         start = end;
@@ -257,7 +267,7 @@ fn ast_region(
     write_spans(text, position..range.end, &boundaries, trail, false, out);
 }
 
-fn code(text: &str, language: Language, out: &mut Vec<Span>) -> Option<()> {
+fn code(text: &str, language: Language, native: bool, out: &mut Vec<Span>) -> Option<()> {
     if text.len() > 1_048_576 {
         return None;
     }
@@ -265,6 +275,9 @@ fn code(text: &str, language: Language, out: &mut Vec<Span>) -> Option<()> {
     parser.set_language(&language).ok()?;
     let tree = parser.parse(text, None)?;
     let root = tree.root_node();
+    if native {
+        return native::split(text, root, out);
+    }
     let mut cursor = root.walk();
     let mut position = 0;
     let mut ordinary = Vec::new();
@@ -389,10 +402,17 @@ pub(super) fn split(
             sections(text, headings, offsets, &mut result);
         }
         extension => {
-            if grammar(extension)
-                .and_then(|language| code(text, language, &mut result))
-                .is_none()
-            {
+            let native = native_source(extension);
+            let parsed = grammar(extension)
+                .and_then(|language| code(text, language, native, &mut result));
+            if native && (parsed.is_none() || result.len() > 1800) {
+                // Dense generated headers can exceed the object cap even with
+                // the legacy 40-line splitter. Fall back to complete byte spans.
+                result.clear();
+                write_spans(text, 0..text.len(), &[], "", false, &mut result);
+                return result;
+            }
+            if parsed.is_none() {
                 return legacy(text, offsets);
             }
         }

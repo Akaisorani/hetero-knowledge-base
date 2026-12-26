@@ -107,7 +107,7 @@ pub(super) fn parse_file(
                 },
                 text: content.into(),
                 source: location,
-                symbol: None,
+                symbol: span.symbol,
                 message: None,
             });
             *occurrence += 1;
