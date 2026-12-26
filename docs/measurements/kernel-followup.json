@@ -1,0 +1,359 @@
+{
+  "scope": "openGauss og1–og3 修复前文件，各自独立索引。mixed 使用当时的初始问题，zh 是同题纯中文改写。new-location 是相同文件内其他位置的探针。已知题回归，非独立盲测。",
+  "method": "KB_ONNX_DEVICE=cpu。第一轮 hybrid，hops=0，top-k=limit=5。补搜按来源 lexical，最多 32 条，合并后 5 条。命中按目标文件和行号落入证据区间统计，不表示摘要直接展示目标行。off-topic 不计命中，仅核对不扩展。耗时为单次本机进程墙钟时间，含启动。",
+  "replay": "python -B scripts/kernel_followup.py --benchmark docs/measurements/kernel-followup.json --data-dir .local/db-blind/work",
+  "cases": [
+    {
+      "group": "mixed",
+      "index": "og1/kb",
+      "query": "FETCH FIRST PERCENT 取样，调整百分比后小批次行数偏少，偶尔为空，固定行数正常。哪个执行函数计算返回行数？",
+      "target": "nodeLimit.cpp:150",
+      "initial": [
+        "nodeLimit.cpp:120-160",
+        "nodeLimit.cpp:75-118",
+        "nodeLimit.cpp:253-307",
+        "nodeSort.cpp:71-126",
+        "nodeLimit.cpp:160-175"
+      ],
+      "initial_rank": 1,
+      "final": [
+        "nodeLimit.cpp:120-160",
+        "nodeLimit.cpp:378-397",
+        "nodeLimit.cpp:75-118",
+        "nodeLimit.cpp:253-307",
+        "nodeSort.cpp:71-126"
+      ],
+      "final_rank": 1,
+      "generation": 1,
+      "model": "multilingual-e5-small@614241f6-fp32-mean-l2-window480-v1",
+      "rewrites": [
+        "isPercent noCount count NUM_F_LIMIT fraction ERRCODE_INVALID_ROW_COUNT_IN_RESULT_OFFSET_CLAUSE MOD_EXECUTOR"
+      ],
+      "status": "expanded",
+      "first_ms": 2128,
+      "followup_ms": 1341
+    },
+    {
+      "group": "zh",
+      "index": "og1/kb",
+      "query": "按百分比取样时小批次返回行数偏少，在哪里计算行数上限？",
+      "target": "nodeLimit.cpp:150",
+      "initial": [
+        "nodeLimit.h:1-14",
+        "nodeLimit.h:22-22",
+        "nodeLimit.h:21-21",
+        "nodeLimit.cpp:325-378",
+        "nodeLimit.cpp:120-160"
+      ],
+      "initial_rank": 5,
+      "final": [
+        "nodeLimit.h:1-14",
+        "nodeLimit.cpp:378-397",
+        "nodeLimit.cpp:75-118",
+        "nodeLimit.cpp:325-378",
+        "nodeLimit.cpp:120-160"
+      ],
+      "final_rank": 5,
+      "generation": 1,
+      "model": "multilingual-e5-small@614241f6-fp32-mean-l2-window480-v1",
+      "rewrites": [
+        "isPercent noCount count NUM_F_LIMIT limitOffset REPORT_LIMIT_THRESHOLD fraction"
+      ],
+      "status": "expanded",
+      "first_ms": 2885,
+      "followup_ms": 1322
+    },
+    {
+      "group": "new-location",
+      "index": "og1/kb",
+      "query": "排序子计划什么时候可以按行数上限提前停止？",
+      "target": "nodeLimit.cpp:427",
+      "initial": [
+        "nodeSort.cpp:71-126",
+        "nodeSort.cpp:1-34",
+        "nodeLimit.h:1-14",
+        "nodeSort.cpp:126-185",
+        "nodeLimit.cpp:495-551"
+      ],
+      "initial_rank": null,
+      "final": [
+        "nodeSort.cpp:71-126",
+        "nodeSort.cpp:185-203",
+        "nodeSort.cpp:408-440",
+        "nodeSort.cpp:126-185",
+        "nodeLimit.cpp:495-551"
+      ],
+      "final_rank": null,
+      "generation": 1,
+      "model": "multilingual-e5-small@614241f6-fp32-mean-l2-window480-v1",
+      "rewrites": [
+        "spreadNum bounded_Done bounded noCount sort_Done count limitOffset"
+      ],
+      "status": "expanded",
+      "first_ms": 2020,
+      "followup_ms": 1335
+    },
+    {
+      "group": "mixed",
+      "index": "og2/kb",
+      "query": "checkpoint 持续刷脏并发负载时 batch double write 文件记录的恢复区间与实际落盘进度不一致，检查点在哪里更新双写文件起点？",
+      "target": "double_write.cpp:830",
+      "initial": [
+        "double_write.cpp:1796-1826",
+        "double_write.cpp:2024-2064",
+        "double_write.h:268-275",
+        "double_write.cpp:1875-1894",
+        "double_write.cpp:1836-1875"
+      ],
+      "initial_rank": null,
+      "final": [
+        "double_write.cpp:1796-1826",
+        "double_write.cpp:1521-1554",
+        "double_write.cpp:827-852",
+        "double_write.cpp:2024-2064",
+        "double_write.h:268-275"
+      ],
+      "final_rank": 3,
+      "generation": 1,
+      "model": "multilingual-e5-small@614241f6-fp32-mean-l2-window480-v1",
+      "rewrites": [
+        "flush_lock flush_page enable_double_write write_pos file_size file_start recovery_dw_file_num"
+      ],
+      "status": "expanded",
+      "first_ms": 3090,
+      "followup_ms": 1367
+    },
+    {
+      "group": "zh",
+      "index": "og2/kb",
+      "query": "并发刷脏时双写文件记录的恢复区间和实际落盘进度不一致，检查点在哪里更新文件起点？",
+      "target": "double_write.cpp:830",
+      "initial": [
+        "double_write.cpp:1-47",
+        "double_write.h:112-148",
+        "double_write.cpp:2135-2178",
+        "double_write.cpp:1310-1310",
+        "double_write.h:372-372"
+      ],
+      "initial_rank": null,
+      "final": [
+        "double_write.cpp:1-47",
+        "double_write.cpp:1521-1554",
+        "double_write.cpp:827-852",
+        "double_write.h:112-148",
+        "double_write.cpp:2135-2178"
+      ],
+      "final_rank": 3,
+      "generation": 1,
+      "model": "multilingual-e5-small@614241f6-fp32-mean-l2-window480-v1",
+      "rewrites": [
+        "flush_lock flush_page file_start file_size recovery_dw_file_num recovery_dw_file_size file_capacity"
+      ],
+      "status": "expanded",
+      "first_ms": 2272,
+      "followup_ms": 1415
+    },
+    {
+      "group": "new-location",
+      "index": "og2/kb",
+      "query": "多线程刷页时，如何挑出仍处于写入状态的最早页号？",
+      "target": "double_write.cpp:740",
+      "initial": [
+        "double_write.cpp:1-47",
+        "double_write.cpp:2500-2539",
+        "double_write.h:70-103",
+        "double_write.cpp:921-930",
+        "double_write.h:112-148"
+      ],
+      "initial_rank": null,
+      "final": [
+        "double_write.cpp:1-47",
+        "double_write.cpp:718-749",
+        "double_write.cpp:691-716",
+        "double_write.cpp:2500-2539",
+        "double_write.h:70-103"
+      ],
+      "final_rank": 2,
+      "generation": 1,
+      "model": "multilingual-e5-small@614241f6-fp32-mean-l2-window480-v1",
+      "rewrites": [
+        "current_page_writer_count write_pos flush_page writer_proc dw_page_idx enable_double_write get_dw_page_min_idx"
+      ],
+      "status": "expanded",
+      "first_ms": 3074,
+      "followup_ms": 1324
+    },
+    {
+      "group": "mixed",
+      "index": "og3/kb",
+      "query": "兼容性配置开启时 PostgreSQL JDBC Driver 读取 double precision 特殊值出现 Java 文本解析异常，定位输出转换函数。",
+      "target": "float.cpp:643",
+      "initial": [
+        "float.cpp:77-77",
+        "float.cpp:2482-2489",
+        "float.cpp:146-158",
+        "builtins.h:1757-1759",
+        "builtins.h:499-499"
+      ],
+      "initial_rank": null,
+      "final": [
+        "float.cpp:77-77",
+        "float.cpp:636-679",
+        "float.cpp:394-438",
+        "float.cpp:146-158",
+        "float.cpp:3135-3170"
+      ],
+      "final_rank": 2,
+      "generation": 1,
+      "model": "multilingual-e5-small@614241f6-fp32-mean-l2-window480-v1",
+      "rewrites": [
+        "enable_binary_special_o_format ERRCODE_SYNTAX_ERROR PG_GETARG_FLOAT8 TextDatumGetCString to_binary_float_text_number ERRCODE_INVALID_TEXT_REPRESENTATION to_binary_float_text"
+      ],
+      "status": "expanded",
+      "first_ms": 2091,
+      "followup_ms": 1426
+    },
+    {
+      "group": "zh",
+      "index": "og3/kb",
+      "query": "兼容性配置开启时客户端读取双精度特殊值出现文本解析异常，在哪里进行输出转换？",
+      "target": "float.cpp:643",
+      "initial": [
+        "builtins.h:1023-1023",
+        "float.cpp:3036-3105",
+        "formatting.cpp:8064-8101",
+        "builtins.h:1757-1759",
+        "builtins.h:1710-1710"
+      ],
+      "initial_rank": null,
+      "final": [
+        "builtins.h:1023-1023",
+        "float.cpp:636-679",
+        "float.cpp:394-438",
+        "float.cpp:3036-3105",
+        "float.cpp:3135-3170"
+      ],
+      "final_rank": 2,
+      "generation": 1,
+      "model": "multilingual-e5-small@614241f6-fp32-mean-l2-window480-v1",
+      "rewrites": [
+        "enable_binary_special_o_format PG_GETARG_FLOAT8 TextDatumGetCString to_binary_float_text_number ERRCODE_SYNTAX_ERROR PG_GETARG_TEXT_P ERRCODE_INVALID_TEXT_REPRESENTATION"
+      ],
+      "status": "expanded",
+      "first_ms": 3010,
+      "followup_ms": 1486
+    },
+    {
+      "group": "new-location",
+      "index": "og3/kb",
+      "query": "双精度输入字符串遇到额外尾随字符时在哪里报语法错误？",
+      "target": "float.cpp:150",
+      "initial": [
+        "formatting.cpp:8064-8101",
+        "formatting.cpp:6044-6097",
+        "formatting.cpp:129-168",
+        "formatting.cpp:5788-5827",
+        "formatting.cpp:6097-6130"
+      ],
+      "initial_rank": null,
+      "final": [
+        "formatting.cpp:8064-8101",
+        "formatting.cpp:7769-7778",
+        "formatting.cpp:7858-7868",
+        "formatting.cpp:6044-6097",
+        "formatting.cpp:129-168"
+      ],
+      "final_rank": null,
+      "generation": 1,
+      "model": "multilingual-e5-small@614241f6-fp32-mean-l2-window480-v1",
+      "rewrites": [
+        "parse_field_usffn parse_field_syyyy parse_field_usff dch_parse_Y_YYY parse_field_d_int parse_field_hh12 parse_field_hh24"
+      ],
+      "status": "expanded",
+      "first_ms": 2170,
+      "followup_ms": 1508
+    },
+    {
+      "group": "symbol",
+      "index": "og3/kb",
+      "query": "is_infinite",
+      "target": "float.cpp:225",
+      "initial": [
+        "builtins.h:517-517",
+        "float.cpp:216-233",
+        "formatting.cpp:7315-7339",
+        "float.cpp:636-679",
+        "float.cpp:394-438"
+      ],
+      "initial_rank": 2,
+      "final": [
+        "builtins.h:517-517",
+        "float.cpp:216-233",
+        "formatting.cpp:7315-7339",
+        "float.cpp:636-679",
+        "float.cpp:394-438"
+      ],
+      "final_rank": 2,
+      "generation": 1,
+      "model": "multilingual-e5-small@614241f6-fp32-mean-l2-window480-v1",
+      "rewrites": [],
+      "status": "no-expansion",
+      "first_ms": 3033,
+      "followup_ms": 0
+    },
+    {
+      "group": "off-topic",
+      "index": "og2/kb",
+      "query": "员工请假审批和调休政策",
+      "target": null,
+      "initial": [
+        "double_write.cpp:1-47",
+        "double_write.cpp:671-672",
+        "double_write.cpp:621-621",
+        "double_write.cpp:1042-1042",
+        "double_write.cpp:2549-2584"
+      ],
+      "unchanged": true,
+      "final": [
+        "double_write.cpp:1-47",
+        "double_write.cpp:671-672",
+        "double_write.cpp:621-621",
+        "double_write.cpp:1042-1042",
+        "double_write.cpp:2549-2584"
+      ],
+      "generation": 1,
+      "model": "multilingual-e5-small@614241f6-fp32-mean-l2-window480-v1",
+      "rewrites": [],
+      "status": "no-expansion",
+      "first_ms": 2170,
+      "followup_ms": 0
+    }
+  ],
+  "totals": {
+    "mixed": {
+      "cases": 3,
+      "initial": 1,
+      "final": 3
+    },
+    "zh": {
+      "cases": 3,
+      "initial": 1,
+      "final": 3
+    },
+    "new-location": {
+      "cases": 3,
+      "initial": 0,
+      "final": 1
+    },
+    "symbol": {
+      "cases": 1,
+      "initial": 1,
+      "final": 1
+    },
+    "off-topic": {
+      "cases": 1,
+      "initial": 0,
+      "final": 0
+    }
+  }
+}

@@ -1,5 +1,44 @@
 # 内核改动、故障定位与长任务交接
 
+## 从改动追到可验证的运行条件
+
+对 C/C++ 源码运行 `kb impact --data-dir $db --symbol dw_batch_file_recycle --state flush_page`。MCP 对应只读工具 `analyze_change`，参数是必填的 `symbol` 和可选的 `state`。两者都是单个区分大小写的标识符。用原生来源和摘录权限调用，受限视图仅显示匿名文件标识。旧桥接程序和 CLI 需一起更新。仅有旧的普通文本索引时，先按下文重扫，以取得函数锚点。
+
+1. 先查定义、声明或调用、状态字段写入和所在函数。按来源、文件 ID、版本区分同名实现。最多追两名候选调用者，再查其定义和调用位置。用 `get_evidence` 核实每条 `object_id` 和 `file_version`。片段的起止位置按原文 UTF-8 字节计，结束位置不包含在内。
+2. `probes[].evidence` 是本次返回的 `evidence` 数组下标，从零开始。先读原块上下文，检查控制流与构建条件，再决定能否做建议的实验。只有复现、负对照、候选复测和实际运行版本都吻合，才把相应机制用于现场结论。没有实验建议时，仍须按具体机制设计断言。
+3. 证据取自当前发布的索引。每个标识符在每个目录分别查正文与标题，各限 96 块。最多检查 64 个分片和 64 个文件，主符号和状态字段各留 20 条，补查的调用者各留 8 条。出现 `truncated` 或 `stale_files` 时回源或缩小查询。源码顺序、同名字段和可能调用都是静态线索，不能据此证明控制流可达、别名相同或影响面完整。跨宏、函数指针、重载、跨块注释和条件编译仍需人工或编译器核实。
+
+### 用六个历史故障回归
+
+两名诊断 Agent 分别负责一个数据库的三题，先冻结诊断与补丁，再核对修复历史与实测结果。见 [openGauss 报告](og-blind-evaluation.md)和 [PostgreSQL 报告](pg-blind-evaluation.md)。下表是解封后的符号回归。每题只复制修前 C/C++ 和头文件，按普通目录与每文件一分片分别重建临时索引。两种布局均找到六个定义和指定行。共 250 条摘录按版本回读并逐字节比对。固定输入和结果见[记录](measurements/kernel-impact.json)。没有把故障卡、答案或修后文件导入这些库。
+
+| 可单独导入日常历史库的知识卡 | symbol 和 state | 评审时可验证的机制 |
+| --- | --- | --- |
+| [比例取行](kernel-lessons/og1-fetch-percent.md) | ExecLimit、fraction | 对照乘积、整数边界及之前的精度损失 |
+| [双写恢复](kernel-lessons/og2-double-write-recycle.md) | dw_batch_file_recycle、flush_page | 自动建议在释放与重获锁间插入新写入，对应第 791、803、831 行 |
+| [JDBC 兼容](kernel-lessons/og3-jdbc-float8.md) | float8out、enable_binary_special_o_format | 控制会话开关、应用名及文本与二进制路径 |
+| [日期解析](kernel-lessons/pg1-timestamp-fraction.md) | from_char_parse_int_len、DCH_FF3 | 回查 DCH_from_char 和紧邻数字的关键字表 |
+| [约束反解析](kernel-lessons/pg2-domain-not-null.md) | pg_get_constraintdef_worker、CONSTRAINT_NOTNULL | 自动建议核对完整 switch。检查目录中存在的值能否由读端还原 |
+| [窗口透传](kernel-lessons/pg3-window-pass-through.md) | ExecWindowAgg、ecxt_aggnulls | 自动建议验证 continue 是否绕过写入，对应第 2307、2329 行 |
+
+双写、日期、约束三题有截断标记。双写初版把释放锁的函数名截在摘要末尾，现优先保留锁转换的位置。窗口题执行零行输出也要检查投影前的值和空值标志。三条自动建议均为可判错的假设，另三题需要自行设计实验。每次增加新盲题时，把题面、修前输入、隐藏预期和答题目录物理分开。检索只导入输入，解封后仅作回归。
+
+```powershell
+python -B scripts/og_blind_cases.py --prepare-only --fetch
+python -B scripts/verify-kernel-replay.py --kb target/release/kb.exe --pg-source .local/db-blind/pgbuild/postgresql-17.2 --og-input .local/db-blind/input --report .local/db-blind/impact.json
+python -B scripts/verify-kernel-impact.py --history
+```
+
+`--history` 另起一个临时库，只导入六张已公开的故障卡。每张卡按函数名和状态名各查一次，要求回读的版本包含该标识符。首次回归漏掉日期模板对应的枚举名，补上从模板到枚举的映射后，12 次检索与原文核验均通过。该库不参与源码盲测。
+
+### 首轮只有自然语言症状
+
+本地实验命令 `python -B scripts/kernel_followup.py --data-dir $db "问题"` 使用本机有权读取的工作区。可加 `--source-id`。它从首轮候选文件的当前块中提取技术词、条件和状态读写，再做词法补搜，最后仍返回原始检索证据。它未接入默认检索或远程 MCP。不要用宿主本地目录替代受限连接。
+
+[11 问对照](measurements/kernel-followup.json)使用 CPU 和 E5。三题原问法与三题纯中文改写的前五命中各从 1/3 提升到 3/3。三处新位置从 0/3 到 1/3，排序边界和尾随字符仍漏召。精确符号保持命中，无关问法不扩展，仍会返回噪声。9 次扩展额外耗时中位数约 1.37 秒。样本来自已知文件，按目标行落在证据区间计分，尚不能证明在全仓未知故障中同样有效。
+
+## 前期测试范围
+
 本轮测试有三种输入。内核定位使用固定版本的完整 openGauss 源文件，历史与运维测试使用根据上游修复和华为云 GaussDB 文档撰写的笔记及模拟现场，个人任务使用临时资料和模拟日期。没有接入生产数据库、企业代码仓库或私人行程。
 
 ## 评审一个跨模块改动
