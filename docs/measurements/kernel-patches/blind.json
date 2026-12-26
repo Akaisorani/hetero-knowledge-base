@@ -1,0 +1,96 @@
+{
+  "Q1": {
+    "engine": "PostgreSQL 17.2",
+    "log": "CREATE TEMP TABLE stock(code int);\nINSERT INTO stock VALUES(1),(2),(4);\nSELECT s.code,v.details FROM stock s LEFT JOIN\n (SELECT code,json_array(99,code) AS details FROM stock WHERE code<3) v\n ON s.code=v.code ORDER BY 1;\n",
+    "stack": [],
+    "config": {
+      "jit": "off",
+      "locale": "C"
+    },
+    "metrics": {
+      "rows": [
+        "1|[99, 1]",
+        "2|[99, 2]",
+        "4|[99]"
+      ],
+      "client_rc": 0
+    }
+  },
+  "Q2": {
+    "engine": "PostgreSQL 17.2",
+    "log": "CREATE TEMP TABLE parcel(id int, depot int);\nCREATE TEMP TABLE tag(parcel int, kind int, UNIQUE(parcel,kind));\nINSERT INTO parcel VALUES (6,3),(8,5),(9,NULL);\nWITH target AS (SELECT 5 AS id)\nSELECT p.id FROM parcel p LEFT JOIN tag t ON t.parcel=p.id AND t.kind=4\n LEFT JOIN target d ON true WHERE p.depot=d.id ORDER BY 1;\n",
+    "stack": [],
+    "config": {
+      "jit": "off",
+      "locale": "C"
+    },
+    "metrics": {
+      "rows": [
+        "6",
+        "8",
+        "9"
+      ],
+      "client_rc": 0
+    }
+  },
+  "Q3": {
+    "engine": "PostgreSQL 17.2",
+    "log": "CREATE TEMP TABLE route(zone int);\nINSERT INTO route VALUES(1),(0),(1),(2),(0);\nCREATE TEMP TABLE fee(a int,b int);\nINSERT INTO fee VALUES(1,1),(0,0),(0,0),(0,1);\nSELECT zone,(SELECT count(*) FROM fee WHERE a=b AND b=(0 IN (SELECT r.zone))::int)\n FROM route r ORDER BY 1,2;\n",
+    "stack": [],
+    "config": {
+      "jit": "off",
+      "locale": "C"
+    },
+    "metrics": {
+      "rows": [
+        "0|0",
+        "0|0",
+        "1|2",
+        "1|2",
+        "2|2"
+      ],
+      "client_rc": 0
+    }
+  },
+  "Q4": {
+    "engine": "PostgreSQL 17.2",
+    "log": "CREATE TEMP TABLE sale(qty int);\nINSERT INTO sale VALUES(2),(3);\nSELECT (2=ANY(array_agg(qty)))=ANY(SELECT true) FROM sale;\nERROR:  no relation entry for relid 1",
+    "stack": [],
+    "config": {
+      "jit": "off",
+      "locale": "C"
+    },
+    "metrics": {
+      "rows": [],
+      "client_rc": 3
+    }
+  },
+  "Q5": {
+    "engine": "PostgreSQL 17.2",
+    "log": "CREATE TEMP TABLE receipt(id int PRIMARY KEY);\nSELECT * FROM (SELECT 7 AS id) a FULL JOIN\n (SELECT z.id FROM (SELECT NULL::int AS id) z LEFT JOIN\n  (SELECT id FROM receipt WHERE id=8) v ON z.id=v.id) b\n ON a.id=b.id ORDER BY 1;\nERROR:  FULL JOIN is only supported with merge-joinable or hash-joinable join conditions",
+    "stack": [],
+    "config": {
+      "jit": "off",
+      "locale": "C"
+    },
+    "metrics": {
+      "rows": [],
+      "client_rc": 3
+    }
+  },
+  "Q6": {
+    "engine": "PostgreSQL 17.2",
+    "log": "CREATE TEMP TABLE sensor(id int);\nINSERT INTO sensor VALUES(2),(NULL),(1);\nSELECT s.id,t.flag,c.id FROM sensor s,\n LATERAL (SELECT (pair IS NULL)::int FROM\n ((SELECT s.id) f LEFT JOIN (SELECT 7) g ON false) pair) t(flag)\n LEFT JOIN sensor c ON c.id=t.flag ORDER BY 1,2;\n",
+    "stack": [],
+    "config": {
+      "jit": "off",
+      "locale": "C"
+    },
+    "metrics": {
+      "rows": [
+        "<NULL>|1|1"
+      ],
+      "client_rc": 0
+    }
+  }
+}
