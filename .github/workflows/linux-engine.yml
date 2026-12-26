@@ -13,8 +13,6 @@ jobs:
         include:
           - arch: x86_64
             runner: ubuntu-24.04
-          - arch: aarch64
-            runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     env:
@@ -70,4 +68,84 @@ jobs:
         with:
           name: linux-${{ matrix.arch }}-engine
           path: engine.tar.gz
+          retention-days: 5
+  arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare native tools
+        run: |
+          set -euxo pipefail
+          test "$(uname -m)" = aarch64
+          docker pull almalinux:8
+          rustup toolchain install 1.91.0 --profile minimal
+          echo "RUST=$(dirname "$(dirname "$(rustup which --toolchain 1.91.0 rustc)")")" >> "$GITHUB_ENV"
+          curl -fsSL --retry 3 https://github.com/protocolbuffers/protobuf/releases/download/v31.1/protoc-31.1-linux-aarch_64.zip -o pb.zip
+          echo '6c554de11cea04c56ebf8e45b54434019b1cd85223d4bbd25c282425e306ecc2  pb.zip' | sha256sum -c -
+          unzip -q pb.zip -d pb
+          curl -fsSL --retry 3 https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz -o ssl.tar.gz
+          echo '809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03  ssl.tar.gz' | sha256sum -c -
+          tar xzf ssl.tar.gz
+          df -h .
+      # Reuse native dependencies only within the EL8 toolchain.
+      - uses: actions/cache@v5
+        with:
+          path: |
+            target/debug/build
+            target/debug/deps
+            target/debug/.fingerprint
+          key: arm64-el8-ssl3.5.10-rust1.91-${{ hashFiles('Cargo.lock', '.cargo/config.toml', '.github/workflows/linux-engine.yml') }}
+          restore-keys: |
+            arm64-el8-ssl3.5.10-rust1.91-
+      - name: Build on Enterprise Linux 8
+        run: |
+          set -euo pipefail
+          mkdir -p engine/bin
+          docker run --rm -v "$PWD:/work" -v "$RUST:/rust:ro" -w /work almalinux:8 bash -e -c '
+            dnf -q -y install gcc-toolset-13-gcc-c++ make cmake git jq zlib-devel python3.12 perl-core pkgconf-pkg-config
+            source /opt/rh/gcc-toolset-13/enable
+            mkdir -p /tools
+            ln -s /usr/bin/python3.12 /tools/python3
+            ln -s /usr/bin/python3.12 /tools/python
+            export PATH="/tools:/rust/bin:$PWD/pb/bin:$PATH" PROTOC="$PWD/pb/bin/protoc" PROTOC_INCLUDE="$PWD/pb/include"
+            export CARGO_BUILD_JOBS=4 CMAKE_BUILD_PARALLEL_LEVEL=3 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
+            getconf GNU_LIBC_VERSION
+            g++ --version
+            cmake --version
+            python3 -V
+            protoc --version
+            rustc -V
+            export OPENSSL_DIR=/opt/hkb-ssl
+            (cd openssl-3.5.10 && ./Configure linux-aarch64 shared no-tests --prefix="$OPENSSL_DIR" --libdir=lib64 && make -j4 -s build_sw && make -s install_sw)
+            export OPENSSL_ROOT_DIR="$OPENSSL_DIR" CMAKE_PREFIX_PATH="$OPENSSL_DIR"
+            export LD_LIBRARY_PATH="$OPENSSL_DIR/lib64:$LD_LIBRARY_PATH" LIBRARY_PATH="$OPENSSL_DIR/lib64:$LIBRARY_PATH"
+            export PKG_CONFIG_PATH="$OPENSSL_DIR/lib64/pkgconfig" RUSTFLAGS="-L native=$OPENSSL_DIR/lib64"
+            "$OPENSSL_DIR/bin/openssl" version
+            cargo build --locked -p kb-cli -p kb-agent-bridge --message-format=json-render-diagnostics > build.jsonl
+            cargo test --locked -p kb-center -p kb-transport
+            cargo build --locked -p kb-center -p kb-transport
+            mkdir -p engine/bin
+            cp target/debug/{kb,kb-agent-bridge,kb-center,kb-transport} engine/bin/
+            out=$(jq -ser "map(select(.reason == \"build-script-executed\" and (.package_id | contains(\"#lbug@\")))) | .[0].out_dir" build.jsonl)
+            lib=$(find "$out" -type f -name "liblbug.so*" -print -quit)
+            test -n "$lib"
+            cp "$lib" engine/bin/liblbug.so.0
+            cp "$OPENSSL_DIR/lib64/"{libssl.so.3,libcrypto.so.3} engine/bin/
+            cp openssl-3.5.10/LICENSE.txt engine/OPENSSL-3.5.10-LICENSE.txt
+            strip --strip-debug engine/bin/*
+            export LD_LIBRARY_PATH="$PWD/engine/bin"
+            engine/bin/kb --version
+            ldd engine/bin/kb
+          '
+          sudo chown -R "$(id -u):$(id -g)" target
+          readelf -d engine/bin/kb | awk -F '[][]' '/NEEDED/ {print $2}' > engine/native-dependencies.txt
+          tar czf engine.tar.gz -C engine bin native-dependencies.txt OPENSSL-3.5.10-LICENSE.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-aarch64-engine
+          path: engine.tar.gz
+          compression-level: 0
           retention-days: 5

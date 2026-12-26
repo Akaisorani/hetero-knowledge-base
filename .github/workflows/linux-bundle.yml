@@ -82,6 +82,30 @@ jobs:
           assert (backup / "SHA256SUMS").read_bytes() == (app / "SHA256SUMS").read_bytes()
           PY
           sha256sum "$BUNDLE"
+      - name: Check the same ARM64 archive on Enterprise Linux 8
+        if: inputs.arch == 'aarch64'
+        run: |
+          set -euo pipefail
+          mkdir el8
+          tar xzf "$BUNDLE" -C el8
+          docker run --rm -v "$PWD:/work" -w /work almalinux:8 bash -e -c '
+            dnf -q -y install libstdc++
+            getconf GNU_LIBC_VERSION
+            test "$(getconf GNU_LIBC_VERSION)" = "glibc 2.28"
+            rpm -q libstdc++ openssl-libs
+            export PATH="/usr/bin:/bin"
+            export PYTHONDONTWRITEBYTECODE=1
+            for f in el8/bin/*; do echo "$f"; LD_LIBRARY_PATH="$PWD/el8/bin" ldd "$f"; done
+            LD_LIBRARY_PATH="$PWD/el8/bin" ldd el8/bin/kb > /tmp/libs
+            grep -F "libssl.so.3 => $PWD/el8/bin/libssl.so.3" /tmp/libs
+            grep -F "libcrypto.so.3 => $PWD/el8/bin/libcrypto.so.3" /tmp/libs
+            if grep -q "not found" /tmp/libs; then exit 1; fi
+            el8/kb --version
+            el8/kb-link --version
+            el8/python/bin/python3.12 -B -S scripts/verify-linux-package.py el8
+            export PYTHONPATH="$PWD/el8/federation-packages"
+            el8/python/bin/python3.12 -B -S -m unittest discover -s integrations/link -p test_updates.py
+          '
       - name: Compare scan modes and verify enterprise evidence
         if: inputs.enterprise_checks
         run: |

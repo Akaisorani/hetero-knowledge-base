@@ -58,7 +58,7 @@ Extract Linux into a dedicated directory and run `./kb update`, or `./kb-link up
 
 ## Connect devices and configure agents
 
-These steps apply to [GitHub v1.8.2](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.8.2). The Store version can differ.
+These steps apply to [GitHub v1.8.3](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.8.3). The Store version can differ.
 
 1. **On the host**, open **Device sharing → Share local libraries**, choose libraries, and select **Share and create code**. Keep the app running. Share the invitation privately. Sharing includes entire libraries. Keep sensitive files in a separate unshared library.
 2. **On another computer**, choose **Device sharing → Join server**. Paste the invitation, select libraries and create a username. Keep the one-time display of your identity key safe. Choose **Use existing identity** on later devices. Select **Search → Choose libraries** to search across devices.
