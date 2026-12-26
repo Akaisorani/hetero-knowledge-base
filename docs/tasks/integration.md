@@ -1,6 +1,6 @@
 # 01　总体设计与集成
 
-[协作索引](../workstreams.md) · 负责公共接口、构建和发布。基线为 HKB v1.8.2。从标签或 `main` 建分支。
+[协作索引](../workstreams.md) · 负责公共接口、构建和发布。基线为 HKB v1.8.3。从标签或 `main` 建分支。
 
 **下一步** 在干净 Windows 账户补测安装程序自动重启和商店分发。发版用[候选流程](../updates.md#发布维护)。
 
@@ -27,18 +27,18 @@
 ## 发布边界
 
 - Windows 和 Linux 完整包内置[联邦](../federation.md)，轻量包供查询端使用。
-- v1.8.2 发布 Windows 在线、离线包，Linux x86_64 和 aarch64 完整包、连接包、DSH 1.3.3、原签名 Android 0.8.5（18）。Ubuntu 51764622635，原件用 `SHA256SUMS.txt` 校验。ARM64 glibc228 自带 OpenSSL 3.5.10，独立 .sha256，手动更新。MSIX 未提交商店。独立包无 Authenticode 签名。在线包隔离暂存，排除离线模型。
+- v1.8.3 发布 Windows 在线、离线包，Linux x86_64 和 aarch64 完整包、连接包、DSH 1.3.3、原签名 Android 0.8.5（18）。用 `SHA256SUMS.txt` 校验。ARM64 统一用 EL8 及包内 OpenSSL 3.5.10，兼容 glibc 2.28。MSIX 未提交商店。独立包无 Authenticode 签名。在线包隔离暂存，排除离线模型。
 - [客户端和发布约定](../updates.md)。独立版更新接口为 /desktop/updates.json 与 /desktop/文件哈希，GitHub 最新稳定版提供同一签名清单。Android 使用独立的 android.json、heterokb-android.apk 和原签名。本次仅同步更新源，中心沿用协议 1。应用版本与协议独立。桌面按服务器探测、逐库显示，接口缺失、网络不可达、身份变化与协议冲突分开处理。
 
 | 模块 | 后续验证 |
 | --- | --- |
 | 06 桌面、01 发布 | 在干净 Windows 账户从商店旧版升级，核对取消、断网、重启和 Store 灰度。验证已安装实例自动退出、重启和用户库保留。妥善备份发布账户及签名密钥。 |
-| 06B 连接、08 手机 | 更新清单按 glibc 选包，防 EL8 误装。升级协议前验证协议 1、将来版本和缺失字段、旧库兼容和冲突提示。跨运营商复测 sas207 直连、GitHub 回退、断点续传及系统授权。 |
-| 06A 插件、07 评测 | 复测 ARM64 远程检索与证据回读，分离输入和预期。 |
+| 06B 连接、08 手机 | 复测 EL8 实机从 1.8.2 glibc228 升级。升级协议前验证协议 1、将来版本和缺失字段、旧库兼容和冲突提示。跨运营商复测 sas207 直连、GitHub 回退、断点续传及系统授权。 |
+| 06A 插件、07 评测 | 补测 ARM64 跨机 SSH、同号跨法人和部分缺件，分离输入和预期。 |
 
 ## 构建与复测
 
-从仓库根运行，见 [Windows 说明](../windows-development.md)。按组件切换 PyInstaller 环境，联邦计算使用同版 Rust 引擎。先设 `$out` 为新发布目录，启动 Linux 工作流，Windows 先打离线包。保留只读重试、写入不重放和快速重开共享的回归。草稿回归用 `python -B scripts/test_release_candidate.py`，本机 LZMA 离线打包约 780 秒、在线 202 秒，Linux 缓存命中约 3 分钟。
+从仓库根运行，见 [Windows 说明](../windows-development.md)。按组件切换 PyInstaller 环境，联邦计算使用同版 Rust 引擎。先设 `$out` 为新发布目录，启动 Linux 工作流，Windows 先打离线包。保留只读重试、写入不重放和快速重开共享的回归。草稿回归用 `python -B scripts/test_release_candidate.py`，本机 LZMA 离线打包约 780 秒、在线 202 秒，ARM64 冷构建约 20 分钟。
 
 ```powershell
 . ./scripts/enter-dev.ps1
@@ -68,15 +68,15 @@ $env:KB_DESKTOP_EXE = Join-Path $offline kb-desktop.exe
 node apps/desktop/tests/first-library.cjs
 ```
 
-## 验收结果与缺口 · 2026-12-25
+## 验收结果与缺口 · 2026-12-26
 
-- 1.8.2 Ubuntu x86_64 51765578261、ARM64 51767646446 通过选包及目录交换。EL8 ARM64 构建 51775410621、复测 51778650533。三包均通过 ELF、检索、恢复及 13 项更新测试。保留错架构拒绝与旧清单回退。
+- 1.8.3 Linux 引擎 51883895278，x86_64 51884246708、ARM64 51885721082 通过选包、目录交换、ELF、恢复及 13 项更新测试。ARM64 同包复验 EL8。保留错架构拒绝与旧清单回退。
 
-- 1.8.1 按上面两条工作区命令分组执行，86 通过、6 忽略。独立桌面 11 通过，1.8.2 发布候选测试 9 通过。S3 测 16/128 MiB 上限与多一字节、凭据排除。
-- python -B -m unittest discover -s 分别测试 integrations/link（61 通过、1 Linux 专用跳过）、integrations/s3（5 通过）、apps/android/updates（2 通过）。DSH 路由用 test_dsh_settings.mjs。历史回归保留 verify-knowledge-collection.py、verify-scan-policy.py、slide_evidence.py 和 windows_long_paths.py（449 字符）。
+- 1.8.1 按上面两条工作区命令分组执行，86 通过、6 忽略。独立桌面 11 通过，1.8.3 发布候选测试 9 通过。S3 测 16/128 MiB 上限与多一字节、凭据排除。
+- python -B -m unittest discover -s 分别测试 integrations/link（62 通过、1 Linux 专用跳过）、integrations/s3（5 通过）、apps/android/updates（2 通过）。DSH 路由用 test_dsh_settings.mjs。历史回归保留 verify-knowledge-collection.py、verify-scan-policy.py、slide_evidence.py 和 windows_long_paths.py（449 字符）。
 - node apps/desktop/tests/ 下分别跑 updates.mjs、local-models.mjs、linked-search.cjs。解包后用 first-library.cjs 测 --languages、--links、--format-only --table-trial。保留 --scan-queue 与 --format-only --graph-roles。表格回归先核验 table_oracle.py --check，只导入 inputs。scripts/verify-windows-runtime.py 验证两包引擎、桥与合成证据一致。
-- 共用隔离的 LOCALAPPDATA、APPDATA 和 KB_GUI_UPGRADE_DIR。用 1.8.1 和 1.8.2 离线包解出的桌面分别运行 --upgrade-prepare 和 --upgrade-check，核对代际、原文哈希、旧引文及向量和关键词检索。未在用户日常安装上运行安装程序，未实测商店分发。
-- 此前在 sas207 执行 python3 scripts/verify-linux-package.py BUNDLE，E5 384 维，三个引擎共返回 4 行，PDF 第 2 页、5 条检索证据、备份恢复后引文均通过。用包内 kb-link 和合成库复验四来源、中心重启、撤权和快速重开共享通过。旧版回验更新时，库和输入放在解包目录外。
+- 共用隔离的 LOCALAPPDATA、APPDATA 和 KB_GUI_UPGRADE_DIR。用 1.8.2 和 1.8.3 离线包解出的桌面分别运行 --upgrade-prepare 和 --upgrade-check，核对代际、原文哈希、旧引文及向量和关键词检索。未在用户日常安装上运行安装程序，未实测商店分发。
+- Windows、两种 Linux 均通过 enterprise_eval.py 和 enterprise_holdout.py 的普通库与分片 --strict 检查。Windows 另过 verify-ssh-index.py 回环与分片恢复。保留联邦四来源、重启、撤权和快速重开共享测试。
 - [GitHub 源企业代理复测](../updates.md)通过，1.6.0 及更早版本可能需要手动覆盖。
 
 ## 会话上下文

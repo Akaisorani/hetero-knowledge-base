@@ -1,8 +1,15 @@
 # Linux 无桌面知识库
 
-[GitHub Release](https://github.com/Akaisorani/hetero-knowledge-base/releases/latest) 的完整包适用于 Ubuntu 24.04 的 x86_64 和 aarch64（ARM64），构建环境为 glibc 2.39，依赖系统 OpenSSL 3、C++ 标准库。完整包内置 Python 3.12 和联邦依赖。只有轻量 Agent 包依赖系统 Python 3 和 python3-cryptography。完整包包含 CLI、Agent 桥、连接工具、LadybugDB、PDFium、ONNX Runtime 和多语言 E5。
+从 [GitHub Release](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.8.3) 下载对应完整包和 `SHA256SUMS.txt`。先运行 `uname -m` 和 `getconf GNU_LIBC_VERSION` 确认环境。
 
-先运行 `uname -m` 和 `getconf GNU_LIBC_VERSION`。如果结果是 `aarch64` 和 `glibc 2.28`，请下载 v1.8.2 的 [ARM64 兼容包](https://github.com/Akaisorani/hetero-knowledge-base/releases/download/v1.8.2/heterokb-linux-aarch64-glibc228-1.8.2.tar.gz)和[独立校验文件](https://github.com/Akaisorani/hetero-knowledge-base/releases/download/v1.8.2/heterokb-linux-aarch64-glibc228-1.8.2.tar.gz.sha256)。该包在 AlmaLinux 8 的 ARM64 环境验证，依赖系统 libstdc++，自带 OpenSSL 3.5.10。无需升级系统 glibc。v1.8.2 更新器仅按 CPU 选包，兼容包用户后续请手动选择对应 glibc 版本。
+| 架构 | 已验证环境 | 运行库 |
+| --- | --- | --- |
+| x86_64 | Ubuntu 24.04，glibc 2.39 | 系统 OpenSSL 3 和 libstdc++ |
+| aarch64（ARM64） | AlmaLinux 8，glibc 2.28 和 Ubuntu 24.04，glibc 2.39 | 系统 libstdc++，包内自带 OpenSSL 3.5.10 |
+
+从 1.8.3 起，两种 ARM64 环境使用同一个安装包。1.8.2 的 glibc228 用户可以通过 `./kb update` 升级到 1.8.3，无需替换系统运行库。升级自管服务前请停写并备份。
+
+完整包包含 CLI、Agent 桥、连接工具、LadybugDB、PDFium、ONNX Runtime、多语言 E5、Python 3.12 和联邦依赖。轻量 Agent 包依赖系统 Python 3 和 python3-cryptography。使用 Linux 主机协助 Windows 建库时，见 [CPU 索引与 SSH](cpu-indexing.md)。
 
 以下首次安装示例适用于上面的三种环境。在下载目录执行，目标目录应尚不存在。
 
@@ -10,19 +17,18 @@
 (
 set -e
 case "$(uname -m) $(getconf GNU_LIBC_VERSION)" in
-  "aarch64 glibc 2.28") arch=aarch64-glibc228 ;;
-  "aarch64 glibc 2.39") arch=aarch64 ;;
+  "aarch64 glibc 2.28"|"aarch64 glibc 2.39") arch=aarch64 ;;
   "x86_64 glibc 2.39") arch=x86_64 ;;
   *) echo "请先核对系统架构和运行库兼容性" >&2; exit 1 ;;
 esac
-pkg="heterokb-linux-$arch-1.8.2.tar.gz"
-if [ "$arch" = aarch64-glibc228 ]; then sha256sum -c "$pkg.sha256"; fi
+pkg="heterokb-linux-$arch-1.8.3.tar.gz"
+awk -v name="$pkg" '$2 == name' SHA256SUMS.txt | sha256sum -c -
 mkdir "$HOME/heterokb"
 tar xzf "$pkg" -C "$HOME/heterokb"
 cd "$HOME/heterokb"
 sha256sum -c SHA256SUMS --quiet
 ./kb --version
-if [ "$arch" != aarch64-glibc228 ]; then ./kb update --check; fi
+./kb update --check
 ./kb ingest --root "$HOME/project-docs" --data-dir "$HOME/kb-data" --model-dir "$PWD/model"
 ./kb search "最近如何调整重试策略" --data-dir "$HOME/kb-data" --top-k 3
 )
