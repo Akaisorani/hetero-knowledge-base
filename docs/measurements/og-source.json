@@ -1,0 +1,1057 @@
+{
+ "upstream": "b819313c570b401168e282a20b1b1e0a68d21a95",
+ "inputs": "6d72a3d9a924b5f511bc9286fd2593d59d4fbc1601de26cdfbdfccfd963e345c",
+ "mode": "hybrid",
+ "top_k": 5,
+ "hops": 0,
+ "model": "multilingual-e5-small@614241f6-fp32-mean-l2-window480-v1",
+ "bridge": "e8abb56217e40ea468ae9053ac108547dd502abdf9715b6012709f2fd0c2a329",
+ "runs": {
+  "baseline": {
+   "binary": "bcb4e68df526b917eb1ad868298f6aed6bcdd692da51f72d40911d86f3f3a453",
+   "ordinary": {
+    "full": 1,
+    "visible": 0,
+    "lines": 14,
+    "displayed": 8,
+    "cases": {
+     "commit": {
+      "missing": [
+       [
+        "syncrep.h",
+        125
+       ]
+      ],
+      "invisible": [
+       [
+        "syncrep.h",
+        125
+       ],
+       [
+        "xact.cpp",
+        1836
+       ]
+      ],
+      "top": [
+       ["syncrep.cpp", 241, 241],
+       ["xact.cpp", 1806, 1841],
+       ["syncrep.cpp", 366, 399],
+       ["syncrep.cpp", 1455, 1483],
+       ["xlog.cpp", 20056, 20069]
+      ]
+     },
+     "wake": {
+      "missing": [
+       [
+        "walsender.cpp",
+        3101
+       ]
+      ],
+      "invisible": [
+       [
+        "syncrep.h",
+        133
+       ],
+       [
+        "walsender.cpp",
+        3101
+       ]
+      ],
+      "top": [
+       ["syncrep.cpp", 692, 692],
+       ["syncrep.h", 73, 134],
+       ["walsender.cpp", 2992, 3041],
+       ["xlog.cpp", 12359, 12361],
+       ["syncrep.cpp", 54, 106]
+      ]
+     },
+     "wal": {
+      "missing": [
+       [
+        "bufmgr.cpp",
+        6844
+       ],
+       [
+        "xlog.h",
+        750
+       ]
+      ],
+      "invisible": [
+       [
+        "bufmgr.cpp",
+        6844
+       ],
+       [
+        "xlog.h",
+        750
+       ]
+      ],
+      "top": [
+       ["xlog.cpp", 3517, 3558],
+       ["xlog.cpp", 16286, 16327],
+       ["bufmgr.cpp", 6782, 6782],
+       ["walsender.cpp", 4190, 4237],
+       ["bufmgr.cpp", 6328, 6337]
+      ]
+     },
+     "vm": {
+      "missing": [
+       [
+        "heapam.cpp",
+        6154
+       ],
+       [
+        "heapam.cpp",
+        6159
+       ]
+      ],
+      "invisible": [
+       [
+        "heapam.cpp",
+        6154
+       ],
+       [
+        "heapam.cpp",
+        6159
+       ]
+      ],
+      "top": [
+       ["visibilitymap.cpp", 132, 150],
+       ["heapam.cpp", 3260, 3295],
+       ["visibilitymap.h", 25, 72],
+       ["bufmgr.cpp", 2343, 2355],
+       ["heapam.cpp", 11, 66]
+      ]
+     },
+     "barrier": {
+      "missing": [
+       [
+        "syncrep.cpp",
+        376
+       ]
+      ],
+      "invisible": [
+       [
+        "syncrep.cpp",
+        376
+       ]
+      ],
+      "top": [
+       ["syncrep.cpp", 2047, 2103],
+       ["syncrep.cpp", 1455, 1483],
+       ["syncrep.h", 73, 134],
+       ["syncrep.cpp", 733, 778],
+       ["xlog.cpp", 13692, 13726]
+      ]
+     },
+     "local-vs-remote": {
+      "missing": [],
+      "invisible": [
+       [
+        "xact.cpp",
+        1823
+       ],
+       [
+        "xact.cpp",
+        1836
+       ]
+      ],
+      "top": [
+       ["xact.cpp", 1806, 1841],
+       ["syncrep.cpp", 241, 241],
+       ["xact.cpp", 1464, 1464],
+       ["syncrep.cpp", 1455, 1483],
+       ["xlog.cpp", 12359, 12361]
+      ]
+     },
+     "hint": {
+      "missing": [
+       [
+        "xlog.h",
+        754
+       ]
+      ],
+      "invisible": [
+       [
+        "heapam_visibility.cpp",
+        201
+       ],
+       [
+        "xlog.h",
+        754
+       ]
+      ],
+      "top": [
+       ["xlog.cpp", 12359, 12361],
+       ["heapam_visibility.cpp", 163, 214],
+       ["xact.cpp", 1806, 1841],
+       ["heapam_visibility.cpp", 68, 92],
+       ["xlog.cpp", 4039, 4039]
+      ]
+     },
+     "abort": {
+      "missing": [
+       [
+        "xact.cpp",
+        2215
+       ],
+       [
+        "xact.cpp",
+        2217
+       ],
+       [
+        "xlog.cpp",
+        3254
+       ],
+       [
+        "xlog.h",
+        761
+       ]
+      ],
+      "invisible": [
+       [
+        "xact.cpp",
+        2215
+       ],
+       [
+        "xact.cpp",
+        2217
+       ],
+       [
+        "xlog.cpp",
+        3254
+       ],
+       [
+        "xlog.h",
+        761
+       ]
+      ],
+      "top": [
+       ["xlog.cpp", 12359, 12361],
+       ["xact.cpp", 260, 302],
+       ["xact.cpp", 2068, 2068],
+       ["xact.cpp", 2056, 2067],
+       ["xlog.cpp", 20877, 20918]
+      ]
+     },
+     "replica": {
+      "missing": [
+       [
+        "syncrep.cpp",
+        728
+       ],
+       [
+        "syncrep.cpp",
+        926
+       ]
+      ],
+      "invisible": [
+       [
+        "syncrep.cpp",
+        728
+       ],
+       [
+        "syncrep.cpp",
+        926
+       ],
+       [
+        "syncrep.h",
+        167
+       ]
+      ],
+      "top": [
+       ["syncrep.cpp", 692, 692],
+       ["syncrep.h", 134, 171],
+       ["syncrep.h", 73, 134],
+       ["walsender.cpp", 6652, 6700],
+       ["xlog.cpp", 12359, 12361]
+      ]
+     },
+     "pin": {
+      "missing": [
+       [
+        "heapam.cpp",
+        4858
+       ]
+      ],
+      "invisible": [
+       [
+        "heapam.cpp",
+        4858
+       ]
+      ],
+      "top": [
+       ["visibilitymap.cpp", 150, 167],
+       ["heapam.cpp", 4868, 4908],
+       ["visibilitymap.cpp", 168, 180],
+       ["visibilitymap.cpp", 180, 188],
+       ["heapam.cpp", 6706, 6758]
+      ]
+     }
+    }
+   },
+   "shards": {
+    "full": 2,
+    "visible": 0,
+    "lines": 17,
+    "displayed": 7,
+    "cases": {
+     "commit": {
+      "missing": [],
+      "invisible": [
+       [
+        "syncrep.h",
+        125
+       ],
+       [
+        "xact.cpp",
+        1836
+       ]
+      ],
+      "top": [
+       ["syncrep.cpp", 241, 241],
+       ["syncrep.h", 73, 134],
+       ["syncrep.cpp", 692, 692],
+       ["xact.cpp", 1806, 1841],
+       ["syncrep.h", 25, 73]
+      ]
+     },
+     "wake": {
+      "missing": [
+       [
+        "syncrep.h",
+        133
+       ],
+       [
+        "walsender.cpp",
+        3101
+       ]
+      ],
+      "invisible": [
+       [
+        "syncrep.h",
+        133
+       ],
+       [
+        "walsender.cpp",
+        3101
+       ]
+      ],
+      "top": [
+       ["syncrep.cpp", 692, 692],
+       ["walsender.cpp", 2992, 3041],
+       ["syncrep.cpp", 54, 106],
+       ["walsender.cpp", 2587, 2654],
+       ["walsender.cpp", 232, 271]
+      ]
+     },
+     "wal": {
+      "missing": [
+       [
+        "bufmgr.cpp",
+        6844
+       ]
+      ],
+      "invisible": [
+       [
+        "bufmgr.cpp",
+        6844
+       ],
+       [
+        "xlog.h",
+        750
+       ]
+      ],
+      "top": [
+       ["xlog.cpp", 3517, 3558],
+       ["bufmgr.cpp", 1480, 1519],
+       ["xlog.h", 679, 754],
+       ["walsender.cpp", 4190, 4237],
+       ["bufmgr.cpp", 3620, 3661]
+      ]
+     },
+     "vm": {
+      "missing": [
+       [
+        "heapam.cpp",
+        6154
+       ],
+       [
+        "heapam.cpp",
+        6159
+       ]
+      ],
+      "invisible": [
+       [
+        "heapam.cpp",
+        6154
+       ],
+       [
+        "heapam.cpp",
+        6159
+       ]
+      ],
+      "top": [
+       ["visibilitymap.h", 25, 72],
+       ["visibilitymap.cpp", 132, 150],
+       ["heapam.cpp", 3260, 3295],
+       ["bufmgr.cpp", 2343, 2355],
+       ["heapam.cpp", 11, 66]
+      ]
+     },
+     "barrier": {
+      "missing": [
+       [
+        "syncrep.cpp",
+        376
+       ]
+      ],
+      "invisible": [
+       [
+        "syncrep.cpp",
+        376
+       ]
+      ],
+      "top": [
+       ["syncrep.cpp", 1455, 1483],
+       ["syncrep.cpp", 2047, 2103],
+       ["syncrep.h", 73, 134],
+       ["syncrep.cpp", 733, 778],
+       ["syncrep.cpp", 54, 106]
+      ]
+     },
+     "local-vs-remote": {
+      "missing": [],
+      "invisible": [
+       [
+        "xact.cpp",
+        1823
+       ],
+       [
+        "xact.cpp",
+        1836
+       ]
+      ],
+      "top": [
+       ["xact.cpp", 1806, 1841],
+       ["syncrep.cpp", 241, 241],
+       ["syncrep.h", 73, 134],
+       ["xlog.h", 679, 754],
+       ["syncrep.cpp", 54, 106]
+      ]
+     },
+     "hint": {
+      "missing": [
+       [
+        "xlog.cpp",
+        4039
+       ],
+       [
+        "xlog.h",
+        754
+       ]
+      ],
+      "invisible": [
+       [
+        "heapam_visibility.cpp",
+        201
+       ],
+       [
+        "xlog.cpp",
+        4039
+       ],
+       [
+        "xlog.h",
+        754
+       ]
+      ],
+      "top": [
+       ["heapam_visibility.cpp", 163, 214],
+       ["xlog.cpp", 12359, 12361],
+       ["heapam_visibility.cpp", 68, 92],
+       ["xact.cpp", 1806, 1841],
+       ["xlog.cpp", 16286, 16327]
+      ]
+     },
+     "abort": {
+      "missing": [
+       [
+        "xlog.cpp",
+        3254
+       ]
+      ],
+      "invisible": [
+       [
+        "xact.cpp",
+        2215
+       ],
+       [
+        "xact.cpp",
+        2217
+       ],
+       [
+        "xlog.cpp",
+        3254
+       ]
+      ],
+      "top": [
+       ["xlog.cpp", 12359, 12361],
+       ["xlog.h", 754, 799],
+       ["xact.cpp", 2068, 2068],
+       ["xact.cpp", 260, 302],
+       ["xact.cpp", 2182, 2218]
+      ]
+     },
+     "replica": {
+      "missing": [
+       [
+        "syncrep.cpp",
+        728
+       ],
+       [
+        "syncrep.cpp",
+        926
+       ]
+      ],
+      "invisible": [
+       [
+        "syncrep.cpp",
+        728
+       ],
+       [
+        "syncrep.cpp",
+        926
+       ],
+       [
+        "syncrep.h",
+        167
+       ]
+      ],
+      "top": [
+       ["syncrep.cpp", 692, 692],
+       ["syncrep.h", 134, 171],
+       ["syncrep.h", 73, 134],
+       ["syncrep.cpp", 54, 106],
+       ["syncrep.h", 25, 73]
+      ]
+     },
+     "pin": {
+      "missing": [
+       [
+        "visibilitymap.cpp",
+        168
+       ]
+      ],
+      "invisible": [
+       [
+        "heapam.cpp",
+        4858
+       ],
+       [
+        "visibilitymap.cpp",
+        168
+       ]
+      ],
+      "top": [
+       ["visibilitymap.h", 25, 72],
+       ["heapam.cpp", 4813, 4868],
+       ["heapam.cpp", 4868, 4908],
+       ["visibilitymap.cpp", 150, 167],
+       ["heapam.cpp", 6706, 6758]
+      ]
+     }
+    }
+   }
+  },
+  "candidate3": {
+   "binary": "4b7c3787af818b609c2cfc8aaa3ad60bfe832af800e303356ad087273009d2e5",
+   "ordinary": {
+    "full": 10,
+    "visible": 9,
+    "lines": 29,
+    "displayed": 28,
+    "cases": {
+     "commit": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["syncrep.cpp", 241, 241],
+       ["syncrep.h", 125, 125],
+       ["syncrep.cpp", 366, 399],
+       ["xact.cpp", 1806, 1841],
+       ["syncrep.cpp", 1455, 1483]
+      ]
+     },
+     "wake": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["walsender.cpp", 3034, 3034],
+       ["syncrep.h", 133, 133],
+       ["syncrep.cpp", 692, 692],
+       ["walsender.cpp", 247, 247],
+       ["walsender.cpp", 3063, 3109]
+      ]
+     },
+     "wal": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["xlog.h", 750, 750],
+       ["xlog.cpp", 3517, 3558],
+       ["bufmgr.cpp", 6782, 6782],
+       ["bufmgr.cpp", 6829, 6872],
+       ["bufmgr.cpp", 6874, 6898]
+      ]
+     },
+     "vm": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["visibilitymap.h", 55, 55],
+       ["visibilitymap.cpp", 125, 150],
+       ["heapam.cpp", 5359, 5361],
+       ["heapam.cpp", 6133, 6167],
+       ["heapam.cpp", 5886, 5927]
+      ]
+     },
+     "barrier": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["syncrep.cpp", 1455, 1483],
+       ["syncrep.cpp", 366, 399],
+       ["syncrep.h", 134, 134],
+       ["syncrep.h", 125, 125],
+       ["syncrep.cpp", 1396, 1396]
+      ]
+     },
+     "local-vs-remote": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["xact.cpp", 1806, 1841],
+       ["syncrep.cpp", 241, 241],
+       ["syncrep.h", 125, 125],
+       ["xlog.h", 750, 750],
+       ["xact.cpp", 1464, 1464]
+      ]
+     },
+     "hint": {
+      "missing": [],
+      "invisible": [
+       [
+        "heapam_visibility.cpp",
+        201
+       ]
+      ],
+      "top": [
+       ["heapam_visibility.cpp", 163, 214],
+       ["xlog.cpp", 4039, 4039],
+       ["xlog.h", 754, 754],
+       ["heapam_visibility.cpp", 216, 225],
+       ["heapam_visibility.cpp", 560, 590]
+      ]
+     },
+     "abort": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["xlog.h", 761, 761],
+       ["xact.cpp", 2068, 2068],
+       ["xlog.cpp", 3249, 3293],
+       ["xact.cpp", 275, 275],
+       ["xact.cpp", 2182, 2218]
+      ]
+     },
+     "replica": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["syncrep.h", 133, 133],
+       ["syncrep.cpp", 692, 692],
+       ["syncrep.cpp", 926, 926],
+       ["syncrep.h", 167, 167],
+       ["syncrep.cpp", 693, 733]
+      ]
+     },
+     "pin": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["visibilitymap.h", 58, 58],
+       ["heapam.cpp", 4868, 4908],
+       ["visibilitymap.cpp", 152, 180],
+       ["heapam.cpp", 4811, 4812],
+       ["heapam.cpp", 4813, 4868]
+      ]
+     }
+    }
+   },
+   "shards": {
+    "full": 10,
+    "visible": 9,
+    "lines": 29,
+    "displayed": 28,
+    "cases": {
+     "commit": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["syncrep.cpp", 241, 241],
+       ["syncrep.h", 125, 125],
+       ["syncrep.cpp", 366, 399],
+       ["xact.cpp", 1806, 1841],
+       ["syncrep.cpp", 1455, 1483]
+      ]
+     },
+     "wake": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["syncrep.cpp", 692, 692],
+       ["syncrep.h", 133, 133],
+       ["walsender.cpp", 3034, 3034],
+       ["walsender.cpp", 247, 247],
+       ["walsender.cpp", 3063, 3109]
+      ]
+     },
+     "wal": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["xlog.h", 750, 750],
+       ["xlog.cpp", 3517, 3558],
+       ["bufmgr.cpp", 6782, 6782],
+       ["bufmgr.cpp", 6829, 6872],
+       ["bufmgr.cpp", 6874, 6898]
+      ]
+     },
+     "vm": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["visibilitymap.h", 55, 55],
+       ["visibilitymap.cpp", 125, 150],
+       ["heapam.cpp", 5359, 5361],
+       ["heapam.cpp", 6133, 6167],
+       ["heapam.cpp", 5886, 5927]
+      ]
+     },
+     "barrier": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["syncrep.cpp", 1455, 1483],
+       ["syncrep.cpp", 366, 399],
+       ["syncrep.h", 134, 134],
+       ["syncrep.h", 125, 125],
+       ["syncrep.cpp", 241, 241]
+      ]
+     },
+     "local-vs-remote": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["xact.cpp", 1806, 1841],
+       ["syncrep.h", 125, 125],
+       ["syncrep.cpp", 241, 241],
+       ["xlog.h", 750, 750],
+       ["xlog.cpp", 3517, 3558]
+      ]
+     },
+     "hint": {
+      "missing": [],
+      "invisible": [
+       [
+        "heapam_visibility.cpp",
+        201
+       ]
+      ],
+      "top": [
+       ["heapam_visibility.cpp", 163, 214],
+       ["xlog.h", 754, 754],
+       ["xlog.cpp", 4039, 4039],
+       ["heapam_visibility.cpp", 931, 965],
+       ["heapam_visibility.cpp", 131, 162]
+      ]
+     },
+     "abort": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["xlog.h", 761, 761],
+       ["xact.cpp", 2068, 2068],
+       ["xlog.cpp", 3249, 3293],
+       ["xact.cpp", 275, 275],
+       ["xact.cpp", 2182, 2218]
+      ]
+     },
+     "replica": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["syncrep.h", 133, 133],
+       ["syncrep.cpp", 692, 692],
+       ["syncrep.cpp", 926, 926],
+       ["syncrep.h", 167, 167],
+       ["syncrep.cpp", 693, 733]
+      ]
+     },
+     "pin": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["visibilitymap.h", 58, 58],
+       ["heapam.cpp", 4868, 4908],
+       ["visibilitymap.cpp", 152, 180],
+       ["heapam.cpp", 4811, 4812],
+       ["heapam.cpp", 4813, 4868]
+      ]
+     }
+    }
+   }
+  },
+  "candidate4": {
+   "binary": "1d8141b8923740eb95a87e9db2e42f61874d43cc7f7ec9994f4eaaa399908e48",
+   "ordinary": {
+    "full": 10,
+    "visible": 10,
+    "lines": 29,
+    "displayed": 29,
+    "cases": {
+     "commit": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["syncrep.cpp", 241, 241],
+       ["syncrep.h", 125, 125],
+       ["syncrep.cpp", 366, 399],
+       ["xact.cpp", 1806, 1841],
+       ["syncrep.cpp", 1455, 1483]
+      ]
+     },
+     "wake": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["walsender.cpp", 3034, 3034],
+       ["syncrep.h", 133, 133],
+       ["syncrep.cpp", 692, 692],
+       ["walsender.cpp", 247, 247],
+       ["walsender.cpp", 3063, 3109]
+      ]
+     },
+     "wal": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["xlog.h", 750, 750],
+       ["xlog.cpp", 3517, 3558],
+       ["bufmgr.cpp", 6782, 6782],
+       ["bufmgr.cpp", 6829, 6872],
+       ["bufmgr.cpp", 6874, 6898]
+      ]
+     },
+     "vm": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["visibilitymap.h", 55, 55],
+       ["visibilitymap.cpp", 125, 150],
+       ["heapam.cpp", 5359, 5361],
+       ["heapam.cpp", 6133, 6167],
+       ["heapam.cpp", 5886, 5927]
+      ]
+     },
+     "barrier": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["syncrep.cpp", 1455, 1483],
+       ["syncrep.cpp", 366, 399],
+       ["syncrep.h", 134, 134],
+       ["syncrep.h", 125, 125],
+       ["syncrep.cpp", 1396, 1396]
+      ]
+     },
+     "local-vs-remote": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["xact.cpp", 1806, 1841],
+       ["syncrep.cpp", 241, 241],
+       ["syncrep.h", 125, 125],
+       ["xlog.h", 750, 750],
+       ["xact.cpp", 1464, 1464]
+      ]
+     },
+     "hint": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["heapam_visibility.cpp", 163, 214],
+       ["xlog.cpp", 4039, 4039],
+       ["xlog.h", 754, 754],
+       ["heapam_visibility.cpp", 216, 225],
+       ["heapam_visibility.cpp", 560, 590]
+      ]
+     },
+     "abort": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["xlog.h", 761, 761],
+       ["xact.cpp", 2068, 2068],
+       ["xlog.cpp", 3249, 3293],
+       ["xact.cpp", 275, 275],
+       ["xact.cpp", 2182, 2218]
+      ]
+     },
+     "replica": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["syncrep.h", 133, 133],
+       ["syncrep.cpp", 692, 692],
+       ["syncrep.cpp", 926, 926],
+       ["syncrep.h", 167, 167],
+       ["syncrep.cpp", 693, 733]
+      ]
+     },
+     "pin": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["visibilitymap.h", 58, 58],
+       ["heapam.cpp", 4868, 4908],
+       ["visibilitymap.cpp", 152, 180],
+       ["heapam.cpp", 4811, 4812],
+       ["heapam.cpp", 4813, 4868]
+      ]
+     }
+    }
+   },
+   "shards": {
+    "full": 10,
+    "visible": 10,
+    "lines": 29,
+    "displayed": 29,
+    "cases": {
+     "commit": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["syncrep.cpp", 241, 241],
+       ["syncrep.h", 125, 125],
+       ["syncrep.cpp", 366, 399],
+       ["xact.cpp", 1806, 1841],
+       ["syncrep.cpp", 1455, 1483]
+      ]
+     },
+     "wake": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["syncrep.cpp", 692, 692],
+       ["syncrep.h", 133, 133],
+       ["walsender.cpp", 3034, 3034],
+       ["walsender.cpp", 247, 247],
+       ["walsender.cpp", 3063, 3109]
+      ]
+     },
+     "wal": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["xlog.h", 750, 750],
+       ["xlog.cpp", 3517, 3558],
+       ["bufmgr.cpp", 6782, 6782],
+       ["bufmgr.cpp", 6829, 6872],
+       ["bufmgr.cpp", 6874, 6898]
+      ]
+     },
+     "vm": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["visibilitymap.h", 55, 55],
+       ["visibilitymap.cpp", 125, 150],
+       ["heapam.cpp", 5359, 5361],
+       ["heapam.cpp", 6133, 6167],
+       ["heapam.cpp", 5886, 5927]
+      ]
+     },
+     "barrier": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["syncrep.cpp", 1455, 1483],
+       ["syncrep.cpp", 366, 399],
+       ["syncrep.h", 134, 134],
+       ["syncrep.h", 125, 125],
+       ["syncrep.cpp", 241, 241]
+      ]
+     },
+     "local-vs-remote": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["xact.cpp", 1806, 1841],
+       ["syncrep.h", 125, 125],
+       ["syncrep.cpp", 241, 241],
+       ["xlog.h", 750, 750],
+       ["xlog.cpp", 3517, 3558]
+      ]
+     },
+     "hint": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["heapam_visibility.cpp", 163, 214],
+       ["xlog.h", 754, 754],
+       ["xlog.cpp", 4039, 4039],
+       ["heapam_visibility.cpp", 931, 965],
+       ["heapam_visibility.cpp", 131, 162]
+      ]
+     },
+     "abort": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["xlog.h", 761, 761],
+       ["xact.cpp", 2068, 2068],
+       ["xlog.cpp", 3249, 3293],
+       ["xact.cpp", 275, 275],
+       ["xact.cpp", 2182, 2218]
+      ]
+     },
+     "replica": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["syncrep.h", 133, 133],
+       ["syncrep.cpp", 692, 692],
+       ["syncrep.cpp", 926, 926],
+       ["syncrep.h", 167, 167],
+       ["syncrep.cpp", 693, 733]
+      ]
+     },
+     "pin": {
+      "missing": [],
+      "invisible": [],
+      "top": [
+       ["visibilitymap.h", 58, 58],
+       ["heapam.cpp", 4868, 4908],
+       ["visibilitymap.cpp", 152, 180],
+       ["heapam.cpp", 4811, 4812],
+       ["heapam.cpp", 4813, 4868]
+      ]
+     }
+    }
+   }
+  }
+ },
+ "original_questions": "897ab83c10ad35f6a043c5a21f7c094c2b9e54742b552db8138039fef7131a82",
+ "extra_questions": "3ab9fd3fe1b6ffef48c2896a89af7f030b803a985bed2a35f3f95c1cdb0b221c"
+}
