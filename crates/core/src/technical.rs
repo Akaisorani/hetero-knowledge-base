@@ -203,11 +203,25 @@ impl Query {
         if !code(o) || self.ids.is_empty() {
             return None;
         }
-        let mut matches = WORD
-            .find_iter(&o.text)
-            .filter(|m| self.ids.contains(&m.as_str().to_ascii_lowercase()));
-        let first = matches.next()?;
-        let last = matches
+        let matches = || {
+            WORD.find_iter(&o.text)
+                .filter(|m| self.ids.contains(&m.as_str().to_ascii_lowercase()))
+        };
+        let mut first = matches().next()?;
+        // On a short function contained in one long chunk, the signature can
+        // be far from the actual guard. Prefer a distinct queried callee when
+        // the function name is already available from the chunk's owner.
+        if o.symbol
+            .as_ref()
+            .is_some_and(|s| s.eq_ignore_ascii_case(first.as_str()))
+            && let Some(callee) =
+                matches().find(|m| !m.as_str().eq_ignore_ascii_case(first.as_str()))
+            && callee.end() - first.start() > 1050
+        {
+            first = callee;
+        }
+        let last = matches()
+            .filter(|m| m.start() >= first.start())
             .take_while(|m| m.end() - first.start() <= 1050)
             .last()
             .unwrap_or(first);
