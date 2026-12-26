@@ -1,0 +1,48 @@
+"""Build the CAC extension from the two standalone kb-link builds."""
+import argparse
+import json
+from pathlib import Path
+import re
+from zipfile import ZipFile, ZIP_DEFLATED
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "integrations/codeagent"
+FILES = (
+    "codeagent-extension.json", ".cac-plugin/plugin.json", ".mcp.json", "README.md",
+    "commands/hkb.md", "commands/hkb-settings.md", "skills/heterokb-query/SKILL.md", "server.cjs",
+    "hooks/hooks.json",
+)
+
+
+def package(target, out):
+    manifest = json.loads((SOURCE / FILES[0]).read_text(encoding="utf8"))
+    if (manifest != json.loads((SOURCE / FILES[1]).read_text(encoding="utf8"))
+            or manifest["name"] != "heterokb" or not manifest["description"].strip()
+            or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", manifest["version"])):
+        raise ValueError("Inconsistent CAC metadata")
+    files = {name: SOURCE / name for name in FILES}
+    win = target / "link-helper/kb-link"
+    for name in ("kb-link.exe", "kb-transport.exe", "_internal", "notices"):
+        path = win / name
+        if not path.exists():
+            raise FileNotFoundError(path)
+        for item in (path.rglob("*") if path.is_dir() else [path]):
+            if item.is_file():
+                files["windows/" + item.relative_to(win).as_posix()] = item
+    files["linux/kb-link"] = target / "link-linux/kb-link"
+    if sum(item.stat().st_size for item in files.values()) > 250_000_000:
+        raise ValueError("CAC uncompressed size exceeds 250 MB")
+    out.mkdir(parents=True, exist_ok=True)
+    dest = out / "heterokb.zip"
+    with ZipFile(dest, "w", compression=ZIP_DEFLATED) as archive:
+        for name, path in sorted(files.items()):
+            archive.write(path, name)
+    print(dest, len(files), "entries,", dest.stat().st_size, "bytes")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--target", type=Path, default=ROOT / "target")
+    parser.add_argument("--out", type=Path, default=ROOT / "target/codeagent")
+    args = parser.parse_args()
+    package(args.target, args.out)

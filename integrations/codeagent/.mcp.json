@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "heterokb": {
+      "command": "node",
+      "args": ["${CODEAGENT3_PLUGIN_ROOT}/server.cjs"]
+    }
+  }
+}

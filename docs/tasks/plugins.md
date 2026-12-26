@@ -5,6 +5,7 @@
 ## 当前实现与设计
 
 - [DSH 清单](../../integrations/dsh/package.json) 标记 1.3.3。[组件声明](../../integrations/dsh/cordis.patch.yml) 只有一个 `heterokb`。[客户端](../../integrations/dsh/client.js) 与 [插件入口](../../integrations/dsh/index.js) 提供宿主设置和工具。旧版四个组件曾因重复服务名冲突，不能当作当前结构。
+- [CodeAgent CAC](../../integrations/codeagent/README.md) 用单个 `heterokb.zip` 分发。Node 按平台启动包内 Windows x64 连接程序或 Linux x86_64、aarch64 通用 zipapp，后者需系统 Python 3 和 cryptography。独立宿主键 `codeagent`，入口为 `/hkb` 和 `/hkb-settings`。1.1.0 的 [Hook](../../integrations/codeagent/hooks/hooks.json) 在明确授权目录和个人目标库后，按 [CAC 回执规则](../../integrations/link/codeagent_capture.py) 捕获偏好、测试和已验证变更。模型工具不能开启；按授权隔离待写入表，提交前复核授权。不会自动迁移或更正旧偏好。
 - [宿主设置](../../integrations/link/agent_settings.py) 提供 `read_settings`、`configure_retrieval` 和面板资源。Codex、Claude Code 的显示形式由宿主扩展能力决定。可用本地设置页或 `kb-link configure --agent codex --terminal`。首次加入、恢复身份及扩大授权由用户在本机完成，已获授权范围可由会话调整。
 - [多库协调](../../integrations/link/hub.py) 合并本地、桌面已连接及插件另加的远端库。默认发现可用本机库，检索相关记忆和保存个人记忆默认开启，保留用户关闭决定。`recall_policy` 按问题及库数调整请求预算，仍有传输与上下文保护上限。自动捕获还需要宿主事件和相应目录授权。
 
@@ -32,3 +33,17 @@ node integrations/link/test_dsh_settings.mjs
 ```
 
 已打包连接程序后可在临时配置运行 `python integrations/link/verify_settings.py target/link-helper/kb-link/kb-link.exe`。真实 DSH 测试另需[独立登录实例及合成测试数据](../../integrations/link/verify_dsh.cjs)，不要把登录日志提交到仓库。
+
+### CodeAgent CAC
+
+在 Windows 构建环境准备好 Release 的 kb、kb-agent-bridge 和 kb-transport，使用已安装 PyInstaller 和连接程序依赖的 Python。先重建两份连接程序，旧版不识别 `--agent codeagent`。
+
+```powershell
+python scripts/pack-link-helper.py
+python scripts/pack-link-linux.py
+python scripts/pack-codeagent.py
+python -m unittest discover -s integrations/link -p test_codeagent_capture.py
+python scripts/verify-codeagent.py --kb target/release/kb.exe
+```
+
+产物 `target/codeagent/heterokb.zip`。内网 CLI 1.2616.02 将 `${CAC_PLUGIN_ROOT}` 当作相对路径，1.0.0 可安装但 MCP 启动失败。1.1.1 的 MCP 和五个 Hook 均用 `${CODEAGENT3_PLUGIN_ROOT}`。验证脚本拒绝旧占位符；Windows 解包后模拟路径展开，确认 `open_settings`、`list_libraries` 可发现，本机三类记忆和 PowerShell、Git Bash 的 Hook 复测通过。1.1.0 已测隔离网关远端个人库偏好读回。Linux 仅验证平台分支和 zipapp 在 Windows Python 下的 stdio，两个架构仍需原生运行 `python3 scripts/verify-codeagent.py`。CAC FAQ 列出了原生事件，早期上传模板仅列 GC 风格事件。1.1.1 上架校验、实际 stdin 字段和内网 CLI 加载待实测。

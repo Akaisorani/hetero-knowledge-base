@@ -75,3 +75,4 @@ ID 是当前版本已有 GitHub 草稿的数字编号，上传需 requests 和�
 4. 复核哈希后加 `--publish` 上传到 sas207。可提前用 `--stage linux --stage linux-aarch64` 等仅上传文件。服务只分发 /desktop/updates.json 和清单引用的 /desktop/文件哈希，客户端验证 Ed25519 清单、平台文件名、版本、长度和 SHA-256。sas207 还需匹配已固定的 TLS 公钥。任一来源的安装文件必须与签名清单完全相同。
 5. 按[手机发布流程](../apps/android/updates/README.md)独立提高 versionCode 并沿用原有 APK 签名。GitHub 最新稳定 Release 保留 updates.json、上述四个安装文件、android.json、heterokb-android.apk 和 SHA256SUMS.txt。单独发布某一端时也要保留其他端的有效更新入口。Windows 离线包与独立插件另附。商店 MSIX 单独在 Partner Center 发布。
 6. 分别检查两个来源。Linux 用 `./kb update --check --source github` 和 `--source sas207`。Windows 在通用设置选择两个来源，手机在应用更新页切换。为修复错误发布，请提高版号重新发版，客户端不自动降级。
+7. 每次发布后用 `ssh sas207 'df -h /; du -sh /opt/heterokb-updates/releases'` 复查空间。桌面和 Android 的 `--publish` 在发布锁内核对原清单、校验新文件、切换清单，再删除上一清单中已被替换的安装包。保留共用文件、暂停清单引用的 APK 和其他暂存包。`--stage` 不清理。若提示清理失败，核对当前清单和待发布任务后单独处理遗留文件。

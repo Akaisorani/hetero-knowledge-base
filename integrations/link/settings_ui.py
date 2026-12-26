@@ -38,12 +38,26 @@ details[open]>summary{margin-bottom:12px}#existing summary,#advanced summary{fon
 <p>只写入选中的当前本机库或自己的远端个人库。不会自动发布到共享库。</p><p id="capture" hidden>本机项目的自动沉淀与手动保存分开管理。可在桌面端「Agent 接入 → 宿主自动沉淀」设置项目目录或关闭。</p>
 <div class="line"><div>默认检索方式<select id="mode"><option value="hybrid">混合检索</option><option value="lexical">关键词</option></select></div>
 <small>根据问题和命中内容自动调整结果数量</small></div></section>
+<section id="cac" hidden><h2>项目自动沉淀</h2>
+<label><input type="checkbox" id="auto">在指定项目中自动保存个人记忆</label>
+<p>仅处理此目录及其子目录。保存明确的长期偏好、通过的测试摘要及已验证的变更文件名和指纹。选择远端个人库会把这些内容发送到该服务器。</p>
+<div id="autoFields" hidden>
+<label for="project">项目目录绝对路径</label><input id="project" autocomplete="off">
+<label for="destination">写入目标（需在检索范围中勾选）</label>
+<select id="destination"><option value="">请选择个人库</option></select></div>
+<small id="captureStatus"></small></section>
 <footer class="bar"><span id="msg" role="status"></span><button id="save" class="primary" disabled>保存设置</button></footer>
 <dialog id="key"><h2>请保存身份密钥</h2><p>仅显示一次。换设备时使用，请勿粘贴到聊天中。</p><input id="secret" readonly><button id="copy">复制密钥</button> <button id="close">已保存</button></dialog>
 <script>
 const token=location.hash.slice(1), $=id=>document.getElementById(id);
 let en=false;
 const english={
+ "项目自动沉淀":"Automatic project memory",
+ "在指定项目中自动保存个人记忆":"Automatically save private memories for this project",
+ "仅处理此目录及其子目录。保存明确的长期偏好、通过的测试摘要及已验证的变更文件名和指纹。选择远端个人库会把这些内容发送到该服务器。":"Includes subdirectories. Saves stated preferences, passing test summaries, and verified file names and hashes. A remote personal library sends these items to its server.",
+ "项目目录绝对路径":"Absolute project directory",
+ "写入目标（需在检索范围中勾选）":"Destination (also select it in search scope)",
+ "请选择个人库":"Select a personal library",
  "请检查知识库连接程序": "Check your connection helper",
  "此服务器暂无共享知识库": "This server shares no libraries.",
  "请选择知识库并填写身份信息": "Select libraries and enter your identity.",
@@ -138,6 +152,14 @@ function run(id,fn){$(id).onclick=async()=>{msg(t("正在处理…"));$(id).disa
  try{await fn()}catch(e){msg(e.message)}finally{$(id).disabled=false}}}
 const describe=item=>item.local?(item.paused?t("本机已暂停访问"):t("本机 · ")+item.path):[item.username,item.server_id,item.personal?t("仅自己可见"):item.write?t("共享读写"):t("共享只读")].filter(Boolean).join(" · ");
 function list(id,items,join=false){
+ if(id==="libraries" && host==="CodeAgent"){
+   const dest=$("destination"),old=dest.value;
+   dest.length=1;
+   for(const lib of items)if(!lib.paused&&(lib.id==="local"||lib.personal)){
+     dest.add(new Option(lib.name+" · "+(lib.path||lib.server_id||lib.username),lib.id));
+   }
+   dest.value=old;
+ }
  const box=$(id);box.replaceChildren();
  if(!items.length)box.textContent=t("暂时没有可选知识库，请先加入服务器或在本机创建知识库。");
  for(const item of items){
@@ -148,17 +170,33 @@ function list(id,items,join=false){
  }}
 const selected=id=>Array.from($(id).querySelectorAll("input:checked"),x=>x.value);
 async function load(){
- const {agent,preferences:p,libraries}=await call("load");
- host=({codex:"Codex",claude:"Claude Code",dsh:"DeepSeek Harness"})[agent];$("title").textContent=host+t(" 插件设置");
- $("capture").hidden=agent==="claude"||!libraries.some(lib=>lib.local);
+ const {agent,preferences:p,libraries,captureStatus}=await call("load");
+ host=({codex:"Codex",claude:"Claude Code",dsh:"DeepSeek Harness",codeagent:"CodeAgent"})[agent];$("title").textContent=host+t(" 插件设置");
+ $("capture").hidden=!["codex","dsh"].includes(agent)||!libraries.some(lib=>lib.local);
  list("libraries",libraries);$("notes").checked=p.notes??true;$("recall").checked=p.recall??true;
+ if(agent==="codeagent"){
+   $("cac").hidden=false;
+   $("auto").checked=!!p.capture;
+   $("project").value=p.capture?.root||"";
+   $("destination").value=p.capture?.target||"";
+   $("captureStatus").textContent=captureStatus||"";
+   updateAuto();
+ }
  $("mode").value=p.mode||"hybrid";$("save").disabled=false
 }
-for(const k of ["libraries","notes","recall","mode"])$(k).addEventListener("change",()=>{
+function updateAuto(){
+ $("auto").disabled=!$("notes").checked;
+ if($("auto").disabled)$("auto").checked=false;
+ $("autoFields").hidden=!$("auto").checked;
+}
+for(const k of ["libraries","notes","recall","mode","auto","project","destination"])$(k).addEventListener("change",()=>{
+ updateAuto();
  msg(t($("libraries").querySelector("input")&&!selected("libraries").length?"保存后将暂停知识库检索":"有未保存的更改"))
 });
 async function save(){
- await call("save",{ids:selected("libraries"),notes:$("notes").checked,recall:$("recall").checked,mode:$("mode").value});
+ const capture=host==="CodeAgent"&&$("auto").checked?{root:$("project").value.trim(),target:$("destination").value}:null;
+ await call("save",{ids:selected("libraries"),notes:$("notes").checked,recall:$("recall").checked,mode:$("mode").value,capture});
+ $("captureStatus").textContent="";
  msg(t("已保存。若工具列表有变化，请重新打开会话。"))
 }
 run("save",async()=>{

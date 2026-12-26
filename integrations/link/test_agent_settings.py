@@ -65,6 +65,29 @@ class AgentSettings(unittest.TestCase):
         self.assertEqual(set(self.hub().enabled()),{"first"})
         self.assertFalse(self.hub().allow_notes)
 
+    def test_codeagent_grants_and_filters_are_separate(self):
+        cac=self.hub("codeagent")
+        self.assertNotIn("private",cac.enabled())
+        cac.preferences(["second"],False,False,"lexical")
+        self.assertEqual(set(self.hub("codeagent").enabled()),{"second"})
+        with self.assertRaises(Problem):
+            panel.update(self.hub("codeagent"),{"library_first":True})
+        panel.update(self.hub("codeagent"),{"library_second":False})
+        self.assertEqual(self.hub("codeagent").enabled(),{})
+        self.assertEqual(set(self.hub("dsh").enabled()),{"first","second","private"})
+        self.assertEqual(set(self.hub("codex").enabled()),{"first","second"})
+        self.assertTrue(self.hub("dsh").allow_notes)
+        self.assertFalse(self.hub("codeagent").allow_notes)
+
+    def test_codeagent_headless_settings(self):
+        import settings
+        with patch("sys.platform","linux"), patch("sys.argv",["/opt/cac plugin/linux/kb-link"]), \
+                patch.dict("os.environ", {"DISPLAY":"","WAYLAND_DISPLAY":""}):
+            result=settings.launch(self.hub("codeagent"))
+        self.assertFalse(result["opened"])
+        self.assertIn(" -I ",result["command"])
+        self.assertTrue(result["command"].endswith("configure --terminal --agent codeagent"))
+
     def test_panel(self):
         init=respond(self.hub(),dict(method="initialize",params={}))
         self.assertEqual(init["capabilities"]["extensions"],panel.EXTENSION)

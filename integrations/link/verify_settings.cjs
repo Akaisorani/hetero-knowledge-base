@@ -8,7 +8,7 @@ const invite=JSON.parse(fs.readFileSync(0,"utf8"));
 async function main(){
   const browser=await chromium.launch({channel:"msedge",headless:true});
   try{
-    for(const agent of ["codex","claude","dsh"]){
+    for(const agent of ["codex","claude","dsh","codeagent"]){
       const child=spawn(exe,["configure","--no-browser","--agent",agent,"--home",home,"--runtime",runtime],{windowsHide:true});
       try{
         const page=await browser.newPage({viewport:{width:960,height:920}});
@@ -26,6 +26,21 @@ async function main(){
         await page.click("#lang");
         assert.equal(page.url(),origin+"/");
         assert.equal(await page.locator("#libraries input:checked").count(),1);
+        if(agent==="codeagent"){
+          assert.match(await page.innerText("#title"),/CodeAgent/);
+          assert.equal(await page.isVisible("#capture"),false);
+          assert.equal(await page.isVisible("#cac"),true);
+          assert.equal(await page.isChecked("#auto"),false);
+          await page.check("#auto");
+          await page.fill("#project",home);
+          await page.selectOption("#destination","local");
+          await page.click("#save");
+          await page.locator("#msg").filter({hasText:"已保存"}).waitFor();
+          await page.uncheck("#notes");
+          assert.equal(await page.isChecked("#auto"),false);
+          await page.click("#save");
+          await page.locator("#msg").filter({hasText:"已保存"}).waitFor();
+        }
         if(agent==="codex"){
           await page.click("#expand");
           await page.fill("#sid",invite.server_id);

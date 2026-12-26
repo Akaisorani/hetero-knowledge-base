@@ -76,10 +76,10 @@ def main():
         stage(args.directory / item["file"], item["sha256"])
     sha = digest(manifest)
     subprocess.run(["scp", str(manifest), f"sas207:{REMOTE}/{sha}.json"], check=True)
-    guard = (f"echo '{hashlib.sha256(old).hexdigest()}  updates.json' | sha256sum -c -"
-             if old else "test ! -e updates.json")
-    remote(f"(flock -x 9 && {guard} && echo '{sha}  {sha}.json' | sha256sum -c - && "
-           f"chmod 644 {sha}.json && mv {sha}.json updates.json) 9>.publish.lock")
+    previous = hashlib.sha256(old).hexdigest() if old else "-"
+    subprocess.run(["ssh", "sas207", f"cd {REMOTE} && flock -x .publish.lock "
+                    f"python3 - updates.json {previous} {sha}"],
+                   input=Path(__file__).with_name("switch_update.py").read_bytes(), check=True)
 
 
 if __name__ == "__main__":

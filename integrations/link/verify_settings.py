@@ -62,8 +62,11 @@ def verify(tmp, exe, runtime):
                     a=Hub(client,runtime,"codex")
                     assert len(a.enabled())==1 and "local" not in a.enabled()
                     assert not a.allow_notes and not a.recall
-                    for agent in ("claude","dsh"):
+                    for agent in ("claude","dsh","codeagent"):
                         assert set(Hub(client,runtime,agent).enabled())=={"local"}
+                    assert not Hub(client,runtime,"codeagent").allow_notes
+                    assert "capture" not in Hub(client,runtime,"codeagent").grants
+                    assert Hub(client,runtime,"dsh").allow_notes
                     try:
                         a.dispatch(dict(action="search",library="local",query="hidden"))
                         raise AssertionError("unselected library exposed")

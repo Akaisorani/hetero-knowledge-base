@@ -9,17 +9,22 @@ import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from hub import Hub, Problem, require
+from hub import AGENTS, Hub, Problem, require
 from settings_ui import PAGE
 
 
 def configure_request(hub, data):
     action = data["action"]
     if action == "load":
-        return dict(agent=hub.agent, preferences=hub.prefs,
-                    libraries=hub.dispatch({"action":"libraries"}, True)["libraries"])
+        view=dict(agent=hub.agent, preferences=hub.prefs,
+                  libraries=hub.dispatch({"action":"libraries"}, True)["libraries"])
+        if hub.agent=="codeagent":
+            from codeagent_capture import status
+            view["captureStatus"]=status(hub)
+        return view
     if action == "save":
-        return hub.preferences(data["ids"], data["notes"], data["recall"], data["mode"])
+        return hub.preferences(data["ids"], data["notes"], data["recall"], data["mode"],
+                               capture=data.get("capture"))
     require(action in ("discover","enroll") and data.get("server_id","").strip())
     return hub.dispatch({k:v for k,v in data.items()
                          if k in ("action","server_id","gateway","code","ids","username","proof")}, True)
@@ -102,7 +107,18 @@ def terminal(args):
     recall = option("检索记忆",hub.recall)
     notes = option("允许写入个人记忆",hub.allow_notes)
     mode = "hybrid" if option("混合检索（关闭后只按关键词）",hub.prefs.get("mode","hybrid")=="hybrid") else "lexical"
-    hub.preferences(ids,notes,recall,mode)
+    capture=None
+    if args.agent=="codeagent" and notes:
+        old=hub.grants.get("capture",{})
+        choices=[item for item in items if item["id"] in ids and (item["id"]=="local" or item.get("personal"))]
+        if choices and option("自动沉淀项目偏好、测试摘要和已验证的文件变更到个人库",bool(old)):
+            for i,item in enumerate(choices,1):
+                print(i,item["name"],item.get("path",item.get("server_id","")))
+            number=input("写入目标序号 > ").strip()
+            require(number.isdigit() and 1<=int(number)<=len(choices),"请选择个人库")
+            root=input("仅授权此项目及子目录，填写绝对路径 > ").strip()
+            capture=dict(root=root,target=choices[int(number)-1]["id"])
+    hub.preferences(ids,notes,recall,mode,capture=capture)
     print("已保存",args.agent,"设置")
 
 
@@ -120,14 +136,19 @@ def configure(args):
 
 def launch(hub):
     agent = hub.agent
-    require(agent in ("codex","claude","dsh"))
+    require(agent in AGENTS)
     if sys.platform.startswith("linux") and not (os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY")):
         import shlex
         exe = Path(sys.argv[0]).resolve()
         command = shlex.quote(str(exe)) if exe.name=="kb-link" else "kb-link"
+        if agent=="codeagent" and exe.name=="kb-link":
+            # CAC may unpack the zipapp without the Unix executable bit.
+            command = shlex.join([sys.executable, "-I", str(exe)])
         return dict(opened=False,command=command+" configure --terminal --agent "+agent)
     cmd = [sys.executable]
     if not getattr(sys,"frozen",False):
+        if sys.flags.isolated:
+            cmd.append("-I")
         cmd.append(str(Path(sys.argv[0]).resolve()))
     subprocess.Popen(cmd+["configure","--agent",agent,"--home",str(hub.root),"--runtime",str(hub.runtime)],
                      stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,

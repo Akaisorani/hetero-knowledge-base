@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 import sys
 
-from hub import Hub, Problem, encode
+from hub import AGENTS, Hub, Problem, encode
 
 
 def schema(name, description, fields, required):
@@ -122,15 +122,12 @@ def main():
                 time.sleep(21600)
 
         threading.Thread(target=monitor, daemon=True).start()
-    elif sys.platform.startswith("linux") and sys.stderr.isatty() and sys.argv[1:2] not in (["mcp"], ["desktop"], ["--help"]):
-        import updates
-        updates.notify()
     base=Path(os.getenv("LOCALAPPDATA", str(Path.home()/".local/share")))/"com.heterokb.desktop"
     parser=argparse.ArgumentParser(epilog="kb-link update [--check] [--source auto|sas207|github]")
     from updates import VERSION
     parser.add_argument("--version", action="version", version="HKB Link "+VERSION)
     parser.add_argument("--recover",help="Recover a cold file key into --directory (storage --id LIB)")
-    parser.add_argument("command",choices=["admin","configure","install","desktop","mcp","tunnel","setup","serve","join","catalog","create","share","invite","devices","unshare","revoke","select","provide","publication","center","storage"])
+    parser.add_argument("command",choices=["admin","configure","install","desktop","mcp","capture","capture-flush","tunnel","setup","serve","join","catalog","create","share","invite","devices","unshare","revoke","select","provide","publication","center","storage"])
     admin = parser.add_mutually_exclusive_group()
     admin.add_argument("--admin-user",help="Set an enrolled center account as administrator")
     admin.add_argument("--clear-admin",action="store_true",help="Remove the center administrator")
@@ -147,7 +144,7 @@ def main():
     parser.add_argument("--runtime",type=Path,default=Path(sys.executable).parent.parent if os.name=="nt" and getattr(sys,"frozen",False) else Path(shutil.which("kb") or sys.executable).parent)
     parser.add_argument("--directory",type=Path)
     parser.add_argument("--gateway")
-    parser.add_argument("--agent",choices=["codex","claude","dsh"])
+    parser.add_argument("--agent",choices=AGENTS)
     parser.add_argument("--no-browser",action="store_true")
     parser.add_argument("--terminal",action="store_true")
     parser.add_argument("--profile",default="headless")
@@ -171,7 +168,17 @@ def main():
             input("按回车退出 > ")
         return
     args=parser.parse_args()
-    if args.command=="storage":
+    # CAC updates the entire extension, including its private copy of kb-link.
+    if (sys.platform.startswith("linux") and sys.stderr.isatty()
+            and args.command not in ("mcp","desktop","serve") and args.agent!="codeagent"):
+        import updates
+        updates.notify()
+    if args.command in ("capture","capture-flush"):
+        if args.agent!="codeagent":
+            parser.error("capture requires --agent codeagent")
+        import codeagent_capture
+        codeagent_capture.run(args)
+    elif args.command=="storage":
         import center_storage
         center_storage.command(args)
     elif args.command=="admin":
@@ -181,6 +188,8 @@ def main():
         from settings import configure
         configure(args)
     elif args.command=="install":
+        if args.agent=="codeagent":
+            parser.error("CodeAgent uses the heterokb.zip extension. Upload it in CodeAgent.")
         if not args.agent:
             parser.error("install requires --agent codex, claude or dsh")
         from install import install

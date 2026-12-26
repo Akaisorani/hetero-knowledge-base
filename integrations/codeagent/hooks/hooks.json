@@ -1,0 +1,19 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "node -e \"const p=require('path'),r=[process.argv[1],process.env.CODEAGENT3_PLUGIN_ROOT].find(v=>v&&p.isAbsolute(v));if(r)require(p.join(r,'server.cjs')).capture()\" \"${CODEAGENT3_PLUGIN_ROOT}\"", "timeout": 10, "id": "heterokb-prompt" }] }
+    ],
+    "PreToolUse": [
+      { "matcher": "^(Bash|PowerShell|Shell|exec_command)$", "hooks": [{ "type": "command", "command": "node -e \"const p=require('path'),r=[process.argv[1],process.env.CODEAGENT3_PLUGIN_ROOT].find(v=>v&&p.isAbsolute(v));if(r)require(p.join(r,'server.cjs')).capture()\" \"${CODEAGENT3_PLUGIN_ROOT}\"", "timeout": 10, "id": "heterokb-before" }] }
+    ],
+    "PostToolUse": [
+      { "matcher": "^(Bash|PowerShell|Shell|exec_command|Write|Edit|MultiEdit)$", "hooks": [{ "type": "command", "command": "node -e \"const p=require('path'),r=[process.argv[1],process.env.CODEAGENT3_PLUGIN_ROOT].find(v=>v&&p.isAbsolute(v));if(r)require(p.join(r,'server.cjs')).capture()\" \"${CODEAGENT3_PLUGIN_ROOT}\"", "timeout": 10, "id": "heterokb-after" }] }
+    ],
+    "PostToolUseFailure": [
+      { "matcher": "^(Bash|PowerShell|Shell|exec_command|Write|Edit|MultiEdit)$", "hooks": [{ "type": "command", "command": "node -e \"const p=require('path'),r=[process.argv[1],process.env.CODEAGENT3_PLUGIN_ROOT].find(v=>v&&p.isAbsolute(v));if(r)require(p.join(r,'server.cjs')).capture()\" \"${CODEAGENT3_PLUGIN_ROOT}\"", "timeout": 10, "id": "heterokb-failure" }] }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "node -e \"const p=require('path'),r=[process.argv[1],process.env.CODEAGENT3_PLUGIN_ROOT].find(v=>v&&p.isAbsolute(v));if(r)require(p.join(r,'server.cjs')).capture()\" \"${CODEAGENT3_PLUGIN_ROOT}\"", "timeout": 10, "id": "heterokb-stop" }] }
+    ]
+  }
+}

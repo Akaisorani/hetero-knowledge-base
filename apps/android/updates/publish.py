@@ -40,17 +40,21 @@ def inspect(apk, notes):
 
 
 def publish(apk, meta):
-    current = output("ssh", "sas207", f"cd {ROOT} && if test -e current.json; then cat current.json; else echo '{{}}'; fi")
-    if json.loads(current).get("code", 0) >= meta["code"]:
+    current = subprocess.check_output(["ssh", "sas207",
+                                       f"cd {ROOT} && if test -e current.json; then cat current.json; fi"])
+    if current and json.loads(current).get("code", 0) >= meta["code"]:
         raise ValueError("Increase versionCode before publishing")
     sha = meta["sha256"]
     with tempfile.TemporaryDirectory() as temp:
         manifest = Path(temp) / "current.json"
         manifest.write_text(json.dumps(meta, ensure_ascii=False), "utf8")
         output("scp", apk, f"sas207:{ROOT}/{sha}.part")
-        output("scp", manifest, f"sas207:{ROOT}/{sha}.json")
-    output("ssh", "sas207", f"cd {ROOT} && echo '{sha}  {sha}.part' | sha256sum -c - && "
-           f"chmod 644 {sha}.part {sha}.json && mv {sha}.part {sha}.apk && mv {sha}.json current.json")
+        digest = hashlib.sha256(manifest.read_bytes()).hexdigest()
+        output("scp", manifest, f"sas207:{ROOT}/{digest}.json")
+    previous = hashlib.sha256(current).hexdigest() if current else "-"
+    helper = Path(__file__).resolve().parents[3] / "scripts/switch_update.py"
+    subprocess.run(["ssh", "sas207", f"cd {ROOT} && flock -x .publish.lock "
+                    f"python3 - current.json {previous} {digest}"], input=helper.read_bytes(), check=True)
 
 
 if __name__ == "__main__":

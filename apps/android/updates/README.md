@@ -12,7 +12,7 @@ python -B apps/android/updates/publish.py target/android/HeteroKB-universal.apk 
 python -B apps/android/updates/publish.py target/android/HeteroKB-universal.apk --notes "本次更新内容" --publish
 ```
 
-3. 脚本上传到 /opt/heterokb-updates/releases，远端验 SHA-256 后最后原子替换 current.json。无需重启。已安装设备可从「应用更新」重新检查。发现回归时用更高版本号重新签发修复版本。
+3. 脚本上传到 /opt/heterokb-updates/releases，远端验 SHA-256 后原子替换 current.json，再删除已被替换且未被 paused-*.json 引用的旧 APK。回归用原版留在构建机。按[发布维护](../../../docs/updates.md#发布维护)复查磁盘空间。无需重启。已安装设备可从「应用更新」重新检查。发现回归时用更高版本号重新签发修复版本。
 
 ## 维护
 

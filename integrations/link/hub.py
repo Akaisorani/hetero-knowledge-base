@@ -16,6 +16,7 @@ import uuid
 from join import endpoint
 
 HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+AGENTS = ("codex", "claude", "dsh", "codeagent")
 LIMIT = 2 << 20
 
 
@@ -559,12 +560,27 @@ class Hub:
                 return source["id"]=="local"
         return source["enabled"]
 
-    def preferences(self,ids,notes,recall,mode,limit=None):
-        require(self.agent in ("dsh","codex","claude"),"请选择宿主")
+    def preferences(self,ids,notes,recall,mode,limit=None,*,capture=None):
+        require(self.agent in AGENTS,"请选择宿主")
         items={i["id"]:i for i in [*self.sources.values(),*self.local_list(True).values(),*self.federation().values()]}
         require(isinstance(ids,list) and all(i in items for i in ids),"知识库已变化，请刷新")
         require(mode in ("hybrid","lexical") and type(notes)==type(recall)==bool)
         self.prefs=dict(ids=[self.scope_key(items[i]) for i in ids],notes=notes,recall=recall,mode=mode)
+        previous=self.grants.get("capture",{})
+        if capture:
+            require(self.agent=="codeagent" and notes and isinstance(capture,dict),
+                    "自动沉淀需允许写入个人记忆")
+            target=capture.get("target")
+            require(target in ids and (target=="local" or (items[target].get("personal") is True
+                    and items[target].get("write") is True)),
+                    "请选择已勾选的本机库或远端个人库")
+            root=Path(capture.get("root","")).expanduser()
+            require(root.is_absolute() and root.is_dir() and root.resolve().parent!=root.resolve(),
+                    "请填写已存在的项目目录绝对路径，不能使用磁盘根目录")
+            grant=dict(root=str(root.resolve()),target=target,scope=self.scope_key(items[target]))
+            grant["id"]=(previous["id"] if all(previous.get(k)==v for k,v in grant.items())
+                         else uuid.uuid4().hex)
+            self.prefs["capture"]=grant
         self.prefs["children"]={}
         for key in ids:
             if items[key].get("federated"):
@@ -574,6 +590,9 @@ class Hub:
         self.data.get("filters",{}).pop(self.agent,None)
         self.filters={}
         save(self.path,self.data)
+        if self.agent=="codeagent" and previous and previous!=self.prefs.get("capture"):
+            from codeagent_capture import discard
+            discard(self.root,previous)
         return dict(ok=True)
 
     def local_list(self, manage=False):
