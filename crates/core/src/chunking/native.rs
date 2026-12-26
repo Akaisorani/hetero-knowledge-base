@@ -43,6 +43,45 @@ fn visit(
     if depth > 24 || node.start_byte() < *pos {
         return Some(());
     }
+    // Broken conditional compilation can leave a valid declarator directly
+    // inside ERROR with its type and opening brace as separate siblings.
+    // Only claim the signature. A matching function end is not guaranteed.
+    if node.parent().is_some_and(|p| p.is_error())
+        && matches!(node.kind(), "pointer_declarator" | "function_declarator")
+        && !node.has_error()
+        && let Some(ty) = node.prev_sibling()
+        && matches!(
+            ty.kind(),
+            "type_identifier" | "primitive_type" | "qualified_identifier"
+        )
+        && ty.start_byte() >= *pos
+        && ty.end_position().row == node.start_position().row
+        && node
+            .next_sibling()
+            .is_some_and(|n| matches!(n.kind(), "{" | "compound_statement"))
+        && node.end_byte() - ty.start_byte() <= LIMIT
+    {
+        let declarator = if node.kind() == "pointer_declarator" {
+            node.child_by_field_name("declarator")
+        } else {
+            Some(node)
+        };
+        if let Some(func) = declarator.filter(|n| n.kind() == "function_declarator")
+            && let Some(id) = func.child_by_field_name("declarator")
+            && id.kind() == "identifier"
+            && (1..=160).contains(&id.byte_range().len())
+        {
+            let symbol = &text[id.byte_range()];
+            write_spans(text, *pos..ty.start_byte(), &[], "", false, out);
+            out.push(Span {
+                bytes: ty.start_byte()..node.end_byte(),
+                trail: symbol.into(),
+                symbol: Some(symbol.into()),
+            });
+            *pos = node.end_byte();
+            return (out.len() <= 1800).then_some(());
+        }
+    }
     if let Some((name, definition)) = anchor(node) {
         let symbol = text.get(name.byte_range())?;
         if symbol.is_empty() || symbol.len() > 160 {
@@ -265,22 +304,45 @@ mod tests {
 fn native_large_translation_units() {
     use std::path::PathBuf;
     let root = PathBuf::from(std::env::var_os("KB_NATIVE_FIXTURES").unwrap());
-    for (path, line, owner) in [
-        (
-            "gausskernel/storage/replication/walsender.cpp",
-            3101,
-            "ProcessStandbyReplyMessage",
-        ),
-        (
-            "gausskernel/storage/access/transam/xlog.cpp",
-            15001,
-            "xlog_redo",
-        ),
+    for path in [
+        "gausskernel/storage/access/heap/heapam.cpp",
+        "gausskernel/storage/access/heap/heapam_visibility.cpp",
+        "gausskernel/storage/access/heap/visibilitymap.cpp",
+        "gausskernel/storage/access/nbtree/nbtinsert.cpp",
+        "gausskernel/storage/access/nbtree/nbtxlog.cpp",
+        "gausskernel/storage/access/transam/xact.cpp",
+        "gausskernel/storage/access/transam/xlog.cpp",
+        "gausskernel/storage/buffer/bufmgr.cpp",
+        "gausskernel/storage/replication/syncrep.cpp",
+        "gausskernel/storage/replication/walreceiver.cpp",
+        "gausskernel/storage/replication/walsender.cpp",
+        "include/access/visibilitymap.h",
+        "include/access/xlog.h",
+        "include/replication/syncrep.h",
+        "include/storage/buf/bufmgr.h",
     ] {
         let text = std::fs::read_to_string(root.join(path)).unwrap();
         let mut offsets = vec![0];
         offsets.extend(text.match_indices('\n').map(|(offset, _)| offset + 1));
-        let spans = crate::chunking::split(&text, "cpp", &offsets, &[]);
+        let ext = path.rsplit_once('.').unwrap().1;
+        let spans = crate::chunking::split(&text, ext, &offsets, &[]);
+        assert!(spans.len() <= 1800, "{path}");
+        let mut end = 0;
+        for span in &spans {
+            assert!(
+                text[end..span.bytes.start].trim().is_empty(),
+                "{path}: gap at {end}"
+            );
+            assert!(span.bytes.len() <= LIMIT);
+            end = span.bytes.end;
+        }
+        assert!(text[end..].trim().is_empty(), "{path}: missing tail");
+        let (line, owner) = match path.rsplit('/').next().unwrap() {
+            "bufmgr.cpp" => (3928, "BufferAlloc"),
+            "walsender.cpp" => (3101, "ProcessStandbyReplyMessage"),
+            "xlog.cpp" => (15001, "xlog_redo"),
+            _ => continue,
+        };
         let target = spans
             .iter()
             .find(|span| span.bytes.end > offsets[line - 1] && span.bytes.start < offsets[line])
@@ -290,7 +352,38 @@ fn native_large_translation_units() {
             spans.len(),
             target.trail
         );
-        assert!(spans.len() <= 1800);
         assert_eq!(target.trail, owner);
+        if owner == "BufferAlloc" {
+            assert_eq!(target.symbol.as_deref(), Some(owner));
+            assert!(text[target.bytes.clone()].starts_with("BufferDesc *BufferAlloc("));
+        }
     }
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "set KB_BUFFER_FIXTURES to the five verified buffer-manager inputs"]
+fn native_definition_recall() -> anyhow::Result<()> {
+    use crate::{ingestion, lexical, model::Snapshot};
+    let input = std::path::PathBuf::from(std::env::var_os("KB_BUFFER_FIXTURES").unwrap());
+    let root = ingestion::canonical(&input)?;
+    let (files, report) = ingestion::scan(&root, "source", &[], &Default::default())?;
+    assert_eq!(report.indexed, 5);
+    let mut snapshot = Snapshot::empty();
+    snapshot.edges = ingestion::relations(&files);
+    snapshot.files = files;
+    let index = tempfile::tempdir()?;
+    lexical::build(index.path(), &snapshot)?;
+    let target = snapshot
+        .objects()
+        .find(|o| o.symbol.as_deref() == Some("BufferAlloc"))
+        .unwrap();
+    let hits = lexical::search(index.path(), "BufferAlloc", 10, None)?;
+    let rank = hits
+        .iter()
+        .position(|hit| hit.id == target.id)
+        .map(|n| n + 1);
+    println!("BufferAlloc direct FTS rank: {rank:?}");
+    assert!(rank.is_some_and(|n| n <= 5));
+    Ok(())
 }
