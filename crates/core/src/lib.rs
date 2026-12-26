@@ -576,9 +576,16 @@ impl SearchSession {
             let question = question.to_owned();
             let scope = options.source_id.clone();
             let reader = view.reader.clone();
+            let definitions = (mode == RetrievalMode::Lexical && technical::bare_identifier(&question))
+                .then(|| self.view.clone());
             tokio::task::spawn_blocking(move || {
                 let _lease = reader;
-                let mut literal = lexical::search(&path, &question, depth, scope.as_deref())?;
+                let budget = if definitions.is_some() {depth.max(64)} else {depth};
+                let mut literal = lexical::search(&path, &question, budget, scope.as_deref())?;
+                if let Some(view) = definitions {
+                    technical::definitions_first(&view, &question, &mut literal)?;
+                    literal.truncate(depth);
+                }
                 if let Ok(Some(text)) = agent_context::read_root(&root) {
                     let aliases = domain::alternatives(&text, &question);
                     if !aliases.is_empty() && literal.len() < depth {

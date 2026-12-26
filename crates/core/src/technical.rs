@@ -64,6 +64,39 @@ fn symbols(text: &str) -> Terms {
         .collect()
 }
 
+/// For a bare identifier, keep definitions ahead of shorter comments and
+/// declarations. Only promote hits already authorized by scoped body search.
+pub(super) fn bare_identifier(q: &str) -> bool {
+    let q = q.trim();
+    (5..=96).contains(&q.len())
+        && q.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        && !symbols(q).is_empty()
+}
+
+pub(super) fn definitions_first(
+    view: &crate::SearchView,
+    question: &str,
+    hits: &mut [Hit],
+) -> Result<()> {
+    let ids = hits.iter().map(|h| h.id.clone()).collect();
+    let definitions = view
+        .workspace
+        .lookup(view.generation, &ids)?
+        .into_iter()
+        .filter(|o| {
+            o.symbol
+                .as_ref()
+                .is_some_and(|name| name.eq_ignore_ascii_case(question.trim()))
+        })
+        .map(|o| o.id)
+        .collect::<Terms>();
+    hits.sort_by_key(|h| !definitions.contains(&h.id));
+    for (i, h) in hits.iter_mut().enumerate() {
+        h.score = 1. / (i + 1) as f32;
+    }
+    Ok(())
+}
+
 fn words(text: &str) -> Terms {
     let mut out = Terms::new();
     lexical::tokenize(text, |t| {
@@ -102,27 +135,30 @@ impl Query {
         let has = |terms: &[&str]| terms.iter().any(|s| lower.contains(s));
         let mut ids = symbols(q);
         let refs = reference_keys(q);
-        let history = has(&[
-            "回归",
-            "修复",
-            "复测",
-            "补丁",
-            "变更",
-            "追查",
-            "排查",
-            "根因",
-            "故障",
-            "定位",
-            "审查",
-            "回退",
-            "代码",
-            "用例",
-            "regression",
-            "bug",
-            "patch",
-            "commit",
-            "fix ",
-        ]) || refs.iter().any(|k| !k.contains('.'));
+        // A versioned compatibility question without a named technical anchor
+        // should keep its product manual ahead of merely related patch history.
+        let history = (!ids.is_empty() || !refs.is_empty() || !VERSION.is_match(q))
+            && (has(&[
+                "回归",
+                "修复",
+                "复测",
+                "补丁",
+                "变更",
+                "追查",
+                "排查",
+                "根因",
+                "故障",
+                "定位",
+                "审查",
+                "回退",
+                "代码",
+                "用例",
+                "regression",
+                "bug",
+                "patch",
+                "commit",
+                "fix ",
+            ]) || refs.iter().any(|k| !k.contains('.')));
         let units = UNIT
             .captures_iter(q)
             .take(4)
@@ -472,12 +508,14 @@ impl Query {
                 continue;
             }
             let mut score = 0.;
+            let mut relevant = false;
             for (_, other, weight) in &notes {
                 if !strong.is_disjoint(other) {
                     score += weight + 1.;
+                    relevant |= *weight >= 1.5;
                 }
             }
-            if score > 3. && best.as_ref().is_none_or(|(s, _)| score > *s) {
+            if relevant && score > 3. && best.as_ref().is_none_or(|(s, _)| score > *s) {
                 best = Some((score, strong))
             }
         }
@@ -508,5 +546,35 @@ impl Query {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn anchors_are_complete_and_distinct() {
+        let keys = reference_keys("!407 变更 #407 abc001ef short.cc !4070 abc001efx 20260402");
+        assert_eq!(
+            keys,
+            ["!407", "#407", "abc001ef", "short.cc", "!4070"]
+                .map(String::from)
+                .into()
+        );
+        assert!(bare_identifier("ReadBuffer"));
+        assert!(bare_identifier("BUFFER_FLAG"));
+        assert!(!bare_identifier("ReadBuffer details"));
+        assert!(!bare_identifier("meeting"));
+    }
+
+    #[test]
+    fn versions_and_scope_limit_expansion() {
+        let hybrid = RetrievalMode::Hybrid;
+        assert!(Query::new("V2.0-3.x 中能照搬修复吗？", hybrid, false).is_none());
+        assert!(Query::new("V2.0-3.x 是否包含 !407 修复？", hybrid, false).is_some());
+        assert!(Query::new("!407", hybrid, true).is_none());
+        assert!(Query::new("!407", RetrievalMode::Vector, false).is_none());
+        assert!(Query::new("28 TB 容量", hybrid, false).is_some());
     }
 }
