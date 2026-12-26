@@ -1,0 +1,140 @@
+{
+  "compiler": "g++.EXE (Rev5, Built by MSYS2 project) 16.1.0",
+  "cases": {
+    "og1": {
+      "parent": "1537dbf0c0666172c0fe03fc15a798574ffae717",
+      "commit": "0531ade8c5ddc991fa16bf602f02ed67bdb4eb26",
+      "path": "src/gausskernel/runtime/executor/nodeLimit.cpp",
+      "before": {
+        "tests": 9,
+        "passed": 6,
+        "failures": [
+          {
+            "input": "6 20 0 -1",
+            "expected": "2",
+            "actual": "1"
+          },
+          {
+            "input": "6 20 1 -1",
+            "expected": "3",
+            "actual": "1"
+          },
+          {
+            "input": "6 1 0 -1",
+            "expected": "1",
+            "actual": "0"
+          }
+        ],
+        "additional_decimal_probes": {
+          "100 7 0 -1": "7",
+          "1000 0.9 0 -1": "9"
+        }
+      },
+      "upstream": {
+        "tests": 9,
+        "passed": 9,
+        "failures": [],
+        "additional_decimal_probes": {
+          "100 7 0 -1": "8",
+          "1000 0.9 0 -1": "10"
+        }
+      },
+      "candidate": {
+        "tests": 9,
+        "passed": 9,
+        "failures": [],
+        "additional_decimal_probes": {
+          "100 7 0 -1": "7",
+          "1000 0.9 0 -1": "10"
+        }
+      }
+    },
+    "og2": {
+      "parent": "0b7220f4659a10fdb265b59556ccd114bb65bec9",
+      "commit": "32a99d1c40598d2c74dfd6b0b475439c35859881",
+      "path": "src/gausskernel/storage/access/transam/double_write.cpp",
+      "before": {
+        "tests": 6,
+        "passed": 4,
+        "failures": [
+          {
+            "input": "0 3 1 0",
+            "expected": "1,15,3,1",
+            "actual": "1,18,0,1"
+          },
+          {
+            "input": "0 1 1 0",
+            "expected": "1,15,1,1",
+            "actual": "1,16,0,1"
+          }
+        ]
+      },
+      "upstream": {
+        "tests": 6,
+        "passed": 6,
+        "failures": []
+      },
+      "candidate": {
+        "tests": 6,
+        "passed": 6,
+        "failures": []
+      }
+    },
+    "og3": {
+      "parent": "2d130223a5b527c7829e20f6dddfce70af3f97de",
+      "commit": "ddeeea67f3a8c0fdcec13ec7f3be8faf2169d9a9",
+      "path": "src/common/backend/utils/adt/float.cpp",
+      "before": {
+        "tests": 24,
+        "passed": 21,
+        "failures": [
+          {
+            "input": "1 0 0",
+            "expected": "NaN",
+            "actual": "Nan"
+          },
+          {
+            "input": "1 0 1",
+            "expected": "Infinity",
+            "actual": "Inf"
+          },
+          {
+            "input": "1 0 2",
+            "expected": "-Infinity",
+            "actual": "-Inf"
+          }
+        ],
+        "java_parse_double": {
+          "tests": 8,
+          "passed": 5,
+          "rejected": [
+            "Nan",
+            "Inf",
+            "-Inf"
+          ]
+        }
+      },
+      "upstream": {
+        "tests": 24,
+        "passed": 24,
+        "failures": [],
+        "java_parse_double": {
+          "tests": 8,
+          "passed": 8,
+          "rejected": []
+        }
+      },
+      "candidate": {
+        "tests": 24,
+        "passed": 24,
+        "failures": [],
+        "java_parse_double": {
+          "tests": 8,
+          "passed": 8,
+          "rejected": []
+        }
+      }
+    }
+  },
+  "java": "openjdk 17.0.21.1 2026-11-17 LTS"
+}

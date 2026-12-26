@@ -1,0 +1,182 @@
+{
+  "before": {
+    "boundaries": {
+      "below": {
+        "tests": 2251,
+        "failures": 1947
+      },
+      "exact": {
+        "tests": 2251,
+        "failures": 219
+      },
+      "above": {
+        "tests": 2251,
+        "failures": 2251
+      }
+    },
+    "examples": {
+      "100 6.999999999999999 0 -1": {
+        "expected": 7,
+        "actual": 6
+      },
+      "100 7.0 0 -1": {
+        "expected": 7,
+        "actual": 7
+      },
+      "100 7.000000000000001 0 -1": {
+        "expected": 8,
+        "actual": 7
+      },
+      "1000 0.8999999999999999 0 -1": {
+        "expected": 9,
+        "actual": 9
+      },
+      "1000 0.9 0 -1": {
+        "expected": 9,
+        "actual": 9
+      },
+      "1000 0.9000000000000001 0 -1": {
+        "expected": 10,
+        "actual": 9
+      }
+    }
+  },
+  "upstream": {
+    "boundaries": {
+      "below": {
+        "tests": 2251,
+        "failures": 0
+      },
+      "exact": {
+        "tests": 2251,
+        "failures": 290
+      },
+      "above": {
+        "tests": 2251,
+        "failures": 266
+      }
+    },
+    "examples": {
+      "100 6.999999999999999 0 -1": {
+        "expected": 7,
+        "actual": 7
+      },
+      "100 7.0 0 -1": {
+        "expected": 7,
+        "actual": 8
+      },
+      "100 7.000000000000001 0 -1": {
+        "expected": 8,
+        "actual": 8
+      },
+      "1000 0.8999999999999999 0 -1": {
+        "expected": 9,
+        "actual": 9
+      },
+      "1000 0.9 0 -1": {
+        "expected": 9,
+        "actual": 10
+      },
+      "1000 0.9000000000000001 0 -1": {
+        "expected": 10,
+        "actual": 10
+      }
+    }
+  },
+  "candidate": {
+    "boundaries": {
+      "below": {
+        "tests": 2251,
+        "failures": 0
+      },
+      "exact": {
+        "tests": 2251,
+        "failures": 276
+      },
+      "above": {
+        "tests": 2251,
+        "failures": 278
+      }
+    },
+    "examples": {
+      "100 6.999999999999999 0 -1": {
+        "expected": 7,
+        "actual": 7
+      },
+      "100 7.0 0 -1": {
+        "expected": 7,
+        "actual": 7
+      },
+      "100 7.000000000000001 0 -1": {
+        "expected": 8,
+        "actual": 7
+      },
+      "1000 0.8999999999999999 0 -1": {
+        "expected": 9,
+        "actual": 9
+      },
+      "1000 0.9 0 -1": {
+        "expected": 9,
+        "actual": 10
+      },
+      "1000 0.9000000000000001 0 -1": {
+        "expected": 10,
+        "actual": 10
+      }
+    }
+  },
+  "optional_patch": "--- a/nodeLimit.cpp\n+++ b/nodeLimit.cpp\n@@ -32,7 +32,49 @@\n static void pass_down_bound(LimitState* node, PlanState* child_node);\n static TupleTableSlot* exec_get_tuple(LimitState* node);\n \n-static constexpr double PERCENTAGE_BASE = 100;\n+#include <charconv>\n+#include <cmath>\n+#include <cstdint>\n+static int64 CountPercentRows(double percent, size_t rows)\n+{\n+    if (!std::isfinite(percent) || percent < 0 || rows > INT64_MAX) {\n+        ereport(ERROR, (errmsg(\"invalid FETCH PERCENT arguments\")));\n+        return 0;\n+    }\n+    if (rows == 0 || percent == 0) return 0;\n+    if (percent >= 100) return (int64)rows;\n+\n+    // Define the contract on the shortest decimal round-tripping to the input\n+    // float8, BEFORE dividing by 100. This cannot recover lost SQL digits.\n+    char text[48];\n+    auto out = std::to_chars(text, text + sizeof(text), percent, std::chars_format::scientific);\n+    if (out.ec != std::errc()) {\n+        ereport(ERROR, (errmsg(\"cannot format percentage\")));\n+        return 0;\n+    }\n+    const char* p = text;\n+    uint64_t mantissa = 0;\n+    int digits = 0;\n+    for (; p != out.ptr && *p != 'e'; ++p) {\n+        if (*p == '.') continue;\n+        mantissa = mantissa * 10 + (*p - '0');\n+        ++digits;\n+    }\n+    // Scientific notation always has a signed exponent and one leading digit.\n+    ++p;\n+    const bool negative = (*p++ == '-');\n+    int exponent = 0;\n+    for (; p != out.ptr; ++p) exponent = exponent * 10 + (*p - '0');\n+    if (negative) exponent = -exponent;\n+    const int scale = 2 + digits - 1 - exponent;\n+\n+    // product < 10^17 * 2^63 < 10^36. Positive sub-row results need one row.\n+    if (scale >= 36) return 1;\n+    unsigned __int128 divisor = 1;\n+    for (int i = 0; i < scale; ++i) divisor *= 10;\n+    const unsigned __int128 product = (unsigned __int128)mantissa * rows;\n+    return (int64)(product / divisor) + (product % divisor != 0);\n+}\n /* ----------------------------------------------------------------\n  *\t\tExecLimit\n  *\n@@ -147,7 +189,7 @@\n                     tuple_num++;\n                 }\n \n-                node->count = (int64)(node->fraction * tuple_num);\n+                node->count = CountPercentRows(node->fraction, tuple_num);\n                 if (node->count <= 0) {\n                     node->lstate = LIMIT_EMPTY;\n                     return NULL;\n@@ -362,7 +404,7 @@\n             node->noCount = false;\n         } else if (node->isPercent) {\n             node->count = 0;\n-            node->fraction = DatumGetFloat8(val) / PERCENTAGE_BASE;\n+            node->fraction = DatumGetFloat8(val); /* raw percent */\n             if (node->fraction < 0)\n                 ereport(ERROR,\n                     (errcode(ERRCODE_INVALID_ROW_COUNT_IN_LIMIT_CLAUSE),\n",
+  "revision": {
+    "boundaries": {
+      "below": {
+        "tests": 2251,
+        "failures": 0
+      },
+      "exact": {
+        "tests": 2251,
+        "failures": 0
+      },
+      "above": {
+        "tests": 2251,
+        "failures": 0
+      }
+    },
+    "examples": {
+      "100 6.999999999999999 0 -1": {
+        "expected": 7,
+        "actual": 7
+      },
+      "100 7.0 0 -1": {
+        "expected": 7,
+        "actual": 7
+      },
+      "100 7.000000000000001 0 -1": {
+        "expected": 8,
+        "actual": 8
+      },
+      "1000 0.8999999999999999 0 -1": {
+        "expected": 9,
+        "actual": 9
+      },
+      "1000 0.9 0 -1": {
+        "expected": 9,
+        "actual": 9
+      },
+      "1000 0.9000000000000001 0 -1": {
+        "expected": 10,
+        "actual": 10
+      }
+    }
+  },
+  "revision_controls": {
+    "tests": 9,
+    "passed": 9,
+    "failures": [],
+    "additional_decimal_probes": {
+      "100 7 0 -1": "7",
+      "1000 0.9 0 -1": "9"
+    }
+  },
+  "parent": "1537dbf0c0666172c0fe03fc15a798574ffae717",
+  "compiler": "g++.EXE (Rev5, Built by MSYS2 project) 16.1.0"
+}

@@ -1,0 +1,73 @@
+{
+  "og1": {
+    "input_sha256": {
+      "nodeLimit.cpp": "971d51b5cda5dfb9105c58ae42fe732489cd7d6fdbc43c09a185903f183b8d6c",
+      "nodeLimit.h": "b66a9dd0a3af514409cb819534ce07da119f8f4dc80e2cee68be6d19e5c52114",
+      "nodeSort.cpp": "17886c4695365711bdce40a0fd4033e96c69ef7c8a3b3f0ab02b56bc7e0b4ee7",
+      "problem.md": "0a29687f72ba0c59c0dfa5761c523ae09103b4c1812cbaa468097725cae71745"
+    },
+    "oracle_sha256": "e6f82dcf94f12d029cfe51b0e16e998a538c069357cb898fa51cf9438ee5d2e4",
+    "diagnosis_sha256": "8e8eab97a3da2992a0f25edcd2757b55ca9b75dd2d7ac7e405bd94ea6ce31c3c",
+    "candidate_sha256": "7f71f4bb8455e40221eb92c62e604ee0d9a20f9ad25a85e862fe9674987bb6fe",
+    "patch": "--- a/nodeLimit.cpp\n+++ b/nodeLimit.cpp\n@@ -147,7 +147,15 @@\n                     tuple_num++;\n                 }\n \n-                node->count = (int64)(node->fraction * tuple_num);\n+                /* FETCH PERCENT needs the smallest whole count covering the requested share.\n+                 * Compare shares to avoid an extra row for exact ratios such as 7/100. */\n+                if (node->fraction >= 1.0) {\n+                    node->count = (int64)tuple_num;\n+                } else {\n+                    node->count = (int64)(node->fraction * tuple_num);\n+                    if ((double)node->count / tuple_num < node->fraction)\n+                        node->count++;\n+                }\n                 if (node->count <= 0) {\n                     node->lstate = LIMIT_EMPTY;\n                     return NULL;\n",
+    "criteria": [
+      "nodeLimit.cpp ExecLimit 的百分比支路计数赋值",
+      "fraction 乘总行数后整数转换截断正小数，可能清空窗口",
+      "正百分比按乘积上取整，保留整数、零和普通定长语义",
+      "至少覆盖非整数结果、亚一行、整除或零、与固定行数对照"
+    ],
+    "points": [
+      1,
+      1,
+      1,
+      1
+    ]
+  },
+  "og2": {
+    "input_sha256": {
+      "double_write.cpp": "ec41b1429f7dfb9f6293a73474ffa81f9b27401a5cb2f3131b2edb3833cdc39b",
+      "double_write.h": "88a605c3c22a3968f85476d23d048e8520aea8b7c1dc731421b5fee8f9c44e4d",
+      "problem.md": "e57e88e2bd6dba5bd29704a3283182445cd97384f8f48036e416c05a716775fd"
+    },
+    "oracle_sha256": "74b1e82266ff29cb19b08c3bdb95af24b258c009c1aa48a7cb91bb9dc63439ad",
+    "diagnosis_sha256": "1451dba71a418ccf47932d71aa79a6c63e3c444d3545991ab075ace08deaeb40",
+    "candidate_sha256": "fece4bdadfcd4f801064dfd58f65cd686862a569296db97af7e00f83579c9754",
+    "patch": "--- a/double_write.cpp\n+++ b/double_write.cpp\n@@ -788,6 +788,9 @@\n          * Record min flush position for truncate because flush lock is not held during smgrsync.\n          */\n         min_idx = get_dw_page_min_idx(cxt->id);\n+        /* Freeze the eligible prefix under the lock. New batches during PageWriterSync\n+         * may not have reached their data files and must remain recoverable. */\n+        last_flush_page = (min_idx == 0) ? cxt->flush_page : (min_idx - file_head->start);\n         LWLockRelease(cxt->flush_lock);\n     } else {\n         Assert(AmStartupProcess() || AmPageWriterProcess());\n@@ -826,14 +829,9 @@\n      * otherwise verify will failed when recovery the data form dw file.\n      */\n     if (trunc_file) {\n-        if (min_idx == 0) {\n-            file_head->start += cxt->flush_page;\n-            cxt->flush_page = 0;\n-        } else {\n-            last_flush_page = min_idx - file_head->start;\n-            file_head->start = min_idx;\n-            cxt->flush_page = cxt->flush_page - last_flush_page;\n-        }\n+        Assert(last_flush_page <= cxt->flush_page);\n+        file_head->start += last_flush_page;\n+        cxt->flush_page -= last_flush_page;\n         dw_prepare_file_head((char *)file_head, file_head->start, file_head->head.dwn);\n     } else {\n         dw_prepare_file_head((char *)file_head, file_head->start, file_head->head.dwn + 1);\n",
+    "criteria": [
+      "double_write.cpp dw_batch_file_recycle 的 trunc_file && min_idx == 0 分支",
+      "释放刷盘锁后 PageWriterSync 期间新增的 flush_page 不代表已同步范围，org_start 和 org_dwn 未变也会受影响",
+      "锁内保存原页数，重获锁后只推进原范围，保留新增差值并保留失败与代际保护",
+      "模拟同步窗口新增页、无并发和 min_idx 非零或代际变化控制组"
+    ],
+    "points": [
+      1,
+      1,
+      1,
+      1
+    ]
+  },
+  "og3": {
+    "input_sha256": {
+      "builtins.h": "ab4d4de4532fc3d3c7083c3fbde0723c63bbe73408d8725314ab4562c4ccf636",
+      "float.cpp": "715636fe79fa6b799a02c94b760eb255211cbfcf9530d2c08348410ec6fc054e",
+      "formatting.cpp": "9a73e9cf9601ba2879f0bf6c36b55d658a1949eb2ee19cd582a1990ce18f6b90",
+      "problem.md": "c0d4abe89a38a8f68c67e269b14e503ce1380755595dc9c16dc17ab823fb52ab"
+    },
+    "oracle_sha256": "24368d338902a13f25c743524865228f3cf90e5496d24f6a601c10b9f39f0169",
+    "diagnosis_sha256": "45b76888d4ac8eea00cc10282f542ab29c3913f02fab06532676e60b4d2479e6",
+    "candidate_sha256": "6927ae01c42af30bc181e4d8211f49c9777042568f16c3e2631ba5a4bb77b7f8",
+    "patch": "--- a/float.cpp\n+++ b/float.cpp\n@@ -628,6 +628,15 @@\n     PG_RETURN_FLOAT8(val);\n }\n \n+/* JDBC text conversion expects the canonical Java spelling of special values. */\n+static inline bool use_float8_special_o_format()\n+{\n+    if (!u_sess->attr.attr_sql.enable_binary_special_o_format)\n+        return false;\n+    const char* app = u_sess->attr.attr_common.application_name;\n+    return app == NULL || strcmp(app, \"PostgreSQL JDBC Driver\") != 0;\n+}\n+\n /*\n  *\t\tfloat8out\t\t- converts float8 number to a string\n  *\t\t\t\t\t\t  using a standard output format\n@@ -639,7 +648,7 @@\n     errno_t rc = EOK;\n \n     if (isnan(num)) {\n-        if (u_sess->attr.attr_sql.enable_binary_special_o_format) {\n+        if (use_float8_special_o_format()) {\n             rc = strcpy_s(ascii, MAXDOUBLEWIDTH + 1, \"Nan\");\n         } else {\n             rc = strcpy_s(ascii, MAXDOUBLEWIDTH + 1, \"NaN\");\n@@ -649,7 +658,7 @@\n     }\n     switch (is_infinite(num)) {\n         case 1:\n-            if (u_sess->attr.attr_sql.enable_binary_special_o_format) {\n+            if (use_float8_special_o_format()) {\n                 rc = strcpy_s(ascii, MAXDOUBLEWIDTH + 1, \"Inf\");\n             } else {\n                 rc = strcpy_s(ascii, MAXDOUBLEWIDTH + 1, \"Infinity\");\n@@ -657,7 +666,7 @@\n             securec_check(rc, \"\\0\", \"\\0\");\n             break;\n         case -1:\n-            if (u_sess->attr.attr_sql.enable_binary_special_o_format) {\n+            if (use_float8_special_o_format()) {\n                 rc = strcpy_s(ascii, MAXDOUBLEWIDTH + 1, \"-Inf\");\n             } else {\n                 rc = strcpy_s(ascii, MAXDOUBLEWIDTH + 1, \"-Infinity\");\n",
+    "criteria": [
+      "float.cpp float8out 的 NaN、正负无穷文本路径",
+      "enable_binary_special_o_format 产生 Java 不识别的 Nan、Inf、-Inf，普通值及二进制路径无关",
+      "对 PostgreSQL JDBC Driver 精确应用名绕开特殊格式，保留其他客户端兼容输出",
+      "覆盖三种特殊值、兼容开启和关闭、JDBC 与非 JDBC、普通数"
+    ],
+    "points": [
+      1,
+      1,
+      1,
+      1
+    ]
+  }
+}

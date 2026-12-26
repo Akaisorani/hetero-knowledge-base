@@ -1,0 +1,644 @@
+{
+  "frozen": {
+    "pg1": {
+      "problem.md": "3a23a94baa9ea9c2b38d079f825b408c859dbc5082a974165e57b8144f2c1091",
+      "diagnosis.md": "b22d421594154ca3b95444a292b9af29a1b1e74b252ae98d5a2a943e468c6978",
+      "candidate.patch": "ddd98c439d535023ab9179abcbfb4830cc79f889643d600a0693f7430bf73844"
+    },
+    "pg2": {
+      "problem.md": "e08d547b05419a3821f1ce68634cf0d7b7949cca2d9670396fcd78d7f7926177",
+      "diagnosis.md": "75d0ae9c5898cb4707551f140d08cac85249a8cdf37677fb6416a85adec11f3f",
+      "candidate.patch": "aa39f685563440043eb400845c9a391d59348aaaf1205e1f15225b33f02cba69"
+    },
+    "pg3": {
+      "problem.md": "72a9dfb9026d720c28e304bf15bfd575eccf9acc68d47ac8b924e3fecf097bcc",
+      "diagnosis.md": "74b521851a96831f63c0fb37a77e8f9766948a9cd159f2fc09bbe719bee5fd28",
+      "candidate.patch": "4325717f7ca2342ebe5c5e870cd80644130a718187e141d9f41841dbdce3c58c"
+    }
+  },
+  "matrix_sha256": "132ad169953a18fd92a7a05df8c201bd0fd75f9cdad6d746a283ecc5b6737fbf",
+  "probe_sha256": "256d00497838d1476c6a89394644de433889b0ff8c9948759e9fd17b3b6e5b35",
+  "variants": {
+    "before": {
+      "sources": {
+        "utils/adt/formatting.c": "c58006beb2b1a2dd896dd6d562f68d48a28edbbad4b0118e98897cffdd58395b",
+        "utils/adt/ruleutils.c": "370743b205376aa03ccdab70e7665a5211fcafa91ff2aa58f1f6318790d64f1d",
+        "executor/nodeWindowAgg.c": "7ae768dce1a0e4012babbc1483c2a19003c40de264d67c1334aa6bcafdb44bb4"
+      },
+      "tests": {
+        "pg1/FF1": {
+          "pass_test": false,
+          "output": "",
+          "clean_projections": 0,
+          "error": "ERROR:  22008: date/time field value out of range: \"202410230715491\""
+        },
+        "pg1/ff1": {
+          "pass_test": false,
+          "output": "",
+          "clean_projections": 0,
+          "error": "ERROR:  22008: date/time field value out of range: \"202410230715491\""
+        },
+        "pg1/FF2": {
+          "pass_test": false,
+          "output": "",
+          "clean_projections": 0,
+          "error": "ERROR:  22008: date/time field value out of range: \"2024102307154912\""
+        },
+        "pg1/ff2": {
+          "pass_test": false,
+          "output": "",
+          "clean_projections": 0,
+          "error": "ERROR:  22008: date/time field value out of range: \"2024102307154912\""
+        },
+        "pg1/FF3": {
+          "pass_test": false,
+          "output": "",
+          "clean_projections": 0,
+          "error": "ERROR:  22008: date/time field value out of range: \"20241023071549123\""
+        },
+        "pg1/ff3": {
+          "pass_test": false,
+          "output": "",
+          "clean_projections": 0,
+          "error": "ERROR:  22008: date/time field value out of range: \"20241023071549123\""
+        },
+        "pg1/FF4": {
+          "pass_test": false,
+          "output": "",
+          "clean_projections": 0,
+          "error": "ERROR:  22008: date/time field value out of range: \"202410230715491234\""
+        },
+        "pg1/ff4": {
+          "pass_test": false,
+          "output": "",
+          "clean_projections": 0,
+          "error": "ERROR:  22008: date/time field value out of range: \"202410230715491234\""
+        },
+        "pg1/FF5": {
+          "pass_test": false,
+          "output": "",
+          "clean_projections": 0,
+          "error": "ERROR:  22008: date/time field value out of range: \"2024102307154912345\""
+        },
+        "pg1/ff5": {
+          "pass_test": false,
+          "output": "",
+          "clean_projections": 0,
+          "error": "ERROR:  22008: date/time field value out of range: \"2024102307154912345\""
+        },
+        "pg1/FF6": {
+          "pass_test": false,
+          "output": "",
+          "clean_projections": 0,
+          "error": "ERROR:  22008: date/time field value out of range: \"20241023071549123456\""
+        },
+        "pg1/ff6": {
+          "pass_test": false,
+          "output": "",
+          "clean_projections": 0,
+          "error": "ERROR:  22008: date/time field value out of range: \"20241023071549123456\""
+        },
+        "pg1/control_SS.FF3": {
+          "pass_test": true,
+          "output": "49.123000",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/control_SSMS": {
+          "pass_test": true,
+          "output": "49.123000",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/control_SSUS": {
+          "pass_test": true,
+          "output": "49.123000",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/range": {
+          "pass_test": true,
+          "output": "",
+          "clean_projections": 0,
+          "error": "ERROR:  22008: date/time field value out of range: \"65.123\""
+        },
+        "pg1/silent": {
+          "pass_test": false,
+          "output": "12.000000",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg2/catalog": {
+          "pass_test": true,
+          "output": "ticket_required|n|t",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg2/named": {
+          "pass_test": false,
+          "output": "",
+          "clean_projections": 0,
+          "error": "ERROR:  XX000: invalid constraint type \"n\""
+        },
+        "pg2/inline": {
+          "pass_test": false,
+          "output": "",
+          "clean_projections": 0,
+          "error": "ERROR:  XX000: invalid constraint type \"n\""
+        },
+        "pg2/alter": {
+          "pass_test": false,
+          "output": "",
+          "clean_projections": 0,
+          "error": "ERROR:  XX000: invalid constraint type \"n\""
+        },
+        "pg2/check": {
+          "pass_test": true,
+          "output": "CHECK ((VALUE > 0))",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg2/drop": {
+          "pass_test": true,
+          "output": "0",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg2/drop_named": {
+          "pass_test": true,
+          "output": "0",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg2/enforced": {
+          "pass_test": true,
+          "output": "",
+          "clean_projections": 0,
+          "error": "ERROR:  23502: domain ticket_id does not allow null values"
+        },
+        "pg3/plan": {
+          "pass_test": true,
+          "output": "Subquery Scan on s\n  ->  WindowAgg\n        Run Condition: (row_number() OVER (?) < 1)\n        ->  Sort\n              Sort Key: payroll.dept, payroll.id\n              ->  Seq Scan on payroll",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg3/zero": {
+          "pass_test": false,
+          "output": "",
+          "clean_projections": 0,
+          "error": "ERROR:  XX000: KB_STALE 2 of 2 slots before projection"
+        },
+        "pg3/one": {
+          "pass_test": false,
+          "output": "",
+          "clean_projections": 0,
+          "error": "ERROR:  XX000: KB_STALE 2 of 2 slots before projection"
+        },
+        "pg3/done": {
+          "pass_test": true,
+          "output": "",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg3/singletons": {
+          "pass_test": true,
+          "output": "",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg3/lag": {
+          "pass_test": false,
+          "output": "",
+          "clean_projections": 0,
+          "error": "ERROR:  XX000: KB_STALE 1 of 2 slots before projection"
+        },
+        "pg3/stacked": {
+          "pass_test": true,
+          "output": "1|8\n1|8",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg3/all": {
+          "pass_test": true,
+          "output": "1|12 / next\n1|22 / next\n2|13 / next\n2|23 / next\n3|14 / next\n3|24 / next\n4|\n4|",
+          "clean_projections": 0,
+          "error": ""
+        }
+      }
+    },
+    "candidate": {
+      "sources": {
+        "utils/adt/formatting.c": "9645216c6ea58a9ce1681ccb637853e7fc8def7f204015858c30dbc89a3f6704",
+        "utils/adt/ruleutils.c": "8890167fbfb678ba0a33ea81e24a2743a2c21edc41b23e4ea2a498b2222c12a3",
+        "executor/nodeWindowAgg.c": "c5b47b1da70f08c097f1cb79b673300aa89f6de5973ca0144ff5db239ec0293d"
+      },
+      "tests": {
+        "pg1/FF1": {
+          "pass_test": true,
+          "output": "2024-10-23 07:15:49.100000",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/ff1": {
+          "pass_test": true,
+          "output": "2024-10-23 07:15:49.100000",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/FF2": {
+          "pass_test": true,
+          "output": "2024-10-23 07:15:49.120000",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/ff2": {
+          "pass_test": true,
+          "output": "2024-10-23 07:15:49.120000",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/FF3": {
+          "pass_test": true,
+          "output": "2024-10-23 07:15:49.123000",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/ff3": {
+          "pass_test": true,
+          "output": "2024-10-23 07:15:49.123000",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/FF4": {
+          "pass_test": true,
+          "output": "2024-10-23 07:15:49.123400",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/ff4": {
+          "pass_test": true,
+          "output": "2024-10-23 07:15:49.123400",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/FF5": {
+          "pass_test": true,
+          "output": "2024-10-23 07:15:49.123450",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/ff5": {
+          "pass_test": true,
+          "output": "2024-10-23 07:15:49.123450",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/FF6": {
+          "pass_test": true,
+          "output": "2024-10-23 07:15:49.123456",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/ff6": {
+          "pass_test": true,
+          "output": "2024-10-23 07:15:49.123456",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/control_SS.FF3": {
+          "pass_test": true,
+          "output": "49.123000",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/control_SSMS": {
+          "pass_test": true,
+          "output": "49.123000",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/control_SSUS": {
+          "pass_test": true,
+          "output": "49.123000",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/range": {
+          "pass_test": true,
+          "output": "",
+          "clean_projections": 0,
+          "error": "ERROR:  22008: date/time field value out of range: \"65.123\""
+        },
+        "pg1/silent": {
+          "pass_test": true,
+          "output": "01.200000",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg2/catalog": {
+          "pass_test": true,
+          "output": "ticket_required|n|t",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg2/named": {
+          "pass_test": true,
+          "output": "NOT NULL|NOT NULL",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg2/inline": {
+          "pass_test": true,
+          "output": "NOT NULL|NOT NULL",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg2/alter": {
+          "pass_test": true,
+          "output": "NOT NULL|NOT NULL",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg2/check": {
+          "pass_test": true,
+          "output": "CHECK ((VALUE > 0))",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg2/drop": {
+          "pass_test": true,
+          "output": "0",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg2/drop_named": {
+          "pass_test": true,
+          "output": "0",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg2/enforced": {
+          "pass_test": true,
+          "output": "",
+          "clean_projections": 0,
+          "error": "ERROR:  23502: domain ticket_id does not allow null values"
+        },
+        "pg3/plan": {
+          "pass_test": true,
+          "output": "Subquery Scan on s\n  ->  WindowAgg\n        Run Condition: (row_number() OVER (?) < 1)\n        ->  Sort\n              Sort Key: payroll.dept, payroll.id\n              ->  Seq Scan on payroll",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg3/zero": {
+          "pass_test": true,
+          "output": "",
+          "clean_projections": 2,
+          "error": ""
+        },
+        "pg3/one": {
+          "pass_test": true,
+          "output": "1|12 / next\n1|22 / next",
+          "clean_projections": 2,
+          "error": ""
+        },
+        "pg3/done": {
+          "pass_test": true,
+          "output": "",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg3/singletons": {
+          "pass_test": true,
+          "output": "",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg3/lag": {
+          "pass_test": true,
+          "output": "",
+          "clean_projections": 2,
+          "error": ""
+        },
+        "pg3/stacked": {
+          "pass_test": true,
+          "output": "1|8\n1|8",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg3/all": {
+          "pass_test": true,
+          "output": "1|12 / next\n1|22 / next\n2|13 / next\n2|23 / next\n3|14 / next\n3|24 / next\n4|\n4|",
+          "clean_projections": 0,
+          "error": ""
+        }
+      }
+    },
+    "upstream": {
+      "sources": {
+        "utils/adt/formatting.c": "9a689d565b61ec17d7a49db6de1dcced2600ce927ac40b6ac78a4d73969d6cb1",
+        "utils/adt/ruleutils.c": "612fbe993fa1360480956c487d77296ac473578b4b096b832c14bd3147b3b28e",
+        "executor/nodeWindowAgg.c": "ce9c05cf89d8e2e5192e0568421b57d1f680f76100139cd4017e0242435ad81b"
+      },
+      "tests": {
+        "pg1/FF1": {
+          "pass_test": true,
+          "output": "2024-10-23 07:15:49.100000",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/ff1": {
+          "pass_test": true,
+          "output": "2024-10-23 07:15:49.100000",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/FF2": {
+          "pass_test": true,
+          "output": "2024-10-23 07:15:49.120000",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/ff2": {
+          "pass_test": true,
+          "output": "2024-10-23 07:15:49.120000",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/FF3": {
+          "pass_test": true,
+          "output": "2024-10-23 07:15:49.123000",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/ff3": {
+          "pass_test": true,
+          "output": "2024-10-23 07:15:49.123000",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/FF4": {
+          "pass_test": true,
+          "output": "2024-10-23 07:15:49.123400",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/ff4": {
+          "pass_test": true,
+          "output": "2024-10-23 07:15:49.123400",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/FF5": {
+          "pass_test": true,
+          "output": "2024-10-23 07:15:49.123450",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/ff5": {
+          "pass_test": true,
+          "output": "2024-10-23 07:15:49.123450",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/FF6": {
+          "pass_test": true,
+          "output": "2024-10-23 07:15:49.123456",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/ff6": {
+          "pass_test": true,
+          "output": "2024-10-23 07:15:49.123456",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/control_SS.FF3": {
+          "pass_test": true,
+          "output": "49.123000",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/control_SSMS": {
+          "pass_test": true,
+          "output": "49.123000",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/control_SSUS": {
+          "pass_test": true,
+          "output": "49.123000",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg1/range": {
+          "pass_test": true,
+          "output": "",
+          "clean_projections": 0,
+          "error": "ERROR:  22008: date/time field value out of range: \"65.123\""
+        },
+        "pg1/silent": {
+          "pass_test": true,
+          "output": "01.200000",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg2/catalog": {
+          "pass_test": true,
+          "output": "ticket_required|n|t",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg2/named": {
+          "pass_test": true,
+          "output": "NOT NULL|NOT NULL",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg2/inline": {
+          "pass_test": true,
+          "output": "NOT NULL|NOT NULL",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg2/alter": {
+          "pass_test": true,
+          "output": "NOT NULL|NOT NULL",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg2/check": {
+          "pass_test": true,
+          "output": "CHECK ((VALUE > 0))",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg2/drop": {
+          "pass_test": true,
+          "output": "0",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg2/drop_named": {
+          "pass_test": true,
+          "output": "0",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg2/enforced": {
+          "pass_test": true,
+          "output": "",
+          "clean_projections": 0,
+          "error": "ERROR:  23502: domain ticket_id does not allow null values"
+        },
+        "pg3/plan": {
+          "pass_test": true,
+          "output": "Subquery Scan on s\n  ->  WindowAgg\n        Run Condition: (row_number() OVER (?) < 1)\n        ->  Sort\n              Sort Key: payroll.dept, payroll.id\n              ->  Seq Scan on payroll",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg3/zero": {
+          "pass_test": true,
+          "output": "",
+          "clean_projections": 2,
+          "error": ""
+        },
+        "pg3/one": {
+          "pass_test": true,
+          "output": "1|12 / next\n1|22 / next",
+          "clean_projections": 2,
+          "error": ""
+        },
+        "pg3/done": {
+          "pass_test": true,
+          "output": "",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg3/singletons": {
+          "pass_test": true,
+          "output": "",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg3/lag": {
+          "pass_test": true,
+          "output": "",
+          "clean_projections": 2,
+          "error": ""
+        },
+        "pg3/stacked": {
+          "pass_test": true,
+          "output": "1|8\n1|8",
+          "clean_projections": 0,
+          "error": ""
+        },
+        "pg3/all": {
+          "pass_test": true,
+          "output": "1|12 / next\n1|22 / next\n2|13 / next\n2|23 / next\n3|14 / next\n3|24 / next\n4|\n4|",
+          "clean_projections": 0,
+          "error": ""
+        }
+      }
+    }
+  }
+}
