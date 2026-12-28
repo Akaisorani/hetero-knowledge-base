@@ -33,6 +33,19 @@ def unpack(package, dest):
     manifest = read("codeagent-extension.json")
     assert manifest == read(".cac-plugin/plugin.json")
     assert manifest["name"] == package.stem and package.stem in ("codeagent-heterokb", "heterokb")
+    if "agcpm.json" in names or tuple(map(int, manifest["version"].split("."))) >= (1,3,1):
+        metadata = read("agcpm.json")
+        assert metadata["type"] == "extension" and not metadata.get("dependencies")
+        assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", metadata["version"])
+        assert all(metadata[key] == manifest[key] for key in ("name", "version", "description"))
+        expected = {p.split("/", 1)[0] + "/" if "/" in p else p for p in names}
+        assert sorted(metadata["files"]) == sorted(expected)
+        assert {"windows/kb-link.exe", "windows/kb-transport.exe", "linux/kb-link", "server.cjs",
+                ".mcp.json", ".cac-plugin/plugin.json", "hooks/hooks.json", "commands/hkb.md",
+                "commands/hkb-settings.md", "skills/heterokb-query/SKILL.md"} <= set(names)
+        for prefix in ("windows/_internal/", "windows/notices/"):
+            assert any(name.startswith(prefix) for name in names)
+        print("PASS AgentCenter extension descriptor and complete ZIP file list", flush=True)
     for path in [*dest.glob("commands/*.md"), *dest.glob("skills/*/SKILL.md")]:
         start, header, body = path.read_text(encoding="utf8").split("---", 2)
         assert not start and body.strip() and re.search(r"(?m)^description: \S", header)

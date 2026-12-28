@@ -14,6 +14,18 @@ FILES = (
 )
 
 
+def agentcenter(manifest, paths):
+    # Declare the exact top-level files and recursive directories, including
+    # hidden CAC metadata and platform runtimes added during assembly.
+    entries = {"agcpm.json"}
+    for path in paths:
+        name, slash, _ = path.partition("/")
+        entries.add(name + slash)
+    metadata = dict(name=manifest["name"], version=manifest["version"], type="extension",
+                    description=manifest["description"], files=sorted(entries))
+    return (json.dumps(metadata, ensure_ascii=False, indent=2) + "\n").encode("utf8")
+
+
 def package(target, out, legacy_id=False):
     manifest = json.loads((SOURCE / FILES[0]).read_text(encoding="utf8"))
     if (manifest != json.loads((SOURCE / FILES[1]).read_text(encoding="utf8"))
@@ -30,19 +42,21 @@ def package(target, out, legacy_id=False):
             if item.is_file():
                 files["windows/" + item.relative_to(win).as_posix()] = item
     files["linux/kb-link"] = target / "link-linux/kb-link"
-    if sum(item.stat().st_size for item in files.values()) > 250_000_000:
-        raise ValueError("CAC uncompressed size exceeds 250 MB")
-    out.mkdir(parents=True, exist_ok=True)
     if legacy_id:
         manifest["name"] = "heterokb"
+    descriptor = agentcenter(manifest, files)
+    if len(descriptor) + sum(item.stat().st_size for item in files.values()) > 250_000_000:
+        raise ValueError("CAC uncompressed size exceeds 250 MB")
+    out.mkdir(parents=True, exist_ok=True)
     dest = out / (manifest["name"] + ".zip")
     with ZipFile(dest, "w", compression=ZIP_DEFLATED) as archive:
+        archive.writestr("agcpm.json", descriptor)
         for name, path in sorted(files.items()):
             if legacy_id and name in ("codeagent-extension.json", ".cac-plugin/plugin.json"):
                 archive.writestr(name, json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
             else:
                 archive.write(path, name)
-    print(dest, len(files), "entries,", dest.stat().st_size, "bytes")
+    print(dest, len(files) + 1, "entries,", dest.stat().st_size, "bytes")
 
 
 if __name__ == "__main__":

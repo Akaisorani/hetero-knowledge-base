@@ -1,6 +1,8 @@
 # HeteroKB for CodeAgent（CAC）
 
-ZIP 内含连接程序，无需单独安装或注册 kb-link。按安装方式选择一个包，保留原文件名。CAC 上传校验要求文件名与扩展 ID 一致。
+ZIP 内含连接程序，无需单独安装或注册 kb-link。按安装方式选择一个包。
+
+打包时会在 ZIP 根目录生成 AgentCenter 的 `agcpm.json`，类型为 `extension`，名称和版本与 CAC 扩展清单一致。`files` 包含隐藏配置、命令、技能、Hook、启动脚本和 Windows、Linux 连接程序目录。无需通过 AgentCenter 安装额外插件或 CLI。宿主仍需提供下文列出的运行环境。
 
 | 用途 | 文件名 | 扩展 ID | 设置命令 |
 | --- | --- | --- | --- |
