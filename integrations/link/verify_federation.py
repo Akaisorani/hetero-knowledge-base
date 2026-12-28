@@ -195,6 +195,14 @@ def verify(tmp, stack):
     info = center_call(admin, "manage", dict(action="status"))
     assert not info["connected"] and len(info["devices"]) == 6
     assert info["admin_user"] == "caroluser"
+    assert [r["workspace_id"] for r in info["replicas"]] == [key]
+    pause = dict(action="pause-replica", workspace_id=key, paused=True)
+    denied(lambda: center_call(node("B").sources[device], "manage", pause))
+    paused = center_call(admin, "manage", pause)["replicas"][0]
+    assert paused["center_paused"] and paused["sync"] == "on" and paused["status"] == "paused"
+    assert search("NEBULA203")
+    resumed = center_call(admin, "manage", dict(pause, paused=False))["replicas"][0]
+    assert not resumed["center_paused"] and resumed["status"] == "synced"
     other = join("Laptop", "Carol")
     second = node("Laptop").sources[other]
     info = center_call(second, "manage", dict(action="status"))

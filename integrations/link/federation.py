@@ -240,6 +240,24 @@ class Center:
         with db(self.registry) as c:
             c.execute("""CREATE TABLE IF NOT EXISTS libraries(
                 id TEXT PRIMARY KEY, device TEXT, sid TEXT,name TEXT,mode TEXT,writable INTEGER)""")
+            # Source policy is refreshed on every offer. Keep the center's
+            # independent receive switch across reconnects and service restarts.
+            c.execute("CREATE TABLE IF NOT EXISTS paused_replicas(id TEXT PRIMARY KEY)")
+
+    def pause_replica(self, key, paused):
+        require(isinstance(key, str) and type(paused) is bool)
+        self.library(key)  # Only active sources, including offline replicas.
+        with db(self.registry) as c:
+            c.execute("BEGIN IMMEDIATE")
+            require(c.execute("SELECT 1 FROM libraries WHERE id=?", (key,)).fetchone())
+            if paused:
+                c.execute("INSERT OR IGNORE INTO paused_replicas VALUES(?)", (key,))
+            else:
+                c.execute("DELETE FROM paused_replicas WHERE id=?", (key,))
+
+    def paused(self, key):
+        with db(self.registry, True) as c:
+            return bool(c.execute("SELECT 1 FROM paused_replicas WHERE id=?", (key,)).fetchone())
 
     def path(self, key):
         require(re.fullmatch("fed-[a-f0-9]{40}", key))
@@ -259,6 +277,7 @@ class Center:
                 "SELECT id FROM libraries WHERE device=?", (device,)
             ).fetchall():
                 if key not in keep:
+                    c.execute("DELETE FROM paused_replicas WHERE id=?", (key,))
                     c.execute("DELETE FROM libraries WHERE id=?", (key,))
                     self.purge(key)
 
@@ -276,12 +295,14 @@ class Center:
                 if sid is None or source == sid:
                     if peer:
                         peer.live.pop(key, None)
+                    c.execute("DELETE FROM paused_replicas WHERE id=?", (key,))
                     c.execute("DELETE FROM libraries WHERE id=?", (key,))
                     self.purge(key)
 
     def catalog(self):
         with db(self.registry, True) as c, db(state(self.home), True) as auth:
             items = []
+            paused = {row[0] for row in c.execute("SELECT id FROM paused_replicas")}
             for key, device, sid, name, mode, write in c.execute(
                 "SELECT * FROM libraries"
             ):
@@ -299,7 +320,7 @@ class Center:
                     else "live"
                     if mode == "off"
                     else "paused"
-                    if mode == "paused"
+                    if mode == "paused" or key in paused
                     else "synced"
                     if stamp == live["stamp"]
                     else "syncing"
@@ -312,6 +333,7 @@ class Center:
                         name=name,
                         write=bool(write),
                         sync=mode,
+                        center_paused=key in paused,
                         status=status,
                         updated=updated,
                     )
@@ -319,6 +341,8 @@ class Center:
             return items
 
     async def sync(self, peer, key, ref):
+        if self.paused(key):
+            return
         idx = Index(self.path(key))
         if idx.status()[0] == ref["stamp"]:
             return
@@ -343,6 +367,8 @@ class Center:
         await offload(idx.check_space)
         after = ""
         while True:
+            if self.paused(key):
+                return
             page = await self.transfer(peer, "manifest", after=after, **ref)
             missing = await offload(idx.stage, page, not after)
             await self.transfer(peer, "delta", keys=missing, **ref)
@@ -357,6 +383,8 @@ class Center:
             cursor = 0
             while cursor < len(pending):
                 self.library(key)
+                if self.paused(key):
+                    return
                 batch = pending[cursor : cursor + 512]
                 packets = await self.transfer(peer, "blocks", files=batch, **ref)
                 require(key in peer.live)
@@ -366,6 +394,8 @@ class Center:
                     pending[cursor] = resume
         self.library(key)
         require(key in peer.live)
+        if self.paused(key):
+            return
         await offload(idx.commit, ref["stamp"])
         peer.live[key].pop("delta", None)
 

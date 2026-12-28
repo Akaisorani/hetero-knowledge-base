@@ -373,6 +373,8 @@ def manage(center, device, args):
         cache(home, args["policy"]["cache_mib"])
     elif op == "trim":
         cache(home, 0)
+    elif op == "pause-replica":
+        center.pause_replica(args["workspace_id"], args["paused"])
     elif op in ("revoke", "join-code"):
         hub = Hub(home, center.runtime)
         if op == "join-code":
@@ -382,6 +384,7 @@ def manage(center, device, args):
     else:
         require(op == "status")
     result = inventory(center)[0]
+    result["replicas"] = center.catalog()
     with db(state(home), True) as c:
         result["admin_user"] = row[0]
         result["devices"] = [
