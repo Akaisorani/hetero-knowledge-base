@@ -2,13 +2,13 @@
 import argparse
 import agent_settings as panel
 import shutil
-import asyncio
 import json
 import os
 from pathlib import Path
 import sys
 
-from hub import AGENTS, Hub, Problem, encode
+from hub import AGENTS, Hub, Problem, encode, service_state
+from notices import VERSION, notify
 
 
 def schema(name, description, fields, required):
@@ -107,24 +107,64 @@ def rpc(root,runtime,agent):
         sys.stdout.buffer.flush()
 
 
+def desktop_request(args, data):
+    # Re-read permissions and library selections on every call. Only the
+    # authenticated transport is shared across requests in this process.
+    if data["action"] == "agent-settings":
+        from settings import launch
+        return launch(Hub(args.home,args.runtime,data["agent"]))
+    if data["action"] == "dsh-settings":
+        from settings import configure_request
+        return configure_request(Hub(args.home,args.runtime,"dsh"),data["payload"])
+    if data["action"] == "status":
+        return service_state(args.home)
+    return Hub(args.home,args.runtime).dispatch(data, trusted=True)
+
+
+def desktop(args, source, output):
+    while True:
+        if args.persistent:
+            raw = source.readline(16 * 1024 * 1024)
+            if not raw:
+                return
+            if not raw.endswith(b"\n"):
+                raise Problem("连接请求过大或不完整")
+        else:
+            raw = source.read()
+        try:
+            result = desktop_request(args, json.loads(raw))
+            packet = encode(dict(result=result) if args.persistent else result)
+        except Exception as exc:
+            message = str(exc) if isinstance(exc, Problem) else "无法连接，请检查地址、凭据和服务运行状态"
+            if not args.persistent:
+                raise Problem(message) from exc
+            packet = encode(dict(error=message))
+        output.write(packet + (b"\n" if args.persistent else b""))
+        output.flush()
+        if not args.persistent:
+            return
+
+
 def main():
     if sys.argv[1:2] == ["update"]:
+        if sys.argv[2:] == ["--notice"]:
+            return notify(background=True)
+        if sys.argv[2:] == ["--refresh-notice"]:
+            return notify()
         import updates
         return updates.run(sys.argv[2:])
     if sys.platform.startswith("linux") and sys.argv[1:2] == ["serve"]:
         import threading
         import time
-        import updates
 
         def monitor():
             while True:
-                updates.notify()
+                notify()
                 time.sleep(21600)
 
         threading.Thread(target=monitor, daemon=True).start()
     base=Path(os.getenv("LOCALAPPDATA", str(Path.home()/".local/share")))/"com.heterokb.desktop"
     parser=argparse.ArgumentParser(epilog="kb-link update [--check] [--source auto|sas207|github]")
-    from updates import VERSION
     parser.add_argument("--version", action="version", version="HKB Link "+VERSION)
     parser.add_argument("--recover",help="Recover a cold file key into --directory (storage --id LIB)")
     parser.add_argument("command",choices=["admin","configure","install","desktop","mcp","capture","capture-flush","tunnel","setup","serve","join","catalog","create","share","invite","devices","unshare","revoke","select","provide","publication","center","storage"])
@@ -143,6 +183,7 @@ def main():
     parser.add_argument("--home",type=Path,default=base)
     parser.add_argument("--runtime",type=Path,default=Path(sys.executable).parent.parent if os.name=="nt" and getattr(sys,"frozen",False) else Path(shutil.which("kb") or sys.executable).parent)
     parser.add_argument("--directory",type=Path)
+    parser.add_argument("--persistent", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--gateway")
     parser.add_argument("--agent",choices=AGENTS)
     parser.add_argument("--no-browser",action="store_true")
@@ -171,8 +212,7 @@ def main():
     # CAC updates the entire extension, including its private copy of kb-link.
     if (sys.platform.startswith("linux") and sys.stderr.isatty()
             and args.command not in ("mcp","desktop","serve") and args.agent!="codeagent"):
-        import updates
-        updates.notify()
+        notify(background=True)
     if args.command in ("capture","capture-flush"):
         if args.agent!="codeagent":
             parser.error("capture requires --agent codeagent")
@@ -196,6 +236,7 @@ def main():
         install(args.agent,args.home,args.profile)
     elif args.command=="serve":
         import network
+        import asyncio
         asyncio.run(network.service(args.home,args.runtime,args.gateway or network.DEFAULT,
             args.port if "--port" in sys.argv else 38763,args.managed,not args.no_lan))
     elif args.command=="join":
@@ -207,7 +248,6 @@ def main():
         result=hub.admin("share",dict(library=local["id"],write=True))
         print(json.dumps(result,ensure_ascii=False,indent=2))
     elif args.command in ("catalog","create","share","invite","devices","revoke","unshare","select","provide","publication"):
-        from network import service_state
         hub=Hub(args.home,args.runtime,args.agent)
         if args.command=="invite":
             status=service_state(args.home)
@@ -241,35 +281,25 @@ def main():
         print(json.dumps(result,ensure_ascii=False,indent=2))
     elif args.command=="desktop":
         try:
-            data=json.load(sys.stdin.buffer)
-            if data["action"]=="agent-settings":
-                from settings import launch
-                result=launch(Hub(args.home,args.runtime,data["agent"]))
-            elif data["action"]=="dsh-settings":
-                from settings import configure_request
-                result=configure_request(Hub(args.home,args.runtime,"dsh"),data["payload"])
-            elif data["action"]=="status":
-                from network import service_state
-                result=service_state(args.home)
-            else:
-                result=Hub(args.home,args.runtime).dispatch(data, trusted=True)
-            sys.stdout.buffer.write(encode(result))
-        except Exception as exc:
-            sys.stderr.buffer.write((str(exc) if isinstance(exc,Problem) else "无法连接，请检查地址、凭据和服务运行状态").encode())
+            desktop(args, sys.stdin.buffer, sys.stdout.buffer)
+        except Problem as exc:
+            sys.stderr.buffer.write(str(exc).encode())
             sys.exit(1)
     elif args.command=="setup":
         from setup_link import create
         create(args.directory,args.gateway,38763 if "--port" not in sys.argv else args.port,args.clients,args.stun)
     elif args.command=="tunnel":
         from link import run
+        import asyncio
         asyncio.run(run(args))
     else:
         rpc(args.home,args.runtime,args.agent or "codex")
 
 
 def entry():
-    import multiprocessing
-    multiprocessing.freeze_support()
+    if getattr(sys, "frozen", False):
+        import multiprocessing
+        multiprocessing.freeze_support()
     try:
         main()
     except Problem as exc:

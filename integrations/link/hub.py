@@ -1,5 +1,4 @@
 """Client-side knowledge federation. No search result ever becomes an upstream query."""
-import concurrent.futures
 import ctypes
 import hashlib
 import hmac
@@ -11,9 +10,9 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import uuid
 
-from join import endpoint
 
 HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 AGENTS = ("codex", "claude", "dsh", "codeagent")
@@ -55,7 +54,6 @@ def save(path, data):
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
         f.write(protect(encode(data)))
     try:
-        import time
         for delay in (0,.02,.06,.15,.3):
             if delay:
                 time.sleep(delay)
@@ -81,6 +79,7 @@ def fetch(url, path, token, body=None, host=None):
             raise Problem("云端版本或库名冲突，请刷新后再试。")
         require(msg["status"]==200,{403:"请核对加入码、身份密钥或访问权限",409:"此用户名已登记，请输入身份密钥或换一个用户名",401:"设备已撤销"}.get(msg["status"],"远端服务暂不可用"))
         return json.loads(msg["body"])
+    from join import endpoint
     conn=endpoint(url)
     try:
         conn.request("GET" if body is None else "POST", path,
@@ -121,9 +120,24 @@ def peer_versions(sources):
 
     keys = {k: (s["url"], s["host_id"]) for k, s in sources.items()}
     servers = list(dict.fromkeys(keys.values()))
+    import concurrent.futures
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         states = dict(zip(servers, pool.map(inspect, servers)))
     return {k: states[pair] for k, pair in keys.items()}
+
+
+def binding(code, route):
+    return hmac.digest(code.encode("ascii"), b"HeteroKB invitation v1/"+route.encode("ascii"), "sha256").hex()
+
+
+def service_state(home):
+    try:
+        value = json.loads((home/"sharing-status.json").read_bytes())
+        if time.time() - value["updated"] < 5:
+            return value
+    except (ValueError, OSError, KeyError):
+        pass
+    return {}
 
 
 def worker(exe, args, body=None):
@@ -340,6 +354,7 @@ def search(sources, args):
     if any(src.get("url","").startswith("kb://") for src in sources.values()):
         __import__("network")
     # Each source receives exactly the user's query. Never forward local snippets, memory or IDs.
+    import concurrent.futures
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         futures = {key:pool.submit(lookup, src, query, scope, mode, candidates, focus) for key,src in sources.items()}
         for key, future in futures.items():
@@ -454,6 +469,7 @@ def answer_evidence(group, hits):
                 item.get("file_version") == ref["file_version"], "引用版本已变化，请重新检索")
         return (item.get("excerpt") or item.get("text") or "")[:1600]
 
+    import concurrent.futures
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         return dict(texts=list(pool.map(read, refs)))
 
@@ -706,7 +722,6 @@ class Hub:
                         result["pending"]=True
             save(self.path,self.data)
         if action=="join-code":
-            from network import binding,service_state
             state=service_state(self.root)
             if state:
                 proof=dict(tag=binding(result["join_code"],state["server_id"]),expires=result["expires"])
@@ -853,7 +868,7 @@ class Hub:
             return self.admin(op,a)
         if op in ("discover","enroll"):
             if a.get("server_id"):
-                from network import endpoint_id,binding
+                from network import endpoint_id
                 ident=re.sub(r"[ -]","",a["server_id"]).upper()
                 a["code"]=re.sub(r"[ -]","",a["code"]).upper()
                 try:
@@ -862,7 +877,6 @@ class Hub:
                     raise Problem("未找到在线服务器，请核对 ID 和网关")
                 info=fetch(url,"/v1/info","")
                 if len(ident)==12:
-                    import time
                     proof=info.get("invitation",{})
                     require(proof.get("expires")==-1 or proof.get("expires",0)>time.time(),"加入码已过期，请重新获取")
                     require(bool(re.fullmatch("[A-Z2-9]{16}",a["code"])) and hmac.compare_digest(

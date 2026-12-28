@@ -5,15 +5,56 @@ from pathlib import Path
 import ssl
 import tempfile
 import unittest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from gateway import Gateway
 from join import endpoint
-from link import Client, reconnect, connect, Relay, Pipe, Direct, negotiate, transport, control
+from link import Client, reconnect, connect, Relay, Pipe, Direct, negotiate, transport, control, serve_host
 from setup_link import create
 
 
 class FederationReconnect(unittest.IsolatedAsyncioTestCase):
+    async def test_only_clean_frame_boundary_is_normal(self):
+        for data, exit_code, error in (
+            (b"", 0, None), (b"", 1, ConnectionResetError),
+            (b"\x00", 0, asyncio.IncompleteReadError),
+            (b"\0\0\0\x04", 0, asyncio.IncompleteReadError),
+            (b"\0\0\0\x04ab", 0, asyncio.IncompleteReadError),
+        ):
+            with self.subTest(data=data, exit_code=exit_code), patch("builtins.print") as log:
+                proc = Mock(stdout=asyncio.StreamReader(), wait=AsyncMock(return_value=exit_code))
+                proc.stdout.feed_data(data)
+                proc.stdout.feed_eof()
+                if error:
+                    with self.assertRaises(error):
+                        await serve_host(Direct(proc), 0)
+                    log.assert_not_called()
+                else:
+                    await serve_host(Direct(proc), 0)
+                    log.assert_called_once_with("INFO session closed", "Direct", flush=True)
+        sock = Mock()
+        sock.recv.side_effect = [b"\0\0\0\x04", b""]
+        with self.assertRaises(asyncio.IncompleteReadError):
+            await serve_host(Relay(sock), 0)
+
+    async def test_idle_session_closes_without_next_request(self):
+        import network
+        client = network.Session("kb://localhost:38763/test")
+        client.IDLE = .05
+        pipe = AsyncMock(spec=Relay)
+        pipe.sock = Mock()
+        pipe.recv.return_value = "pong"
+        with patch("network.offload", new=AsyncMock()), patch("network.negotiate", return_value=pipe) as negotiate:
+            for _ in range(2):
+                self.assertEqual(await client.send("ping"), "pong")
+            self.assertEqual(negotiate.await_count, 1)
+            await asyncio.sleep(.15)
+            self.assertIsNone(client.pipe)
+            pipe.sock.close.assert_called_once()
+            await client.send("ping")
+            self.assertEqual(negotiate.await_count, 2)
+            await client.close()
+
     async def test_fast_reenable_replaces_waiting_offer(self):
         import federation
         from types import SimpleNamespace

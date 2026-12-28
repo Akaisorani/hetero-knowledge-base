@@ -17,10 +17,39 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 import hub
+import notices
 import updates
 
 
 class Updates(unittest.TestCase):
+    def test_interactive_notice_never_waits_for_network(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(Path, "home", return_value=Path(tmp)), \
+                patch("notices.bundle", return_value=(Path(tmp), "linux")), \
+                patch("notices._refresh_later") as schedule, patch("updates.check") as fetch:
+            notices.notify(background=True)
+            schedule.assert_called_once()
+            fetch.assert_not_called()
+            fetch.return_value = {"version":"9.0.0"}
+            with patch("sys.stderr", new_callable=io.StringIO) as err:
+                notices.notify()
+                notices.notify(background=True)
+                self.assertEqual(err.getvalue().count("9.0.0"), 2)
+            fetch.assert_called_once_with("linux", "auto")
+            schedule.assert_called_once()
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Linux process and file locking")
+    def test_refresh_is_detached_and_backed_off(self):
+        with tempfile.TemporaryDirectory() as tmp, patch("subprocess.Popen") as spawn:
+            target = Path(tmp)/"check-linux.json"
+            notices._refresh_later(target)
+            notices._refresh_later(target)
+            spawn.assert_called_once()
+            self.assertTrue(spawn.call_args.kwargs["start_new_session"])
+            self.assertEqual(spawn.call_args.args[0][-2:], ["update", "--refresh-notice"])
+            os.utime(target.with_suffix(".attempt"), (1,1))
+            notices._refresh_later(target)
+            self.assertEqual(spawn.call_count, 2)
+
     def setUp(self):
         self.key = Ed25519PrivateKey.generate()
         public = self.key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
@@ -36,11 +65,11 @@ class Updates(unittest.TestCase):
     def test_linux_architectures(self):
         for machine, kind, arch in (("x86_64", "linux", "x86_64"), ("aarch64", "linux-aarch64", "aarch64"),
                                     ("arm64", "linux-aarch64", "aarch64")):
-            with self.subTest(machine=machine), patch.object(updates.platform, "machine", return_value=machine):
+            with self.subTest(machine=machine), patch("platform.machine", return_value=machine):
                 self.assertEqual(updates.linux_kind(), kind)
                 raw = self.manifest("9.0.0", kind=kind)
                 self.assertEqual(updates.verify(raw, kind)["file"], f"heterokb-linux-{arch}-9.0.0.tar.gz")
-        with patch.object(updates.platform, "machine", return_value="armv7l"), self.assertRaises(ValueError):
+        with patch("platform.machine", return_value="armv7l"), self.assertRaises(ValueError):
             updates.linux_kind()
         with self.assertRaises(ValueError):
             updates.verify(self.manifest("9.0.0", updates.FILES["linux"].format("9.0.0"), kind="linux-aarch64"),
@@ -163,7 +192,7 @@ class Updates(unittest.TestCase):
 
     def test_pin_before_get_and_verified_github_fallback(self):
         with patch.object(updates, "UpdateConnection") as connection, \
-                patch.object(updates.x509, "load_der_x509_certificate") as cert, \
+                patch("cryptography.x509.load_der_x509_certificate") as cert, \
                 self.assertLogs(updates.log) as logs:
             cert.return_value.public_key.return_value.public_bytes.return_value = b"substituted"
             conn = connection.return_value

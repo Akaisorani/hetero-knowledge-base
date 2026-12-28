@@ -435,6 +435,48 @@ async function main() {
       console.log("PASS desktop screenshot audit",dest);
       return;
     }
+    if (process.argv.includes("--link-reuse")) {
+      const helper = path.join(packagedRuntime,"link","kb-link.exe");
+      const home = path.join(scratch,"test-host");
+      const command = action => JSON.parse(execFileSync(helper,[action,"--home",home],
+        {env,encoding:"utf8",windowsHide:true,timeout:20000}));
+      const request = request => page.evaluate(request =>
+        window.__TAURI__.core.invoke("knowledge_links",{request}),request);
+      const port = await new Promise((resolve,reject)=>{
+        const s=net.createServer().on("error",reject);
+        s.listen(0,"127.0.0.1",()=>{const {port}=s.address();s.close(()=>resolve(port));});
+      });
+      const gateway = "127.0.0.1:"+port;
+      command("center");
+      const router = spawn(process.env.KB_TEST_PYTHON || "python",["-B",path.join(repo,"integrations/link/gateway.py"),
+        "--port",String(port)],{windowsHide:true});
+      const server = spawn(helper,["serve","--managed","--no-lan","--home",home,"--gateway",gateway],
+        {env,windowsHide:true});
+      let log="";
+      server.stdout.on("data",chunk=>log+=chunk);
+      try {
+        for(let i=0;i<100;i++){
+          try { if(JSON.parse(await fs.readFile(path.join(home,"sharing-status.json"))).online) break; } catch {}
+          await page.waitForTimeout(200);
+        }
+        const {server_id,join_code:code} = command("invite");
+        const join={server_id,code,gateway};
+        const first = await request({action:"discover",...join});
+        const {id} = await request({action:"enroll",...join,username:"reader",ids:[first.workspaces[0].workspace_id]});
+        await assert.rejects(request({action:"invalid"}));
+        for(let i=0;i<5;i++) assert.ok((await request({action:"libraries"})).libraries.some(l=>l.id===id));
+        assert.equal(log.match(/INFO host (Direct|Relay) ready/g)?.length,1);
+        await request({action:"forget",library:id});
+        assert.ok(!(await request({action:"libraries"})).libraries.some(l=>l.id===id));
+        assert.deepEqual(errors,[]);
+        console.log("PASS desktop discovery, enrollment, error and catalog on one session, forget");
+      } finally {
+        server.stdin.end();
+        if(server.exitCode===null) await new Promise(resolve=>server.once("exit",resolve));
+        router.kill();
+      }
+      return;
+    }
     if(["--links","--remote-only","--remote-mcp"].some(flag=>process.argv.includes(flag))){
       await require("./links.cjs")(page,scratch,packagedRuntime,env);
       assert.deepEqual(errors,[]);

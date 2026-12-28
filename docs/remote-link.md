@@ -63,6 +63,10 @@ Windows 和 Linux 完整包内置[单中心混合联邦](federation.md)。资料
 
 多库重复登记和共享。省略 create 的 --directory 可创建空库，share 加 --write 允许写入。长期运行可用 systemd 管理 serve 进程。另开终端运行 `./kb-link invite` 获取服务器 ID 与加入码。用 devices 查看授权，revoke --id 撤销单项设备授权，unshare --id 停止共享。客户端使用与 Windows 相同的加入流程。
 
+桌面连续访问同一服务器时会复用会话。版本探测独立运行，空闲约 40 秒后自动释放连接。服务端的 `INFO host Direct ready` 表示直连成功，`INFO session closed Direct` 表示会话正常结束，服务仍在运行。若看到 `WARN session disconnected`，请结合客户端操作是否成功判断。写入时遇到断线，先核对结果再决定是否重试。
+
+Linux 终端中的 `invite`、`devices`、`storage` 等命令读取缓存的版本提示，过期后后台刷新，后续命令可显示新版本。要立即联网检查可运行 `./kb-link update --check`。
+
 ## 网络与隐私
 
 - 默认网关为 hkb.akaisora.tech:38763。主机保持出站控制连接，支持多个客户端。程序自动生成主机密钥和证书，网关只将短 ID 解析到完整路由。客户端校验证书公钥、完整路由及由加入码生成的校验值后才提交加入码。短 ID 冲突时拒绝解析。请通过可信渠道核对邀请。不要复制或删除服务器的 server-identity 目录。

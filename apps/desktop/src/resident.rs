@@ -254,7 +254,7 @@ fn idle_limit() -> Duration {
     })
 }
 
-async fn exchange(
+pub(super) async fn exchange(
     child: &mut Child,
     pipe: &mut BufReader<ChildStdout>,
     payload: &[u8],

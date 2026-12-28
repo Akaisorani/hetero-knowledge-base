@@ -7,7 +7,6 @@ import json
 import logging
 import os
 from pathlib import Path
-import platform
 import re
 import socket
 import ssl
@@ -18,11 +17,8 @@ import time
 import urllib.request
 from urllib.parse import urlsplit, urljoin
 
-from cryptography import x509
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from notices import VERSION, bundle, linux_kind, require, version
 
-VERSION = "1.8.4"
 PUBLIC = bytes.fromhex("cba7727aff7ffc8272972a073411a00ae00e3afc2c59295e680df32ccc07fdfc")
 PIN = "e1be896af7761861c4220b7b94fb81caa56a40614954736d3233098f4ff6355b"
 HOST = "hkb.akaisora.tech"
@@ -39,17 +35,8 @@ FILES = {
 }
 
 
-def require(ok):
-    if not ok:
-        raise ValueError("Invalid update")
-
-
-def version(text):
-    require(re.fullmatch(r"(0|[1-9]\d{0,5})(\.(0|[1-9]\d{0,5})){2}", text, re.ASCII))
-    return tuple(map(int, text.split(".")))
-
-
 def verify(raw, kind):
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
     require(len(raw) <= 16384)
     envelope = json.loads(raw)
     payload = base64.b64decode(envelope["data"], validate=True)
@@ -180,6 +167,8 @@ def transfer(source, asset=None, destination=None):
             log.debug("%s %s %s:443 via=%s %s%s %.2fs", source, kind, host, route,
                       "CONNECT-200 " if proxy else "", conn.sock.version(), time.monotonic() - start)
             if source == "sas207":
+                from cryptography import x509
+                from cryptography.hazmat.primitives import serialization
                 stage = "SPKI"
                 cert = x509.load_der_x509_certificate(conn.sock.getpeercert(True))
                 key = cert.public_key().public_bytes(serialization.Encoding.DER,
@@ -252,14 +241,6 @@ def download(item, choice, directory):
     raise RuntimeError("Download or verification failed")
 
 
-def linux_kind():
-    arch = platform.machine().lower()
-    if arch in ("arm64", "aarch64"):
-        return "linux-aarch64"
-    require(arch in ("x86_64", "amd64"))
-    return "linux"  # Preserve the manifest key used by existing x86_64 installations.
-
-
 def install_linux(root, archive, kind):
     """Exchange dedicated bundle directories in one filesystem operation."""
     import ctypes
@@ -314,33 +295,7 @@ def install_linux(root, archive, kind):
                 shutil.rmtree(stage)
 
 
-def bundle():
-    root = Path(sys.argv[0]).resolve().parent
-    return root, ("windows" if os.name == "nt" else
-                  linux_kind() if (root / "bin/kb").is_file() else "client")
-
-
-def notify():
-    """Only interactive human invocations and the service log receive notices."""
-    try:
-        _, kind = bundle()
-        cache = Path.home() / ".cache/heterokb"
-        cache.mkdir(mode=0o700, parents=True, exist_ok=True)
-        path = cache / ("check-" + kind + ".json")
-        if path.is_file() and 0 <= time.time() - path.stat().st_mtime < 21600:
-            item = json.loads(path.read_bytes())
-        else:
-            item = check(kind, "auto")
-            path.write_text(json.dumps(item))
-        if version(item["version"]) > version(VERSION):
-            print("Hetero KB " + item["version"] + " 可用 / available: kb-link update", file=sys.stderr)
-    except Exception:
-        pass
-
-
 def run(argv):
-    if argv == ["--notice"]:
-        return notify()
     parser = argparse.ArgumentParser(prog="kb-link update")
     parser.add_argument("--source", choices=("auto", *SOURCES), default="auto")
     mode = parser.add_mutually_exclusive_group()

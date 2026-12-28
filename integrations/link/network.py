@@ -19,7 +19,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from gateway import Gateway, route_id, short_id
-import hmac
+from hub import binding, service_state
 from link import offload, Relay, Direct, connect, negotiate, control
 from setup_link import identity
 
@@ -55,10 +55,6 @@ def coordinates(address):
     return name, int(port or 38763)
 
 
-def binding(code,route):
-    return hmac.digest(code.encode("ascii"),b"HeteroKB invitation v1/"+route.encode("ascii"),"sha256").hex()
-
-
 def resolve(alias,gateway):
     # No secrets in this lookup. The result is untrusted until the client
     # verifies both the TLS key and the invite binding inside the channel.
@@ -89,16 +85,27 @@ def options(directory=None,port=0):
 
 class Session:
     """Each native call is scoped to a single server. Lost writes are never replayed."""
+    IDLE = 40
+
     def __init__(self, url):
         origin=urlsplit(url)
         self.cfg=dict(automatic=True,role="client",route=origin.path[1:],gateway=origin.hostname,port=origin.port)
         self.pipe=None
+        self.idle=None
         self.lock=asyncio.Lock()
+
+    async def expire(self, last_use):
+        async with self.lock:
+            if self.pipe and self.last_use == last_use:
+                await self.close()
 
     async def send(self, message):
         async with self.lock:
             try:
-                if self.pipe and time.monotonic()-self.last_use>40:
+                if self.idle:
+                    self.idle.cancel()
+                if self.pipe and (time.monotonic()-self.last_use >= self.IDLE or
+                                  isinstance(self.pipe,Direct) and self.pipe.process.returncode is not None):
                     await self.close()
                 if not self.pipe:
                     sock=await offload(connect,self.cfg,None,False)
@@ -112,12 +119,18 @@ class Session:
                 await self.pipe.send(message)
                 response=await self.pipe.recv()
                 self.last_use=time.monotonic()
+                # A busy helper may never exit, even if one server has gone idle.
+                self.idle=asyncio.get_running_loop().call_later(
+                    self.IDLE, lambda used=self.last_use: asyncio.create_task(self.expire(used)))
                 return response
             except BaseException:
                 await self.close()
                 raise
 
     async def close(self):
+        if self.idle:
+            self.idle.cancel()
+            self.idle=None
         pipe,self.pipe=self.pipe,None
         if isinstance(pipe,Direct):
             await pipe.close()
@@ -337,13 +350,3 @@ async def service(home,runtime,public,lan_port,managed=False,lan=True):
         child.stdin.close()
         if child.returncode is None:
             await asyncio.wait_for(child.wait(),5)
-
-
-def service_state(home):
-    try:
-        value=json.loads((home/"sharing-status.json").read_text())
-        if time.time()-value["updated"]<5:
-            return value
-    except (ValueError,OSError,KeyError):
-        pass
-    return {}

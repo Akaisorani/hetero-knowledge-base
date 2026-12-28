@@ -10,9 +10,9 @@ v1.8.0 见[配置与迁移](../center-storage.md)。v1.8.1 的 storage --admin-u
 
 Online、Offline、Linux 节点内置 Rust 联邦引擎。kb 负责 Lance、E5、SigLIP 和 LadybugDB，kb-center 负责设备授权校验、同步接收、笔记和中心 OSS 块。kb-transport 负责 WebRTC、网关心跳重连和回环转发，kb-link 负责身份签名、加密中继和业务调度。独立 Agent 不含检索引擎。先构建同版 kb、kb-center、kb-transport 再测。CPU 运行库固定 1.32.0，旧 1.22 能通过 E5 但无法执行 NaFlex 的 8 位算子。verify_federation.py 覆盖多节点和撤权，verify_replica_engines.py 覆盖模型，scripts/verify-replica-partitions.py 用开发环境的 Python Lance 交叉检查旧格式和分片复用。
 
-来源端关闭共享后立即重开，维护循环可能没看到禁用，旧连接也未收到 EOF。按 offer_session 替换旧任务，避免等待旧连接超时。用 test_link.py 的 test_fast_reenable_replaces_waiting_offer 和 verify_federation.py 复测撤回与恢复。sas207 用 1.8.0 Linux 包和隔离回环网关验证通过。升级后核对 /v1/info 的 app_version 与 engine_version，旧试运行节点曾分别为 1.8.0 和 1.7.1。
+共享快速重开可能漏掉禁用和 EOF，按 offer_session 替换旧任务。用 test_link.py 的 test_fast_reenable_replaces_waiting_offer 和 verify_federation.py 复测撤回与恢复。sas207 隔离网关已验证。升级后核对 /v1/info 的 app_version 与 engine_version，旧试运行节点曾分别为 1.8.0 和 1.7.1。
 
-桌面短连接退出时曾因标准输入 EOF 跳过 WebRTC 关闭，耗尽 16 个会话名额，三库检索等待 74 秒。传输端先关闭连接再返回错误。verify_federation.py 增加同一主机连续 18 次桌面版本探测，另跑 first-library.cjs --links，保持 32 秒时限。
+桌面 EOF 曾耗尽 16 个会话。见[连接与日志](../remote-link.md)。verify_federation.py 对照 18 次单次调用和 desktop --persistent，后者仅建连一次。复测 first-library.cjs --link-reuse、--links（32 秒）。Linux 测速须给 stderr 分配终端。
 
 ## 版本探测
 

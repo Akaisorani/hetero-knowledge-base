@@ -58,6 +58,7 @@ def verify(tmp, stack):
         return Hub(tmp / name, RUNTIME)
 
     def serve(name):
+        log = stack.enter_context((tmp / (name + ".log")).open("ab"))
         child = subprocess.Popen(
             [
                 *CLIENT,
@@ -72,7 +73,7 @@ def verify(tmp, stack):
                 gateway,
             ],
             stdin=subprocess.PIPE,
-            stdout=subprocess.DEVNULL,
+            stdout=log,
         )
 
         def stop():
@@ -131,16 +132,28 @@ def verify(tmp, stack):
     device = join("B")
     local = join("Carol")
     join("David")
-    # The desktop launches a fresh helper per operation. Exceed the 16 host
-    # slots while earlier peers would still be waiting for their idle timeout.
+    # Keep the one-shot CLI compatible. More calls than the 16 host slots
+    # must work even when the idle timeout has not elapsed yet.
+    desktop = [*CLIENT, "desktop", "--home", tmp / "Carol", "--runtime", RUNTIME]
+    probe = b'{"action":"versions"}'
+    start = time.monotonic()
     for _ in range(18):
-        result = subprocess.check_output(
-            [*CLIENT, "desktop", "--home", tmp / "Carol", "--runtime", RUNTIME],
-            input=b'{"action":"versions"}',
-            timeout=15,
-        )
+        result = subprocess.check_output(desktop, input=probe, timeout=15)
         assert json.loads(result)["versions"][local]["state"] == "compatible"
-    print("PASS 18 consecutive desktop sessions on one host", flush=True)
+    print("PASS 18 one-shot sessions", round(time.monotonic()-start, 2), "s", flush=True)
+
+    def sessions():
+        return (tmp / "A.log").read_bytes().count(b"INFO host ")
+
+    before = sessions()
+    start = time.monotonic()
+    requests = [probe]*9 + [b'{"action":"invalid"}'] + [probe]*9
+    raw = subprocess.check_output([*desktop, "--persistent"], input=b"\n".join(requests)+b"\n", timeout=45)
+    replies = [json.loads(line) for line in raw.splitlines()]
+    assert len(replies) == 19 and "error" in replies.pop(9)
+    assert all(r["result"]["versions"][local]["state"] == "compatible" for r in replies)
+    assert sessions() == before + 1
+    print("PASS 18 probes, one connection, isolated request error", round(time.monotonic()-start, 2), "s", flush=True)
     stop_b = serve("B")
     stack.callback(network.shutdown)
 

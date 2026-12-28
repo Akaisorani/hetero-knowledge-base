@@ -17,12 +17,20 @@ async def offload(fn, *args):
 
 
 MAX_FRAME = 4 * 1024 * 1024
-def exact(sock, size):
+
+
+class SessionClosed(EOFError):
+    """Peer closed before the first byte of the next request."""
+
+
+def exact(sock, size, *, header=False):
     buf = bytearray()
     while len(buf) < size:
         block = sock.recv(size - len(buf))
         if not block:
-            raise EOFError()
+            if header and not buf:
+                raise SessionClosed()
+            raise asyncio.IncompleteReadError(bytes(buf), size)
         buf.extend(block)
     return bytes(buf)
 
@@ -78,7 +86,7 @@ class Relay:
         self.sock = sock
 
     def read(self):
-        size, = struct.unpack("!I", exact(self.sock, 4))
+        size, = struct.unpack("!I", exact(self.sock, 4, header=True))
         if not 0 < size <= MAX_FRAME:
             raise ValueError("oversize")
         return json.loads(exact(self.sock, size))
@@ -144,7 +152,15 @@ class Pipe:
 
     async def _read(self):
         source = self.process.stdout
-        n, = struct.unpack("!I", await source.readexactly(4))
+        try:
+            header = await source.readexactly(4)
+        except asyncio.IncompleteReadError as exc:
+            if isinstance(self, Direct) and not exc.partial:
+                if await asyncio.wait_for(self.process.wait(), 2) == 0:
+                    raise SessionClosed() from exc
+                raise ConnectionResetError("direct transport failed") from exc
+            raise
+        n, = struct.unpack("!I", header)
         if not 0 < n <= MAX_FRAME:
             raise ValueError("invalid direct frame")
         return json.loads(await source.readexactly(n))
@@ -188,7 +204,11 @@ async def serve_host(tunnel, port, directory=None, center=None):
     target = None
     try:
         while True:
-            msg = await tunnel.recv()
+            try:
+                msg = await tunnel.recv()
+            except SessionClosed:
+                print("INFO session closed", type(tunnel).__name__, flush=True)
+                return
             if msg == "ping":
                 await tunnel.send("pong")
             elif center and msg.get("path")=="/v1/federation":
@@ -206,7 +226,7 @@ async def serve_host(tunnel, port, directory=None, center=None):
                     listing["federation"]=1
                     response["body"]=json.dumps(listing)
                 if center and msg["path"]=="/v1/info" and response["status"]==200:
-                    from updates import VERSION
+                    from notices import VERSION
                     info=json.loads(response["body"])
                     info.update(engine_version=info.get("app_version"), app_version=VERSION)
                     response["body"]=json.dumps(info)
@@ -272,10 +292,12 @@ async def session(cfg, args):
             tunnel = await negotiate(Relay(sock), args, True)
             if isinstance(tunnel, Direct):
                 sock.close()
-            print("host", type(tunnel).__name__, "ready", flush=True)
+            print("INFO host", type(tunnel).__name__, "ready", flush=True)
             await serve_host(tunnel, args.port,args.directory if cfg.get("automatic") else None,getattr(args,"center",None))
+    except asyncio.IncompleteReadError as exc:
+        print("WARN session disconnected: truncated frame", len(exc.partial), "of", exc.expected, "bytes", flush=True)
     except Exception as exc:
-        print("session disconnected", type(exc).__name__, flush=True)
+        print("WARN session disconnected", type(exc).__name__, flush=True)
     finally:
         if isinstance(tunnel, Direct):
             await tunnel.close()
