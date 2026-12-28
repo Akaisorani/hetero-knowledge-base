@@ -105,7 +105,9 @@ class PeerUpdates(unittest.TestCase):
 
     def test_invalid_or_stale_manifest(self):
         self.inbox.configure("auto")
-        for bad in (b"{}", self.manifest(kind="windows"), self.raw[:-4]):
+        with patch.object(self, "key", Ed25519PrivateKey.generate()):
+            wrong_signer = self.manifest()
+        for bad in (b"{}", self.manifest(kind="windows"), self.raw[:-4], wrong_signer):
             with self.assertRaises(Problem):
                 self.inbox.receive(dict(step="manifest", raw=base64.b64encode(bad).decode()))
         self.raw = self.manifest("1.0.0")
@@ -151,6 +153,17 @@ class PeerUpdates(unittest.TestCase):
         self.raw = self.manifest()
         self.inbox.configure("auto")
         self.assertEqual(self.relay(), "ready")
+        self.assertTrue(self.inbox.pending())
+        # A package with a valid signature but mismatched executable versions
+        # must leave the previous installation usable and avoid a restart loop.
+        self.inbox.manifest.write_bytes(self.manifest("9.0.1"))
+        with self.assertRaises(ValueError):
+            self.inbox.install(automatic=True)
+        self.assertEqual((self.runtime / "kb-link").read_text(), "previous")
+        self.assertFalse(self.inbox.pending())
+        self.assertEqual(self.inbox.status(self.kind)["state"], "install_failed")
+        self.inbox.manifest.write_bytes(self.raw)
+        self.inbox.configure("auto")
         self.assertTrue(self.inbox.pending())
         previous = self.inbox.install(automatic=True)
         self.assertEqual((previous / "kb-link").read_text(), "previous")
