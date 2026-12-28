@@ -1,6 +1,7 @@
 "use strict";
 
 const { spawn, spawnSync } = require("node:child_process");
+const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
@@ -15,7 +16,44 @@ from cryptography import x509
 from cryptography.hazmat.primitives.asymmetric import ec
 `;
 
-function linuxPython(env = process.env, runProbe = spawnSync) {
+// Separate hooks run in separate Node processes. Reuse a recent successful
+// probe only while the interpreter and all earlier candidates are unchanged.
+// Cache a fingerprint, never a command that could be executed from disk.
+function probeCache(home, ordered) {
+  const {createHash} = require("node:crypto");
+  const file = path.join(home, ".cache", "heterokb", "codeagent-python");
+  const hash = createHash("sha256").update(probe);
+  let previous;
+  try {
+    const stat = fs.lstatSync(file);
+    const age = Date.now() - stat.mtimeMs;
+    if (stat.isFile() && stat.size === 64 && age >= 0 && age < 300000) previous = fs.readFileSync(file, "utf8");
+  } catch {}
+  const fingerprints = new Map();
+  for (const exe of ordered) {
+    let identity;
+    try {
+      const {dev, ino, size, mtimeMs} = fs.statSync(exe);
+      identity = [dev, ino, size, mtimeMs];
+    } catch {}
+    hash.update(JSON.stringify([exe,identity]));
+    const fingerprint = hash.copy().digest("hex");
+    if (previous === fingerprint) return { hit: exe };
+    fingerprints.set(exe, fingerprint);
+  }
+  return {
+    save(exe) {
+      const tmp = file + "." + process.pid;
+      try {
+        fs.mkdirSync(path.dirname(file), {recursive:true, mode:0o700});
+        fs.writeFileSync(tmp, fingerprints.get(exe), {flag:"wx", mode:0o600});
+        try { fs.renameSync(tmp,file); } catch { fs.unlinkSync(tmp); }
+      } catch {} // Read-only home. Fall back to normal discovery.
+    },
+  };
+}
+
+function linuxPython(env = process.env, runProbe = spawnSync, capture = false) {
   const explicit = env.HETEROKB_PYTHON;
   if (explicit && !path.isAbsolute(explicit)) {
     throw new Error("HETEROKB_PYTHON must be an absolute path to a Python executable.");
@@ -28,10 +66,16 @@ function linuxPython(env = process.env, runProbe = spawnSync) {
     "/usr/local/bin", "/usr/bin",
   ];
   const candidates = explicit ? [explicit] : dirs.filter(p => path.isAbsolute(p)).map(p => path.join(p, "python3"));
+  const ordered = [...new Set(candidates)];
+  const cache = capture && path.isAbsolute(home) ? probeCache(home, ordered) : null;
+  if (cache?.hit) return cache.hit;
   const errors = [];
-  for (const exe of new Set(candidates)) {
+  for (const exe of ordered) {
     const result = runProbe(exe, ["-I", "-c", probe], { encoding: "utf8", timeout: 4000 });
-    if (result.status === 0) return exe;
+    if (result.status === 0) {
+      cache?.save(exe);
+      return exe;
+    }
     if (!explicit && result.error?.code === "ENOENT") continue;
     const reason = result.error?.code || result.stderr?.trim().split("\n").pop() || "probe failed";
     errors.push(`${exe}: ${reason}`);
@@ -48,7 +92,7 @@ function launcher(platform, arch, capture = false, option) {
     return [path.join(__dirname, "windows", "kb-link.exe"), ...args];
   }
   if (platform === "linux" && ["x64", "arm64"].includes(arch)) {
-    return [linuxPython(), "-I", path.join(__dirname, "linux", "kb-link"), ...args];
+    return [linuxPython(process.env, spawnSync, capture), "-I", path.join(__dirname, "linux", "kb-link"), ...args];
   }
   throw new Error(`HeteroKB does not support ${platform}/${arch}`);
 }
@@ -73,9 +117,14 @@ function check(command, args) {
   console.log("MCP OK: open_settings, list_libraries, search_knowledge");
 }
 
-function run(capture, option) {
+function run(capture, option, input) {
   let command, args;
   try {
+    if (capture) {
+      // No explicit grant is possible before the first kb-link configuration.
+      const base = process.env.LOCALAPPDATA ?? path.join(process.env.HOME || os.homedir(), ".local", "share");
+      if (!fs.existsSync(path.join(base, "com.heterokb.desktop", "knowledge-links.bin"))) return;
+    }
     [command, ...args] = launcher(process.platform, process.arch, capture, option);
     if (option === "--check") return check(command, args);
   } catch (error) {
@@ -86,7 +135,11 @@ function run(capture, option) {
     return;
   }
   // Inherit the MCP pipes directly. Only kb-link writes protocol messages to stdout.
-  const child = spawn(command, args, { stdio: capture ? ["inherit", "ignore", "ignore"] : "inherit", windowsHide: true });
+  const child = spawn(command, args, { stdio: capture ? ["pipe", "ignore", "ignore"] : "inherit", windowsHide: true });
+  if (capture) {
+    child.stdin.on("error", () => {});
+    child.stdin.end(input);
+  }
   for (const signal of ["SIGTERM", "SIGINT"]) {
     process.once(signal, () => child.kill(signal));
   }
@@ -98,6 +151,38 @@ function run(capture, option) {
   child.on("exit", (code) => { process.exitCode = capture ? 0 : (code ?? 1); });
 }
 
-if (require.main === module) run(process.argv[2] === "capture", process.argv[2]);
+// Only discard events that cannot contribute to codeagent_capture.observe.
+// In particular, a failure always invalidates a previous test receipt.
+function relevant(event) {
+  if (!event || typeof event.session_id !== "string" || !event.session_id ||
+      event.agent_id || event.subagent_id) return false;
+  const {hook_event_name: kind, tool_name: tool} = event;
+  if (["UserPromptSubmit", "Stop", "PostToolUseFailure"].includes(kind)) return true;
+  if (kind === "PostToolUse" && ["Edit", "Write", "MultiEdit"].includes(tool)) return true;
+  if (!["PreToolUse", "PostToolUse"].includes(kind) ||
+      !["Bash", "PowerShell", "Shell", "exec_command"].includes(tool)) return false;
+  const cmd = event.tool_input?.command;
+  return !!event.tool_use_id && typeof cmd === "string" &&
+    /^(cargo|python3?|pytest|go|npm|node|dotnet)\b/.test(cmd.trimStart());
+}
 
-module.exports = { launcher, linuxPython, capture: () => run(true) };
+async function capture(stream = process.stdin, start = run) {
+  try {
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of stream) {
+      size += chunk.length;
+      if (size > 512 * 1024) return;
+      chunks.push(chunk);
+    }
+    const input = Buffer.concat(chunks);
+    if (relevant(JSON.parse(input.toString("utf8")))) start(true, "capture", input);
+  } catch {} // Malformed hooks must never interfere with the host session.
+}
+
+if (require.main === module) {
+  if (process.argv[2] === "capture") capture();
+  else run(false, process.argv[2]);
+}
+
+module.exports = { launcher, linuxPython, capture };

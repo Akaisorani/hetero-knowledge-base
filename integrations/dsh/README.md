@@ -1,8 +1,10 @@
 # HeteroKB for DeepSeek Harness
 
-The plugin contributes one component named heterokb. It discovers the local connection helper and handles retrieval, source-bound evidence and memory in the same namespace. When upgrading from 0.9.10 remove the old bundle once, then add 1.3.3. Do not enable the retired transport entries individually.
+The plugin contributes one component named heterokb. It discovers the local connection helper and handles retrieval, source-bound evidence and memory in the same namespace. When upgrading from 0.9.10 remove the old bundle once, then add 1.3.4. Do not enable the retired transport entries individually.
 
 Open **设置 → 知识库** inside DSH. Retrieval and private memory are enabled by default. For changes within an existing grant the agent can use read_settings and configure_retrieval. To use a separate browser window ask “打开知识库插件设置”. Join a server in the local browser and save the search scope. The standalone Windows bundle includes the helper. On headless Linux use `./kb-link configure --terminal --agent dsh` and `./kb-link install --agent dsh --profile headless`. Never paste an invitation or an identity key in chat. [Connection guide](../../docs/remote-link.md).
+
+On Windows and Linux the bundled `kb-link mcp` connector shares one session across tool calls. It closes after 40 seconds of inactivity or plugin shutdown. A lost request is never replayed automatically. The next call reconnects. Legacy file profiles still open a fresh bridge for each call. Cite the document and page or lines in answers. Keep the exact identifiers for evidence tools.
 
 On Windows, finish the first index and open Connect agents → DeepSeek Harness to locate the local plugin archive. The installer carries the bridge, and the desktop enables the local connection after the first index. In DSH Desktop, open Plugins and add the archive. [Windows quickstart](../../docs/get-started-windows.md#接入-deepseek-harness-桌面端)
 

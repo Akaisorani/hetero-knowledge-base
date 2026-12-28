@@ -1,8 +1,16 @@
 "use strict";
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
-const { linuxPython, launcher } = require("../integrations/codeagent/server.cjs");
+const { linuxPython, launcher, capture } = require("../integrations/codeagent/server.cjs");
+
+function tmpHome(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "hkb-hook-"));
+  t.after(() => fs.rmSync(root, {recursive:true, force:true}));
+  return root;
+}
 
 const home = path.resolve("test user");
 const system = path.join(path.parse(home).root, "usr", "bin");
@@ -32,7 +40,10 @@ test("skip incomplete environments and diagnose broken explicit overrides", () =
     /3\.7 < 3\.8[\s\S]*HETEROKB_PYTHON/);
 });
 
-test("MCP, hooks and headless setup use one explicit interpreter on both Linux architectures", () => {
+test("MCP, hooks and headless setup use one explicit interpreter on both Linux architectures", (t) => {
+  const original = process.env.HOME;
+  process.env.HOME = tmpHome(t);
+  t.after(() => { if (original === undefined) delete process.env.HOME; else process.env.HOME = original; });
   const python = process.env.HETEROKB_PYTHON;
   assert.ok(python, "Set HETEROKB_PYTHON to the test interpreter");
   for (const arch of ["x64", "arm64"]) {
@@ -42,4 +53,64 @@ test("MCP, hooks and headless setup use one explicit interpreter on both Linux a
     assert.deepEqual(launcher("linux", arch, false, "--configure"),
       [...mcp.slice(0, 3), "configure", "--agent", "codeagent", "--terminal"]);
   }
+});
+
+test("hook probe cache respects interpreter order, replacement, expiration and full MCP startup", t => {
+  const root = tmpHome(t);
+  const first = path.join(root, "bin", "python3");
+  const env = { HOME:root, VIRTUAL_ENV:root, CONDA_PREFIX:path.join(root, "second") };
+  const second = path.join(env.CONDA_PREFIX, "bin", "python3");
+  fs.mkdirSync(path.dirname(second), { recursive:true });
+  fs.writeFileSync(second, "fixture");
+  let calls = 0;
+  const probe = exe => {
+    calls++;
+    return {status: fs.existsSync(exe) ? 0 : 1};
+  };
+  assert.equal(linuxPython(env, probe, true), second);
+  assert.equal(linuxPython(env, probe, true), second);
+  assert.equal(calls, 2);
+  fs.mkdirSync(path.dirname(first));
+  fs.writeFileSync(first, "fixture");
+  assert.equal(linuxPython(env, probe, true), first);
+  assert.equal(calls, 3);
+  fs.appendFileSync(first, "replacement");
+  assert.equal(linuxPython(env, probe, true), first);
+  assert.equal(calls, 4);
+  const file = path.join(root, ".cache", "heterokb", "codeagent-python");
+  fs.utimesSync(file, 10, 10);
+  assert.equal(linuxPython(env, probe, true), first);
+  assert.equal(linuxPython(env, probe), first);
+  assert.equal(calls, 6);
+  fs.writeFileSync(file, "a".repeat(64));
+  assert.equal(linuxPython(env, probe, true), first);
+  assert.equal(calls, 7);
+});
+
+test("hook prefilter skips unrelated shell events but preserves test, failure, edit and opt-out receipts", async () => {
+  const sample = {session_id:"test", tool_use_id:"use", tool_name:"Bash", hook_event_name:"PreToolUse"};
+  async function event(fields, expected) {
+    const bytes = Buffer.from(JSON.stringify({...sample, ...fields}));
+    const calls = [];
+    await capture([bytes.subarray(0, 33), bytes.subarray(33)], (...args)=>calls.push(args));
+    assert.deepEqual(calls, expected ? [[true,"capture",bytes]] : []);
+  }
+  for (const command of ["cat a", "rg query", "git status"]) {
+    await event({tool_input:{command}}, false);
+    await event({hook_event_name:"PostToolUse", tool_input:{command}}, false);
+  }
+  for (const command of ["cargo test", "pytest -q", "python -m pytest", "python3 -m pytest",
+                         "go test", "npm test", "node --test", "dotnet test"]) {
+    await event({tool_input:{command}}, true);
+    await event({hook_event_name:"PostToolUse", tool_input:{command}}, true);
+  }
+  await event({hook_event_name:"PostToolUseFailure",tool_input:{command:"cat a"}},true);
+  await event({hook_event_name:"PostToolUse",tool_name:"Edit"},true);
+  await event({hook_event_name:"UserPromptSubmit",prompt:"不要记录"},true);
+  await event({hook_event_name:"Stop"},true);
+  await event({hook_event_name:"Stop",agent_id:"child"},false);
+  await event({hook_event_name:"Stop",pad:"x".repeat(512 * 1024)},false);
+  let started = false;
+  await capture([Buffer.from("{")], () => { started = true; });
+  assert.equal(started,false);
 });

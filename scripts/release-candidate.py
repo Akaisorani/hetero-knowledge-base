@@ -73,6 +73,8 @@ def preflight():
             env=env,
         )
     run("node", "integrations/link/test_dsh_settings.mjs", env=env)
+    run("node", "integrations/link/test_dsh_session.mjs", env=env)
+    run("node", "--test", "scripts/test-codeagent-launcher.cjs", env=dict(env, HETEROKB_PYTHON=sys.executable))
     for test in ("updates.mjs", "local-models.mjs", "linked-search.cjs"):
         run("node", f"apps/desktop/tests/{test}", env=env)
     run(sys.executable, "-B", "integrations/link/verify_federation.py", env=env)

@@ -4,9 +4,9 @@
 
 ## 当前实现与设计
 
-- [DSH 清单](../../integrations/dsh/package.json) 标记 1.3.3。[组件声明](../../integrations/dsh/cordis.patch.yml) 只有一个 `heterokb`。[客户端](../../integrations/dsh/client.js) 与 [插件入口](../../integrations/dsh/index.js) 提供宿主设置和工具。旧版四个组件曾因重复服务名冲突，不能当作当前结构。
-- [CodeAgent CAC](../../integrations/codeagent/README.md) 发布包为 `codeagent-heterokb.zip`。Node 启动 Windows x64 连接程序或 Linux x86_64、aarch64 通用 zipapp。宿主键 `codeagent`，MCP 名 `heterokb`。1.1.0 起 [Hook](../../integrations/codeagent/hooks/hooks.json) 在明确授权目录和个人目标库后，按 [CAC 回执规则](../../integrations/link/codeagent_capture.py) 捕获偏好、测试和已验证变更。模型工具不能开启，按授权隔离待写入表，提交前复核授权。不会自动迁移或更正旧偏好。
-- [宿主设置](../../integrations/link/agent_settings.py) 提供 `read_settings`、`configure_retrieval` 和面板资源。Codex、Claude Code 的显示形式由宿主扩展能力决定。可用本地设置页或 `kb-link configure --agent codex --terminal`。首次加入、恢复身份及扩大授权由用户在本机完成，已获授权范围可由会话调整。
+- [DSH 清单](../../integrations/dsh/package.json) 标记 1.3.4。`kb-link mcp` 在插件实例内复用，空闲 40 秒关闭，断线不重放请求。[组件声明](../../integrations/dsh/cordis.patch.yml) 只有一个 `heterokb`。[客户端](../../integrations/dsh/client.js) 与 [插件入口](../../integrations/dsh/index.js) 提供宿主设置和工具。旧版四个组件曾因重复服务名冲突，不能当作当前结构。
+- [CodeAgent CAC](../../integrations/codeagent/README.md) 1.3.1 发布包为 `codeagent-heterokb.zip`。Hook 跳过无关命令，Linux 探测缓存 5 分钟。Node 启动 Windows x64 连接程序或 Linux x86_64、aarch64 通用 zipapp。宿主键 `codeagent`，MCP 名 `heterokb`。1.1.0 起 [Hook](../../integrations/codeagent/hooks/hooks.json) 在明确授权目录和个人目标库后，按 [CAC 回执规则](../../integrations/link/codeagent_capture.py) 捕获偏好、测试和已验证变更。模型工具不能开启，按授权隔离待写入表，提交前复核授权。不会自动迁移或更正旧偏好。
+- [宿主设置](../../integrations/link/agent_settings.py) 配合 MCP `source_label` 展示简洁出处，工具保留原始 ID 和版本。提供 `read_settings`、`configure_retrieval` 和面板资源。Codex、Claude Code 的显示形式由宿主扩展能力决定。可用本地设置页或 `kb-link configure --agent codex --terminal`。首次加入、恢复身份及扩大授权由用户在本机完成，已获授权范围可由会话调整。
 - [多库协调](../../integrations/link/hub.py) 合并本地、桌面已连接及插件另加的远端库。默认发现可用本机库，检索相关记忆和保存个人记忆默认开启，保留用户关闭决定。`recall_policy` 按问题及库数调整请求预算，仍有传输与上下文保护上限。自动捕获还需要宿主事件和相应目录授权。
 
 ## 依赖与交付

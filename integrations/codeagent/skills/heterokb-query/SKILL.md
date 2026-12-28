@@ -9,7 +9,7 @@ description: 用户要求查 HeteroKB、查知识库、核对文档或历史讨�
 
 1. 用 `list_libraries` 确认当前启用的库。没有可用库时引导用户使用 `/hkb-settings`。用户限定了库就传对应的 `library`，范围含糊时先问清。只发送用户同意检索的关键词，不把本地代码、密钥、其他库的摘录或整段对话发往远端。
 2. 用 `search_knowledge` 传 `query`。指定只查文档时用 `scope: documents`，只查个人记忆时用 `scope: memory`。准确符号或错误码可用 `mode: lexical`。检查 `unavailable` 和警告，区分未命中和库不可用。
-3. 从每条关键命中取出同一组 `library`、`object_id`、`file_version` 传给 `get_evidence`。失效时重新检索，不拼接新旧版本。核对日期、发言人和结论，冲突或证据不足时明确说明。由 CodeAgent 作答，附支持结论的短摘录、库名、对象 ID、版本和可用的页码、行号或消息定位。
+3. 从每条关键命中取出同一组 `library`、`object_id`、`file_version` 传给 `get_evidence`。失效时重新检索，不拼接新旧版本。核对日期、发言人和结论，冲突或证据不足时明确说明。由 CodeAgent 作答，附支持结论的短摘录和简洁出处。优先使用经核对的 `source_label`，如「默认知识库 · SMP 设计说明.docx · L257–285」。省略技术字段名、完整或缩写的 chunk ID 和常规版本号。仅在用户明确要求或需要区分版本时补充相关技术标识。工具调用保留完整原始标识。
 
 ## 设置和写入
 
