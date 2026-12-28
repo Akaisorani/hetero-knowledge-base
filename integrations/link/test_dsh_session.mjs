@@ -1,5 +1,6 @@
 // Exercise DSH's real tool adapter against a local stdio fixture.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { rm } from "node:fs/promises";
 import { mkdtempSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -49,7 +50,17 @@ try {
   assert.equal(readFileSync("events","utf8"),"1 2 3 bad 4 lost 5 ");
   dispose.pop()();
   await assert.rejects(call(6),/停止/);
-  console.log("PASS DSH session reuse, isolated replies, no write replay, reconnect and disposal");
+  // A single-command CLI may exit without explicitly disposing its plugin.
+  const entry = new URL("../dsh/index.js",import.meta.url).href;
+  const cli=spawnSync(process.execPath,["--input-type=module","-e",`
+    import {apply} from ${JSON.stringify(entry)};
+    let execute;
+    apply({tools:{register(tool){execute=tool.execute;}},effect(start){start();}});
+    await execute({value:"short"});
+  `],{timeout:5000,windowsHide:true,encoding:"utf8"});
+  assert.equal(cli.status,0,cli.error?.message || cli.stderr);
+  assert.equal(readFileSync("events","utf8"),"1 2 3 bad 4 lost 5 short ");
+  console.log("PASS DSH session reuse, isolated replies, no write replay, reconnect, disposal and CLI exit");
 } finally {
   for(const release of dispose)release();
   process.chdir(cwd);

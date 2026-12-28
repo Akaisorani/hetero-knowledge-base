@@ -279,7 +279,15 @@ function mcpClient(config) {
         try { write(method,params,id); } catch { close(); }
       });
     }
-    const client={call,close};
+    // Idle pipes would otherwise keep single-command DSH processes alive until
+    // the idle timeout. The OS still closes stdin when the host process exits.
+    function retain(active) {
+      for(const handle of [child,child.stdin,child.stdout]) {
+        if(active) handle.ref?.();
+        else handle.unref?.();
+      }
+    }
+    const client={call,close,retain};
     child.once("error",close);
     child.stdin.on("error",close);
     child.once("close",close);
@@ -316,12 +324,15 @@ function mcpClient(config) {
     if(!client) {
       client=current=open();
       try { await client.initialize(); } catch(error) { client.close(); throw error; }
-    }
+    } else client.retain(true);
     // Never replay a call after a pipe error. Only the next request may reconnect.
     try { return await client.call("tools/call",params); }
     finally {
       if(disposed || config.args[0]!=="mcp") client.close();
-      else idle=setTimeout(client.close,40000).unref();
+      else if(current===client) {
+        client.retain(false);
+        idle=setTimeout(client.close,40000).unref();
+      }
     }
   }
   return {
