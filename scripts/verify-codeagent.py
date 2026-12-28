@@ -32,8 +32,13 @@ def unpack(package, dest):
 
     manifest = read("codeagent-extension.json")
     assert manifest == read(".cac-plugin/plugin.json")
-    assert manifest["name"] == package.stem and package.stem in ("codeagent-heterokb", "heterokb")
-    if "agcpm.json" in names or tuple(map(int, manifest["version"].split("."))) >= (1,3,1):
+    version = tuple(map(int, manifest["version"].split(".")))
+    # A marketplace may rename the ZIP. Only the embedded ID determines commands.
+    if version >= (1,3,2):
+        assert manifest["name"] == "heterokb"
+    else:
+        assert manifest["name"] in ("heterokb", "codeagent-heterokb")
+    if "agcpm.json" in names or version >= (1,3,1):
         metadata = read("agcpm.json")
         assert metadata["type"] == "extension" and not metadata.get("dependencies")
         assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", metadata["version"])
@@ -185,7 +190,7 @@ def verify_host(host, dest, home, tmp, env, kb, call, interval):
     plugin = json.loads((dest / "codeagent-extension.json").read_text(encoding="utf8"))["name"]
     print(f"""Use the test account with {plugin} enabled in this disposable project.
 Check /hooks for five {plugin} handlers. Send these as two separate prompts:
-/{plugin}:hkb 仅查知识库原文，CACPROBE834 的 retry interval 为多少秒？请附原文出处。
+项目设计文档里 CACPROBE834 的 retry interval 为多少秒？请附原文出处。
 {prompt}
 Check the MCP call and citation, then exit the CLI.""", flush=True)
     subprocess.run([arg.replace("{plugin}", str(dest)) for arg in host],

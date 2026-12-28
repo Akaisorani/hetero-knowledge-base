@@ -6,6 +6,25 @@ const path = require("node:path");
 const test = require("node:test");
 const { linuxPython, launcher, capture } = require("../integrations/codeagent/server.cjs");
 
+test("CodeAgent metadata uses the stable heterokb namespace for settings and lookup", () => {
+  const dir = path.join(__dirname, "..", "integrations", "codeagent");
+  const read = name => fs.readFileSync(path.join(dir, name), "utf8");
+  const manifest = JSON.parse(read("codeagent-extension.json"));
+  assert.deepEqual(manifest, JSON.parse(read(".cac-plugin/plugin.json")));
+  assert.equal(manifest.name, "heterokb");
+  const docs = read("README.md");
+  assert.ok(docs.includes(manifest.version));
+  assert.ok(docs.includes("codeagent-heterokb.zip"));
+  for (const name of ["hkb", "hkb-settings"]) {
+    assert.ok(docs.includes(`/${manifest.name}:${name}`));
+    assert.ok(read("commands/" + name + ".md").includes("$ARGUMENTS"));
+  }
+  const skill = read("skills/heterokb-query/SKILL.md");
+  assert.match(skill, /^description: .*主动检索.*已授权/m);
+  assert.ok(skill.includes("/heterokb:hkb-settings"));
+  assert.doesNotMatch(docs + skill + read("commands/hkb.md"), /\/codeagent-heterokb:/);
+});
+
 function tmpHome(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "hkb-hook-"));
   t.after(() => fs.rmSync(root, {recursive:true, force:true}));
@@ -68,6 +87,9 @@ test("hook probe cache respects interpreter order, replacement, expiration and f
     return {status: fs.existsSync(exe) ? 0 : 1};
   };
   assert.equal(linuxPython(env, probe, true), second);
+  const file = path.join(root, ".cache", "heterokb", "codeagent-python");
+  const ahead = new Date(Date.now() + 500);
+  fs.utimesSync(file, ahead, ahead);
   assert.equal(linuxPython(env, probe, true), second);
   assert.equal(calls, 2);
   fs.mkdirSync(path.dirname(first));
@@ -77,7 +99,6 @@ test("hook probe cache respects interpreter order, replacement, expiration and f
   fs.appendFileSync(first, "replacement");
   assert.equal(linuxPython(env, probe, true), first);
   assert.equal(calls, 4);
-  const file = path.join(root, ".cache", "heterokb", "codeagent-python");
   fs.utimesSync(file, 10, 10);
   assert.equal(linuxPython(env, probe, true), first);
   assert.equal(linuxPython(env, probe), first);

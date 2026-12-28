@@ -27,7 +27,8 @@ function probeCache(home, ordered) {
   try {
     const stat = fs.lstatSync(file);
     const age = Date.now() - stat.mtimeMs;
-    if (stat.isFile() && stat.size === 64 && age >= 0 && age < 300000) previous = fs.readFileSync(file, "utf8");
+    // A newly written file can be slightly ahead of the process clock.
+    if (stat.isFile() && stat.size === 64 && age >= -1000 && age < 300000) previous = fs.readFileSync(file, "utf8");
   } catch {}
   const fingerprints = new Map();
   for (const exe of ordered) {
