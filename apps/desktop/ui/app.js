@@ -5,7 +5,7 @@ import { bindMemoryTopics } from "./memory-topics.js";
 import { createHostConnection } from "./host-connection.js";
 import { bindQueryPlan } from "./query-plan.js";
 import { bindComputeSettings } from "./compute-settings.js";
-import { bindSynthesis } from "./synthesis.js";
+import { bindSynthesis, previewAnswerSetting } from "./synthesis.js";
 import { initAppearance, showPageTitle } from "./appearance.js";
 import { decorateResult } from "./result-format.js";
 import { bindStorage } from "./storage.js";
@@ -28,7 +28,7 @@ const app = {
   example: "demo",
   result: null, resultPage: 0, evidence: [], checked: new Set(), searchGeneration: null, searchContext: null,
   relatedSearch: null, graphView: null, searchQuery: "",
-  llm: null, llmKeyFile: null,
+  llm: null, llmKeyFile: null, restoringRange: true,
   domainWorkspace: null,
   domainLoad: null,
   maintenanceTimer: null, lastMaintenance: "",
@@ -59,24 +59,27 @@ function notify(message, error = false) {
   banner.hidden = !message;
   banner.classList.toggle("error", error);
 }
-function choosePage(page) {
-  if (app.page !== page && !app.busy) notify("");
+function showPage(page) {
   app.page = page;
   showPageTitle(page);
-  if (page === "library") void app.refreshComputeDevice?.();
-  if (page === "general") void app.localModels?.refresh();
-  if (page === "llm") void app.providers?.refresh();
-  if (page === "llm" && app.domainWorkspace !== app.settings.workspace) void loadDomainContext();
-  if (page === "plugins" && app.settings.workspace) void refreshHostConnection(true);
-  if (["plugins","library","remote","search"].includes(page)) void app.refreshLinks?.();
-  if (page === "market") void app.refreshMarket?.();
-  localStorage.setItem(storage + ".page", page);
   for (const key of ["sql", "search", "library", "sources", "plugins", "market", "remote", "llm", "general"]) $(key + "-page").hidden = key !== page;
   document.querySelectorAll(".nav-item").forEach((item) => {
     item.classList.toggle("active", item.dataset.page === page);
     if (item.dataset.page === page) item.setAttribute("aria-current", "page");
     else item.removeAttribute("aria-current");
   });
+}
+function choosePage(page, startup = false) {
+  if (app.page !== page && !app.busy) notify("");
+  showPage(page);
+  localStorage.setItem(storage + ".page", page);
+  if (page === "library") void app.refreshComputeDevice?.();
+  if (page === "general") void app.localModels?.refresh();
+  if (page === "llm") void app.providers?.refresh();
+  if (page === "llm" && app.domainWorkspace !== app.settings.workspace) void loadDomainContext();
+  if (!startup && page === "plugins" && app.settings.workspace) void refreshHostConnection(true);
+  if (!startup && ["plugins","library","remote","search"].includes(page)) void app.refreshLinks?.();
+  if (page === "market") void app.refreshMarket?.();
 }
 function chooseOutput(output) {
   app.output = output;
@@ -120,6 +123,7 @@ function setBusy(value, cancellable = false) {
     $("ask-button").disabled=!app.settings.agentQuery;
     $("search-form").querySelector("button[type=submit]").disabled=false;
   }
+  app.onTasksChanged?.();
 }
 // Registration and the start of a partition both briefly lease the parent
 // catalog. Only retry the explicit pre-write lock rejection, never lost replies.
@@ -2453,7 +2457,7 @@ function bind() {
     $("multi-visual-result").replaceChildren();
   });
   for (const field of ["search-form","search-options"]) $(field).addEventListener("input", () => setRelatedSearch());
-  document.querySelectorAll("[data-page]").forEach((item) => item.addEventListener("click", () => choosePage(item.dataset.page)));
+  document.querySelectorAll("button[data-page]").forEach((item) => item.addEventListener("click", () => choosePage(item.dataset.page)));
   app.providers = bindModelProviders({api,$,app,showLlmConfig,pathKey,
     registry: () => afterPreviousTask(() => perform({ action:"market", operation:{kind:"list"} }))});
   app.refreshMarket = bindMarket({ perform, task, afterPreviousTask,
@@ -2801,11 +2805,17 @@ async function afterPreviousTask(operation) {
 }
 async function start() {
   if (!api) return notify(tr("请从 Hetero KB 桌面应用打开此界面。"), true);
-  app.defaults = await api.invoke("defaults");
-  $("app-version").textContent = `V${app.defaults.version}`;
   let existing = {};
   try { existing = JSON.parse(localStorage.getItem(storage) || "{}") || {}; }
   catch { localStorage.removeItem(storage); }
+  const last = localStorage.getItem(storage + ".page");
+  previewAnswerSetting($, storage, existing);
+  if (last === "search") {
+    $("search-form").querySelector("button[type=submit]").disabled = $("answer-go").disabled = true;
+    showPage(last);
+  }
+  app.defaults = await api.invoke("defaults");
+  $("app-version").textContent = `V${app.defaults.version}`;
   const { agentKey: legacyKeyFile, agentModel: legacyModel, engineManifest: legacyManifest, ...localSettings } = existing;
   app.settings = {
     workspace: app.defaults.workspace, fraud: app.defaults.fraud, model: app.defaults.model,
@@ -2819,12 +2829,18 @@ async function start() {
     if (!Array.isArray(app.enrichQueue)) app.enrichQueue = [];
   } catch { app.enrichQueue = []; }
   app.settings.model = visiblePath(app.settings.model);
-  app.localModels = await bindLocalModels({ app, api, $, node });
-  app.refreshComputeDevice = await bindComputeSettings({ $, app, api, storage, notify });
-  app.insights=bindInsights({$,app,perform,pathKey,databaseSources,storage,scanTask,readTask,indexSource,previewEvidence,notify,refreshStatus});
   showSettings();
+  [app.localModels, app.refreshComputeDevice] = await Promise.all([
+    bindLocalModels({ app, api, $, node }),
+    bindComputeSettings({ $, app, api, storage, notify }),
+  ]);
+  app.insights=bindInsights({$,app,perform,pathKey,databaseSources,storage,scanTask,readTask,indexSource,previewEvidence,notify,refreshStatus});
   bind();
   setBusy(true);
+  if (["search", "general", "remote"].includes(last)) showPage(last);
+  void bindUpdates({app,api,$,choosePage}).catch(()=>{
+    $("update-state").textContent = tr("检查失败，请检查网络或稍后重试。");
+  });
   try {
     showLlmConfig(await afterPreviousTask(() => perform({ action: "llm_config", mode: "show" })));
     if (!app.llm.has_key && legacyKeyFile) {
@@ -2834,6 +2850,8 @@ async function start() {
       llmFeedback(tr("已找到旧版保存的密钥文件路径。点击保存配置即可导入。"));
     }
   } catch (error) {
+    app.llmReadFailed = true;
+    app.synthesis.showPreference();
     $("llm-state").textContent = tr("读取配置失败");
     $("llm-url").value = "https://api.deepseek.com";
     $("llm-model").value = "deepseek-flash";
@@ -2843,24 +2861,25 @@ async function start() {
   selectExample(null);
   $("sql").value = "SELECT object_id, file_version, path, excerpt\nFROM knowledge.objects\nWHERE kind = 'chunk'\nLIMIT 20";
   chooseOutput("plan");
-  const last = localStorage.getItem(storage + ".page");
   try {
     const ready = await afterPreviousTask(loadLibrary).catch(error => {
       notify(String(error), true);
       return false;
     });
-    await refreshHostConnection(true);
-    void app.refreshLinks(true);
-    choosePage(last === "general" ? "general" : last === "remote" ? "remote" :
-      ready ? (["sql", "search", "library", "sources", "plugins", "market", "llm", "general"].includes(last) ? last : "search") : "sources");
+    // Plugin provisioning may be slow. Keep it before catalog discovery for
+    // newly published workspaces, but off the critical path for local UI.
+    void refreshHostConnection(true).then(()=>app.refreshLinks(true)).finally(()=>{
+      app.restoringRange = false;
+      app.synthesis.showPreference();
+    });
+    const page = localStorage.getItem(storage + ".page");
+    choosePage(page === "general" || page === "remote" ? page :
+      ready ? (["sql", "search", "library", "sources", "plugins", "market", "llm"].includes(page) ? page : "search") : "sources", true);
     scheduleMaintenance();
     scheduleEnrichment();
   } finally {
     setBusy(false);
     document.body.dataset.ready = "true";
-    void bindUpdates({app,api,$,choosePage}).catch(()=>{
-      $("update-state").textContent = tr("检查失败，请检查网络或稍后重试。");
-    });
     void startLibraryTools().catch(e=>notify(String(e),true));
     resumeLargeScans();
   }

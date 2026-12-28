@@ -138,6 +138,7 @@ async function setup(page) {
       const r = params.request || {};
       window.calls.push([name,r]);
       if(name==="explorer_target")return null;
+      if(localStorage.holdStartup && name==="defaults")await new Promise(done=>window.resumeDefaults=done);
       if(localStorage.holdStartup && r.action==="llm_config")await new Promise(done=>window.resumeConfig=done);
       if(localStorage.holdStartup && name==="agent_connection")await new Promise(done=>window.resumeHost=done);
       if(name==="software_update" && params.action==="channel")return {current:"1.0.0",store:false};
@@ -311,6 +312,9 @@ async function test(page) {
       await startup.locator("#answer-auto").setChecked(enabled);
       await startup.evaluate(()=>localStorage.holdStartup="1");
       await startup.reload();
+      await startup.waitForFunction(()=>!!window.resumeDefaults);
+      assert.equal(await startup.locator("#answer-auto").isChecked(),enabled);
+      await startup.evaluate(()=>window.resumeDefaults());
       await startup.waitForFunction(()=>!!window.resumeConfig);
       assert.equal(await startup.locator("#answer-auto").isChecked(),enabled);
       assert.ok(await startup.locator("#answer-auto").isDisabled());

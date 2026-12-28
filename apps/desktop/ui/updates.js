@@ -5,6 +5,8 @@ const interval = 6 * 60 * 60 * 1000;
 export async function bindUpdates({ app, api, $, choosePage }) {
   const prefs = "heterokb.updates.";
   const source = $("update-source"), auto = $("update-auto"), check = $("update-check");
+  const prefetch = $("update-download"), relay = $("update-relay");
+  const relayState = $("update-relay-state"), relayRefresh = $("update-relay-refresh");
   const status = $("update-state"), install = $("update-install"), notice = $("update-notice");
   const open = $("update-store"), info = $("update-description");
   const call = (action, expected = null) =>
@@ -19,7 +21,7 @@ export async function bindUpdates({ app, api, $, choosePage }) {
   const tasks = $("update-tasks");
   const rail = $("update-rail"), quick = $("update-quick"), later = $("update-later");
   const blocked = (ownHolds = 0) => app.busy || app.reading || app.maintaining || app.batchHolds > ownHolds;
-  let phase = "", next = null, showNotice = false;
+  let phase = "", next = null, showNotice = false, relayBusy = false;
   const running = () => phase === "check" || phase === "download" || phase === "install";
   $("update-version").textContent = "HKB " + channel.current;
   $("update-origin").hidden = !store;
@@ -27,11 +29,16 @@ export async function bindUpdates({ app, api, $, choosePage }) {
   source.value = localStorage.getItem(prefs+"source") || "auto";
   if (!source.value) source.value = "auto";
   auto.checked = localStorage.getItem(prefs+"auto") !== "off";
+  $("update-download-options").hidden = $("update-relay-options").hidden = !!store;
+  prefetch.checked = !store && localStorage.getItem(prefs+"download") === "on";
+  relay.checked = !store && localStorage.getItem(prefs+"relay") === "on";
+  relayRefresh.hidden = !relay.checked;
   const key = () => prefs + channel.current + "." + (store ? "store" : source.value);
   function renderControls() {
     const busy = running(), ready = phase === "ready", failed = phase === "failed";
     const waiting = ready && blocked();
-    check.disabled = source.disabled = busy;
+    check.disabled = busy;
+    source.disabled = busy || relayBusy;
     $("update-progress").hidden = !busy;
     install.disabled = quick.disabled = busy || waiting;
     install.textContent = store ? tr("通过商店更新") : ready ? tr("安装并重启") : tr("下载、安装并重启");
@@ -50,6 +57,36 @@ export async function bindUpdates({ app, api, $, choosePage }) {
   app.onTasksChanged = () => {
     if (phase === "ready") renderControls();
   };
+  async function syncRelay(refresh = false) {
+    if (store || relayBusy) return;
+    const enabled = relay.checked;
+    relayBusy = source.disabled = relay.disabled = relayRefresh.disabled = true;
+    relayState.textContent = tr("正在配置更新中转…");
+    try {
+      const result = await api.invoke("knowledge_links", {request:{
+        action:"update-relay", enabled, source:source.value, refresh
+      }});
+      if (result.running !== enabled) throw Error();
+      localStorage.setItem(prefs+"relay", enabled ? "on" : "off");
+      relayState.textContent = refresh ? tr("已请求中转检查。") :
+        enabled ? tr("更新中转已开启。") : tr("更新中转已关闭。");
+    } catch {
+      relay.checked = localStorage.getItem(prefs+"relay") === "on";
+      relayState.textContent = tr("更新中转设置失败，请重试。");
+    } finally {
+      relayRefresh.hidden = !relay.checked;
+      relayBusy = relay.disabled = relayRefresh.disabled = false;
+      source.disabled = running();
+    }
+  }
+  relay.onchange = () => syncRelay();
+  relayRefresh.onclick = () => syncRelay(true);
+  if (relay.checked) void syncRelay();
+  prefetch.onchange = () => {
+    if (store) return;
+    localStorage.setItem(prefs+"download",prefetch.checked ? "on" : "off");
+    if (prefetch.checked && next && phase !== "ready") return update(false, true);
+  };
   function render(item, manual) {
     phase = "";
     next = item?.newer ? item : null;
@@ -67,6 +104,7 @@ export async function bindUpdates({ app, api, $, choosePage }) {
     if (!store) {
       info.textContent = (next.source === "github" ? "GitHub" : "sas207") + " · " +
         Math.ceil(next.bytes / 1048576) + " MiB · " + tr("更新会关闭应用并重启，请先保存工作。");
+      if (prefetch.checked) return update(false, true);
     }
   }
   async function refresh(manual) {
@@ -87,7 +125,7 @@ export async function bindUpdates({ app, api, $, choosePage }) {
     try {
       const item = await call("check");
       localStorage.setItem(key(),JSON.stringify({time:Date.now(),item}));
-      render(item,manual);
+      await render(item,manual);
     } catch (error) {
       phase = "";
       renderControls();
@@ -98,6 +136,7 @@ export async function bindUpdates({ app, api, $, choosePage }) {
   }
   source.onchange = () => {
     localStorage.setItem(prefs+"source",source.value);
+    if (relay.checked) void syncRelay();
     void refresh(true);
   };
   auto.onchange = () => {
@@ -120,10 +159,11 @@ export async function bindUpdates({ app, api, $, choosePage }) {
   };
   install.onclick = () => update(false);
   quick.onclick = () => update(true);
-  async function update(fromRail) {
+  async function update(fromRail, downloadOnly = false) {
     if (running() || !next) return;
-    showNotice = fromRail || app.page !== "general";
-    rail.hidden = false;
+    if (downloadOnly && (store || phase === "ready")) return;
+    showNotice = !downloadOnly && (fromRail || app.page !== "general");
+    if (!downloadOnly) rail.hidden = false;
     if ((store || phase === "ready") && blocked()) {
       phase = "ready";
       return renderControls();
@@ -138,7 +178,7 @@ export async function bindUpdates({ app, api, $, choosePage }) {
         await call("download",next.version);
         phase = "ready";
         status.textContent = downloaded;
-        if (blocked()) return;
+        if (downloadOnly || blocked()) return;
       }
       status.textContent = store ? tr("正在请求 Microsoft Store 更新…") : tr("正在启动安装程序…");
       phase = "install";
@@ -167,7 +207,7 @@ export async function bindUpdates({ app, api, $, choosePage }) {
       status.textContent = store ? tr("商店更新未完成，可在商店中重试。") :
         tr("更新未完成，当前版本仍可使用。请重新检查或切换更新源。");
     } finally {
-      showNotice ||= app.page !== "general";
+      showNotice ||= !downloadOnly && app.page !== "general";
       renderControls();
     }
   }

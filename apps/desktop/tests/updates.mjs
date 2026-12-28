@@ -2,8 +2,9 @@
 import assert from "node:assert/strict";
 import { bindUpdates } from "../ui/updates.js";
 
-async function fixture(store, failure = false) {
-  const dom = {}, calls = [], storage = new Map();
+async function fixture(store, failure = false, prefs = {}) {
+  const dom = {}, calls = [], relays = [];
+  const storage = new Map(Object.entries(prefs).map(([key,value])=>["heterokb.updates."+key,value]));
   const app = {
     page: "general", taskLabels: new Map(), batchHolds: 0,
     async withBatchYield(operation) {
@@ -29,7 +30,12 @@ async function fixture(store, failure = false) {
     removeItem: key => storage.delete(key)
   };
   globalThis.setInterval = (_, ms) => assert.equal(ms, 21600000);
-  const api = { async invoke(op, {action, expected} = {}) {
+  const api = { async invoke(op, {action, expected, request} = {}) {
+    if (op === "knowledge_links") {
+      relays.push(request);
+      if (failure.relay) throw Error();
+      return {running:request.enabled};
+    }
     if (op === "cancel_enrichment") {
       calls.push(op);
       app.onCancel?.();
@@ -51,10 +57,92 @@ async function fixture(store, failure = false) {
   }};
   await bindUpdates({api, $, app, choosePage: page => assert.equal(page, "general")});
   assert.equal($("update-source").hidden, store);
-  assert.deepEqual(calls, ["channel", "check"]);
-  return {calls, $, app, tasks};
+  if (Object.keys(prefs).length===0) {
+    assert.deepEqual(calls, ["channel", "check"]);
+    assert.deepEqual(relays, []);
+    assert.equal($("update-download").checked, false);
+    assert.equal($("update-relay").checked, false);
+  }
+  return {calls, $, app, tasks, relays, storage};
 }
 
+{
+  const {calls, $, tasks, storage} = await fixture(false);
+  tasks("正在检索证据…");
+  $("update-download").checked = true;
+  await $("update-download").onchange();
+  assert.equal(storage.get("heterokb.updates.download"),"on");
+  assert.deepEqual(calls, ["channel", "check", "download"]);
+  assert.equal($("update-install").disabled,true);
+  assert.equal($("update-notice").hidden,true);
+  tasks();
+  assert.equal($("update-install").disabled,false);
+  assert.equal($("update-install").textContent,"安装并重启");
+  assert.deepEqual(calls, ["channel", "check", "download"]);
+  await $("update-install").onclick();
+  assert.deepEqual(calls.slice(3), ["yield","cancel_enrichment","install"]);
+}
+{
+  const {calls, $, storage} = await fixture(false, false, {download:"on"});
+  assert.deepEqual(calls,["channel","check","download"]);
+  assert.equal($("update-install").textContent,"安装并重启");
+  const cached = storage.get("heterokb.updates.1.0.0.auto");
+  const restarted = await fixture(false,false,{download:"on","1.0.0.auto":cached});
+  assert.deepEqual(restarted.calls,["channel","download"]);
+  assert.equal(restarted.$("update-quick-label").textContent,"安装并重启");
+}
+{
+  const failure = {download:"HKB update github package SHA256 ValueError"};
+  const {calls, $} = await fixture(false, failure, {download:"on",auto:"off"});
+  assert.deepEqual(calls,["channel"]);
+  await $("update-check").onclick();
+  assert.equal($("update-quick-label").textContent,"重试更新");
+  assert.equal($("update-notice").hidden,true);
+  failure.download = null;
+  await $("update-check").onclick();
+  assert.equal($("update-install").textContent,"安装并重启");
+  assert.deepEqual(calls,["channel","check","download","check","download"]);
+}
+{
+  const {calls, $, relays} = await fixture(true, false, {download:"on",relay:"on"});
+  assert.equal($("update-download-options").hidden,true);
+  assert.equal($("update-relay-options").hidden,true);
+  assert.deepEqual(calls,["channel","check"]);
+  assert.deepEqual(relays,[]);
+}
+{
+  const failure = {relay:true};
+  const {calls, $, relays, storage} = await fixture(false,failure);
+  $("update-relay").checked = true;
+  await $("update-relay").onchange();
+  assert.equal($("update-relay").checked,false);
+  assert.equal($("update-relay-refresh").hidden,true);
+  failure.relay = false;
+  $("update-relay").checked = true;
+  await $("update-relay").onchange();
+  assert.equal(storage.get("heterokb.updates.relay"),"on");
+  assert.equal($("update-relay-refresh").hidden,false);
+  await $("update-relay-refresh").onclick();
+  assert.equal($("update-relay-state").textContent,"已请求中转检查。");
+  assert.deepEqual(relays.at(-1),{action:"update-relay",enabled:true,source:"auto",refresh:true});
+  $("update-source").value = "github";
+  await $("update-source").onchange();
+  assert.deepEqual(relays.at(-1),{action:"update-relay",enabled:true,source:"github",refresh:false});
+  $("update-relay").checked = false;
+  await $("update-relay").onchange();
+  assert.equal(relays.at(-1).enabled,false);
+  assert.equal(storage.get("heterokb.updates.relay"),"off");
+  assert.deepEqual(calls,["channel","check","check"]);
+}
+{
+  const {calls, relays} = await fixture(false,false,{relay:"on",source:"sas207",auto:"off"});
+  assert.deepEqual(relays,[{action:"update-relay",enabled:true,source:"sas207",refresh:false}]);
+  assert.deepEqual(calls,["channel"]);
+}
+{
+  const {calls} = await fixture(false, {current:true}, {download:"on"});
+  assert.deepEqual(calls,["channel","check"]);
+}
 {
   const {$} = await fixture(false, {current:true});
   assert.equal($("update-rail").hidden, true);
@@ -171,4 +259,4 @@ async function fixture(store, failure = false) {
   assert.equal($("update-description").textContent, "github package SHA256 ValueError");
   assert.equal(calls.at(-1), "download");
 }
-console.log("PASS desktop update reminder, busy guard, Store routing, fallback and diagnostics");
+console.log("PASS desktop update reminder, auto-download, relay preferences, busy guard, Store routing, fallback and diagnostics");

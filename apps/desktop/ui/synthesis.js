@@ -1,5 +1,13 @@
 import { tr } from "./language.js";
-// Desktop opt-in only. MCP, scheduled maintenance and plugin searches never call this controller.
+const previewKey = storage => storage+".auto-answer.preview";
+// Repaint the previous checkbox before native initialization. It stays
+// disabled until the configured model and the real scope agree.
+export function previewAnswerSetting($, storage, settings) {
+  const automatic = $("answer-auto");
+  automatic.disabled = true;
+  automatic.checked = settings.agentQuery!==false && localStorage.getItem(previewKey(storage))!=="false";
+}
+// Desktop text searches only. MCP, maintenance and plugins never call this controller.
 export function bindSynthesis({ $, app, storage, pathKey, node, button, choosePage,
   notify, perform, readTask, searchEvidence, previewEvidence, verifyEvidence, citation, clipboard, api }) {
   const card = $("synthesis"), output = $("answer-output"), quotes = $("answer-quotes");
@@ -39,26 +47,36 @@ export function bindSynthesis({ $, app, storage, pathKey, node, button, choosePa
     $("answer-sources").setAttribute("aria-expanded","false");
     $("answer-sources").lastChild.textContent=tr("展开引文");
   }
-  // A local auto-answer preference must never silently authorize forwarding
-  // a newly enabled library's excerpts to the configured model.
-  const autoKey = () => storage+".auto-answer."+pathKey(app.settings.workspace)+(linked()?".libraries."+linked():"");
+  const baseKey = () => storage+".auto-answer."+pathKey(app.settings.workspace);
+  const autoKey = () => baseKey()+(linked()?".libraries."+linked():"");
   function available() {
     return app.settings.agentQuery && (app.llm?.has_key || app.llm?.key_source==="enterprise");
   }
   function showPreference() {
-    automatic.disabled = !available();
-    const saved = localStorage.getItem(autoKey());
-    automatic.checked = !automatic.disabled && (linked() ? saved==="true" : saved!=="false");
+    // Show the previous selection while restoring the model and catalog.
+    // A preview can never initiate generation or override a scope preference.
+    const pending = (!app.llm && !app.llmReadFailed) || app.llm?.key_source==="provider_pending";
+    const preview = previewKey(storage);
+    const restoring = app.restoringRange && app.libraryRange===undefined && !scope.value;
+    const enabled = localStorage.getItem(autoKey())!=="false";
+    const previous = localStorage.getItem(preview);
+    const preferred = restoring && previous!==null ? previous==="true" : enabled;
+    const ready = !!available();
+    automatic.disabled = !ready || preferred!==enabled;
+    automatic.checked = !!app.settings.agentQuery && (ready || pending) && preferred;
+    if (!restoring && !pending && !scope.value && previous!==String(automatic.checked))
+      localStorage.setItem(preview,String(automatic.checked));
     method.disabled = $("method-list").disabled = !!linked();
     $("answer-method-note").textContent=linked()
       ? tr("仅使用本次选中范围内的检索结果，按知识库核对引文。不会跨库读写已学方法。")
       : tr("仅学习有多份原件支持、通过复核的方法，保存在当前知识库，按来源组合隔离。原件失效时停用。模型判断仍可能出错。");
-    $("auto-hint").hidden = !automatic.disabled;
-    $("answer-go").classList.toggle("automatic",automatic.checked);
-    $("answer-go").title = automatic.checked
+    $("auto-hint").hidden = pending || ready;
+    const active = !automatic.disabled && automatic.checked;
+    $("answer-go").classList.toggle("automatic",active);
+    $("answer-go").title = active
       ? tr("已启用自动回答。点击可重新生成，或在回答设置中关闭。")
       : tr("发送问题和相关资料节选给配置的模型，逐条核对引文");
-    $("auto-badge").hidden = !automatic.checked;
+    $("auto-badge").hidden = !active;
   }
   function refresh() {
     const label = scope.selectedOptions[0]?.textContent || "";
@@ -187,7 +205,7 @@ export function bindSynthesis({ $, app, storage, pathKey, node, button, choosePa
     }
     lastSearch = key;
     if (!$("analytic-result").hidden) return;
-    if (!manual && (!automatic.checked || app.page!=="search" || app.pendingPreview || app.reading)) return;
+    if (!manual && (automatic.disabled || !automatic.checked || app.page!=="search" || app.pendingPreview || app.reading)) return;
     if (!app.evidence?.length) return message(tr("未检索到可引用的原文，请换个关键词或扩大搜索范围。"));
     if (["vision","multimodal"].includes(mode())) return message(tr("当前模式可在结果中选择图片提问。综合回答适用于文本检索。"));
     const active = members();
@@ -236,6 +254,7 @@ export function bindSynthesis({ $, app, storage, pathKey, node, button, choosePa
   };
   automatic.onchange=()=>{
     localStorage.setItem(autoKey(),String(automatic.checked));
+    if (!scope.value) localStorage.setItem(previewKey(storage),String(automatic.checked));
     showPreference();
   };
   $("question").addEventListener("input",reset);

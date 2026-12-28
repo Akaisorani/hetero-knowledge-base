@@ -77,7 +77,11 @@
         <section class="card settings" id="updates">
           <div class="link-bar"><h2>应用更新</h2><strong id="update-version"></strong></div>
           <label class="check"><input type="checkbox" id="update-auto" checked>自动检查更新并提醒</label>
-          <small>启动时和运行期间每六小时检查一次，仅在确认后下载安装。</small>
+          <small>启动时和运行期间每六小时检查一次。</small>
+          <div id="update-download-options" hidden>
+            <label class="check"><input type="checkbox" id="update-download">检测到更新后自动下载</label>
+            <small>在后台下载并验证 Windows 安装包，点击「安装并重启」后才会安装。</small>
+          </div>
           <div id="update-origin" hidden>Microsoft Store</div>
           <label for="update-source" id="update-source-label">更新源</label>
           <select id="update-source">
@@ -93,6 +97,14 @@
             <button id="update-check" type="button" class="secondary">检查更新</button>
             <button id="update-install" type="button" class="primary" hidden></button>
             <button id="update-store" type="button" class="secondary" hidden>打开 Microsoft Store</button>
+          </div>
+          <div id="update-relay-options" hidden>
+            <label class="check"><input type="checkbox" id="update-relay">帮助已连接的 Linux 知识库中心获取 HKB 更新</label>
+            <small>仅中转官方签名的 Linux 更新包。请在 Linux 中心运行 <code>./kb-link update --peers auto</code></small>
+            <div class="actions">
+              <button id="update-relay-refresh" type="button" class="secondary" hidden>立即中转检查</button>
+              <small id="update-relay-state" role="status"></small>
+            </div>
           </div>
         </section>
       </section>
