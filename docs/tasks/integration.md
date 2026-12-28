@@ -1,6 +1,6 @@
 # 01　总体设计与集成
 
-[协作索引](../workstreams.md) · 负责公共接口、构建和发布。基线为 HKB v1.8.4。从标签或 `main` 建分支。
+[协作索引](../workstreams.md) · 负责公共接口、构建和发布。基线为 HKB v1.8.5。从标签或 `main` 建分支。
 
 **下一步** 补测[干净 Windows 重启](../windows-clean-vm.md)与商店分发。发版用[候选流程](../updates.md#发布维护)。
 
@@ -27,7 +27,7 @@
 ## 发布边界
 
 - Windows 和 Linux 完整包内置[联邦](../federation.md)，轻量包供查询端使用。
-- v1.8.4 发布 Windows 在线、离线包，Linux x86_64 和 aarch64 完整包、连接包、CAC 1.1.1、DSH 1.3.3、原签名 Android 0.8.5（18）。按 `SHA256SUMS.txt` 校验。ARM64 用 EL8 和内置 OpenSSL 3.5.10。未提交商店。独立版无 Authenticode，在线包排除模型。
+- v1.8.5 发布 Windows 在线、离线包，Linux x86_64 和 aarch64 完整包、连接包、CAC 1.3.2、DSH 1.3.4、原签名 Android 0.8.5（18）。按 `SHA256SUMS.txt` 校验。ARM64 用 EL8 和内置 OpenSSL 3.5.10。未提交商店。独立版无 Authenticode，在线包排除模型。
 - [客户端和发布约定](../updates.md)。独立版更新接口为 /desktop/updates.json 与 /desktop/文件哈希，GitHub 最新稳定版提供同一签名清单。Android 使用独立的 android.json、heterokb-android.apk 和原签名。本次仅同步更新源，中心沿用协议 1。应用版本与协议独立。桌面按服务器探测、逐库显示，接口缺失、网络不可达、身份变化与协议冲突分开处理。
 
 | 模块 | 后续验证 |

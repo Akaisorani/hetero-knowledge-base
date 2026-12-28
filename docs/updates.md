@@ -81,7 +81,7 @@ GitHub 备用清单为 `https://github.com/Akaisorani/hetero-knowledge-base/rele
 | 时机 | 命令与行为 |
 | --- | --- |
 | 仅排查源码 | `python -B scripts/release-candidate.py` 检查版本、连接、存储、手机更新、桌面及本机四来源联邦，首个失败即停。需要当前 Release CLI、Node 和 Playwright。 |
-| 两端连接工具就绪 | 运行 `python -B scripts/pack-codeagent.py --out OUT` 生成 `codeagent-heterokb.zip`，再用 `python -B scripts/verify-codeagent.py --package OUT/codeagent-heterokb.zip --kb target/release/kb.exe` 验证。最终校验会将包内的 Windows 和 Linux 连接程序与各自的独立 Agent 比对。已有旧 ID 的本地市场可用 `--legacy-id --out LEGACY` 单独生成升级包，保留原 ID 和文件名。 |
+| 两端连接工具就绪 | 运行 `python -B scripts/pack-codeagent.py --out OUT` 生成 `codeagent-heterokb.zip`，再用 `python -B scripts/verify-codeagent.py --package OUT/codeagent-heterokb.zip --kb target/release/kb.exe` 验证。最终校验会将包内的 Windows 和 Linux 连接程序与各自的独立 Agent 比对。扩展 ID 和 AgentCenter 包名均为 `heterokb`，与 ZIP 文件名分开校验。 |
 | Windows 组件就绪 | `python -B scripts/release-candidate.py --windows OUT --draft ID` 包含预检。离线包先构建、解包、核验模型及运行时，随后上传与在线包构建重叠。两次打包共用锁。7z 不在 PATH 时加 `--seven-zip 路径`。本地构建省略 `--draft ID`。 |
 | Linux 每个架构验收通过 | `python -B scripts/release-candidate.py --linux OUT --arch ARCH --draft ID` 可在另一终端提前传完整包。同步执行下方 sas207 暂存与各端升级测试。 |
 | 两路结束且签名和校验表已备齐 | `python -B scripts/release-candidate.py --check OUT --draft ID` 校验十二个文件、桌面签名与 APK 大小和哈希，并发补传缺件，核对草稿全量。省略 `--draft ID` 仅本地校验。 |

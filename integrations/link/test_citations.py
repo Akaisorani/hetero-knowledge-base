@@ -9,6 +9,19 @@ from hub import search
 
 
 class CitationTest(unittest.TestCase):
+    def test_discovery_prompts_relevant_read_only_lookup_without_a_command(self):
+        for agent in ("dsh", "codex", "claude", "codeagent"):
+            with self.subTest(agent=agent):
+                hub = SimpleNamespace(agent=agent, dispatch=Mock())
+                response = respond(hub, dict(method="initialize", params={"protocolVersion":"2025-06-18"}))
+                for guide in (response["instructions"], TOOLS["search_knowledge"][1]["description"]):
+                    self.assertIn("No HKB command", guide)
+                    self.assertIn("prior decisions", guide)
+                    self.assertIn("Respect opt-outs", guide)
+                    self.assertIn("only enabled libraries", guide)
+                    self.assertIn("does not authorize writes", guide)
+                hub.dispatch.assert_not_called()
+
     def test_agent_search_keeps_only_disclosed_document_locations(self):
         item = dict(object_id="chunk-example", file_version=2, file_name=r"C:\private\sample.docx",
                     page=3, start_line=17, end_line=24, excerpt="sample", kind="chunk", visual={}, retrieval={})
