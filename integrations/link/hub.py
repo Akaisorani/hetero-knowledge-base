@@ -327,6 +327,17 @@ def expand_graph(sources,ranked,warnings,errors,focus):
             warnings.setdefault(first,[]).append("联邦图谱不可用")
 
 
+def citation_location(item):
+    # Only forward locations already disclosed by the source, never infer
+    # a filename from a private path when the source withheld it.
+    location = {k:item[k] for k in ("page","start_line","end_line")
+                if type(item.get(k)) is int and item[k] > 0}
+    name = item.get("file_name")
+    if isinstance(name,str) and name:
+        location["file_name"] = name.replace("\\","/").rsplit("/",1)[-1]
+    return location
+
+
 def search(sources, args):
     query = args["query"].strip()
     require(0 < len(query) <= 4096)
@@ -375,11 +386,11 @@ def search(sources, args):
                     score = 1/(4+i) + 0.18*sum(t in text.lower() for t in terms)/max(1,len(terms))
                     hit = dict(library=key, name=sources[key]["name"],
                                object_id=oid,file_version=rev,excerpt=text,
-                               visibility=item.get("visibility"),rank=i+1)
+                               visibility=item.get("visibility"),rank=i+1,**citation_location(item))
                     if oid.startswith("memory:link-"):
                         hit.update({k:item[k] for k in ("author","relation","reference","created","title")})
                     if args.get("_desktop") or sources[key].get("federated"):
-                        for field in ("file_name","page","start_line","end_line","kind","retrieval","visual"):
+                        for field in ("kind","retrieval","visual"):
                             if field in item:
                                 hit[field] = item[field]
                     ranked.append((score,hit))
@@ -404,7 +415,7 @@ def search(sources, args):
                     if not oid or not rev or ":" in oid or (oid,rev) in have_local or anchor not in preview(row):
                         continue
                     ranked.append((0.08,dict(library="local",name=sources["local"]["name"],object_id=oid,
-                        file_version=rev,excerpt=preview(row),visibility=None,via=anchor,rank=1)))
+                        file_version=rev,excerpt=preview(row),visibility=None,via=anchor,rank=1,**citation_location(row))))
                     break
             except Exception:
                 warnings.setdefault("local",[]).append("未完成本地补查")

@@ -2,12 +2,24 @@
 import json
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from client import TOOLS, respond, source_label
+from hub import search
 
 
 class CitationTest(unittest.TestCase):
+    def test_agent_search_keeps_only_disclosed_document_locations(self):
+        item = dict(object_id="chunk-example", file_version=2, file_name=r"C:\private\sample.docx",
+                    page=3, start_line=17, end_line=24, excerpt="sample", kind="chunk", visual={}, retrieval={})
+        hidden = dict(object_id="chunk-hidden", file_version=1, source=dict(path="/private/hidden"), excerpt="sample")
+        with patch("hub.lookup", return_value=([item,hidden], [])):
+            rows = search({"team":dict(name="Team")},dict(query="sample",limit=2))["citations"]
+        self.assertEqual(source_label(rows[0]), "Team · sample.docx · p. 3 · L17–24")
+        self.assertTrue({"kind","visual","retrieval","source","file_name"}.isdisjoint(rows[1]))
+        self.assertTrue({"kind","visual","retrieval"}.isdisjoint(rows[0]))
+        self.assertNotIn("private",json.dumps(rows))
+
     def test_search_and_follow_up(self):
         reference = dict(library="center:library", object_id="chunk-" + "a" * 64, file_version=17)
         source = dict(reference, name="团队资料", file_name="需求分析.docx", start_line=257, end_line=285)
