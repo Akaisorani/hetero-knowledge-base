@@ -229,7 +229,7 @@ def main():
         configure(args)
     elif args.command=="install":
         if args.agent=="codeagent":
-            parser.error("CodeAgent uses the heterokb.zip extension. Upload it in CodeAgent.")
+            parser.error("Install the CodeAgent extension from codeagent-heterokb.zip in CodeAgent.")
         if not args.agent:
             parser.error("install requires --agent codex, claude or dsh")
         from install import install

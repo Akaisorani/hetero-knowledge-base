@@ -1,16 +1,31 @@
 # HeteroKB for CodeAgent（CAC）
 
-把 `heterokb.zip` 原样上传到 CAC，启用扩展后新开会话。ZIP 已包含连接程序，无需单独安装或注册 kb-link。请保留文件名，扩展 ID 为 `heterokb`。
+ZIP 内含连接程序，无需单独安装或注册 kb-link。按安装方式选择一个包，保留原文件名。CAC 上传校验要求文件名与扩展 ID 一致。
+
+| 用途 | 文件名 | 扩展 ID | 设置命令 |
+| --- | --- | --- | --- |
+| 新安装、对外发布 | `codeagent-heterokb.zip` | `codeagent-heterokb` | `/codeagent-heterokb:hkb-settings` |
+| 原有 heterokb 插件原地升级 | `heterokb.zip` | `heterokb` | `/heterokb:hkb-settings` |
+
+两个包共用同一个 MCP 服务和 CodeAgent 设置，只启用一个。已有本地 marketplace 的用户请替换该插件的源目录，更新清单中固定的版本号（如有），再通过 CodeAgent 升级并新开会话。仅替换源目录时，CLI 可能仍加载旧缓存。请核对已安装版本为 1.3.0。
 
 ## 第一次使用
 
-1. 输入 `/hkb-settings`。已有 HeteroKB 桌面版索引时，核对当前本机库和远端库。没有桌面版也可以加入远端服务器。请在设置页中输入服务器 ID 和加入码，妥善保存身份密钥，勿粘贴到聊天。公司使用自建网关时请填写内网网关地址。
-2. 选择允许 CodeAgent 检索的库，按需调整记忆读写和检索方式，保存。宿主之间分别保存选择。工具列表变化后请新开会话。
-3. 输入 `/hkb 登录超时的重试间隔是多少？请附原文出处`，或直接要求 CodeAgent 查知识库。可要求“只查工程文档库”或“只查个人记忆”。
+1. 输入上表的设置命令，CodeAgent 会先在对话中列出已授权的知识库和当前选项。按本次编号回复，例如「只查 2、3、4，切换到关键词检索」。也可直接说「打开记忆检索，暂停项目自动沉淀」。修改后会回读核对。工具列表变化后请新开会话。
+2. 首次加入服务器、增加授权或更换自动沉淀目录时，请说明「加入服务器」或「打开本机设置」。加入码和身份密钥只在本机输入。无图形界面时在自己的终端执行返回的命令。配置会询问自建网关，连接失败可只改网关重试，填错序号或路径时仅重填该项。
+3. 输入 `/codeagent-heterokb:hkb 登录超时的重试间隔是多少？请附原文出处`，旧 ID 使用 `/heterokb:hkb`。也可以直接要求 CodeAgent 查知识库。
+
+## 两个同名的共享库
+
+本机库直接访问本机索引。服务器共享库通过登录账号访问服务器发布的库。联邦子库由其他设备提供，名称通常为「提供者 · 原库名」。登录账号不代表共享库的所有者。子库显示「仅部分数据可用」时，请勿把检索结果视为完整数据。
+
+若本机共享登记中的服务器身份、工作区 ID 及路径都匹配，会标注「同一库的另一入口」。两条路径可能有不同权限，不会自动合并或更改选择。通常只需保留一个入口。无法验证时不凭名称判重。
 
 ## 开启项目自动沉淀
 
-自动沉淀默认关闭。用 `/hkb-settings` 勾选「允许 Agent 保存个人记忆」和「在指定项目中自动保存个人记忆」，填写运行 MCP 的机器上已存在的项目绝对路径，选择已勾选的当前本机库或远端个人库，保存。终端模式也会询问是否启用。一次授权一个项目及其子目录。选择远端时，下表中的记忆会传到该个人库。项目目录限制采集范围，查询仍按个人库授权。请核对公司数据要求。
+自动沉淀默认关闭。查库和手动保存都不需要设置目录。要启用时，请在设置对话中要求打开本机设置，并选择允许写入的个人库。终端若只有一个目标会直接询问是否启用。首次授权可回车使用终端当前项目目录，以后回车沿用旧目录，也可输入相对路径或输入 0 跳过。
+
+只有工作目录在授权项目或其子目录内的会话才会触发自动沉淀。此设置不导入项目目录，也不限定检索范围。选择远端时，下表中的记忆会传到该个人库。聊天里可以暂停或恢复已有授权，彻底撤销请在本机设置中关闭。请核对公司数据要求。
 
 | 记忆 | 写入条件 |
 | --- | --- |
@@ -31,7 +46,7 @@
 | 环境 | 包内连接程序 | 其他条件 |
 | --- | --- | --- |
 | Windows x64 | `windows/kb-link.exe` 和 `kb-transport.exe` | 已包含 Python 运行环境，支持直连和中继 |
-| Linux x86_64、aarch64 | `linux/kb-link`，跨架构 Python zipapp | 系统 `/usr/bin/python3`（3.8+）可在 `-I` 模式下导入 `cryptography`，使用加密中继 |
+| Linux x86_64、aarch64 | `linux/kb-link`，跨架构 Python zipapp | Python 3.8+ 可在 `-I` 模式下导入 sqlite3、ssl 和 cryptography，使用加密中继 |
 
 远程开发时，本机库指 MCP 运行机器上已建索引且开放访问的库。包内不含索引引擎和模型。无图形界面时，按 `/hkb-settings` 返回的命令在该机器自己的终端配置。也可从解压后的扩展根目录手动运行以下命令。
 
@@ -41,10 +56,20 @@ Windows PowerShell
 .\windows\kb-link.exe configure --agent codeagent
 ```
 
-Linux 终端
+## Linux 启动与自检
+
+在已安装插件根目录（有 `server.cjs` 的目录）运行。MCP 和 Hook 由 Node.js 直接调用解释器，无需给 zipapp 设置执行权限或修改第一行。启动时依次检查已激活的虚拟环境、Conda 环境、PATH、用户主目录中的 anaconda3、miniconda3、miniforge3 以及系统路径的 python3。自动跳过版本过旧或缺少依赖的解释器。
 
 ```sh
-/usr/bin/python3 -I linux/kb-link configure --agent codeagent --terminal
+node server.cjs --check
+node server.cjs --configure
 ```
 
-如果没有发现工具，先在同一环境检查 `node --version`，Linux 还可运行 `/usr/bin/python3 -I -c "import cryptography"`。若能列出工具但没有可用库，请核对所选库、主机访问开关和网络。卸载扩展不会删除本机知识库和连接设置。
+`--check` 显示实际启动程序，发起 MCP 握手并确认 open_settings、list_libraries、search_knowledge 可发现。出现 `MCP OK` 后可用 `--configure` 在终端中加入服务器、选择库。若需固定解释器，在启动 CodeAgent 的同一个终端指定绝对路径，例如：
+
+```sh
+export HETEROKB_PYTHON="$HOME/anaconda3/bin/python3.13"
+node server.cjs --check
+```
+
+显式指定的解释器优先于自动发现，配置无效时会报告原因。请让 CodeAgent 主进程继承此变量并重启。如果通过 IDE 或服务启动，请在该进程的环境里设置。普通终端执行 `kb-link --help` 无法验证 MCP。若能列出工具但没有可用库，请核对所选库、主机访问开关和网络。卸载扩展不会删除本机知识库和连接设置。

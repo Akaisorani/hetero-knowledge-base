@@ -1,6 +1,8 @@
 """Scope control is separate from host grants and credentials."""
 import json
+import sqlite3
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 from pathlib import Path
@@ -8,6 +10,8 @@ from pathlib import Path
 import agent_settings as panel
 from client import respond
 from hub import Hub, Problem, save
+import portable
+import settings
 
 
 class AgentSettings(unittest.TestCase):
@@ -78,6 +82,71 @@ class AgentSettings(unittest.TestCase):
         self.assertEqual(set(self.hub("codex").enabled()),{"first","second"})
         self.assertTrue(self.hub("dsh").allow_notes)
         self.assertFalse(self.hub("codeagent").allow_notes)
+
+    def test_codeagent_duplicate_requires_registry_host_and_workspace(self):
+        hub=self.hub("codeagent")
+        local=hub.register(dict(action="register",path=str(self.fixture_workspace()),name="共享知识库"))
+        registry=self.home/"mcp-server/access/devices.sqlite3"
+        registry.parent.mkdir(parents=True)
+        db=sqlite3.connect(registry)
+        self.addCleanup(db.close)
+        db.executescript("CREATE TABLE hosts(id INTEGER PRIMARY KEY, identity TEXT); INSERT INTO hosts VALUES(1,'host');"
+                         "CREATE TABLE shares(id TEXT, root TEXT);")
+        db.execute("INSERT INTO shares VALUES('shared',?)",(local["path"],))
+        db.commit()
+        hub.sources["first"].update(name="共享知识库",host_id="host",workspace_id="shared",
+                                    center=True,server_id="123456789012",write=False)
+        hub.sources["second"].update(name="共享知识库",host_id="another",workspace_id="shared")
+        child=dict(workspace_id="fed-"+"e"*40,name="Publisher · 默认知识库",write=False,
+                   sync="on",status="partial",updated=0)
+        with patch("hub.center_call",return_value=[child]):
+            hub.preferences([local["id"],"first","second",child["workspace_id"]],True,True,"hybrid")
+            view=panel.read(hub)
+            rows={r["id"]:r for r in view["libraries"]}
+            self.assertEqual(rows["first"]["same_workspace_as"],local["id"])
+            self.assertNotIn("same_workspace_as",rows["second"])
+            self.assertEqual(rows["first"]["type"],"shared")
+            self.assertIn("提供者 Publisher",rows[child["workspace_id"]]["description"])
+            self.assertIn("仅部分",rows[child["workspace_id"]]["description"])
+            self.assertNotIn("fakeSecret",json.dumps(view))
+            self.assertNotIn(local["path"],str(view))
+            panel.update(hub,{rows[local["id"]]["setting"]:False})
+            active=hub.dispatch(dict(action="libraries"))["libraries"]
+            self.assertNotIn(local["id"],[r["id"] for r in active])
+            self.assertNotIn("same_workspace_as",next(r for r in active if r["id"]=="first"))
+            self.assertIn("first",hub.enabled())
+
+    def fixture_workspace(self):
+        path=self.home/"test-library"
+        path.mkdir()
+        (path/".knowledge-workspace").write_bytes(b"hetero-knowledge-base/workspace-v1\n")
+        return path
+
+    def test_terminal_retry_gateway_key_and_invalid_selection(self):
+        args=SimpleNamespace(home=self.home,runtime=self.home,agent="codeagent",gateway=None)
+        events=[Problem("请检查网关"),dict(workspaces=[dict(name="test",write=False,workspace_id="s")]),
+                Problem("请检查身份"),dict(recovery_key="")]
+        answers=["123456789012","","1","example.invalid:38763","x","3","1","testuser","5"]
+        with patch("sys.stdin.isatty",return_value=True),patch("builtins.print"), \
+                patch("builtins.input",side_effect=answers),patch("portable.getpass",side_effect=["join","bad","good"]), \
+                patch.object(Hub,"dispatch",side_effect=events) as dispatch:
+            portable.connect(args)
+        data=[call.args[0] for call in dispatch.call_args_list]
+        self.assertEqual([e["action"] for e in data],["discover","discover","enroll","enroll"])
+        self.assertEqual(data[1]["gateway"],"example.invalid:38763")
+        self.assertEqual(data[3],dict(data[2],proof="good"))
+        self.assertEqual(data[3]["code"],"join")
+
+    def test_terminal_capture_single_target_retry_and_previous_root(self):
+        hub=self.hub("codeagent")
+        items=[dict(id="me",name="Me",description="My library",personal=True,write=True)]
+        with patch("builtins.print"), patch("builtins.input",side_effect=["y","missing",""]), \
+                patch("pathlib.Path.cwd",return_value=self.home):
+            capture=settings.terminal_capture(hub,items,["me"])
+        self.assertEqual(capture,dict(root=str(self.home.resolve()),target="me"))
+        hub.grants["capture"]=capture
+        with patch("builtins.print"),patch("builtins.input",side_effect=["",""]):
+            self.assertEqual(settings.terminal_capture(hub,items,["me"]),capture)
 
     def test_codeagent_headless_settings(self):
         import settings

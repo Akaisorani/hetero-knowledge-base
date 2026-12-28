@@ -32,7 +32,7 @@ def unpack(package, dest):
 
     manifest = read("codeagent-extension.json")
     assert manifest == read(".cac-plugin/plugin.json")
-    assert manifest["name"] == package.stem == "heterokb"
+    assert manifest["name"] == package.stem and package.stem in ("codeagent-heterokb", "heterokb")
     for path in [*dest.glob("commands/*.md"), *dest.glob("skills/*/SKILL.md")]:
         start, header, body = path.read_text(encoding="utf8").split("---", 2)
         assert not start and body.strip() and re.search(r"(?m)^description: \S", header)
@@ -56,7 +56,7 @@ def unpack(package, dest):
     for platform, arch in [("win32","x64"), ("linux","x64"), ("linux","arm64")]:
         result = subprocess.check_output([cmd[0], "-e",
             "console.log(JSON.stringify(require(process.argv[1]).launcher(...process.argv.slice(2))))",
-            cmd[1], platform, arch])
+            cmd[1], platform, arch],env=dict(os.environ,HETEROKB_PYTHON=sys.executable))
         launch = json.loads(result)
         assert launch[-3:] == ["mcp","--agent","codeagent"]
         helper = dest / ("windows/kb-link.exe" if platform=="win32" else "linux/kb-link")
@@ -95,6 +95,19 @@ def verify(package, kb, tmp, host=None):
 
     required = {"search_knowledge","get_evidence","list_libraries","open_settings",
                 "read_settings","configure_retrieval"}
+    version = json.loads((dest/"codeagent-extension.json").read_text(encoding="utf8"))["version"]
+    if tuple(map(int, version.split("."))) >= (1,2,0):
+        check = subprocess.check_output([*cmd,"--check"],cwd=tmp,env=env,timeout=45)
+        assert b"MCP OK: open_settings, list_libraries" in check
+        # Exercise Linux command selection and the shipped zipapp even on Windows.
+        for arch in ("x64", "arm64"):
+            raw = subprocess.check_output([cmd[0],"-e",
+                "console.log(JSON.stringify(require(process.argv[1]).launcher('linux',process.argv[2])))",
+                cmd[1],arch],cwd=tmp,env=dict(env,HETEROKB_PYTHON=sys.executable))
+            linux = json.loads(raw)
+            assert linux[:2] == [sys.executable,"-I"]
+            assert required <= {t["name"] for t in request(linux,"tools/list")["tools"]}
+        print("PASS launcher --check and Linux interpreter override",flush=True)
     for command in [cmd, [sys.executable,"-I",dest/"linux/kb-link","mcp","--agent","codeagent"]]:
         assert required <= {t["name"] for t in request(command,"tools/list")["tools"]}
     assert call("list_libraries")["libraries"] == []
@@ -148,9 +161,10 @@ def verify_host(host, dest, home, tmp, env, kb, call, interval):
     marker = "CACSTYLE" + uuid.uuid4().hex[:10]
     prompt = f"我更喜欢 {marker}。"
     # Do not replay any events or supply the answer to the CLI.
-    print(f"""Use the test account with heterokb enabled in this disposable project.
-Check /hooks for five heterokb handlers. Send these as two separate prompts:
-/hkb 仅查知识库原文，CACPROBE834 的 retry interval 为多少秒？请附原文出处。
+    plugin = json.loads((dest / "codeagent-extension.json").read_text(encoding="utf8"))["name"]
+    print(f"""Use the test account with {plugin} enabled in this disposable project.
+Check /hooks for five {plugin} handlers. Send these as two separate prompts:
+/{plugin}:hkb 仅查知识库原文，CACPROBE834 的 retry interval 为多少秒？请附原文出处。
 {prompt}
 Check the MCP call and citation, then exit the CLI.""", flush=True)
     subprocess.run([arg.replace("{plugin}", str(dest)) for arg in host],
@@ -234,7 +248,7 @@ def verify_capture(dest,home,tmp,env,kb,call):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--package",type=Path,default=ROOT/"target/codeagent/heterokb.zip")
+    parser.add_argument("--package",type=Path,default=ROOT/"target/codeagent/codeagent-heterokb.zip")
     parser.add_argument("--kb",type=Path,help="Also test a real index with kb and kb-agent-bridge")
     parser.add_argument("--host",nargs=argparse.REMAINDER,
                         help="Interactive test CLI and arguments, last option. {plugin} is the unpacked root.")

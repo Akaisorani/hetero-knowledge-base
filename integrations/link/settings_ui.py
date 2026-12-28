@@ -150,22 +150,27 @@ async function call(action,data={}){
 }
 function run(id,fn){$(id).onclick=async()=>{msg(t("正在处理…"));$(id).disabled=true;
  try{await fn()}catch(e){msg(e.message)}finally{$(id).disabled=false}}}
-const describe=item=>item.local?(item.paused?t("本机已暂停访问"):t("本机 · ")+item.path):[item.username,item.server_id,item.personal?t("仅自己可见"):item.write?t("共享读写"):t("共享只读")].filter(Boolean).join(" · ");
+const describe=item=>{
+ if(!en&&item.description&&!item.paused)return item.description+(item.personal?" · 仅自己可见":"");
+ if(item.local)return item.paused?t("本机已暂停访问"):t("本机 · ")+item.path;
+ return [item.username,item.server_id,item.personal?t("仅自己可见"):item.write?t("共享读写"):t("共享只读")].filter(Boolean).join(" · ")
+};
 function list(id,items,join=false){
  if(id==="libraries" && host==="CodeAgent"){
    const dest=$("destination"),old=dest.value;
    dest.length=1;
    for(const lib of items)if(!lib.paused&&(lib.id==="local"||lib.personal)){
-     dest.add(new Option(lib.name+" · "+(lib.path||lib.server_id||lib.username),lib.id));
+     dest.add(new Option(lib.name+" · "+(lib.description||lib.path||lib.server_id||lib.username),lib.id));
    }
    dest.value=old;
+   if(!old && dest.length===2)dest.selectedIndex=1;
  }
  const box=$(id);box.replaceChildren();
  if(!items.length)box.textContent=t("暂时没有可选知识库，请先加入服务器或在本机创建知识库。");
  for(const item of items){
  const row=document.createElement("label"),check=document.createElement("input"),name=document.createElement("strong"),info=document.createElement("small");
  check.type="checkbox";check.value=item.workspace_id&&join?item.workspace_id:item.id;check.checked=join||item.enabled;check.disabled=!!item.paused;
- name.textContent=item.name;info.dataset.info=JSON.stringify({local:item.local,paused:item.paused,path:item.path,username:item.username,server_id:item.server_id,personal:item.personal,write:item.write});info.textContent=describe(item);
+ name.textContent=item.name;info.dataset.info=JSON.stringify({local:item.local,paused:item.paused,path:item.path,username:item.username,server_id:item.server_id,personal:item.personal,write:item.write,description:item.description});info.textContent=describe(item);
  name.append(info);row.append(check,name);box.append(row)
  }}
 const selected=id=>Array.from($(id).querySelectorAll("input:checked"),x=>x.value);
@@ -178,7 +183,7 @@ async function load(){
    $("cac").hidden=false;
    $("auto").checked=!!p.capture;
    $("project").value=p.capture?.root||"";
-   $("destination").value=p.capture?.target||"";
+   if(p.capture)$("destination").value=p.capture.target;
    $("captureStatus").textContent=captureStatus||"";
    updateAuto();
  }

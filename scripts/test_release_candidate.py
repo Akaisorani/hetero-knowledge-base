@@ -19,7 +19,7 @@ class Installer(unittest.TestCase):
         verify = candidate["verify_codeagent"]
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            win, linux, cac = root / "windows.zip", root / "linux.tar.gz", root / "heterokb.zip"
+            win, linux, cac = root / "windows.zip", root / "linux.tar.gz", root / "codeagent-heterokb.zip"
             with zipfile.ZipFile(win, "w") as z:
                 z.writestr("kb-link/kb-link.exe", b"win")
                 z.writestr("kb-link/kb-transport.exe", b"transport")

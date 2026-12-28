@@ -9,7 +9,7 @@ OUTPUT = dict(type="object",properties=dict(schema=dict(type="object"),values=di
               layout=dict(type="array",items=dict(type="object"))),required=["schema","values"])
 
 
-def fields(hub):
+def fields(hub, libraries=None):
     props = dict(mode=dict(type="string",title="默认检索方式",enum=["hybrid","lexical"],
                            description="hybrid 混合检索，lexical 关键词"))
     values = dict(mode=hub.prefs.get("mode","hybrid"))
@@ -18,26 +18,41 @@ def fields(hub):
             props[flag]=dict(type="boolean",title=title)
             values[flag]=hub.prefs[flag]
     mapping={}
-    for lib in [*hub.local_list().values(),*hub.sources.values(),*hub.federation().values()]:
-        if not hub.authorized(lib):
-            continue
+    if hub.agent=="codeagent" and hub.grants.get("capture"):
+        props["capture_enabled"]=dict(type="boolean",title="项目自动沉淀",
+            description="仅暂停或恢复本人已授权的项目，不改变目录和写入目标")
+        values["capture_enabled"]=hub.filters.get("capture_enabled",True)
+    sources=[lib for lib in [*hub.local_list().values(),*hub.sources.values(),*hub.federation().values()]
+             if hub.authorized(lib)]
+    for lib,view in zip(sources,hub.library_views(sources)):
         ident=hub.scope_key(lib)
         key="library_"+ident.replace("-","_")
         mapping[key]=ident
-        origin="本机" if lib.get("local") else ("仅自己可见" if lib.get("personal") else "共享")+" · "+lib.get("server_id","")
-        props[key]=dict(type="boolean",title=lib["name"],description=origin)
+        props[key]=dict(type="boolean",title=lib["name"],description=view["description"])
         values[key]=hub.selected(lib)
+        if libraries is not None:
+            view.update(setting=key,enabled=values[key])
+            libraries.append(view)
     return props,values,mapping
 
 
 def read(hub):
-    props,values,mapping=fields(hub)
+    libraries=[]
+    props,values,mapping=fields(hub,libraries)
     def group(name,keys):
         return dict(kind="group",title=name,items=[dict(kind="property",property=k) for k in keys])
     scope=group("已授权的知识库",mapping)
     scope["items"].append(dict(kind="tool",tool="open_settings",description="在本机加入服务器或更改授权"))
-    return dict(schema=dict(type="object",properties=props),values=values,
+    result=dict(schema=dict(type="object",properties=props),values=values,
                 layout=[scope,group("检索与记忆",[k for k in props if k not in mapping])])
+    if hub.agent=="codeagent":
+        from codeagent_capture import authorized
+        grant=hub.grants.get("capture")
+        result["libraries"]=libraries
+        result["automatic_capture"]=dict(configured=bool(grant),active=bool(authorized(hub)))
+        if grant:
+            result["automatic_capture"]["target"]=grant["target"]
+    return result
 
 
 def update(hub,changes):
@@ -59,6 +74,7 @@ def update(hub,changes):
     filters["excluded"]=sorted(excluded)
     hub.data.setdefault("filters",{})[hub.agent]=filters
     save(hub.path,hub.data)
+    hub.filters=filters
     return dict(values=values)
 
 

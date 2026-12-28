@@ -133,7 +133,7 @@ def check_assets(directory):
     plugin = json.loads((ROOT / "integrations/dsh/package.json").read_bytes())
     names = {name.format(VERSION) for name in updates.FILES.values()} | {
         WIN.format("offline"),
-        "heterokb.zip",
+        "codeagent-heterokb.zip",
         "heterokb-agent-windows-x64.zip",
         f"dsh-heterokb-{plugin['version']}-windows-x64.tgz",
         "heterokb-android.apk",
@@ -154,7 +154,7 @@ def check_assets(directory):
         require(digest(directory / name) == sha, f"Checksum mismatch: {name}")
     verify_agent_packages(directory / "heterokb-agent-windows-x64.zip",
                           directory / f"dsh-heterokb-{plugin['version']}-windows-x64.tgz")
-    verify_codeagent(directory / "heterokb.zip", directory / "heterokb-agent-windows-x64.zip",
+    verify_codeagent(directory / "codeagent-heterokb.zip", directory / "heterokb-agent-windows-x64.zip",
                      directory / "heterokb-agent-linux.tar.gz")
     raw = (directory / "updates.json").read_bytes()
     for kind in updates.FILES:

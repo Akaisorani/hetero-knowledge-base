@@ -38,7 +38,8 @@ def digest(*parts):
 
 def authorized(hub):
     grant = hub.grants.get("capture")
-    if hub.agent != "codeagent" or not grant or not hub.allow_notes:
+    if (hub.agent != "codeagent" or not grant or not hub.allow_notes
+            or not hub.filters.get("capture_enabled", True)):
         return None
     key = grant["target"]
     if key == "local":
@@ -257,6 +258,8 @@ def database(hub):
 def status(hub):
     if not hub.grants.get("capture"):
         return ""
+    if not hub.filters.get("capture_enabled", True):
+        return "已在 CodeAgent 对话中暂停自动沉淀。"
     if not authorized(hub):
         return "自动沉淀已暂停，请核对个人库和写入权限。"
     db = database(hub)

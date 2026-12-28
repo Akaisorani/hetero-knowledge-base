@@ -86,38 +86,70 @@ def create_server(args):
     return server
 
 
+def terminal_capture(hub, items, ids):
+    from portable import option, choose_indices
+    old=hub.grants.get("capture",{})
+    choices=[item for item in items if item["id"] in ids and
+             (item["id"]=="local" or (item.get("personal") and item.get("write")))]
+    if not choices:
+        return None
+    print("项目自动沉淀可选。关闭不影响检索和手动记忆。开启后可保存偏好、测试摘要及已验证的文件名和指纹。")
+    if len(choices)==1:
+        target=choices[0]
+        if not option("自动沉淀到 "+target["name"]+" · "+target["description"],old.get("target")==target["id"]):
+            return None
+    else:
+        if not option("开启项目自动沉淀",bool(old)):
+            return None
+        for i,item in enumerate(choices,1):
+            print(i,item["name"],item["description"])
+        default=[i for i,item in enumerate(choices,1) if item["id"]==old.get("target")]
+        while True:
+            hint=f"回车保留 {default[0]}" if default else "回车跳过"
+            pick=choose_indices("写入一个目标序号（"+hint+"，0 跳过） > ",len(choices),default,True)
+            if not pick:
+                return None
+            if len(pick)==1:
+                target=choices[pick[0]-1]
+                break
+    default=old.get("root") or str(Path.cwd())
+    print("只处理在指定项目及其子目录中发生的会话。此路径不改变检索范围，也不会把项目文件导入库。")
+    while True:
+        value=input(f"项目目录（回车使用 {default}，支持相对路径，0 跳过） > ").strip()
+        if value=="0":
+            return None
+        try:
+            root=Path(value or default).expanduser().resolve(strict=True)
+            if root.is_dir() and root.parent!=root and (value or root!=Path.home().resolve()):
+                return dict(root=str(root),target=target["id"])
+        except (OSError,RuntimeError,ValueError):
+            pass
+        print("请指定已有的项目文件夹。不能选择磁盘根目录，主目录需要手动确认。")
+
+
 def terminal(args):
+    from portable import connect, option, choose_indices
     require(sys.stdin.isatty(),"请在自己的终端交互配置")
-    if input("连接新服务器？[y/N] ").lower()=="y":
-        from portable import connect
+    if option("连接新服务器？",False):
         connect(args)
     hub = Hub(args.home,args.runtime,args.agent)
     items = configure_request(hub,dict(action="load"))["libraries"]
+    if not items:
+        print("还没有可选的知识库，未修改设置。")
+        return
+    numbers={item["id"]:i for i,item in enumerate(items,1)}
     for i,row in enumerate(items,1):
-        print(i, "[✓]" if row["enabled"] else "[ ]",row["name"],row.get("path",row.get("server_id","")))
-    selected = input("检索范围序号，用逗号分隔，回车保持现状，0 全不选 > ").strip().replace("，",",")
-    ids = [v["id"] for v in items if v["enabled"]]
-    if selected:
-        nums = [] if selected=="0" else [int(i) for i in selected.split(",")]
-        require(all(1<=n<=len(items) for n in nums))
-        ids = [items[n-1]["id"] for n in nums]
-    def option(label,default):
-        answer = input(label+(" [Y/n] " if default else " [y/N] ")).strip()
-        return answer.lower()=="y" if answer else default
+        desc=row["description"]
+        if row.get("same_workspace_as"):
+            desc+=f'（同第 {numbers[row["same_workspace_as"]]} 项，通常只选一个）'
+        print(i,"[✓]" if row["enabled"] else "[ ]",row["name"],"·",desc)
+    current=[i for i,row in enumerate(items,1) if row["enabled"]]
+    picks=choose_indices("检索范围序号，用逗号分隔，回车保持现状，0 全不选 > ",len(items),current,True)
+    ids=[items[n-1]["id"] for n in picks]
     recall = option("检索记忆",hub.recall)
     notes = option("允许写入个人记忆",hub.allow_notes)
     mode = "hybrid" if option("混合检索（关闭后只按关键词）",hub.prefs.get("mode","hybrid")=="hybrid") else "lexical"
-    capture=None
-    if args.agent=="codeagent" and notes:
-        old=hub.grants.get("capture",{})
-        choices=[item for item in items if item["id"] in ids and (item["id"]=="local" or item.get("personal"))]
-        if choices and option("自动沉淀项目偏好、测试摘要和已验证的文件变更到个人库",bool(old)):
-            for i,item in enumerate(choices,1):
-                print(i,item["name"],item.get("path",item.get("server_id","")))
-            number=input("写入目标序号 > ").strip()
-            require(number.isdigit() and 1<=int(number)<=len(choices),"请选择个人库")
-            root=input("仅授权此项目及子目录，填写绝对路径 > ").strip()
-            capture=dict(root=root,target=choices[int(number)-1]["id"])
+    capture=terminal_capture(hub,items,ids) if args.agent=="codeagent" and notes else None
     hub.preferences(ids,notes,recall,mode,capture=capture)
     print("已保存",args.agent,"设置")
 

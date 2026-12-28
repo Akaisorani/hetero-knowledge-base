@@ -499,6 +499,65 @@ def library_id(path):
     return "lib-"+hashlib.sha256(os.path.normcase(str(path)).encode()).hexdigest()[:18]
 
 
+def same_workspaces(root, sources):
+    """Pair local paths with direct server grants only when the local registry confirms both IDs."""
+    import sqlite3
+    from contextlib import closing
+    local = [s for s in sources if s.get("local")]
+    registry = root / "mcp-server/access/devices.sqlite3"
+    if not local or not registry.is_file():
+        return {}
+    try:
+        with closing(sqlite3.connect(registry.resolve().as_uri()+"?mode=ro", uri=True, timeout=.2)) as db:
+            shares = {(host,workspace):folder
+                      for host,workspace,folder in db.execute(
+                          "SELECT hosts.identity, shares.id, shares.root FROM hosts CROSS JOIN shares WHERE hosts.id=1")}
+    except (sqlite3.Error, OSError, ValueError):
+        return {}
+    pairs = {}
+    for src in sources:
+        if src.get("local") or src.get("personal") or src.get("federated"):
+            continue
+        folder = shares.get((src.get("host_id"),src.get("workspace_id")))
+        if not folder:
+            continue
+        for entry in local:
+            # The server may store a Windows extended-length path for this directory.
+            try:
+                if os.path.samefile(folder, entry["path"]):
+                    pairs[src["id"]] = entry["id"]
+                    pairs[entry["id"]] = src["id"]
+                    break
+            except (OSError, ValueError):
+                continue
+    return pairs
+
+
+def describe_library(item):
+    """The enrollment account is not necessarily the publisher."""
+    if item.get("local"):
+        parts = ["本机库", item.get("path")]
+    else:
+        if item.get("personal"):
+            parts = ["个人库"]
+        elif item.get("federated"):
+            provider, sep, _ = item["name"].partition(" · ")
+            parts = ["联邦子库", "提供者 "+provider if sep else None]
+        else:
+            parts = ["中心共享库" if item.get("center") else "服务器共享库"]
+        if item.get("server_id"):
+            parts.append("服务器 "+item["server_id"])
+        if item.get("username"):
+            parts.append("登录账号 "+item["username"])
+        parts.append("可写" if item.get("write") else "只读")
+        if item.get("status"):
+            parts.append({"partial":"仅部分数据可用","offline":"源端离线","synced":"已同步",
+                          "live":"在线","syncing":"同步中","paused":"同步暂停"}.get(item["status"],item["status"]))
+    if item.get("same_workspace_as"):
+        parts.append("同一库的另一入口")
+    return " · ".join(p for p in parts if p)
+
+
 class Hub:
     def __init__(self, root, runtime, agent=None):
         self.agent=agent
@@ -560,6 +619,21 @@ class Hub:
             return library_id(source["path"])
         return source["id"]
 
+    def library_views(self, sources, trusted=False):
+        pairs = same_workspaces(self.root, sources)
+        items = []
+        for src in sources:
+            item = {k:v for k,v in src.items() if k in (
+                "id","name","username","write","enabled","workspace_id","device_id","personal","server_id",
+                "local","center","federated","sync","updated","status","parent_id") or trusted and k=="path"}
+            item["type"] = ("local" if src.get("local") else "personal" if src.get("personal") else
+                            "federated" if src.get("federated") else "shared")
+            if src["id"] in pairs:
+                item["same_workspace_as"] = pairs[src["id"]]
+            item["description"] = describe_library(item)
+            items.append(item)
+        return items
+
     def selected(self,source):
         return self.authorized(source) and self.scope_key(source) not in self.filters.get("excluded",[])
 
@@ -583,6 +657,7 @@ class Hub:
         require(mode in ("hybrid","lexical") and type(notes)==type(recall)==bool)
         self.prefs=dict(ids=[self.scope_key(items[i]) for i in ids],notes=notes,recall=recall,mode=mode)
         previous=self.grants.get("capture",{})
+        paused_capture = not self.filters.get("capture_enabled",True)
         if capture:
             require(self.agent=="codeagent" and notes and isinstance(capture,dict),
                     "自动沉淀需允许写入个人记忆")
@@ -605,6 +680,8 @@ class Hub:
         self.data.setdefault("agents",{})[self.agent]=self.grants=self.prefs
         self.data.get("filters",{}).pop(self.agent,None)
         self.filters={}
+        if paused_capture and self.prefs.get("capture")==previous:
+            self.data.setdefault("filters",{})[self.agent]=self.filters={"capture_enabled":False}
         save(self.path,self.data)
         if self.agent=="codeagent" and previous and previous!=self.prefs.get("capture"):
             from codeagent_capture import discard
@@ -764,14 +841,13 @@ class Hub:
         group = self.enabled() if op in ("libraries","search","evidence","original","private","contribute","dsh","answer_evidence") else {}
         marker=self.root/"knowledge-links-dsh.json"
         if op == "libraries":
-            items=[{k:v for k,v in src.items() if k in ("id","name","username","write","enabled","workspace_id","device_id","personal","server_id","local","center","federated","sync","updated","status","parent_id") or trusted and k=="path"}
-                   for src in [*self.local_list(trusted).values(),*self.sources.values(),*self.federation().values()]]
+            sources=[*self.local_list(trusted).values(),*self.sources.values(),*self.federation().values()]
+            if self.agent and not trusted:
+                sources=[s for s in sources if s["id"] in group]
+            items=self.library_views(sources,trusted)
             for item in items:
-                item["type"]="personal" if item.get("personal") else "local" if item.get("local") else "federated"
                 item["providing"]=item.get("id") in self.data.get("provide",{}).values()
             if self.agent:
-                if not trusted:
-                    items=[i for i in items if i["id"] in group]
                 for item in items:
                     item["enabled"]=item["id"] in group
             if trusted:

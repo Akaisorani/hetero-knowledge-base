@@ -57,6 +57,23 @@ def verify(tmp, exe, runtime):
                     finally:
                         offline.rename(path)
                     print("PASS custom path, invalid name, stale label and missing directory")
+                    # Same server via two routes: local registration and a real loopback enrollment.
+                    cac=Hub(host.root,runtime,"codeagent")
+                    cac.dispatch(dict(action="enroll",username="Loopback",ids=[ids[0]],**settings),True)
+                    shared=next(k for k,s in cac.sources.items() if not s.get("personal"))
+                    cac.preferences([ids[0],shared],True,True,"hybrid")
+                    def tool(name,**fields):
+                        message=dict(jsonrpc="2.0",id=1,method="tools/call",params=dict(name=name,arguments=fields))
+                        response=subprocess.check_output([exe,"mcp","--agent","codeagent","--home",host.root,
+                            "--runtime",runtime],input=json.dumps(message).encode()+b"\n",timeout=45)
+                        return json.loads(response)["result"]["structuredContent"]
+                    result=tool("read_settings")
+                    local_entry=next(row for row in result["libraries"] if row["id"]==ids[0])
+                    assert local_entry["same_workspace_as"]==shared and "path" not in local_entry
+                    tool("configure_retrieval",set={local_entry["setting"]:False})
+                    selected=tool("list_libraries")["libraries"]
+                    assert len(selected)==1 and selected[0]["id"]==shared and selected[0]["type"]=="shared"
+                    print("PASS CAC same-workspace check and in-chat scope change")
                     subprocess.run(["node",scripts/"verify_settings.cjs",exe,client,runtime],
                                    input=json.dumps(settings).encode(),check=True,timeout=110)
                     a=Hub(client,runtime,"codex")

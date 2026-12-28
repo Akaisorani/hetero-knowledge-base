@@ -5,7 +5,7 @@
 ## 当前实现与设计
 
 - [DSH 清单](../../integrations/dsh/package.json) 标记 1.3.3。[组件声明](../../integrations/dsh/cordis.patch.yml) 只有一个 `heterokb`。[客户端](../../integrations/dsh/client.js) 与 [插件入口](../../integrations/dsh/index.js) 提供宿主设置和工具。旧版四个组件曾因重复服务名冲突，不能当作当前结构。
-- [CodeAgent CAC](../../integrations/codeagent/README.md) 用单个 `heterokb.zip` 分发。Node 按平台启动包内 Windows x64 连接程序或 Linux x86_64、aarch64 通用 zipapp，后者需系统 Python 3 和 cryptography。独立宿主键 `codeagent`，入口为 `/hkb` 和 `/hkb-settings`。1.1.0 的 [Hook](../../integrations/codeagent/hooks/hooks.json) 在明确授权目录和个人目标库后，按 [CAC 回执规则](../../integrations/link/codeagent_capture.py) 捕获偏好、测试和已验证变更。模型工具不能开启；按授权隔离待写入表，提交前复核授权。不会自动迁移或更正旧偏好。
+- [CodeAgent CAC](../../integrations/codeagent/README.md) 发布包为 `codeagent-heterokb.zip`。Node 启动 Windows x64 连接程序或 Linux x86_64、aarch64 通用 zipapp。宿主键 `codeagent`，MCP 名 `heterokb`。1.1.0 起 [Hook](../../integrations/codeagent/hooks/hooks.json) 在明确授权目录和个人目标库后，按 [CAC 回执规则](../../integrations/link/codeagent_capture.py) 捕获偏好、测试和已验证变更。模型工具不能开启，按授权隔离待写入表，提交前复核授权。不会自动迁移或更正旧偏好。
 - [宿主设置](../../integrations/link/agent_settings.py) 提供 `read_settings`、`configure_retrieval` 和面板资源。Codex、Claude Code 的显示形式由宿主扩展能力决定。可用本地设置页或 `kb-link configure --agent codex --terminal`。首次加入、恢复身份及扩大授权由用户在本机完成，已获授权范围可由会话调整。
 - [多库协调](../../integrations/link/hub.py) 合并本地、桌面已连接及插件另加的远端库。默认发现可用本机库，检索相关记忆和保存个人记忆默认开启，保留用户关闭决定。`recall_policy` 按问题及库数调整请求预算，仍有传输与上下文保护上限。自动捕获还需要宿主事件和相应目录授权。
 
@@ -42,12 +42,17 @@ node integrations/link/test_dsh_settings.mjs
 python scripts/pack-link-helper.py
 python scripts/pack-link-linux.py
 python scripts/pack-codeagent.py
+$env:HETEROKB_PYTHON = (Get-Command python).Source
+node --test scripts/test-codeagent-launcher.cjs
 python -m unittest discover -s integrations/link -p test_codeagent_capture.py
 python scripts/verify-codeagent.py --kb target/release/kb.exe
 ```
 
-产物 `target/codeagent/heterokb.zip`。内网 CLI 1.2616.02 将 `${CAC_PLUGIN_ROOT}` 当作相对路径，1.0.0 可安装但 MCP 启动失败。1.1.1 的 MCP 和五个 Hook 均用 `${CODEAGENT3_PLUGIN_ROOT}`。验证脚本拒绝旧占位符。1.1.0 已测隔离网关远端个人库偏好读回。历史已测 PowerShell 和 Git Bash。
+产物 `target/codeagent/codeagent-heterokb.zip`。已有本地市场用 `--legacy-id` 生成 `heterokb.zip` 原地升级，只启用其一。内网 CLI 1.2616.02 将 `${CAC_PLUGIN_ROOT}` 当作相对路径，1.1.1 起 MCP 和五个 Hook 使用 `${CODEAGENT3_PLUGIN_ROOT}`。验证脚本拒绝旧占位符。1.1.0 已测隔离网关远端个人库偏好读回。
 
-- Windows AMD64 用 HKB v1.8.4 发布的 CAC 1.1.1 和本机 Release 引擎复测。6 项单测、工具发现、版本原文、三类个人记忆与关闭授权通过。五种模拟事件覆盖 PowerShell 环境变量、路径展开、失败标记和 Stop 清理。Linux 在本机只测启动分支及 Windows Python 运行 zipapp。
-- [Linux 原生工作流](../../.github/workflows/codeagent-linux.yml) 手动指定已发布的 HKB 版本。x86_64、aarch64 各自核对 Node 架构和发布包校验和，再用完整引擎跑同一组模拟事件。也可在目标机用 `/usr/bin/python3 -IB scripts/verify-codeagent.py --package heterokb.zip --kb /完整安装路径/kb`。本机无 Linux 环境，原生结果待补。
+- 1.1.1 直接指定系统 Python 3.7，改 shebang 只能让手动运行通过。1.2.0 统一探测解释器和依赖，可在 CodeAgent 启动前指定 `HETEROKB_PYTHON` 绝对路径。从插件目录用 `node server.cjs --check` 核对握手和工具发现。Windows 两种 ID 的解包测试、模拟 3.7 回退、Linux 分支用本机 Python 启动 zipapp 均已通过。
+
+- 1.3.0 设置命令先读 `read_settings`，按用户选择用 `configure_retrieval` 更新已有授权并回读。新授权仍需本机确认。终端可单项重试，项目目录仅约束自动沉淀。服务器共享库与联邦子库分开显示。只在本机发布登记的宿主、工作区和实际目录均匹配时标注同库，不按名称判重。Windows 服务登记可能带长路径前缀，不能只比较路径字符串。
+- Windows AMD64 两种 ID 的 1.3.0 ZIP 通过真实索引、版本原文、五种模拟事件、三类个人记忆与关闭授权验证。设置、沉淀与策略共 20 项单测通过。`integrations/link/verify_settings.py` 用临时网关、服务器和新 ID 包内程序验证同库双入口、MCP 关闭单个入口及四宿主浏览器设置。Linux 在本机只测启动分支及 Windows Python 运行 zipapp。
+- [Linux 原生工作流](../../.github/workflows/codeagent-linux.yml) 手动指定已发布的 HKB 版本。x86_64、aarch64 各自核对 Node 架构和发布包校验和，再用完整引擎跑同一组模拟事件。也可在目标机用 `python3 -IB scripts/verify-codeagent.py --package codeagent-heterokb.zip --kb /完整安装路径/kb`。本机无 Linux 环境，原生结果待补。
 - 内网验收在独立测试帐号运行上面的带 `--kb` 命令，末尾追加 `--host CLI绝对路径 启动参数`。按该版本实际加载方法启用同包，参数中的 `{plugin}` 可替换为临时解压目录。脚本隔离 HOME、应用数据目录、项目及索引。请勿在参数中传凭据。核对 `/hooks`、工具调用和原文，按提示分两次输入，退出后填写六位数。脚本校对随机原文值、该偏好的自动保存回执及 MCP 原文。此模式不注入 Hook。查值依赖人工确认，不能据此认定另四类事件已触发。CAC FAQ 与早期上传模板的事件名有差异，上架、实际 stdin 和内网宿主加载均待实测。

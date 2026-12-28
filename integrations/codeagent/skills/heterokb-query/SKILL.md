@@ -13,7 +13,8 @@ description: 用户要求查 HeteroKB、查知识库、核对文档或历史讨�
 
 ## 设置和写入
 
-- 项目自动沉淀默认关闭。开启或关闭请引导用户用 `open_settings` 本人操作。若用户要求诊断，检查 `/hooks` 中的 heterokb 和设置页的最近事件。不要手动调用写入工具模拟自动沉淀，也不要重复保存 Hook 已处理的偏好。
+- 设置请求先在对话中调用 `read_settings`，以 libraries 的 setting 字段调整已授权库。same_workspace_as 表示已核对的同库入口，名称相同不足以合并。共享库的登录账号不一定是提供者。
+- 项目自动沉淀默认关闭。用户可通过 `capture_enabled` 暂停或恢复已授权项目，首次授权或变更目录和目标需本人用 `open_settings` 操作。若用户要求诊断，检查 automatic_capture、`/hooks` 和设置页的最近事件。不要手动调用写入工具模拟自动沉淀，也不要重复保存 Hook 已处理的偏好。
 
 - 只在用户明确要求调整时先用 `read_settings` 读取可改项，再通过 `configure_retrieval` 的 `set` 仅提交变化字段，最后回读。加入新库、扩大授权或用户要求打开设置时用 `open_settings`，由用户在本机完成。不要在对话中收集凭据。
 - 仅在用户明确要求保存个人记忆且工具可用时调用 `save_private_memory`。确认目标个人库，提供简短的 `title`、`text` 和 UUID 格式的 `request_id`，相同请求重试沿用同一 ID。不要保存密钥或整段对话。

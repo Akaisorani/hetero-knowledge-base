@@ -44,6 +44,21 @@ class CaptureTest(unittest.TestCase):
         self.send("PostToolUse",tool_name="Write",tool_input={"file_path":"main.py"},
                   tool_response={"filePath":str(self.file)})
 
+    def test_chat_pause_resume_within_grant(self):
+        view=agent_settings.read(self.hub)
+        self.assertTrue(view["automatic_capture"]["active"])
+        self.assertNotIn(str(self.project),str(view))
+        agent_settings.update(self.hub,{"capture_enabled":False})
+        self.assertIsNone(capture.authorized(self.hub))
+        self.hub.preferences(["me"],True,True,"hybrid",capture=self.config)
+        again=Hub(self.home,self.home,"codeagent")
+        self.assertFalse(agent_settings.read(again)["automatic_capture"]["active"])
+        agent_settings.update(again,{"capture_enabled":True})
+        self.assertEqual(capture.authorized(again)["id"],"me")
+        again.preferences(["me"],True,True,"hybrid")
+        with self.assertRaises(Problem):
+            agent_settings.update(again,{"capture_enabled":True})
+
     def test_grants(self):
         for change in [dict(root="relative"),dict(root=str(self.project.anchor)),dict(target="team")]:
             with self.assertRaises(Problem):
