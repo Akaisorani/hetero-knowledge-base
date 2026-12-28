@@ -131,12 +131,15 @@ async function setup(page) {
     window.addFederation=()=>{
       libraries[1].center=true;
       libraries.push({id:"person",name:"Personal",server_id:"server",username:"person",personal:true,center:true,write:true,enabled:true},
-        {id:"origin",name:"Remote",server_id:"server",username:"person",center:true,federated:"origin",parent_id:"team",enabled:true,status:"synced"});
+        {id:"origin",name:"Remote",server_id:"server",username:"person",center:true,federated:"origin",parent_id:"team",enabled:true,status:"synced",same_workspace_as:"local"});
     };
     localStorage.setItem("hetero-kb.settings.v03", JSON.stringify({watch:false,testModel:true}));
     window.__TAURI__ = {event:{listen:async()=>{}},core:{invoke:async (name,params={})=>{
       const r = params.request || {};
       window.calls.push([name,r]);
+      if(name==="explorer_target")return null;
+      if(localStorage.holdStartup && r.action==="llm_config")await new Promise(done=>window.resumeConfig=done);
+      if(localStorage.holdStartup && name==="agent_connection")await new Promise(done=>window.resumeHost=done);
       if(name==="software_update" && params.action==="channel")return {current:"1.0.0",store:false};
       if(name==="defaults")return {workspace:"C:\\fixture",version:"test",model:"C:\\model",fraud:""};
       if(name==="perform"){
@@ -152,13 +155,17 @@ async function setup(page) {
         }]};
       }
       if(name==="knowledge_links"){
+        if(r.action==="discover")return {federation:1,workspaces:[{name:"Team",workspace_id:"shared",write:false}]};
+        if(r.action==="center-management" && r.request.action==="pause-replica")window.paused=r.request.paused;
         if(r.action==="center-management")return {admin_user:"person",connected:true,used:1048576,cached:0,free:1073741824,cold:3,history:1,
+          replicas:[{workspace_id:"origin",name:"Remote",sync:"on",status:"synced",center_paused:!!window.paused},
+                    {workspace_id:"live",name:"Live",sync:"off",status:"live"}],
           policy:r.request.policy||{enabled:true,capacity_mib:20480,cache_mib:1024,high:80,low:60},
           devices:[{device_id:"adminDevice",username:"person",workspace_id:"Team",admin:true,current:true},
             {device_id:"otherDevice",username:"person",workspace_id:"Team",admin:true,current:false}]};
         if(r.action==="devices")return {workspaces:[],devices:[]};
         if(r.action==="libraries")return {libraries:structuredClone(libraries)};
-        if(r.action==="versions")return {versions:{}};
+        if(r.action==="versions")return {versions:{team:{state:"compatible",version:"1.8.4",api:1}}};
         if(r.action==="toggle")libraries.find(l=>l.id===r.library).enabled=r.enabled;
         if(r.action==="search")return {citations:libraries.filter(l=>l.enabled).map(hit),warnings:{},unavailable:[]};
         if(r.action==="evidence")return hit(libraries.find(lib=>lib.id===r.library));
@@ -181,12 +188,12 @@ async function test(page) {
     assert.equal(await page.locator("#link-scope").count(),0);
     await page.fill("#question","evidence");
     await page.click("#search-form button[type=submit]");
-    await page.locator("#evidence article").nth(1).waitFor();
+    await page.locator("#evidence article").nth(1).waitFor({state:"attached"});
     assert.deepEqual((await calls("search")).at(-1).libraries,["local","team"]);
-    assert.equal(await page.locator("#graph-node-picker option").count(),2);
-    assert.equal((await calls("grounded_answer")).length,0);
-    await page.click("#answer-go");
+    assert.equal(await page.locator("#graph-node-picker option:not([data-role=answer])").count(),2);
+    assert.ok(await page.locator("#answer-auto").isChecked());
     await page.locator("#answer-output").filter({hasText:"Combined."}).waitFor();
+    assert.equal((await calls("grounded_answer")).length,1);
     const answer = (await calls("grounded_answer")).at(-1);
     assert.deepEqual(answer.hits,[['linked:["local","same"]',1],['linked:["team","same"]',1]]);
     assert.equal(answer.learn,false);
@@ -199,11 +206,18 @@ async function test(page) {
     await page.click("#link-manage");
     await page.locator('#link-list input[value=local]').uncheck();
     await page.waitForFunction(()=>document.querySelector("#synthesis").hidden);
+    await page.locator("#answer-panel > summary").click();
+    await page.locator("#answer-auto").uncheck();
+    await page.locator("#answer-panel > summary").click();
     await page.click("#search-form button[type=submit]");
     await page.locator("#evidence article").first().waitFor();
     assert.deepEqual((await calls("search")).at(-1).libraries,["team"]);
     assert.equal(await page.locator("#evidence article").count(),1);
     assert.equal(await page.locator("#graph-node-picker option").count(),1);
+    assert.equal((await calls("grounded_answer")).length,1);
+    await page.click("#answer-go");
+    await page.locator("#answer-output").filter({hasText:"Combined."}).waitFor();
+    assert.equal((await calls("grounded_answer")).length,2);
     await page.locator('#link-list input[value=team]').uncheck();
     await page.waitForFunction(()=>!document.querySelector("#evidence article"));
     const count=(await calls("search")).length;
@@ -214,15 +228,25 @@ async function test(page) {
     await page.waitForFunction(()=>!document.querySelector("#scope-control").hidden);
     assert.ok(await page.locator("#answer-auto").isChecked());
     await page.click("#search-form button[type=submit]");
-    await page.locator("#evidence article").filter({hasText:"Local evidence"}).waitFor();
+    await page.locator("#evidence article").filter({hasText:"Local evidence"}).waitFor({state:"attached"});
     assert.equal((await calls("related")).length,1);
     assert.equal((await calls("search")).length,count);
     await page.evaluate(()=>window.addFederation());
     await page.locator('.nav-item[data-page="remote"]').click();
     await page.locator("#link-connections").filter({hasText:"Remote"}).waitFor();
+    for(const id of ["link-connections","link-list"]) {
+      const peer=page.locator("#"+id+' [data-replica="true"]');
+      await peer.filter({hasText:"中心版本 · HKB 1.8.4 · 协议 1 兼容"}).waitFor({state:"attached"});
+      assert.match(await page.textContent("#"+id),/本机库的联邦副本/);
+    }
+    await page.locator("#link-form").evaluate(form=>form.dispatchEvent(new Event("submit",{cancelable:true})));
+    await page.waitForFunction(()=>document.getElementById("link-provide").checked);
     await page.locator('.nav-item[data-page="search"]').click();
     await page.locator('#link-list input[value=team]').check();
     await page.locator("#link-summary").filter({hasText:"Team"}).waitFor();
+    await page.locator("#answer-panel > summary").click();
+    await page.locator("#answer-auto").uncheck();
+    await page.locator("#answer-panel > summary").click();
     await page.click("#search-form button[type=submit]");
     const add=page.getByRole("button",{name:"添加关联记忆"});
     await page.getByText(/1000–3000 ms/).first().waitFor();
@@ -243,6 +267,16 @@ async function test(page) {
     await page.click("#center-panel > summary");
     await page.locator("#center-fields").waitFor();
     assert.match(await page.textContent("#center-sources"),/Remote/);
+    assert.match(await page.textContent("#center-sources"),/中心共享库 · Team/);
+    assert.match(await page.textContent("#center-sources"),/成员共享的知识库（2）/);
+    assert.equal(await page.locator("#center-sources button").count(),1);
+    for(const paused of [true,false]) {
+      await page.locator("#center-sources button").filter({hasText:paused?"暂停接收":"恢复接收"}).click();
+      await page.click("#link-ok");
+      await page.locator("#center-sources button").filter({hasText:paused?"恢复接收":"暂停接收"}).waitFor();
+      assert.deepEqual((await calls("center-management")).at(-1).request,
+        {action:"pause-replica",workspace_id:"origin",paused});
+    }
     assert.match(await page.textContent("#center-devices"),/中心管理员 · person/);
     assert.equal(await page.locator("#center-devices button").count(),1);
     assert.equal(await page.inputValue("#center-capacity"),"20");
@@ -266,6 +300,30 @@ async function test(page) {
   const browser=await chromium.launch({headless:true,channel:process.platform==="win32"?"msedge":undefined});
   try {
     await test(await browser.newPage());
+    const startup=await browser.newPage();
+    const startupErrors=await setup(startup);
+    await startup.goto("http://localhost/index.html");
+    await startup.waitForSelector('body[data-ready="true"]');
+    assert.equal(await startup.locator(".nav-item.active").getAttribute("data-page"),"search",await startup.textContent("#notice"));
+    await startup.locator("#link-summary").filter({hasText:"Team"}).waitFor();
+    for(const enabled of [false,true]) {
+      await startup.locator("#answer-panel > summary").click();
+      await startup.locator("#answer-auto").setChecked(enabled);
+      await startup.evaluate(()=>localStorage.holdStartup="1");
+      await startup.reload();
+      await startup.waitForFunction(()=>!!window.resumeConfig);
+      assert.equal(await startup.locator("#answer-auto").isChecked(),enabled);
+      assert.ok(await startup.locator("#answer-auto").isDisabled());
+      await startup.evaluate(()=>window.resumeConfig());
+      await startup.waitForSelector('body[data-ready="true"]');
+      await startup.waitForFunction(()=>!!window.resumeHost);
+      await startup.evaluate(()=>window.resumeHost());
+      await startup.locator("#link-summary").filter({hasText:"Team"}).waitFor();
+      assert.equal(await startup.locator("#answer-auto").isChecked(),enabled);
+      assert.equal(await startup.evaluate(()=>window.calls.filter(([,r])=>r.action==="libraries").length),1);
+    }
+    assert.deepEqual(startupErrors,[]);
+    await startup.close();
     for (const english of [false,true]) {
       const page = await browser.newPage({viewport:{width:900,height:760}});
       const errors = await setup(page);

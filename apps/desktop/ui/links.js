@@ -54,6 +54,7 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
       source.dispatchEvent(new Event("change"));
     }
     if (range!==previous || !$("link-summary").textContent) summary();
+    app.synthesis?.showPreference();
   }
   function summary() {
     $("link-summary").textContent = !app.libraryRange || $("search-source").value ? "" :
@@ -167,14 +168,21 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
     if (peer.state === "incompatible") return name + " · " + tr("无法连接，远端协议 @ 与本机协议 1 不兼容，请更新较旧的一端",peer.api);
     return name + " · " + (peer.api ? tr("协议 @ 兼容",peer.api) : tr("协议未知"));
   }
+  function peerLabel(lib) {
+    const peer=node("small");
+    peer.dataset.peer=lib.parent_id||lib.id;
+    if(lib.federated)peer.dataset.replica="true";
+    return peer;
+  }
   function showPeers() {
     for (const el of document.querySelectorAll("[data-peer]")) {
       const peer = peerState.get(el.dataset.peer);
-      el.textContent = versionLabel(peer);
+      el.textContent = el.dataset.replica ? tr("中心版本 · @",versionLabel(peer)) : versionLabel(peer);
       el.classList.toggle("peer-error",peer?.state==="incompatible");
     }
   }
   function probePeers(remote,force=false) {
+    remote=remote.filter(l=>!l.federated);
     if (!remote.length || probe) return;
     if (!force && Date.now()-lastProbe < 60000 && remote.every(l=>peerState.has(l.id))) return;
     probe = request("versions").then(({versions})=>{
@@ -190,12 +198,10 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
     for(const id of new Set(remote.map(l=>l.server_id))){
       const libs=remote.filter(l=>l.server_id===id);
       for (const lib of libs) {
-        const peer = node("small");
-        peer.dataset.peer=lib.id;
         const status={offline:"来源离线",live:"仅在线",paused:"暂停同步",syncing:"同步中",synced:"已同步",partial:"首次同步未完成，仅检索已校验的文件"};
-        const r=row(lib.name,lib.username+" · "+id+(lib.federated?" · "+tr("联邦")+" · "+tr(status[lib.status])+
+        const r=row(lib.name,lib.username+" · "+id+(lib.federated?" · "+tr(lib.same_workspace_as?"本机库的联邦副本":"联邦")+" · "+tr(status[lib.status])+
           (lib.updated?" · "+new Date(lib.updated*1000).toLocaleString():""):""));
-        r.firstChild.append(peer);
+        r.firstChild.append(peerLabel(lib));
         out.append(r);
       }
       const anchor=libs.find(l=>l.providing)||libs.find(l=>l.center&&!l.personal&&!l.federated);
@@ -213,7 +219,6 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
     }
   }
   async function refresh(initial=false) {
-    if(initial)await request("devices");
     const ticket=++sequence;
     const next=await request("libraries");
     if(ticket!==sequence) return;
@@ -226,9 +231,8 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
     for(const lib of catalog.libraries){
       const label=option(lib,lib.enabled&&!lib.paused,lib.local?(lib.paused?tr("已暂停 · "):tr("本机 · "))+display(lib.path):lib.username+" · "+lib.server_id+" · "+(lib.personal?tr("仅自己可见"):lib.write?tr("共享读写"):tr("共享只读")));
       if (!lib.local) {
-        const peer=node("small");
-        peer.dataset.peer=lib.id;
-        label.lastChild.append(peer);
+        if(lib.federated && lib.same_workspace_as)label.lastChild.append(node("small",tr("本机库的联邦副本")));
+        label.lastChild.append(peerLabel(lib));
       }
       const box=label.querySelector("input");
       box.disabled=!!lib.paused;
@@ -289,7 +293,7 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
         tell(tr("正在验证服务器身份并获取知识库…"));
         const r=await request("discover",connection());
         $("link-provide").parentElement.hidden=r.federation!==1;
-        $("link-provide").checked=false;
+        $("link-provide").checked=r.federation===1;
         $("link-space").replaceChildren(...r.workspaces.map(w=>option({...w,id:w.workspace_id},true,w.write?tr("共享读写"):tr("共享只读"))));
         $("link-account").hidden=!r.workspaces.length;
         $("link-discover").hidden=!!r.workspaces.length;

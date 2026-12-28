@@ -8,7 +8,41 @@ export function bindCenter({ $, node, button, request, choosePage, ask, secret, 
   const call = (action, args) => request("center-management",{library:picker.value, request:{action,...args}});
   let busy = false;
 
+  function renderSources(replicas) {
+    const out=el("sources"), anchor=libraries().find(l=>l.id===picker.value);
+    if (!anchor) return;
+    const shared=libraries().filter(l=>l.center&&!l.federated&&!l.personal &&
+      l.server_id===anchor.server_id && l.username===anchor.username);
+    // Older centers and non-admin members still get a readable catalog.
+    const managed=Array.isArray(replicas);
+    const rows=managed ? replicas : libraries().filter(l=>l.federated && shared.some(a=>a.id===l.parent_id));
+    out.replaceChildren();
+    for(const l of shared) out.append(node("p",tr("中心共享库 · @",l.name)+" · "+tr(l.write?"读写":"只读")));
+    out.append(node("strong",tr("成员共享的知识库（@）",rows.length)));
+    if (!rows.length) out.append(node("p",tr("尚未发现成员共享库。"),"subtle"));
+    for(const l of rows) {
+      const row=node("div",undefined,"server-line");
+      const details=[l.name,tr(states[l.status]),tr(l.write?"读写":"只读")];
+      if(l.center_paused) details.push(tr("中心已暂停接收"));
+      if(l.sync==="paused") details.push(tr("来源端已暂停同步"));
+      if(l.updated) details.push(tr("上次同步 @",new Date(l.updated*1000).toLocaleString()));
+      row.append(node("span",details.join(" · ")));
+      if(managed && (l.sync==="on" || l.center_paused)) {
+        const label=tr(l.center_paused?"恢复接收":"暂停接收");
+        row.append(button(label,async()=>{
+          if(busy) return;
+          const hint=tr(l.center_paused?"仅恢复中心接收，是否同步和允许写入由来源端决定。":"暂停后保留已同步数据，来源在线时仍可联邦查询。");
+          if(await ask(label,l.name+"\n"+hint) && picker.value===anchor.id) {
+            await run("pause-replica",{workspace_id:l.workspace_id,paused:!l.center_paused});
+          }
+        }));
+      }
+      out.append(row);
+    }
+  }
+
   function render(data) {
+    renderSources(data.replicas);
     fields.hidden = false;
     el("mode").textContent = data.connected ? tr("本地 + OSS") : tr("仅本地");
     el("usage").textContent = tr("本地 @ · 其中缓存 @ · 磁盘剩余 @ · 已归档 @ 个原件 · @ 个历史版本",
@@ -48,17 +82,19 @@ export function bindCenter({ $, node, button, request, choosePage, ask, secret, 
         await refresh();
         const previous = picker.value;
         picker.replaceChildren();
+        const seen=new Set();
         for (const l of libraries().filter(l=>l.center&&!l.personal&&!l.federated)) {
-          picker.add(new Option(l.name+" · "+l.server_id, l.id,false,l.id===previous));
+          const label=l.username+" · "+l.server_id;
+          if(seen.has(label)) continue;
+          seen.add(label);
+          picker.add(new Option(label,l.id,false,l.id===previous));
         }
         picker.hidden = !picker.length;
         if (!picker.value) {
           status.textContent = tr("请先通过「连接与共享」加入知识库中心。");
           return;
         }
-        for(const l of libraries().filter(l=>l.parent_id===picker.value)) {
-          el("sources").append(node("p",l.name+" · "+tr(states[l.status])+" · "+tr(l.write?"读写":"只读"),"subtle"));
-        }
+        renderSources();
       }
       const data = await call(action,args);
       if(action==="join-code") {
