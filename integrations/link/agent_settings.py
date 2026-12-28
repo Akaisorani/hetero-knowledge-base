@@ -66,12 +66,16 @@ def update(hub,changes):
     values.update(changes)
     filters=dict(hub.filters)
     excluded=set(filters.get("excluded",[]))
+    included=set(filters.get("included",[]))
     for key,value in changes.items():
         if key in mapping:
             (excluded.discard if value else excluded.add)(mapping[key])
+            if mapping[key].startswith("fed-"):
+                (included.add if value else included.discard)(mapping[key])
         else:
             filters[key]=value
     filters["excluded"]=sorted(excluded)
+    filters["included"]=sorted(included)
     hub.data.setdefault("filters",{})[hub.agent]=filters
     save(hub.path,hub.data)
     hub.filters=filters

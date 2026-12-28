@@ -6,6 +6,7 @@ import sqlite3
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from center_storage import (
     Archive,
@@ -84,6 +85,20 @@ class Storage(unittest.TestCase):
             base64.b64decode(result["data"]), self.content[offset : offset + BLOCK]
         )
         return result
+
+    def test_center_pause_persists_until_withdrawal(self):
+        with patch("federation.control") as control:
+            with self.assertRaises(Problem):
+                self.center.pause_replica(self.lib, "yes")
+            with self.assertRaises(Problem):
+                self.center.pause_replica("private:member", True)
+            self.center.pause_replica(self.lib, True)
+            control.assert_called_once_with(self.home, "active", device="member")
+        reopened = Center(self.home)
+        self.assertTrue(reopened.paused(self.lib))
+        self.read()
+        reopened.drop("member")
+        self.assertFalse(reopened.paused(self.lib))
 
     def test_cold_read_and_stale_evidence(self):
         self.read()

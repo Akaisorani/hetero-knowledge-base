@@ -1,4 +1,5 @@
 """Scope control is separate from host grants and credentials."""
+import hashlib
 import json
 import sqlite3
 import tempfile
@@ -115,6 +116,51 @@ class AgentSettings(unittest.TestCase):
             self.assertNotIn(local["id"],[r["id"] for r in active])
             self.assertNotIn("same_workspace_as",next(r for r in active if r["id"]=="first"))
             self.assertIn("first",hub.enabled())
+
+    def test_published_replica_defaults_and_explicit_scopes(self):
+        hub=self.hub(None)
+        local=hub.register(dict(action="register",path=str(self.fixture_workspace()),name="默认知识库"))
+        registry=self.home/"mcp-server/access/devices.sqlite3"
+        registry.parent.mkdir(parents=True)
+        db=sqlite3.connect(registry)
+        self.addCleanup(db.close)
+        db.executescript("CREATE TABLE hosts(id INTEGER PRIMARY KEY, identity TEXT); INSERT INTO hosts VALUES(1,'pc');"
+                         "CREATE TABLE shares(id TEXT, root TEXT);")
+        db.execute("INSERT INTO shares VALUES('shared',?)",(local["path"],))
+        db.commit()
+        hub.sources["first"].update(host_id="team",workspace_id="shared",center=True)
+        hub.sources["second"].update(host_id="team",workspace_id="private:user",center=True,personal=True)
+        save(hub.path,hub.data)
+        def row(origin):
+            raw=json.dumps(["team","user",origin,"shared"],separators=(",",":")).encode()
+            return dict(workspace_id="fed-"+hashlib.sha256(raw).hexdigest()[:40],name="synthetic · 默认知识库",
+                        sync="on",status="partial",updated=0,write=False)
+        mine,other=row("pc"),row("laptop")
+        key=mine["workspace_id"]
+        def desktop():
+            return {l["id"]:l for l in self.hub(None).dispatch(dict(action="libraries"),True)["libraries"]}
+        with patch("hub.center_call",return_value=[mine,other]):
+            rows=desktop()
+            self.assertEqual(rows[key]["same_workspace_as"],local["id"])
+            self.assertTrue(rows[local["id"]]["enabled"] and not rows[key]["enabled"])
+            self.assertTrue(rows[other["workspace_id"]]["enabled"])
+            # A registered, inactive library is not automatically granted to an agent.
+            self.assertIn(key,self.hub().enabled())
+            self.assertNotIn(local["id"],self.hub().enabled())
+            hub.local.write_bytes(Path(hub.data["locals"][local["id"]]["profile"]).read_bytes())
+            self.assertTrue(desktop()["local"]["enabled"])
+            self.assertNotIn(key,self.hub().enabled())
+            setting="library_"+key.replace("-","_")
+            panel.update(self.hub(),{setting:True})
+            self.assertIn(key,self.hub().enabled())
+            self.assertNotIn(key,self.hub("claude").enabled())
+            self.hub("dsh").preferences([key],True,False,"hybrid")
+            self.assertEqual(set(self.hub("dsh").enabled()),{key})
+            self.hub(None).dispatch(dict(action="toggle",library=key,enabled=True),True)
+            self.hub(None).dispatch(dict(action="toggle",library="local",enabled=False),True)
+            rows=desktop()
+            self.assertTrue(rows[key]["enabled"] and not rows["local"]["enabled"])
+            self.assertNotIn(key,self.hub("claude").enabled())
 
     def fixture_workspace(self):
         path=self.home/"test-library"

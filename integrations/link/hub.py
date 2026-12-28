@@ -499,8 +499,8 @@ def library_id(path):
     return "lib-"+hashlib.sha256(os.path.normcase(str(path)).encode()).hexdigest()[:18]
 
 
-def same_workspaces(root, sources):
-    """Pair local paths with direct server grants only when the local registry confirms both IDs."""
+def same_workspaces(root, sources, grants=()):
+    """Use registry paths and stable identities, never labels, to match local copies."""
     import sqlite3
     from contextlib import closing
     local = [s for s in sources if s.get("local")]
@@ -508,17 +508,38 @@ def same_workspaces(root, sources):
     if not local or not registry.is_file():
         return {}
     try:
-        with closing(sqlite3.connect(registry.resolve().as_uri()+"?mode=ro", uri=True, timeout=.2)) as db:
+        path = registry.resolve()
+        if str(path).startswith("\\\\?\\") and str(path)[5:7] == ":\\":
+            path = Path(str(path)[4:])
+        with closing(sqlite3.connect(path.as_uri()+"?mode=ro", uri=True, timeout=.2)) as db:
             shares = {(host,workspace):folder
                       for host,workspace,folder in db.execute(
                           "SELECT hosts.identity, shares.id, shares.root FROM hosts CROSS JOIN shares WHERE hosts.id=1")}
     except (sqlite3.Error, OSError, ValueError):
         return {}
+    # Center.attach has used this identity since federation v1. No new server
+    # fields are needed, and a matching library on someone else's PC stays distinct.
+    principals = {(s.get("host_id"), s.get("username")):s["workspace_id"][8:]
+                  for s in grants if s.get("personal") and s.get("workspace_id","").startswith("private:")}
+    replicas = {}
     pairs = {}
     for src in sources:
-        if src.get("local") or src.get("personal") or src.get("federated"):
+        if src.get("local") or src.get("personal"):
             continue
-        folder = shares.get((src.get("host_id"),src.get("workspace_id")))
+        host = src.get("host_id")
+        if src.get("federated"):
+            account = (host, src.get("username"))
+            principal = principals.get(account)
+            if not principal or not host:
+                continue
+            if account not in replicas:
+                replicas[account] = {
+                    "fed-"+hashlib.sha256(encode([host, principal, origin, sid])).hexdigest()[:40]:path
+                    for (origin,sid),path in shares.items()
+                }
+            folder = replicas[account].get(src["id"])
+        else:
+            folder = shares.get((host,src.get("workspace_id")))
         if not folder:
             continue
         for entry in local:
@@ -584,10 +605,12 @@ class Hub:
         self.allow_notes=self.prefs.get("notes",True)
         self.recall=self.prefs.get("recall",True)
         self.children=None
+        self.local_copies={}
 
     def federation(self):
         if self.children is None:
             self.children={}
+            self.local_copies={}
             seen=set()
             for src in sorted(self.sources.values(),key=lambda s:not self.authorized(s)):
                 host=src.get("host_id")
@@ -612,6 +635,10 @@ class Hub:
                                             name=lib["name"],sync=lib["sync"],status=lib["status"],
                                             updated=lib["updated"],write=lib["write"] is True,
                                             enabled=key not in self.data.get("hidden_federated",[]))
+            if self.children:
+                local=self.local_list()
+                pairs=same_workspaces(self.root,[*local.values(),*self.children.values()],self.sources.values())
+                self.local_copies={key:local[pairs[key]] for key in self.children if key in pairs}
         return self.children
 
     def scope_key(self,source):
@@ -620,7 +647,7 @@ class Hub:
         return source["id"]
 
     def library_views(self, sources, trusted=False):
-        pairs = same_workspaces(self.root, sources)
+        pairs = same_workspaces(self.root, sources, self.sources.values())
         items = []
         for src in sources:
             item = {k:v for k,v in src.items() if k in (
@@ -635,7 +662,17 @@ class Hub:
         return items
 
     def selected(self,source):
-        return self.authorized(source) and self.scope_key(source) not in self.filters.get("excluded",[])
+        if not self.authorized(source) or self.scope_key(source) in self.filters.get("excluded",[]):
+            return False
+        key=source["id"]
+        local=self.local_copies.get(key)
+        if local is None:
+            return True
+        if self.agent:
+            # A local alias is not a grant. Never silently expand a host's scope.
+            return (not self.authorized(local) or key in self.grants.get("ids",[])
+                    or key in self.filters.get("included",[]))
+        return key in self.data.get("selected_federated",[])
 
     def authorized(self,source):
         if source.get("federated"):
@@ -648,6 +685,9 @@ class Hub:
                 return source["agent_only"]==self.agent
             if source.get("local"):
                 return source["id"]=="local"
+        if source.get("local") and self.scope_key(source) not in self.data.get("choices",{}):
+            if any(item["id"]==source["id"] for item in self.local_copies.values()):
+                return True
         return source["enabled"]
 
     def preferences(self,ids,notes,recall,mode,limit=None,*,capture=None):
@@ -847,9 +887,7 @@ class Hub:
             items=self.library_views(sources,trusted)
             for item in items:
                 item["providing"]=item.get("id") in self.data.get("provide",{}).values()
-            if self.agent:
-                for item in items:
-                    item["enabled"]=item["id"] in group
+                item["enabled"]=item["id"] in group
             if trusted:
                 for item in items:
                     if item.get("local"):
@@ -1010,6 +1048,9 @@ class Hub:
             hidden=set(self.data.get("hidden_federated",[]))
             (hidden.discard if a["enabled"] else hidden.add)(key)
             self.data["hidden_federated"]=list(hidden)
+            included=set(self.data.get("selected_federated",[]))
+            (included.add if a["enabled"] else included.discard)(key)
+            self.data["selected_federated"]=list(included)
             self.federation()[key]["enabled"]=a["enabled"]
         elif op=="toggle" and key in self.data.get("locals",{}):
             self.data["locals"][key]["enabled"]=bool(a["enabled"])
