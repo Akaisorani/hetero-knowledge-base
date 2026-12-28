@@ -104,6 +104,17 @@ def verify_agent_packages(agent, dsh):
     require(files == bundled, "DSH connection runtime is missing or stale")
 
 
+def verify_codeagent(package, windows, linux):
+    """Check the CAC clients against the two independently shipped Agents."""
+    with zipfile.ZipFile(package) as cac, zipfile.ZipFile(windows) as win, tarfile.open(linux) as tar:
+        require(len(cac.namelist()) == len(set(cac.namelist())), "Duplicate CAC entry")
+        for name in ("kb-link.exe", "kb-transport.exe"):
+            require(cac.read("windows/" + name) == win.read("kb-link/" + name),
+                    f"CAC client differs from Windows Agent: {name}")
+        require(cac.read("linux/kb-link") == tar.extractfile("kb-link").read(),
+                "CAC client differs from Linux Agent")
+
+
 def verify_linux_arch(path, kind):
     machine = {"linux": 62, "linux-aarch64": 183}[kind]
     with tarfile.open(path, "r|gz") as tar:
@@ -122,6 +133,7 @@ def check_assets(directory):
     plugin = json.loads((ROOT / "integrations/dsh/package.json").read_bytes())
     names = {name.format(VERSION) for name in updates.FILES.values()} | {
         WIN.format("offline"),
+        "heterokb.zip",
         "heterokb-agent-windows-x64.zip",
         f"dsh-heterokb-{plugin['version']}-windows-x64.tgz",
         "heterokb-android.apk",
@@ -142,6 +154,8 @@ def check_assets(directory):
         require(digest(directory / name) == sha, f"Checksum mismatch: {name}")
     verify_agent_packages(directory / "heterokb-agent-windows-x64.zip",
                           directory / f"dsh-heterokb-{plugin['version']}-windows-x64.tgz")
+    verify_codeagent(directory / "heterokb.zip", directory / "heterokb-agent-windows-x64.zip",
+                     directory / "heterokb-agent-linux.tar.gz")
     raw = (directory / "updates.json").read_bytes()
     for kind in updates.FILES:
         item = updates.verify(raw, kind)

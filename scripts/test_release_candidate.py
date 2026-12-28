@@ -15,6 +15,29 @@ Draft = candidate["Draft"]
 
 
 class Installer(unittest.TestCase):
+    def test_cac_requires_both_shipped_clients(self):
+        verify = candidate["verify_codeagent"]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            win, linux, cac = root / "windows.zip", root / "linux.tar.gz", root / "heterokb.zip"
+            with zipfile.ZipFile(win, "w") as z:
+                z.writestr("kb-link/kb-link.exe", b"win")
+                z.writestr("kb-link/kb-transport.exe", b"transport")
+            (root / "kb-link").write_bytes(b"linux")
+            with tarfile.open(linux, "w:gz") as t:
+                t.add(root / "kb-link", "kb-link")
+            for stale in ("", "windows/kb-link.exe", "windows/kb-transport.exe", "linux/kb-link"):
+                with zipfile.ZipFile(cac, "w") as z:
+                    for name, content in (("windows/kb-link.exe", b"win"),
+                                          ("windows/kb-transport.exe", b"transport"),
+                                          ("linux/kb-link", b"linux")):
+                        z.writestr(name, b"other" if name == stale else content)
+                if stale:
+                    with self.assertRaisesRegex(ValueError, "CAC client differs"):
+                        verify(cac, win, linux)
+                else:
+                    verify(cac, win, linux)
+
     def test_wrong_linux_cpu_is_rejected_before_upload(self):
         verify = candidate["verify_linux_arch"]
         with tempfile.TemporaryDirectory() as tmp:
