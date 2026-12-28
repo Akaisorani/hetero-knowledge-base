@@ -209,7 +209,8 @@ final class Updates {
                     report("ready");
                     main.runOnUiThread(this::install);
                 } else report("available");
-            } catch(Exception e) {report(cancelled?"available":"failed");}
+            } catch(PartialDownload.LowSpace e) {report(cancelled?"available":"lowSpace");}
+            catch(Exception e) {report(cancelled?"available":"failed");}
             finally {busy=false;}
         });
     }
@@ -241,27 +242,16 @@ final class Updates {
             if(cancelled || main.isDestroyed()) throw new InterruptedIOException();
             long count=part.length();
             HttpsURLConnection conn=null;
+            PartialDownload.checkSpace(part,total);
             try {
                 conn=gh?github("heterokb-android.apk",count):connect(digest+".apk");
                 if(!gh && count>0) conn.setRequestProperty("Range","bytes="+count+"-");
-                int code=conn.getResponseCode();
-                if(code==200) count=0;
-                else if(code!=206 || !("bytes "+count+"-"+(total-1)+"/"+total).equals(conn.getHeaderField("Content-Range")))
-                    throw new IOException();
-                long length=conn.getContentLengthLong();
-                if(length>=0 && length!=total-count) throw new IOException();
-                try(InputStream in=conn.getInputStream();OutputStream out=new FileOutputStream(part,count>0)){
-                    byte[] block=new byte[65536];
-                    while(count<total){
-                        if(cancelled || main.isDestroyed()) throw new InterruptedIOException();
-                        int n=in.read(block);
-                        if(n<1 || count+n>total) throw new EOFException();
-                        out.write(block,0,n);
-                        count+=n;
-                        int next=(int)(100*count/total);
-                        if(next!=percent) {percent=next;report("downloading");}
-                    }
-                }
+                PartialDownload.append(conn,part,total,()->cancelled || main.isDestroyed(),done->{
+                    int next=(int)(100*done/total);
+                    if(next!=percent) {percent=next;report("downloading");}
+                });
+            } catch(PartialDownload.LowSpace e) {
+                throw e;
             } catch(IOException error) {
                 if(cancelled || main.isDestroyed()) throw error;
                 failure(gh,"package",error);

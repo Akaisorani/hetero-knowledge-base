@@ -1,0 +1,113 @@
+{
+  "a": {
+    "original_seconds": 13.728,
+    "repeat_seconds": [
+      0.966,
+      0.942
+    ],
+    "sites": {
+      "S3": [
+        "src/backend/utils/adt/windowfuncs.c:window_last_value:670",
+        "src/backend/utils/adt/windowfuncs.c:window_first_value:665",
+        "src/backend/parser/parse_func.c:ParseFuncOrColumn:608",
+        "src/backend/utils/adt/windowfuncs.c:rank_up:67",
+        "src/backend/access/gin/ginget.c:collectMatchesForHeapRow:1776"
+      ],
+      "O3": [
+        "src/backend/optimizer/path/allpaths.c:set_cte_pathlist:2921",
+        "src/backend/executor/nodeCtescan.c:ExecCteScan:160",
+        "src/backend/executor/nodeMergejoin.c:ExecInitMergeJoin:1579",
+        "src/backend/commands/tablecmds.c:transformColumnNameList:11894",
+        "src/backend/utils/adt/ruleutils.c:get_json_table_nested_columns:11691"
+      ],
+      "D3": [
+        "src/backend/optimizer/util/plancat.c:infer_arbiter_indexes:945",
+        "src/backend/executor/nodeUnique.c:ExecUnique:46",
+        "src/backend/parser/parse_clause.c:resolve_unique_index_expr:3292",
+        "src/backend/access/nbtree/nbtinsert.c:_bt_search_insert:385",
+        "src/backend/parser/parse_utilcmd.c:transformIndexConstraint:2283"
+      ],
+      "S4": [
+        "src/backend/utils/adt/timestamp.c:generate_series_timestamptz_internal:6590",
+        "src/backend/utils/adt/timestamp.c:generate_series_timestamptz_at_zone:6678",
+        "src/backend/utils/adt/int.c:generate_series_int4:1503",
+        "src/backend/utils/adt/int8.c:generate_series_int8:1377",
+        "src/backend/utils/adt/int.c:generate_series_step_int4:1509"
+      ]
+    }
+  },
+  "b": {
+    "original_seconds": 10.996,
+    "repeat_seconds": [
+      1.806,
+      1.738
+    ],
+    "sites": {
+      "D4": [
+        "src/backend/executor/nodeLimit.c:ExecLimit:40",
+        "src/backend/executor/nodeUnique.c:ExecUnique:46",
+        "src/backend/parser/parse_utilcmd.c:transformAlterTableStmt:3632",
+        "src/backend/commands/indexcmds.c:DefineIndex:954",
+        "src/backend/rewrite/rewriteHandler.c:rewriteTargetListIU:872"
+      ],
+      "S5": [
+        "src/backend/utils/adt/json.c:json_agg_transfn_worker:770",
+        "src/backend/executor/nodeGroup.c:ExecGroup:36",
+        "src/backend/access/gist/gistproc.c:gist_box_picksplit:764",
+        "src/backend/storage/lmgr/proc.c:ProcSendSignal:1889",
+        "src/backend/storage/lmgr/proc.c:BecomeLockGroupLeader:1916"
+      ],
+      "O4": [
+        "src/backend/commands/tablecmds.c:QueuePartitionConstraintValidation:18418",
+        "src/backend/catalog/heap.c:heap_drop_with_catalog:1901",
+        "src/backend/commands/tablecmds.c:ATExecAttachPartition:18555",
+        "src/backend/commands/tablecmds.c:RangeVarCallbackForAttachIndex:19752",
+        "src/backend/commands/tablecmds.c:refuseDupeIndexAttach:19919"
+      ],
+      "D5": [
+        "src/backend/commands/tablecmds.c:CheckTableNotInUse:4299",
+        "src/backend/commands/trigger.c:AfterTriggerSetState:5961",
+        "src/backend/commands/trigger.c:TriggerEnabled:3523",
+        "src/backend/commands/trigger.c:CreateTriggerFiringOn:788",
+        "src/backend/commands/tablecmds.c:truncate_check_activity:2381"
+      ]
+    }
+  },
+  "c": {
+    "original_seconds": 11.215,
+    "repeat_seconds": [
+      1.765,
+      1.719
+    ],
+    "sites": {
+      "O5": [
+        "src/backend/executor/nodeSeqscan.c:ExecSeqScan:108",
+        "src/backend/executor/nodeLimit.c:ExecLimit:40",
+        "src/backend/executor/nodeSeqscan.c:SeqNext:50",
+        "src/backend/executor/nodeSort.c:ExecSort:50",
+        "src/backend/optimizer/path/pathkeys.c:build_partition_pathkeys:938"
+      ],
+      "D6": [
+        "src/backend/catalog/heap.c:heap_truncate_check_FKs:3173",
+        "src/backend/utils/adt/ri_triggers.c:ri_restrict:740",
+        "src/backend/utils/adt/ri_triggers.c:RI_FKey_cascade_del:846",
+        "src/backend/commands/tablecmds.c:CloneFkReferencing:10807",
+        "src/backend/commands/explain.c:show_merge_append_keys:2594"
+      ],
+      "S6": [
+        "src/backend/utils/adt/date.c:extract_date:1066",
+        "src/backend/utils/adt/timestamp.c:extract_timestamptz:5889",
+        "src/backend/utils/adt/timestamp.c:extract_interval:6149",
+        "src/backend/utils/adt/date.c:extract_timetz:3050",
+        "src/backend/utils/adt/timestamp.c:extract_timestamp:5622"
+      ],
+      "O6": [
+        "src/backend/utils/adt/dbsize.c:pg_relation_size:346",
+        "src/backend/access/heap/vacuumlazy.c:heap_vacuum_rel:623",
+        "src/backend/commands/vacuum.c:ExecVacuum:318",
+        "src/backend/access/heap/vacuumlazy.c:dead_items_alloc:2843",
+        "src/backend/commands/explain.c:ExplainQuery:202"
+      ]
+    }
+  }
+}

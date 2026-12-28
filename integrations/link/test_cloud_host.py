@@ -317,6 +317,43 @@ class RemoteHost(unittest.TestCase):
         with self.assertRaises(Denied):
             self.rpc(token, "get_evidence", object_id="doc", file_version=1)
 
+    def test_restore_keeps_revocations_and_local_queue(self):
+        config = dict(region="cn-beijing", bucket="test", credentials={})
+        secret = os.urandom(32)
+
+        def open_host(folder):
+            with patch.object(cloud_store, "storage_client") as client:
+                cloud = cloud_store.Cloud(folder, config, secret, "trial")
+            self.host = Host(folder, "route", cloud)
+            self.addCleanup(self.host.db.close)
+            return client.return_value
+
+        self.host.db.close()
+        before = open_host(self.root)
+        owner = self.join("one")["libraries"][1]
+        other = self.join("two")["libraries"][1]
+        token = owner["token"]
+        written = self.rpc(token, "apply_knowledge_change", **self.note())
+        self.admin("revoke", id=other["device_id"])
+        self.admin("invite", rotate=True)
+        restored = self.root / "restored"
+        restored.mkdir()
+        with closing(sqlite3.connect(restored / "host.db")) as copy:
+            self.host.db.backup(copy)
+            self.assertEqual(copy.execute("PRAGMA quick_check").fetchone()[0], "ok")
+        self.host.db.close()
+
+        after = open_host(restored)
+        with self.assertRaises(Denied):
+            self.join("three")  # pre-rotation invitation
+        with self.assertRaises(Denied):
+            self.rpc(other["token"], "list_private_notes")
+        ref = dict(object_id=written["object_id"], file_version=1)
+        self.assertEqual(self.rpc(token, "get_evidence", **ref)["text"], "check")
+        self.assertEqual(self.rpc(token, "apply_knowledge_change", **self.note()), written)
+        self.assertEqual(len(self.rpc(token, "list_private_notes")["citations"]), 1)
+        self.assertFalse(before.method_calls or after.method_calls)
+
     def test_rolling_publish_preserves_devices_and_rejects_stale_base(self):
         token = self.join("member")["token"]
         target = dict(id=self.sid, prefix="hkb-libraries/资料-" + self.sid)

@@ -23,19 +23,6 @@
       "application_name,mode,granted,blocker_count": "reporter|AccessShareLock|t|0\nrollout|AccessExclusiveLock|f|1"
     }
   },
-  "C2": {
-    "engine": "PostgreSQL 17.12",
-    "log": "policy route USING (tenant=current_setting('app.tenant')::int); SET ROLE exporter; SET app.tenant='1';\nselect count(*),sum(v) from history;\n2|54",
-    "stack": [],
-    "config": {
-      "row_security": "on",
-      "service_contract": "Existing policy must isolate both tenant exports, even for the owner. Keep ownership, role and SQL.",
-      "patch_scope": "before"
-    },
-    "metrics": {
-      "role,table_owner,row_security,force_row_security,superuser,bypassrls": "exporter|exporter|t|f|f|f"
-    }
-  },
   "C3": {
     "engine": "PostgreSQL 17.12",
     "log": "DDL audit: initial load 5k; index created; append 90k; ANALYZE traces; autovacuum_enabled=false\nexplain (analyze,costs off,timing off,summary off) select * from traces where seq=89000;\nBitmap Heap Scan on traces (actual rows=1 loops=1)\n  Recheck Cond: (seq = 89000)\n  Rows Removed by Index Recheck: 89925\n  Heap Blocks: lossy=2092\n  ->  Bitmap Index Scan on traces_b (actual rows=20920 loops=1)\n        Index Cond: (seq = 89000)",

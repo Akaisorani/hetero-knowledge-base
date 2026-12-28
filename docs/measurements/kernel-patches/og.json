@@ -1,0 +1,77 @@
+{
+  "version": [
+    "(openGauss 6.0.0 build ) compiled at 2026-12-26 23:52:32 commit 0 last mr   on x86_64-unknown-linux-gnu, compiled by g++ (GCC) 10.3.0, 64-bit"
+  ],
+  "runs": {
+    "Q3": {
+      "before": [
+        "0|0",
+        "0|0",
+        "1|2",
+        "1|2",
+        "2|2"
+      ],
+      "after": [
+        "0|1",
+        "0|1",
+        "1|2",
+        "1|2",
+        "2|2"
+      ],
+      "sql": "CREATE TEMP TABLE route(zone int);\nINSERT INTO route VALUES(1),(0),(1),(2),(0);\nCREATE TEMP TABLE fee(a int,b int);\nINSERT INTO fee VALUES(1,1),(0,0),(0,0),(0,1);\nSELECT zone,(SELECT count(*) FROM fee WHERE a=b AND b=(r.zone=0)::int)\n FROM route r ORDER BY 1,2;"
+    },
+    "Q3.a": {
+      "before": [
+        "0|3",
+        "0|3",
+        "0|3",
+        "1|2",
+        "1|2",
+        "<NULL>|<NULL>"
+      ],
+      "after": [
+        "0|3",
+        "0|3",
+        "0|3",
+        "1|4",
+        "1|4",
+        "<NULL>|<NULL>"
+      ],
+      "sql": "CREATE TEMP TABLE route(zone int);\nINSERT INTO route VALUES(0),(0),(1),(0),(NULL),(1);\nCREATE TEMP TABLE fee(a int,b int);\nINSERT INTO fee VALUES(1,1),(0,0),(0,0),(0,1);\nSELECT zone,(SELECT sum(a+2) FROM fee WHERE a=b AND b=(r.zone=0)::int)\n FROM route r ORDER BY 1,2;"
+    },
+    "Q3.b": {
+      "before": [
+        "0|2",
+        "0|2",
+        "1|2",
+        "1|2",
+        "2|0"
+      ],
+      "after": [
+        "0|2",
+        "0|2",
+        "1|2",
+        "1|2",
+        "2|1"
+      ],
+      "sql": "CREATE TEMP TABLE route(zone int);\nINSERT INTO route VALUES(1),(0),(1),(2),(0);\nCREATE TEMP TABLE fee(a int,b int);\nINSERT INTO fee VALUES(1,1),(0,0),(0,0),(0,1);\nSELECT zone,(SELECT count(*) FROM fee WHERE a=b AND a=(r.zone=2)::int)\n FROM route r ORDER BY 1,2;"
+    },
+    "Q3.c": {
+      "before": [
+        "0|2",
+        "0|2",
+        "1|2",
+        "1|2",
+        "2|2"
+      ],
+      "after": [
+        "0|2",
+        "0|2",
+        "1|2",
+        "1|2",
+        "2|2"
+      ],
+      "sql": "CREATE TEMP TABLE route(zone int);\nINSERT INTO route VALUES(1),(0),(1),(2),(0);\nCREATE TEMP TABLE fee(a int,b int);\nINSERT INTO fee VALUES(1,1),(0,0),(0,0),(0,1);\nSELECT zone,(SELECT count(*) FROM fee WHERE b=(r.zone=0)::int)\n FROM route r ORDER BY 1,2;"
+    }
+  }
+}

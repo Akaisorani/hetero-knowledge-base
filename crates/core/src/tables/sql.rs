@@ -1,6 +1,8 @@
 use super::*;
 use rusqlite::types::Value as Cell;
 mod conditions;
+mod periods;
+pub(super) mod ranking;
 #[cfg(test)]
 mod tests;
 
@@ -43,6 +45,7 @@ pub(super) struct View {
     db: Connection,
     columns: Vec<String>,
     scales: BTreeMap<usize, u32>,
+    dates: BTreeMap<usize, bool>,
     total: usize,
 }
 impl View {
@@ -115,6 +118,7 @@ impl View {
         tx.commit()?;
         Ok(Self {
             db,
+            dates: periods::date_columns(t, &columns),
             columns,
             scales,
             total: t.rows.len() - 1,
@@ -179,11 +183,14 @@ impl View {
     }
 
     pub fn report(&self, q: &str, brief: bool) -> Result<Value> {
+        if ranking::requested(q) {
+            return self.rank(q);
+        }
         let mut lines = vec![];
         let hits = if brief { vec![] } else { self.filters(q)? };
         let Some((filters, restricted)) = self.conditions(q, hits) else {
             return Ok(
-                json!({"notice":"无法完整执行筛选条件，未计算。请核对列名、分类值和比较条件，分开查询日期范围、并列选项或排名。"}),
+                json!({"notice":"无法完整执行筛选条件，未计算。请核对列名、分类值和比较条件。日期请指定列名和起止日（YYYY-MM-DD 至 YYYY-MM-DD），仅支持整列为日历日期或空值。"}),
             );
         };
         let mut trace = vec![];

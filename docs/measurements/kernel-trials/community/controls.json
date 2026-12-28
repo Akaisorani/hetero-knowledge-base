@@ -1,0 +1,389 @@
+{
+  "postgresql": "17.2",
+  "passed": 12,
+  "cases": {
+    "S3": {
+      "default": [
+        [
+          11,
+          11
+        ],
+        [
+          37,
+          37
+        ],
+        [
+          14,
+          14
+        ]
+      ],
+      "full_asc": [
+        [
+          14,
+          11
+        ],
+        [
+          14,
+          37
+        ],
+        [
+          14,
+          14
+        ]
+      ],
+      "full_both": [
+        [
+          14,
+          11
+        ],
+        [
+          14,
+          11
+        ],
+        [
+          14,
+          11
+        ]
+      ]
+    },
+    "S4": {
+      "utc": [
+        [
+          "2024-03-09 00:00:00",
+          null
+        ],
+        [
+          "2024-03-10 00:00:00",
+          86400
+        ]
+      ],
+      "new_york": [
+        [
+          "2024-03-09 00:00:00",
+          null
+        ],
+        [
+          "2024-03-10 00:00:00",
+          86400
+        ],
+        [
+          "2024-03-11 00:00:00",
+          82800
+        ]
+      ],
+      "utc_explicit_new_york": [
+        [
+          "2024-03-09 00:00:00",
+          null
+        ],
+        [
+          "2024-03-10 00:00:00",
+          86400
+        ],
+        [
+          "2024-03-11 00:00:00",
+          82800
+        ]
+      ],
+      "columns": [
+        "local",
+        "step_s"
+      ]
+    },
+    "S5": {
+      "columns": [
+        "id",
+        "rows",
+        "matches",
+        "notes",
+        "before",
+        "after"
+      ],
+      "rows": [
+        [
+          1,
+          1,
+          0,
+          0,
+          [
+            null
+          ],
+          []
+        ],
+        [
+          2,
+          1,
+          1,
+          0,
+          [
+            null
+          ],
+          [
+            null
+          ]
+        ]
+      ]
+    },
+    "S6": {
+      "columns": [
+        "date",
+        "year",
+        "isoyear",
+        "week"
+      ],
+      "rows": [
+        [
+          "2020-12-31",
+          2020,
+          2020,
+          53
+        ],
+        [
+          "2021-01-01",
+          2021,
+          2020,
+          53
+        ],
+        [
+          "2021-01-04",
+          2021,
+          2021,
+          1
+        ],
+        [
+          "2024-01-01",
+          2024,
+          2024,
+          1
+        ],
+        [
+          "2024-12-30",
+          2024,
+          2025,
+          1
+        ],
+        [
+          "2025-01-01",
+          2025,
+          2025,
+          1
+        ]
+      ]
+    },
+    "O3": {
+      "before": {
+        "rows": [
+          [
+            4708
+          ]
+        ],
+        "cte_scans": 2,
+        "index_conditions": [],
+        "filtered": 19999,
+        "shared_hits_plus_reads": 89
+      },
+      "after": {
+        "rows": [
+          [
+            4708
+          ]
+        ],
+        "cte_scans": 0,
+        "index_conditions": [
+          "(id = 4709)",
+          "(id = dispatch.parent_id)"
+        ],
+        "filtered": 0,
+        "shared_hits_plus_reads": 6
+      }
+    },
+    "O4": {
+      "manually_analyzed_leaves": [
+        [
+          "feb",
+          100.0
+        ],
+        [
+          "jan",
+          2.0
+        ]
+      ],
+      "before": {
+        "inherited_distinct": null,
+        "has_last_analyze": false,
+        "has_last_autoanalyze": false,
+        "estimated_groups": 200,
+        "actual_groups": 100
+      },
+      "after": {
+        "inherited_distinct": 100.0,
+        "has_last_analyze": true,
+        "has_last_autoanalyze": false,
+        "estimated_groups": 100,
+        "actual_groups": 100
+      }
+    },
+    "O5": {
+      "before": {
+        "dates": [
+          null,
+          "2004-10-04",
+          "2004-10-03",
+          "2004-10-02",
+          "2004-10-01",
+          "2004-09-30",
+          "2004-09-29",
+          "2004-09-28",
+          "2004-09-27",
+          "2004-09-26",
+          "2004-09-25",
+          "2004-09-24"
+        ],
+        "nodes": [
+          "Limit",
+          "Sort",
+          "Seq Scan"
+        ],
+        "indexes": []
+      },
+      "after": {
+        "dates": [
+          "2004-10-04",
+          "2004-10-03",
+          "2004-10-02",
+          "2004-10-01",
+          "2004-09-30",
+          "2004-09-29",
+          "2004-09-28",
+          "2004-09-27",
+          "2004-09-26",
+          "2004-09-25",
+          "2004-09-24",
+          "2004-09-23"
+        ],
+        "nodes": [
+          "Limit",
+          "Index Only Scan"
+        ],
+        "indexes": [
+          "sample_recent"
+        ]
+      }
+    },
+    "O6": {
+      "scattered": {
+        "retained": 6000,
+        "before_bytes": 2826240,
+        "vacuum_bytes": 2826240,
+        "refill_bytes": 2826240
+      },
+      "tail": {
+        "retained": 6000,
+        "before_bytes": 2826240,
+        "vacuum_bytes": 851968,
+        "refill_bytes": 2260992
+      },
+      "refill_rows": 10000
+    },
+    "D3": {
+      "custom_plans": 5,
+      "sixth": "42P10",
+      "generic_first": "42P10",
+      "forced_custom_rows": 1,
+      "fixed_generic_s0": [
+        [
+          "shop",
+          2
+        ],
+        [
+          "shop",
+          3
+        ],
+        [
+          "web",
+          3
+        ]
+      ]
+    },
+    "D4": {
+      "isolation": "read committed",
+      "committed_before": [
+        [
+          1
+        ]
+      ],
+      "commit_while_waiting": {
+        "first_id": 3,
+        "blocked": true,
+        "returned": [],
+        "new_statement": 3
+      },
+      "rollback_while_waiting": {
+        "first_id": 5,
+        "blocked": true,
+        "returned": [
+          [
+            6
+          ]
+        ],
+        "new_statement": 6
+      }
+    },
+    "D5": {
+      "pending": "55006",
+      "committed": [
+        [
+          7,
+          "ok"
+        ]
+      ],
+      "missing_parent": "23503",
+      "null_mark": "23502"
+    },
+    "D6": {
+      "truncate_empty": "0A000",
+      "truncate_populated": "0A000",
+      "before": {
+        "teams": 2,
+        "tasks": [
+          [
+            11,
+            1
+          ],
+          [
+            12,
+            2
+          ],
+          [
+            13,
+            null
+          ]
+        ]
+      },
+      "after_delete": {
+        "teams": 0,
+        "tasks": [
+          [
+            11,
+            null
+          ],
+          [
+            12,
+            null
+          ],
+          [
+            13,
+            null
+          ]
+        ]
+      },
+      "restored": true
+    }
+  },
+  "scope": [
+    "手写留出题的机制及等价处理对照，未读取或执行答卷，不能据此给任一组计分。",
+    "独立临时库。O3、O5、O6 各表 2 万行，观察到的计划和文件大小只对应本次样本。",
+    "O4 共 1 万行，手动分析叶表模拟已有统计，未测试自动维护调度。O6 只测堆文件。",
+    "D4 控制一次并发插入的提交或回滚，未模拟并发删除或服务重试上限。"
+  ]
+}

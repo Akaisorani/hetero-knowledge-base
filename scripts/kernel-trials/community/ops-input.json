@@ -1,0 +1,8 @@
+{
+  "O1": "PostgreSQL 17，流水表有 B-tree 索引 (store_id, receipt_no) INCLUDE (amount)。批量更新备注列并提交后，EXPLAIN (ANALYZE, BUFFERS) SELECT receipt_no, amount FROM receipts WHERE store_id=82 的节点仍是 Index Only Scan，却报告 Heap Fetches: 2861。没有其他写入，重新 ANALYZE 后现象相同。为何列已经覆盖还会访问堆？给出不改索引的维护建议和能验证原因的对照。",
+  "O2": "PostgreSQL 17，压测人员想在一个会话里观察纯串行计划。SET max_parallel_workers=0 后直接执行 EXPLAIN (ANALYZE) SELECT sum(units) FROM parcels，仍看到 Gather，Workers Planned: 2，Workers Launched: 0，下面是 Parallel Seq Scan。没有使用预备语句。解释为何计划和实际不一致，如何在当前会话得到真正的非并行规划结果，并设计验证。",
+  "O3": "PostgreSQL 17，出货表 dispatch 有覆盖数千万行的主键 id。WITH d AS (SELECT id, parent_id FROM dispatch) SELECT p.id FROM d c JOIN d p ON p.id=c.parent_id WHERE c.id=4709 只返回一行，计划却出现两处 CTE Scan 和大量过滤。分开查两次主键很快。解释为何选择性条件没有发挥预期作用，给出保留 WITH 和同样结果的改写、适用边界及对照验证。",
+  "O4": "PostgreSQL 17，meter_log 按月份 RANGE 分区。导入一个数据分布明显不同的大表后用 ATTACH PARTITION 加入。各叶子表在 pg_stat_all_tables 都有最近的 last_autoanalyze，父表一直为空，查询父表跨月汇总的行数估计偏差很大。autovacuum 已开启。解释为何叶子统计齐全仍有问题，给出维护策略和可判断整棵分区统计是否更新的检查。",
+  "O5": "PostgreSQL 17，样本表 sample_history 的 taken_at 可空，现有索引 CREATE INDEX sample_recent ON sample_history (taken_at DESC NULLS LAST)。SELECT taken_at FROM sample_history ORDER BY taken_at DESC LIMIT 12 却走 Seq Scan 加 Sort，方法为 top-N heapsort。业务规定未知日期必须排在已知日期之后。解释为何该索引不能直接交付查询要求的顺序，给出不删记录、不建新索引的修改与验证。",
+  "O6": "PostgreSQL 17，历史表的旧行散布在整个堆中。批量删除约七成记录并提交后，VACUUM (VERBOSE) 显示清除了旧版本，但 pg_relation_size('event_archive') 基本没变，磁盘空闲也没明显增加。堆末尾仍有近期记录。另一张大表马上要装载数据。解释这次腾出的空间能给谁用，在什么条件下普通清理可能缩小文件，给出容量处理建议和无损验证办法。"
+}

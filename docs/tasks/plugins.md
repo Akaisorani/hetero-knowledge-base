@@ -1,6 +1,6 @@
 # 06A　Agent 插件与宿主配置
 
-[协作索引](../workstreams.md) · [桌面主卡](desktop.md) · **下一步核对发版时内置包与独立包的清单及原生窗口设置页**。同时保留旧版桌面代理与同源 Web 回归，避免只用 Web 会话模拟新版桌面。
+[协作索引](../workstreams.md) · [桌面主卡](desktop.md) · **下一步用内网 CAC 测试帐号做交互验收，跑 Linux 双架构原生工作流**。发版时核对内置包与独立包清单及原生窗口设置页，同时保留旧版桌面代理与同源 Web 回归。
 
 ## 当前实现与设计
 
@@ -34,7 +34,7 @@ node integrations/link/test_dsh_settings.mjs
 
 已打包连接程序后可在临时配置运行 `python integrations/link/verify_settings.py target/link-helper/kb-link/kb-link.exe`。真实 DSH 测试另需[独立登录实例及合成测试数据](../../integrations/link/verify_dsh.cjs)，不要把登录日志提交到仓库。
 
-### CodeAgent CAC
+## CodeAgent CAC
 
 在 Windows 构建环境准备好 Release 的 kb、kb-agent-bridge 和 kb-transport，使用已安装 PyInstaller 和连接程序依赖的 Python。先重建两份连接程序，旧版不识别 `--agent codeagent`。
 
@@ -46,4 +46,8 @@ python -m unittest discover -s integrations/link -p test_codeagent_capture.py
 python scripts/verify-codeagent.py --kb target/release/kb.exe
 ```
 
-产物 `target/codeagent/heterokb.zip`。内网 CLI 1.2616.02 将 `${CAC_PLUGIN_ROOT}` 当作相对路径，1.0.0 可安装但 MCP 启动失败。1.1.1 的 MCP 和五个 Hook 均用 `${CODEAGENT3_PLUGIN_ROOT}`。验证脚本拒绝旧占位符；Windows 解包后模拟路径展开，确认 `open_settings`、`list_libraries` 可发现，本机三类记忆和 PowerShell、Git Bash 的 Hook 复测通过。1.1.0 已测隔离网关远端个人库偏好读回。Linux 仅验证平台分支和 zipapp 在 Windows Python 下的 stdio，两个架构仍需原生运行 `python3 scripts/verify-codeagent.py`。CAC FAQ 列出了原生事件，早期上传模板仅列 GC 风格事件。1.1.1 上架校验、实际 stdin 字段和内网 CLI 加载待实测。
+产物 `target/codeagent/heterokb.zip`。内网 CLI 1.2616.02 将 `${CAC_PLUGIN_ROOT}` 当作相对路径，1.0.0 可安装但 MCP 启动失败。1.1.1 的 MCP 和五个 Hook 均用 `${CODEAGENT3_PLUGIN_ROOT}`。验证脚本拒绝旧占位符。1.1.0 已测隔离网关远端个人库偏好读回。历史已测 PowerShell 和 Git Bash。
+
+- Windows AMD64 用 HKB v1.8.4 发布的 CAC 1.1.1 和本机 Release 引擎复测。6 项单测、工具发现、版本原文、三类个人记忆与关闭授权通过。五种模拟事件覆盖 PowerShell 环境变量、路径展开、失败标记和 Stop 清理。Linux 在本机只测启动分支及 Windows Python 运行 zipapp。
+- [Linux 原生工作流](../../.github/workflows/codeagent-linux.yml) 手动指定已发布的 HKB 版本。x86_64、aarch64 各自核对 Node 架构和发布包校验和，再用完整引擎跑同一组模拟事件。也可在目标机用 `/usr/bin/python3 -IB scripts/verify-codeagent.py --package heterokb.zip --kb /完整安装路径/kb`。本机无 Linux 环境，原生结果待补。
+- 内网验收在独立测试帐号运行上面的带 `--kb` 命令，末尾追加 `--host CLI绝对路径 启动参数`。按该版本实际加载方法启用同包，参数中的 `{plugin}` 可替换为临时解压目录。脚本隔离 HOME、应用数据目录、项目及索引。请勿在参数中传凭据。核对 `/hooks`、工具调用和原文，按提示分两次输入，退出后填写六位数。脚本校对随机原文值、该偏好的自动保存回执及 MCP 原文。此模式不注入 Hook。查值依赖人工确认，不能据此认定另四类事件已触发。CAC FAQ 与早期上传模板的事件名有差异，上架、实际 stdin 和内网宿主加载均待实测。

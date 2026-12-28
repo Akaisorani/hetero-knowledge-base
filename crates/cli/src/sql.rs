@@ -364,10 +364,12 @@ pub async fn run(command: &str, args: &[OsString]) -> Result<()> {
             use serde_json::json;
             let proof=kb_core::workspace::evidence(&data,id,version)?;
             let mut output=serde_json::to_value(&proof)?;
-            if string("--slide-images")?==Some("yes") && proof.status=="current" && proof.source.as_ref().is_some_and(|s|s.offset_basis.starts_with("office-pptx-slide-")) {
-                if let Ok(images)=kb_core::slide::pictures(&proof) {
-                    output["pictures"]=json!(images.into_iter().map(|im|json!({"mime":im.mime,"base64":STANDARD.encode(im.bytes),"formula":im.formula})).collect::<Vec<_>>());
-                }
+            if string("--slide-images")? == Some("yes")
+                && proof.status == "current"
+                && proof.source.as_ref().is_some_and(|s| s.offset_basis.starts_with("office-pptx-slide-"))
+                && let Ok(images) = kb_core::slide::pictures(&proof)
+            {
+                output["pictures"]=json!(images.into_iter().map(|im|json!({"mime":im.mime,"base64":STANDARD.encode(im.bytes),"formula":im.formula})).collect::<Vec<_>>());
             }
             println!("{output}");
         }

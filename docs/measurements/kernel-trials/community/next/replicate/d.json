@@ -1,0 +1,293 @@
+{
+  "search_seconds": 0.73,
+  "candidates": {
+    "N1": [
+      {
+        "site": "src/backend/utils/adt/mac8.c:macaddr8_in:226",
+        "object_id": "chunk-1aee3bb67bfff185ac960acb5d4c21cad485576e6aa983b381a8db186ba8bff4",
+        "version": 1
+      },
+      {
+        "site": "src/backend/utils/adt/numutils.c:pg_strtoint32_safe:618",
+        "object_id": "chunk-8716adae25d6c5b746f6b3afc2e68ba4983bab4d9f964e0537b30e1d9a207d37",
+        "version": 1
+      },
+      {
+        "site": "src/backend/utils/adt/numeric.c:numeric_in:803",
+        "object_id": "chunk-00ecfdd848a2330f13d4b7476b3c312af578f05da7daf3d83bb8f82da735caf9",
+        "version": 1
+      },
+      {
+        "site": "src/backend/utils/adt/geo_ops.c:path_in:1417",
+        "object_id": "chunk-37b2630775fb9725cd1792d2b3ec6ed6aac0959b7b25fcde8da48d24c461419c",
+        "version": 1
+      },
+      {
+        "site": "src/backend/utils/adt/tid.c:tidin:72",
+        "object_id": "chunk-c9be3cbc8adb62cf31beb3225082d8aed0e822ea54b22c59680497023d0b448b",
+        "version": 1
+      }
+    ],
+    "N2": [
+      {
+        "site": "src/backend/utils/adt/regexp.c:regexp_matches_no_flags:1390",
+        "object_id": "chunk-3d0f076d87f4beea003def36de9dc9016aab6d4e4fa4e434926a8c39843e3ade",
+        "version": 1,
+        "anchor": [
+          1388,
+          1393
+        ]
+      },
+      {
+        "site": "src/backend/utils/adt/regexp.c:regexp_matches:1341",
+        "object_id": "chunk-5d5b87f42b9f1fecd99a96551d37db7a55a752ecfc2d40529d0ffb034ae54b56",
+        "version": 1,
+        "anchor": [
+          1336,
+          1386
+        ]
+      },
+      {
+        "site": "src/backend/utils/adt/regexp.c:regexp_match_no_flags:1337",
+        "object_id": "chunk-5d5b87f42b9f1fecd99a96551d37db7a55a752ecfc2d40529d0ffb034ae54b56",
+        "version": 1
+      },
+      {
+        "site": "src/backend/utils/adt/regexp.c:regexp_match:1312",
+        "object_id": "chunk-0c149f22968505b9ebce8c066a6ab43330fcc882cc05277be6e4c3d2460a624d",
+        "version": 1
+      },
+      {
+        "site": "src/backend/access/gist/gistproc.c:size_box:68",
+        "object_id": "chunk-be540a2c773cc3cb10d31fd6a3de20bad85962aa999d71a7c0ad0407b34249a4",
+        "version": 1
+      }
+    ],
+    "N3": [
+      {
+        "site": "src/backend/commands/tablecmds.c:ATExecAlterColumnType:13204",
+        "object_id": "chunk-18a23536cc32f694810884e3ab87e8ebf4aea4acd5f338ee9c5fc897af52aae9",
+        "version": 1
+      },
+      {
+        "site": "src/backend/commands/tablecmds.c:ATPrepAlterColumnType:12893",
+        "object_id": "chunk-82e76fb46d08bb9ace804d723c7373d69bc802622a8709b33b7f05c52dca45d6",
+        "version": 1
+      },
+      {
+        "site": "src/backend/parser/parse_utilcmd.c:transformPartitionBoundValue:4327",
+        "object_id": "chunk-220e0995fb311e1ea9e5b09c93722df440aef16f152f741e1579089b944faa29",
+        "version": 1
+      },
+      {
+        "site": "src/backend/parser/parse_utilcmd.c:transformColumnDefinition:850",
+        "object_id": "chunk-c45bd153d984478f75166dcc4cff98646e852df9e535d181e86f558e0aea009a",
+        "version": 1
+      },
+      {
+        "site": "src/backend/commands/tablecmds.c:ATExecDropConstraint:12749",
+        "object_id": "chunk-6fad649d40588d74d3c0fa5f3b0cf36aab89553f272c8b14c5d9766e57374929",
+        "version": 1
+      }
+    ],
+    "N4": [
+      {
+        "site": "src/backend/utils/adt/jsonpath_exec.c:executeItem:743",
+        "object_id": "chunk-10893cc5a3cc11324e45136fe70662c9471a3c7aaf59bf3f958f4666552e5ff9",
+        "version": 1
+      },
+      {
+        "site": "src/backend/access/transam/xlogutils.c:wal_segment_open:840",
+        "object_id": "chunk-c2030226a2089341a324ba04f0b9aa8d1f901ff926b43b0beeeb787b67e10af6",
+        "version": 1
+      },
+      {
+        "site": "src/backend/utils/adt/jsonpath_exec.c:executeDateTimeMethod:2802",
+        "object_id": "chunk-6bf5ffba03d8e4089b8d4bea1413704e8f64cf29245043184023a957dfbbc4eb",
+        "version": 1
+      },
+      {
+        "site": "src/backend/utils/adt/jsonb_util.c:JsonbToJsonbValue:72",
+        "object_id": "chunk-cd5c9ef7a252292768d8f1e55836986053dce33dec5e050d840a09a4f883af80",
+        "version": 1
+      },
+      {
+        "site": "src/backend/utils/adt/jsonfuncs.c:jsonb_set:4890",
+        "object_id": "chunk-889152f89fe8f83d86aa764939b434636a5097ac6428cefe962d8de943b56d81",
+        "version": 1
+      }
+    ]
+  },
+  "arms": {
+    "direct": {
+      "seconds": 51.267,
+      "bytes": 29065,
+      "rounds": 3,
+      "reads": 13,
+      "repeated": 0,
+      "answer_sha256": "e7a664c35616dd6823d49481af3050b1145e4f095a6ef1481d96b344c4c204ff",
+      "answers": {
+        "N1": {
+          "cause": "CSV 默认 NULL 标记是空串，只有未加引号的空字段直接变成 NULL。A1 的 units 因而合法，B2 的 \"\" 解引号后仍为非 NULL 的空串，送入整数输入函数时报错。",
+          "fix": "COPY intake FROM STDIN WITH (FORMAT csv, FORCE_NULL (units)); 仅在 units 列将解引号后等于 NULL 标记的值也转换为 NULL，沿用原文件。",
+          "probe": "SELECT ref, units IS NULL, units, memo IS NULL, length(memo), memo FROM intake ORDER BY ref; 预期 A1 为 (true,NULL,false,0,'')，B2 为 (true,NULL,true,NULL,NULL)，C3 为 (false,0,false,2,'ok')。若给 memo 也加 FORCE_NULL，A1 的 memo 会误变为 NULL。",
+          "site": "src/backend/commands/copyfromparse.c:NextCopyFrom:928"
+        },
+        "N2": {
+          "cause": "regexp_matches 是集合返回函数，g 使每处匹配各产生一个捕获数组，[1] 取各数组的第一个捕获组。目标列表按集合展开，41 产生 07、93 两行，42 无匹配产生零行，43 产生 12 一行，总数碰巧为三。",
+          "fix": "SELECT id, (regexp_match(note,'box=([0-9]+)'))[1] AS code FROM (VALUES (41,'box=07 box=93'),(42,'hold'),(43,'box=12')) AS t(id,note); 单数函数不带 g，只返回首个匹配的 text[] 或 SQL NULL，保留前导零。",
+          "probe": "把原查询、仅删 g 参数的复数函数查询、改写查询分别用 SELECT id,count(*),array_agg(code) FROM (...) q GROUP BY id ORDER BY id 核对。原查询 41 两行、42 缺失、43 一行；只去 g 后 41 一行但 42 仍缺失；改写后各一行，code 依次为 '07'、NULL、'12'。",
+          "site": "src/backend/utils/adt/regexp.c:regexp_matches:1376"
+        },
+        "N3": {
+          "cause": "USING 对旧行显式转换，已有标签均有效。列默认表达式已存为 'queued'::text，系统单独按赋值转换规则检查它，不套用 USING。text 到 job_phase 缺少自动赋值转换，因此检查默认值时失败。",
+          "fix": "BEGIN; ALTER TABLE outbox ALTER COLUMN phase DROP DEFAULT; ALTER TABLE outbox ALTER COLUMN phase TYPE job_phase USING phase::job_phase; ALTER TABLE outbox ALTER COLUMN phase SET DEFAULT 'queued'::job_phase; COMMIT; 原 NOT NULL 全程保留。",
+          "probe": "在空的临时副本 CREATE TEMP TABLE ob (LIKE outbox INCLUDING DEFAULTS); 上做同样的 ALTER TYPE USING 仍报默认值错误。单独去掉默认值后重试即可成功。正式迁移前后用 SELECT phase::text,count(*) FROM outbox GROUP BY 1; 核对分布不变。迁移后用 BEGIN; INSERT INTO outbox DEFAULT VALUES RETURNING phase,pg_typeof(phase); ROLLBACK; 应得 queued、job_phase，另试显式插入 NULL 仍被拒绝。",
+          "site": "src/backend/commands/tablecmds.c:ATExecAlterColumnType:13191"
+        },
+        "N4": {
+          "cause": "jsonb 数组 @> 对右侧每个标量都在完整左数组中查找是否存在，不消耗已匹配的元素。两个 8 可以命中同一个 8，两箱都含 8 和 3，故都通过。",
+          "fix": "SELECT s.* FROM stock AS s WHERE NOT EXISTS (SELECT r.v FROM jsonb_array_elements($1::jsonb) AS r(v) EXCEPT ALL SELECT p.v FROM jsonb_array_elements(s.parts) AS p(v)); $1 为需求数组。按箱用需求减库存，EXCEPT ALL 按出现次数逐个抵消，余项为空才选中。",
+          "probe": "需求 [8,8,3] 时，[8,3,2] 和 [8,3,3,3] 都应失败，可排除只查成员或再比总长度；[8,8,8] 缺 3 也失败。[3,8,8] 和 [3,8,2,8] 均应通过，覆盖乱序及富余。需求 [] 时包括空箱在内的所有箱子都通过，非空需求遇空箱失败。",
+          "site": "src/backend/utils/adt/jsonb_util.c:JsonbDeepContains:1231"
+        }
+      },
+      "events": [
+        {
+          "bytes": 1854,
+          "elapsed": 0.0,
+          "sha256": "cd8973af1c135baf72b8cc2689fe858473d02b3884561438fdf4d73d5d19441a",
+          "start": 1798441425.356637,
+          "terms": []
+        },
+        {
+          "bytes": 5680,
+          "elapsed": 7.71,
+          "sha256": "b4c912e6fc5ce1d8d48992f007431aff9e64efc5eb25c01dc6aab236d4062b5a",
+          "start": 1798441432.0716484,
+          "terms": [
+            "force_null_flags|force_null\\b",
+            "regexp_matches\\(|regexp_match\\(|ExecProjectSRF\\(",
+            "cannot be cast automatically to type|ATExecAlterColumnType\\(",
+            "JsonbDeepContains\\(|findJsonbValueFromContainer\\("
+          ]
+        },
+        {
+          "bytes": 11665,
+          "elapsed": 14.171,
+          "sha256": "d82b4f2692646c8e1f3749a8a23b868bb66ba3ff8e448eaff0b1b854e3bfe0c1",
+          "start": 1798441439.5031178,
+          "terms": [
+            "src/backend/commands/copyfromparse.c:810-969",
+            "src/backend/utils/adt/regexp.c:1291-1394",
+            "src/backend/commands/tablecmds.c:13156-13211",
+            "src/backend/utils/adt/jsonb_util.c:1195-1242"
+          ]
+        },
+        {
+          "bytes": 9866,
+          "elapsed": 21.449,
+          "sha256": "af1f8ad2f3433d5c332911496610273e73c11e47e4f9bb06248a158e368c5a8f",
+          "start": 1798441446.5437148,
+          "terms": [
+            "src/backend/commands/copyfromparse.c:928-974",
+            "saw_quote|opts_out->null_print =",
+            "src/backend/executor/nodeProjectSet.c:93-217",
+            "src/backend/utils/adt/jsonb_util.c:343-389",
+            "src/backend/commands/tablecmds.c:12820-12892"
+          ]
+        }
+      ]
+    },
+    "kb": {
+      "seconds": 57.364,
+      "bytes": 33303,
+      "rounds": 4,
+      "reads": 15,
+      "repeated": 0,
+      "answer_sha256": "e90db9084f99d4f60297f9c4cddc69dd61b924b160638e59de6c41ff083cf356",
+      "answers": {
+        "N1": {
+          "cause": "CSV 默认 NULL 标记是空串，仅未引用的空字段直接识别为 SQL NULL。B2 的 units 是带引号的 \"\"，解引号后是零长度文本，传给整数输入函数报错。",
+          "fix": "COPY intake (ref, units, memo) FROM STDIN WITH (FORMAT csv, FORCE_NULL (units)); 仅在 units 列将解引号后匹配默认 NULL 标记的字符串也转成 NULL，再进行类型输入。",
+          "probe": "用原三行重导应 COPY 3。SELECT ref, units IS NULL, units, memo IS NULL, length(memo) FROM intake ORDER BY ref; 预期 (A1,t,NULL,f,0)、(B2,t,NULL,t,NULL)、(C3,f,0,f,2)。若也对 memo 强制 NULL，A1 的长度就会变为 NULL。",
+          "site": "src/backend/commands/copyfromparse.c:NextCopyFrom:928"
+        },
+        "N2": {
+          "cause": "regexp_matches 是集合返回函数，g 使每次匹配各产生一个 text[]。SELECT 列表中的 [1] 只取每个数组的首个捕获组。41 展开为 07、93 两行，42 无匹配返回空集，整行消失，43 产生 12 一行，总数恰好为三。",
+          "fix": "SELECT id, (regexp_match(note,'box=([0-9]+)'))[1] AS code FROM (VALUES (41,'box=07 box=93'),(42,'hold'),(43,'box=12')) AS t(id,note) ORDER BY id; 单数 regexp_match 不用 g，返回首次匹配的数组或 SQL NULL，保留文本。",
+          "probe": "分别将原查询、仅删除 g 的复数函数查询和改写作为子查询 q，执行 SELECT id,count(*),count(code) FROM (...) q GROUP BY id ORDER BY id; 原结果 (41,2,2),(43,1,1)，仅删 g 后 41 变一行但仍缺 42。改写后各 id 各一行，42 的 count(code)=0，明细为 41→'07'、42→NULL、43→'12'。",
+          "site": "src/backend/utils/adt/regexp.c:regexp_matches:1376"
+        },
+        "N3": {
+          "cause": "USING 中的显式转换作用于旧行。旧默认表达式已定型为 'queued'::text，改列类型时另行按赋值规则转换默认表达式，不套用 USING。text 到 job_phase 缺少自动赋值转换，即使所有标签合法也会失败。",
+          "fix": "BEGIN; ALTER TABLE outbox ALTER COLUMN phase DROP DEFAULT; ALTER TABLE outbox ALTER COLUMN phase TYPE job_phase USING phase::job_phase; ALTER TABLE outbox ALTER COLUMN phase SET DEFAULT 'queued'::job_phase; COMMIT; 全程保留 NOT NULL。",
+          "probe": "空临时表 CREATE TEMP TABLE d (phase text NOT NULL DEFAULT 'queued'); 对 d 做相同改型也报默认值错误，仅 DROP DEFAULT 后重试就成功。迁移前后按 phase::text 分组核对行数。迁移后在测试事务中 INSERT INTO outbox DEFAULT VALUES RETURNING phase, pg_typeof(phase); 应为 queued、job_phase，显式写 NULL 应违反非空约束，最后回滚测试。",
+          "site": "src/backend/commands/tablecmds.c:ATExecAlterColumnType:13188"
+        },
+        "N4": {
+          "cause": "jsonb @> 检查右侧数组的每个标量时都重新在整个左数组里找相等元素，找到即通过，不消耗已匹配元素。同一个 8 可满足两次存在性检查，所以两箱均命中。",
+          "fix": "SELECT s.* FROM stock AS s WHERE NOT EXISTS (SELECT r.part FROM jsonb_array_elements($1::jsonb) AS r(part) EXCEPT ALL SELECT h.part FROM jsonb_array_elements(s.parts) AS h(part)); $1 为需求数组。逐箱用 EXCEPT ALL 按值扣减件数，只有每种零件的需求数都不超过库存数时差集才为空。",
+          "probe": "需求 [8,8,3] 时，[8,3,2]、[8,3,3,2] 均缺一个 8，应排除，可识别去重或只验总长的错误。[8,8,8] 缺 3 也排除。[3,8,8]、[3,8,2,8] 均通过，验证乱序及余件。需求 [] 应全选，包括空箱。",
+          "site": "src/backend/utils/adt/jsonb_util.c:JsonbDeepContains:1231"
+        }
+      },
+      "events": [
+        {
+          "bytes": 5876,
+          "elapsed": 0.0,
+          "sha256": "7e61fba1a3be344e212c2ed7abef5e363b4af91c784c47df68c18350c719b81c",
+          "start": 1798441438.7845,
+          "terms": []
+        },
+        {
+          "bytes": 11120,
+          "elapsed": 6.667,
+          "sha256": "c89c3dc2fa8696f8333073197649469a9be6e4c052ab3450acc81370dcabe39d",
+          "start": 1798441444.9484365,
+          "terms": [
+            "force_null|force_notnull|saw_quote",
+            "src/backend/utils/adt/regexp.c:1282-1394",
+            "src/backend/commands/tablecmds.c:13154-13210",
+            "JsonbDeepContains|findJsonbValueFromContainer"
+          ]
+        },
+        {
+          "bytes": 7801,
+          "elapsed": 14.233,
+          "sha256": "c3d0b1407e73991bfb677c01f4660b2e80745bc9e69e20ade4f2d6b15d1f73c6",
+          "start": 1798441452.7678342,
+          "terms": [
+            "src/backend/commands/copyfromparse.c:813-949",
+            "src/backend/commands/copyfromparse.c:1925-1956",
+            "src/backend/utils/adt/jsonb_util.c:1195-1241",
+            "src/backend/utils/adt/jsonb_util.c:338-386",
+            "null_print =.*csv_mode"
+          ]
+        },
+        {
+          "bytes": 6302,
+          "elapsed": 21.682,
+          "sha256": "4421ca5d0e004043cd00798ac18d5d64b8a866db4519082c634993042248bce2",
+          "start": 1798441460.4565606,
+          "terms": [
+            "src/backend/commands/copyfromparse.c:910-977",
+            "src/backend/executor/nodeProjectSet.c:139-217",
+            "src/backend/utils/adt/jsonb_op.c:107-128",
+            "src/backend/commands/tablecmds.c:13120-13154"
+          ]
+        },
+        {
+          "bytes": 2204,
+          "elapsed": 29.029,
+          "sha256": "dbfc37bdc10c90f6b4b4924d8dc0b5bd64e27a6a6a28ac4b4256a9ccdefacd04",
+          "start": 1798441467.8044002,
+          "terms": [
+            "src/backend/commands/tablecmds.c:13100-13119",
+            "src/backend/executor/nodeSetOp.c:110-155"
+          ]
+        }
+      ]
+    }
+  }
+}

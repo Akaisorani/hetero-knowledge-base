@@ -2,7 +2,7 @@
 
 [协作索引](../workstreams.md) · 负责公共接口、构建和发布。基线为 HKB v1.8.4。从标签或 `main` 建分支。
 
-**下一步** 在干净 Windows 账户补测安装程序自动重启和商店分发。发版用[候选流程](../updates.md#发布维护)。
+**下一步** 补测[干净 Windows 重启](../windows-clean-vm.md)与商店分发。发版用[候选流程](../updates.md#发布维护)。
 
 ## 当前实现与设计
 
@@ -76,7 +76,7 @@ node apps/desktop/tests/first-library.cjs
 - 1.8.1 工作区 86 过、6 忽略，桌面 11 过。1.8.4 候选 10 过，清单切换 3 过。S3 测 16/128 MiB 上限与多一字节、凭据排除。
 - python -B -m unittest discover -s 分别测试 integrations/link（70 过、1 Linux 跳过）、integrations/s3（5 通过）、apps/android/updates（2 通过）。DSH 路由用 test_dsh_settings.mjs。历史回归保留 verify-knowledge-collection.py、verify-scan-policy.py、slide_evidence.py 和 windows_long_paths.py（449 字符）。
 - node apps/desktop/tests/ 下分别跑 updates.mjs、local-models.mjs、linked-search.cjs。解包后用 first-library.cjs 测 --languages、--links、--format-only --table-trial。保留 --scan-queue 与 --format-only --graph-roles。表格回归先核验 table_oracle.py --check，只导入 inputs。scripts/verify-windows-runtime.py 验证两包引擎、桥与合成证据一致。
-- 共用隔离的 LOCALAPPDATA、APPDATA 和 KB_GUI_UPGRADE_DIR。用 1.8.3 和 1.8.4 离线包解出的桌面分别运行 --upgrade-prepare 和 --upgrade-check，核对代际、原文哈希、旧引文及向量和关键词检索。未在用户日常安装上运行安装程序，未实测商店分发。
+- 隔离 LOCALAPPDATA、APPDATA、KB_GUI_UPGRADE_DIR。1.8.3→1.8.4 解包过 --upgrade-prepare、--upgrade-check，核对代际、原文哈希、旧引文、向量及关键词。-CheckPackages 过三包清单，模拟迁移 E5 后 CLI 可回读。重启仅模拟，未跑安装器或商店。
 - 双 Linux 过 enterprise_eval.py、enterprise_holdout.py 普通库与分片 --strict。Windows 过 CAC、变更影响权限、技术证据回读、11 个交接场景及四来源联邦。保留 SSH 回环、分片恢复、撤权和快速重开共享测试。
 - [GitHub 源企业代理复测](../updates.md)通过，1.6.0 及更早版本可能需要手动覆盖。
 

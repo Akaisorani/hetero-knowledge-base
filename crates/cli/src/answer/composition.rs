@@ -124,11 +124,8 @@ pub(super) async fn compose(
     } else {
         ""
     };
-    let records = if super::records::enumeration(question,packet) {
-        "These are short, distinct records. Give one paragraph per record with exactly one whole reference. Preserve every numeric literal in original order, including signs and leading zeros. Do not introduce totals, numbering, ordinals, or group counts."
-    } else { "" };
     let instructions = format!(
-        "{INSTRUCTION} {brief} {rows} {records} Use concise prose. Do not repeat conclusions, even across paragraphs. When a quantity is unknown state only the limits of the supplied excerpts. Give a single, direct answer for a single action. Do not repeat it using an image reading. Never reconstruct a broken equation. If a source contains an unreadable equation use only legible prose and counts. Never interpret equations from a heading or an image placeholder alone. Use the actual source IDs shown, which may not be consecutive. {audit}"
+        "{INSTRUCTION} {brief} {rows} Use concise prose. Do not repeat conclusions, even across paragraphs. When a quantity is unknown state only the limits of the supplied excerpts. Give a single, direct answer for a single action. Do not repeat it using an image reading. Never reconstruct a broken equation. If a source contains an unreadable equation use only legible prose and counts. Never interpret equations from a heading or an image placeholder alone. Use the actual source IDs shown, which may not be consecutive. {audit}"
     );
     let reply = client
         .request::<Value>(&instructions, &input, domain)

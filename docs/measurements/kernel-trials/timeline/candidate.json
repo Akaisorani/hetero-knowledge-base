@@ -1,0 +1,40 @@
+{
+  "ranked": {
+    "A": [
+      "04",
+      "01",
+      "07",
+      "06",
+      "03"
+    ],
+    "B": [
+      "08",
+      "01",
+      "07",
+      "02",
+      "09"
+    ],
+    "C": [
+      "09",
+      "01",
+      "07",
+      "10",
+      "08"
+    ],
+    "D": [
+      "11",
+      "13",
+      "12",
+      "16",
+      "14"
+    ]
+  },
+  "model": "multilingual-e5-small@614241f6-fp32-mean-l2-window480-v1",
+  "index_seconds": 3.192,
+  "search_and_read_seconds": 23.196,
+  "packet_bytes": {
+    "direct": 3075,
+    "kb": 2395
+  },
+  "binary_sha256": "ed594b047c4ea5b44de7f88c41fb9585dde1b8c731b575fe8a3424cb44ac87c3"
+}

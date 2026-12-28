@@ -43,5 +43,9 @@ vm.runInContext(fs.readFileSync(path.join(__dirname,"../assets/app.js"),"utf8"),
   assert.equal(select.disabled,true);
   page.updateState({source:"sas207",phase:"failed"});
   assert.equal(select.disabled,false);
+  page.updateState({source:"sas207",phase:"lowSpace",meta:{name:"1.0",bytes:12000000}});
+  assert.match(overlay.innerHTML,/存储空间不足/);
+  assert.match(overlay.innerHTML,/update:download/);
+  assert.equal(select.disabled,false);
   console.log("PASS source selection during checks, fallback attribution and cache label");
 })().catch(error=>{console.error(error);process.exitCode=1;});

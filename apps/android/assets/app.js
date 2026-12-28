@@ -343,6 +343,7 @@ function updatePanel(){
   const label={checking:source==="auto"?"正在检查 sas207，连接失败时尝试 GitHub…":`正在检查 ${sources[source]}…`,
     current:fallback?"GitHub 未发现更高版本，暂时无法确认 sas207 的版本。":"此更新源未发现更高版本。",
     test:"隔离测试包不接收更新",unreachable:source==="auto"?"两个更新源都未能完成检查，请检查网络后重试。":`${sources[source]} 检查失败，请切换更新源或重试。`,
+    lowSpace:"存储空间不足，请释放空间后继续下载。",
     available:"发现新版本",downloading:"正在下载并校验",ready:"已验证安装包",permission:"请允许 Hetero KB 安装应用后返回",failed:"更新失败，请检查网络和可用空间后重试"};
   if(running && $("#updateProgress")){
     $("#updateProgress").value=percent;

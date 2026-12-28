@@ -9,6 +9,7 @@ Android 0.8.5（versionCode 18）在 v1.7.0 沿用原签名包，包含 0.8.4 �
 独立构建默认 ARM64，模拟器用 `--abi x86_64`，共享更新用 `--abi universal`。两个架构使用同一清单，单架构包不能覆盖共同更新入口。
 
 - 0.8.5 恢复下拉菜单，更新状态只替换结果区域。Android 15 只读模拟器确认自动回退、切换 sas207 与 GitHub、重启记忆。自动下载遇 TLS 错误后仅尝试另一源，文件仍须匹配原清单和应用签名。
+- 开发版 APK 和模型下载共用 PartialDownload。206 核对范围，200 忽略续传请求时跳过重复前缀，二次断网不截短已有进度。下载前和每追加 4 MiB 检查剩余容量，预留 10 MB，安装包低盘可释放空间后再试。仅完整校验后生效。JDK 17 编译 Android 35 全部源码通过。单测用 `javac --release 8 -d target/android/partial-download-tests apps/android/src/PartialDownload.java apps/android/tests/PartialDownloadTest.java` 和 `java -cp target/android/partial-download-tests com.heterokb.mobile.PartialDownloadTest`，另跑 `node apps/android/tests/updates.test.js`。覆盖断线、暂停、错范围与低盘，未更新已发布 APK。
 
 - 0.8.2 原签名，67,045,424 字节，SHA-256 为 `2c4142c74c8f23a33952f91b66f14c95c91efbb676fa5d71c747ceee1d8407e5`。两源清单、整包回下载及 GitHub 校验表吻合，sas207 的公钥和 Range 206 通过。0.8.1（14）只发过 sas207。
 - 0.8.0 复现点选 sas207 后仍勾选自动。0.8.2 用三个按钮代替系统下拉框，回前台才自动检查，检查中切源按最后一次选择生效。自动回退到旧 GitHub 清单时不再报全局最新。Android 15 只读模拟器复测切源、重启记忆和回退提示。用临时 HTTPS 隧道保留客户端 TLS 和安装校验，0.8.0 回退到 GitHub 后直接安装 0.8.2，安装后哈希吻合。模拟器直连 sas207 仍不稳定。

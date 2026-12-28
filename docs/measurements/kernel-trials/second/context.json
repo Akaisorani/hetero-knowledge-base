@@ -1,6 +1,6 @@
 {
   "seconds": 1.715,
-  "input_sha256": "1e14434d19374df3e4a0f55cbf165ef506b4d432dec2796e619ca3a025f14294",
+  "input_sha256": "da88e393e96c9ee32bbeea7848137775cf3ffd8f04ff9b7cee2c1fe98d59b89a",
   "results": {
     "C1": {
       "seconds": 0.501,
@@ -11,13 +11,6 @@
         "contrib/pg_prewarm/pg_prewarm.c:285 /* Close relation, release locks. */ relation_close(rel, AccessShareLock); ",
         "src/backend/replication/logical/worker.c:1895 pg_atomic_add_fetch_u32(&winfo->shared->pending_stream_count, 1); pa_lock_stream(xid, AccessExclusiveLock); }",
         "src/backend/utils/misc/guc_tables.c:2631 { {\"lock_timeout\", PGC_USERSET, CLIENT_CONN_STATEMENT, gettext_noop(\"Sets the maximum allowed duration of any wait for a lock.\"),"
-      ]
-    },
-    "C2": {
-      "seconds": 0.175,
-      "evidence": [
-        "src/bin/pg_basebackup/pg_createsubscriber.c:879 res = PQexec(conn, \"SELECT pg_catalog.current_setting('wal_level'),\" \" pg_catalog.current_setting('max_replication_slots'),\"",
-        "src/backend/utils/misc/rls.c:34 * * Determine, based on the relation, row_security setting, and current role, * if RLS is applicable to this query.  RLS_NONE_ENV indicates that, while"
       ]
     },
     "C3": {

@@ -1,0 +1,18 @@
+{
+  "frozen_utc": "2026-12-28T06:49:44.582672+00:00",
+  "sha256": {
+    "scripts/kernel-trials/community/ddl-input.json": "4d0f6a84da76529168897fde47cc6bc946bfd49b5d6360767640fce47eb19ef7",
+    "scripts/kernel-trials/community/ddl-key.json": "8594b817321a92ec45f4b973d6255a8fdb08ea434dd83d4fc850914b85462120",
+    "scripts/kernel-trials/community/ops-input.json": "1583c21b87b49714eed7a4de5f0954e4ff92fc00317c58c00532c189db42bfef",
+    "scripts/kernel-trials/community/ops-key.json": "c80712043eb21128209af4116c49d520f0aef7fa5692a00c7e525cf55376e111",
+    "scripts/kernel-trials/community/sql-input.json": "3b26f4391dd11b0dce47000a1e092fdc04cfc234807d3956f7869ab411ec25e7",
+    "scripts/kernel-trials/community/sql-key.json": "473b0bfc6b5945385d163446053e5a70a43872c5e195d9c5ece03c74223562b1",
+    "scripts/kernel-trials/community/prepare.py": "54de9fd18c36c4c0d2b6d2c01ca78b53d5050e417692df6b8a645edc0bbbaf55",
+    "scripts/kernel-trials/community/read.py": "5ebfa1258ba1b84f17e59da3c260f537d99b02225f817a31908e6200566bec59",
+    "scripts/kernel-trials/community/retrieve.py": "312563dbd77b87d4b66f11b980249f70316dbd8778d0436e1fb35ab7a6d452bf",
+    "scripts/kernel-trials/community/protocol.md": "c832321ac9721d61beff21e0a0fce4393ea51ded313c0a1c0ecaa6900372e9df",
+    "scripts/kernel-trials/evidence.py": "e5b7b374f839df71fe2e33f497ab4eaae790596c9822ab2305f4cc6eb61f38e6",
+    "target/release/kb.exe": "3a92c90158d2c70a9c4f5891ab8936626c4e5a165a54d54926e74bd78608869b",
+    ".local/community17/hashes.json": "02846a54995ed3cc94c0065622fb31123f51fa9b77809a57158b0a5a21a907af"
+  }
+}

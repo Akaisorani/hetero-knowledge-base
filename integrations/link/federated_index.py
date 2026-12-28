@@ -9,6 +9,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
+import shutil
 import sqlite3
 import time
 
@@ -17,6 +18,9 @@ from hub import Problem, encode, require
 from replica_features import Features, extra_state, validate
 
 BLOCK = 384 * 1024
+# Leave some room for the active generation, WAL checkpoints and local edits.
+# The transaction still handles ENOSPC if space changes during the write.
+SYNC_RESERVE = 16 * 1024 * 1024
 
 
 def digest(data):
@@ -256,7 +260,12 @@ class Index:
             finally:
                 self.receiver = None
 
+    def check_space(self):
+        if shutil.disk_usage(self.path.parent).free < SYNC_RESERVE + 2 * BLOCK:
+            raise Problem("联邦同步空间不足，释放磁盘空间后将自动续传")
+
     def sync(self, **action):
+        self.check_space()
         try:
             return (self.receiver or native.sync).call(
                 "sync",

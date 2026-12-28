@@ -1,0 +1,134 @@
+{
+  "dev": {
+    "S1": [
+      "src/backend/parser/parse_coerce.c:select_common_type:1383",
+      "src/backend/parser/parse_coerce.c:select_common_type_from_oids:1499",
+      "src/backend/utils/adt/varlena.c:text_smaller:2596",
+      "src/backend/catalog/aclchk.c:ExecGrant_Type_check:2454",
+      "src/backend/executor/nodeModifyTable.c:ExecMergeMatched:3174"
+    ],
+    "O1": [
+      "src/backend/access/heap/heapam.c:heap_xlog_visible:9296",
+      "src/backend/optimizer/path/costsize.c:cost_index:662",
+      "src/backend/utils/adt/selfuncs.c:get_actual_variable_endpoint:6341",
+      "src/backend/executor/nodeIndexonlyscan.c:ExecInitIndexOnlyScan:694",
+      "src/backend/access/gist/gistget.c:getNextNearest:589"
+    ],
+    "D1": [
+      "src/backend/rewrite/rewriteHandler.c:rewriteTargetListIU:872",
+      "src/backend/commands/tablecmds.c:ATExecDropNotNull:7597",
+      "src/backend/commands/tablecmds.c:ComputePartitionAttrs:18027",
+      "src/backend/catalog/index.c:index_check_primary_key:210",
+      "src/backend/replication/logical/relation.c:FindLogicalRepLocalIndex:881"
+    ],
+    "S2": [
+      "src/backend/parser/parse_clause.c:transformDistinctOnClause:3116",
+      "src/backend/utils/adt/varlena.c:pg_column_toast_chunk_id:5151",
+      "src/backend/executor/execReplication.c:CheckCmdReplicaIdentity:686",
+      "src/backend/parser/parse_clause.c:findTargetlistEntrySQL92:2145",
+      "src/backend/utils/adt/varlena.c:string_agg_combine:5286"
+    ],
+    "O2": [
+      "src/backend/commands/vacuumparallel.c:parallel_vacuum_process_all_indexes:708",
+      "src/backend/access/table/tableam.c:table_block_parallelscan_reinitialize:416",
+      "src/backend/commands/explain.c:ExplainNode:2037",
+      "src/backend/replication/logical/launcher.c:logicalrep_pa_worker_count:880",
+      "src/backend/commands/vacuumparallel.c:parallel_vacuum_index_is_parallel_safe:982"
+    ],
+    "D2": [
+      "src/backend/catalog/heap.c:cookDefault:2781",
+      "src/backend/catalog/heap.c:check_nested_generated_walker:2717",
+      "src/backend/commands/tablecmds.c:MergeAttributes:2969",
+      "src/backend/commands/tablecmds.c:MergeChildAttribute:3240",
+      "src/backend/commands/tablecmds.c:storage_name:2466"
+    ]
+  },
+  "dev2": {
+    "S1": [
+      "src/backend/parser/parse_coerce.c:select_common_type:1383",
+      "src/backend/parser/parse_coerce.c:select_common_type_from_oids:1499",
+      "src/backend/catalog/aclchk.c:ExecGrant_Type_check:2454",
+      "src/backend/utils/adt/varlena.c:text_smaller:2596",
+      "src/backend/executor/nodeModifyTable.c:ExecMergeMatched:3174"
+    ],
+    "O1": [
+      "src/backend/access/heap/heapam.c:heap_xlog_visible:9296",
+      "src/backend/optimizer/path/costsize.c:cost_index:662",
+      "src/backend/access/gist/gistget.c:getNextNearest:589",
+      "src/backend/utils/adt/selfuncs.c:get_actual_variable_endpoint:6394",
+      "src/backend/access/index/indexam.c:index_getnext_slot:708"
+    ],
+    "D1": [
+      "src/backend/rewrite/rewriteHandler.c:rewriteTargetListIU:872",
+      "src/backend/commands/tablecmds.c:ComputePartitionAttrs:18027",
+      "src/backend/commands/tablecmds.c:ATExecDropNotNull:7597",
+      "src/backend/catalog/index.c:index_check_primary_key:210",
+      "src/backend/partitioning/partprune.c:get_matching_list_bounds:2827"
+    ],
+    "S2": [
+      "src/backend/parser/parse_clause.c:transformDistinctOnClause:3116",
+      "src/backend/parser/parse_clause.c:findTargetlistEntrySQL92:2145",
+      "src/backend/executor/execReplication.c:CheckCmdReplicaIdentity:686",
+      "src/backend/optimizer/util/plancat.c:infer_arbiter_indexes:944",
+      "src/backend/parser/parse_relation.c:scanNSItemForColumn:702"
+    ],
+    "O2": [
+      "src/backend/executor/nodeSeqscan.c:SeqNext:69",
+      "src/backend/commands/vacuumparallel.c:parallel_vacuum_process_all_indexes:708",
+      "src/backend/executor/nodeGather.c:ExecGather:182",
+      "src/backend/access/table/tableam.c:table_block_parallelscan_reinitialize:416",
+      "src/backend/optimizer/path/allpaths.c:create_plain_partial_paths:799"
+    ],
+    "D2": [
+      "src/backend/catalog/heap.c:cookDefault:2781",
+      "src/backend/utils/adt/timestamp.c:extract_timestamptz:5889",
+      "src/backend/utils/adt/timestamp.c:extract_interval:6149",
+      "src/backend/utils/adt/date.c:extract_timetz:3050",
+      "src/backend/catalog/heap.c:check_nested_generated_walker:2717"
+    ]
+  },
+  "dev3": {
+    "S1": [
+      "src/backend/parser/parse_coerce.c:select_common_type:1383",
+      "src/backend/parser/parse_coerce.c:select_common_type_from_oids:1499",
+      "src/backend/utils/adt/varlena.c:text_smaller:2596",
+      "src/backend/commands/async.c:asyncQueueReadAllNotifications:1857",
+      "src/backend/optimizer/path/allpaths.c:check_output_expressions:3762"
+    ],
+    "O1": [
+      "src/backend/access/heap/heapam.c:heap_xlog_visible:9296",
+      "src/backend/executor/nodeIndexonlyscan.c:ExecIndexOnlyScan:336",
+      "src/backend/optimizer/path/costsize.c:cost_index:662",
+      "src/backend/executor/nodeIndexonlyscan.c:IndexOnlyNext:61",
+      "src/backend/access/gist/gistget.c:getNextNearest:589"
+    ],
+    "D1": [
+      "src/backend/commands/tablecmds.c:ATExecDropNotNull:7597",
+      "src/backend/commands/indexcmds.c:DefineIndex:954",
+      "src/backend/catalog/index.c:index_check_primary_key:210",
+      "src/backend/rewrite/rewriteHandler.c:rewriteTargetListIU:872",
+      "src/backend/replication/logical/relation.c:FindLogicalRepLocalIndex:881"
+    ],
+    "S2": [
+      "src/backend/parser/parse_clause.c:transformDistinctClause:3016",
+      "src/backend/executor/execReplication.c:CheckCmdReplicaIdentity:686",
+      "src/backend/parser/parse_clause.c:transformDistinctOnClause:3116",
+      "src/backend/optimizer/util/plancat.c:infer_arbiter_indexes:944",
+      "src/backend/parser/parse_clause.c:findTargetlistEntrySQL92:2145"
+    ],
+    "O2": [
+      "src/backend/executor/nodeSeqscan.c:SeqNext:69",
+      "src/backend/executor/nodeSeqscan.c:ExecSeqScan:108",
+      "src/backend/executor/nodeGather.c:ExecGather:182",
+      "src/backend/commands/vacuumparallel.c:parallel_vacuum_process_all_indexes:708",
+      "src/backend/optimizer/path/allpaths.c:create_plain_partial_paths:799"
+    ],
+    "D2": [
+      "src/backend/utils/adt/timestamp.c:extract_timestamptz:5889",
+      "src/backend/utils/adt/timestamp.c:extract_interval:6149",
+      "src/backend/utils/adt/date.c:extract_timetz:3050",
+      "src/backend/catalog/heap.c:cookDefault:2781",
+      "src/backend/catalog/heap.c:check_nested_generated_walker:2717"
+    ]
+  }
+}

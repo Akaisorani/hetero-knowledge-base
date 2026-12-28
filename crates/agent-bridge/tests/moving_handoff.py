@@ -36,6 +36,8 @@ def scenario(bridge, kb, root):
         power="Week 1: Power service. Online application, identity review, confirmation.",
         gas="Week 2: Gas service. Apply online and request identity review.",
         fiber="Week 3: Broadband requires an in-person inspection first. Use the appointment register.",
+        district="Week 4: District heating now requires an on-site review before confirmation.",
+        solar="Week 4: Solar service now requires an on-site review before confirmation.",
     )
 
     def call(task, name, **args):
@@ -72,6 +74,20 @@ def scenario(bridge, kb, root):
     checks["divergent_prefix"] = call("fiber", "resume_task")["strategy"] is None
     refs.update(publish(power="Week 4: Local network upgrade. All changes require an inspection."))
     checks["invalidated_training"] = call("gas", "resume_task")["strategy"] is None
+    refs.update(publish(power="Week 4: Local network upgrade complete. Online changes accepted."))
+    step("power-new", 0, "power", "lexical", "Application identified.", "Review identity.")
+    step("power-new", 1, "power", "verify", "Requirements checked.", "Confirm status.")
+    step("power-new", 2, "power", "hybrid", "Confirmation reviewed.", state="success")
+    assert call("gas", "resume_task")["strategy"]["remaining_routes"] == ["verify", "hybrid"]
+    for task in ("district", "solar"):
+        step(task, 0, task, "lexical", "Located application.", "Review inspection.")
+        step(task, 1, task, "sql", "Checked appointment.", "Confirm inspection.")
+        step(task, 2, task, "verify", "Inspection verified.", state="success")
+        suggested = call("gas", "resume_task")["strategy"]
+        if task == "district":
+            checks["conflicting_recent_path"] = suggested is None
+        else:
+            checks["confirmed_new_path"] = suggested and suggested["remaining_routes"] == ["sql", "verify"]
     failed = [name for name, ok in checks.items() if not ok]
     print(f"{len(checks)-len(failed)}/{len(checks)} moving checks passed; failures {failed}", flush=True)
     assert not failed

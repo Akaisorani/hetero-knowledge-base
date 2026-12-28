@@ -1,0 +1,58 @@
+name: Verify CodeAgent Linux package
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published HKB version without v
+        required: true
+        default: "1.8.4"
+        type: string
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+            node_arch: x64
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+            node_arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    env:
+      ARCH: ${{ matrix.arch }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check native runtime
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "$ARCH"
+          test "$(node -p process.arch)" = "${{ matrix.node_arch }}"
+          node --version
+          /usr/bin/python3 -I -c 'import cryptography, platform; print(platform.machine(), cryptography.__version__)'
+      - name: Fetch the published extension and matching engine
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          engine="heterokb-linux-$ARCH-$VERSION.tar.gz"
+          gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" \
+            -p heterokb.zip -p "$engine" -p SHA256SUMS.txt
+          for file in heterokb.zip "$engine"; do
+            awk -v f="$file" '$2 == f { print $1 "  " f }' SHA256SUMS.txt | sha256sum -c -
+            sha256sum "$file"
+          done
+          mkdir installed
+          tar xzf "$engine" -C installed
+      - name: Verify CAC stdio, real index and all five simulated Hook events
+        run: |
+          set -euo pipefail
+          /usr/bin/python3 -IB scripts/verify-codeagent.py --package heterokb.zip --kb "$PWD/installed/kb"

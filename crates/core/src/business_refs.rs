@@ -103,11 +103,11 @@ pub(super) fn trace(
                 // One parent may enumerate several children of the same
                 // type. Never expand an ambiguous list of sibling parents.
                 let children = children(&refs, &frontier, &visited);
-                let bridges = !children.is_empty();
+                let priority = reference_priority(&refs, &frontier, !children.is_empty());
                 verified_numbers.extend(refs.iter().filter(|id| visited.contains(*id)).cloned());
                 verified_numbers.extend(children.iter().cloned());
                 next.extend(children);
-                linked.insert(key, (*generation, level, bridges));
+                linked.insert(key, (*generation, level, priority));
             }
             if checks >= 24 {
                 break;
@@ -160,17 +160,17 @@ pub(super) fn trace(
     // Anchor first, followed by related documents. Preserve the original
     // hybrid order within each tier, including policy and contextual matches.
     for (path, _, hit) in &mut candidates {
-        if let Some((_, level, bridges)) = linked.remove(&(path.clone(), hit.id.clone())) {
-            hit.score = base + bonus(level, bridges) + hit.score * 0.01;
+        if let Some((_, level, priority)) = linked.remove(&(path.clone(), hit.id.clone())) {
+            hit.score = base + bonus(level, priority) + hit.score * 0.01;
         }
     }
-    for ((path, id), (generation, level, bridges)) in linked {
+    for ((path, id), (generation, level, priority)) in linked {
         candidates.push((
             path,
             generation,
             Hit {
                 id,
-                score: base + bonus(level, bridges),
+                score: base + bonus(level, priority),
             },
         ));
     }
@@ -213,8 +213,44 @@ fn only_other_numbers(text: &str, known: &BTreeSet<String>) -> bool {
     refs.peek().is_some() && refs.all(|id| !known.contains(&id))
 }
 
-fn bonus(level: usize, bridges: bool) -> f32 {
-    0.003 * (3 - level) as f32 + if bridges { 0.001 } else { 0.0 }
+// A follow-up can match both the instance and its change ticket. Retain
+// other tickets for context, but do not let their extra links outrank it.
+// This affects ranking only: a joint hit still cannot expand two parents.
+fn reference_priority(refs: &BTreeSet<String>, frontier: &[String], bridges: bool) -> i8 {
+    if frontier.len() > 1 {
+        let matches = frontier
+            .iter()
+            .filter(|id| refs.contains(*id))
+            .map(|id| series(id))
+            .collect::<BTreeSet<_>>();
+        if matches.len() >= 2 {
+            return 2;
+        }
+        if refs.iter().any(|id| {
+            !frontier.contains(id) && frontier.iter().any(|known| series(known) == series(id))
+        }) {
+            return -1;
+        }
+    }
+    i8::from(bridges)
+}
+
+fn bonus(level: usize, priority: i8) -> f32 {
+    0.004 * (3 - level) as f32 + f32::from(priority) * 0.001
+}
+
+#[test]
+fn joint_references_precede_a_different_ticket_for_the_same_instance() {
+    let frontier = anchors("NODE-018 JOB-44");
+    let rank = |s, bridge| {
+        bonus(
+            1,
+            reference_priority(&numbers(s).collect(), &frontier, bridge),
+        )
+    };
+    assert!(rank("NODE-018 JOB-44", false) > rank("NODE-018 LOG-33", true));
+    assert!(rank("NODE-018", false) > rank("NODE-018 JOB-43", true));
+    assert!(bonus(0, -1) > rank("NODE-018 JOB-44", false));
 }
 
 fn competes(text: &str, known: &BTreeSet<String>) -> bool {

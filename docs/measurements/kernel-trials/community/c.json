@@ -1,0 +1,299 @@
+{
+  "search_seconds": 11.215,
+  "candidates": {
+    "O5": [
+      {
+        "site": "src/backend/executor/nodeSeqscan.c:ExecSeqScan:108",
+        "object_id": "chunk-ba1f37a9a2dad8227223406c70166e3a2f5b02d8cb7ed3a47c7a1f81ef478099",
+        "version": 1
+      },
+      {
+        "site": "src/backend/executor/nodeLimit.c:ExecLimit:40",
+        "object_id": "chunk-c0ed24905f2c7b443fed1e3995f0ed64b9c0b534a5c2439d3225e64b018e66fa",
+        "version": 1
+      },
+      {
+        "site": "src/backend/executor/nodeSeqscan.c:SeqNext:50",
+        "object_id": "chunk-0b7fb44f481a3fe3ee26d3c812e6e13673498c3c3efdb6e3d41e01a6796509af",
+        "version": 1
+      },
+      {
+        "site": "src/backend/executor/nodeSort.c:ExecSort:50",
+        "object_id": "chunk-b7a5f95b543a51740fa23dea5f88b6c4ff5c300d8ee203c2ecf8e323471d48c0",
+        "version": 1
+      },
+      {
+        "site": "src/backend/optimizer/path/pathkeys.c:build_partition_pathkeys:938",
+        "object_id": "chunk-52736e223824fe8813be91e1ea79db0dd8236c6725ff17ef5008269b5bfe885d",
+        "version": 1
+      }
+    ],
+    "D6": [
+      {
+        "site": "src/backend/catalog/heap.c:heap_truncate_check_FKs:3173",
+        "object_id": "chunk-9378f94f224e3b4d4fbe7d966e8ac71e9323131d3e5ab23241fec5895c36a03a",
+        "version": 1
+      },
+      {
+        "site": "src/backend/utils/adt/ri_triggers.c:ri_restrict:740",
+        "object_id": "chunk-7d819aabd2a604c5c170075dd81e42ac4c0141bab880d060ab6b906d0ff11cea",
+        "version": 1
+      },
+      {
+        "site": "src/backend/utils/adt/ri_triggers.c:RI_FKey_cascade_del:846",
+        "object_id": "chunk-ce5a9f34103535b3a6a4185546daeabfe9d8d49d5c84eaea62446a29b1dab88d",
+        "version": 1
+      },
+      {
+        "site": "src/backend/commands/tablecmds.c:CloneFkReferencing:10807",
+        "object_id": "chunk-984690fd5e1e77342fb0c110567d2f7e0191af0f263f1b3e52215be7eeede498",
+        "version": 1
+      },
+      {
+        "site": "src/backend/commands/explain.c:show_merge_append_keys:2594",
+        "object_id": "chunk-29cfe8fd1f9d30b7f5b9c4cfe87039e2df61468aa74b5d857db8c945d293d3a8",
+        "version": 1
+      }
+    ],
+    "S6": [
+      {
+        "site": "src/backend/utils/adt/timestamp.c:extract_timestamptz:5889",
+        "object_id": "chunk-e01dc695e1985520e0c3b8fd3b27e416be4889d931c4cc9e3d21b2017d73da16",
+        "version": 1
+      },
+      {
+        "site": "src/backend/utils/adt/timestamp.c:extract_interval:6149",
+        "object_id": "chunk-1cd9a5abd672aa68a27c4d7515bb573da8c951e3ff4fdbb6918f888f0c4a5677",
+        "version": 1
+      },
+      {
+        "site": "src/backend/utils/adt/date.c:extract_timetz:3050",
+        "object_id": "chunk-2030f7a8a8e2954f0edaa3bd5d7019fd10b609345bec244b1e270667959ac7b9",
+        "version": 1
+      },
+      {
+        "site": "src/backend/utils/adt/date.c:extract_date:1066",
+        "object_id": "chunk-823a28cd71c93da7ea4eced4cbd89687689b9444329e6e6b1310bed85ce76582",
+        "version": 1
+      },
+      {
+        "site": "src/backend/utils/adt/timestamp.c:extract_timestamp:5622",
+        "object_id": "chunk-0973d82c7a317242ea390cfee8ae947b6efde159318cc41a40816b4e04d5227d",
+        "version": 1
+      }
+    ],
+    "O6": [
+      {
+        "site": "src/backend/utils/adt/dbsize.c:pg_relation_size:346",
+        "object_id": "chunk-bd27a1a6b4e4879e2d4a329455c1bb4bb2e57d40096635abacaac330de25ebd2",
+        "version": 1
+      },
+      {
+        "site": "src/backend/access/heap/vacuumlazy.c:heap_vacuum_rel:623",
+        "object_id": "chunk-bf1526db4c76adf27269b05f6167ce9edce6e370f5f5454ad3f7a4850c7058c6",
+        "version": 1
+      },
+      {
+        "site": "src/backend/commands/vacuum.c:ExecVacuum:318",
+        "object_id": "chunk-d75bf1056060503ae0541ef34a1c950919daf854307f2f0a56748dd41e14c1d0",
+        "version": 1
+      },
+      {
+        "site": "src/backend/access/heap/vacuumlazy.c:dead_items_alloc:2843",
+        "object_id": "chunk-421a8d3427f1af63d1d5acf4e7105bb3db0f1e66c3575b3be60451e1cfe742a2",
+        "version": 1
+      },
+      {
+        "site": "src/backend/commands/explain.c:ExplainQuery:202",
+        "object_id": "chunk-72468ef97d866b5b20e014a5c68611264c26e9e4474b3ed5019f5351cb491ae8",
+        "version": 1
+      }
+    ]
+  },
+  "arms": {
+    "direct": {
+      "seconds": 66.035,
+      "bytes": 44263,
+      "rounds": 4,
+      "reads": 18,
+      "repeated": 0,
+      "answer_sha256": "6eb1e0cdc812427bb71339d0e093e2ab79344f31637a785fb8143613c79842cb",
+      "answers": {
+        "D6": {
+          "cause": "TRUNCATE 默认 RESTRICT，按 pg_constraint 检查是否有截断集合外的表通过外键引用目标表。它不逐行删除或核查子表数据，不触发 ON DELETE SET NULL，所以 task 为空或引用全为 NULL 仍会报错。",
+          "fix": "暂停并发写入后执行 DELETE FROM team; 逐行删除触发外键动作，把匹配的 task.team_id 置 NULL，保留所有任务及外键。不可用 TRUNCATE team CASCADE 或 TRUNCATE team, task，两者都会清空 task。",
+          "probe": "在有匹配引用的演练库执行 BEGIN; SELECT count(*),count(team_id) FROM task; DELETE FROM team; SELECT (SELECT count(*) FROM team),count(*),count(team_id) FROM task; ROLLBACK; 预期父表 0 行、任务总数不变、非空引用降为 0。另在 task 为空且保留外键时单独 TRUNCATE team 仍报 0A000，排除实际引用行造成阻塞。",
+          "site": "src/backend/catalog/heap.c:heap_truncate_check_FKs:3159"
+        },
+        "O5": {
+          "cause": "DESC 省略空值顺序时要求 NULLS FIRST，和业务相反。B-tree 排序键同时包含方向与空值位置。sample_recent 正扫是 DESC NULLS LAST，反扫同时翻转两者，得到 ASC NULLS FIRST，均不能直接满足原查询。LIMIT 让 Sort 可用 top-N 堆保留前 12 条，仍须读完无序输入。",
+          "fix": "SELECT taken_at FROM sample_history ORDER BY taken_at DESC NULLS LAST LIMIT 12; 不过滤 NULL，已知日期不足 12 条时仍能以未知日期补足。",
+          "probe": "用含 NULL 和不同日期的样本对照，原查询 NULL 在前，修改后已知日期降序在前。对两条 SQL 分别 EXPLAIN (ANALYZE, BUFFERS)，原计划需 Sort，修改后可见 Limit 直接接 sample_recent 的正向 Index Only Scan 或 Index Scan，无 Sort，可提前停止。成本仍可能使小表选顺扫，可在 BEGIN 里 SET LOCAL enable_seqscan=off 重比两条计划再 ROLLBACK，观察是否仍需排序。",
+          "site": "src/backend/optimizer/path/pathkeys.c:build_index_pathkeys:771"
+        },
+        "O6": {
+          "cause": "普通 VACUUM 清掉可回收的死元组，将页内空闲空间记入本关系的 FSM，供 event_archive 后续插入或更新复用。它不搬移存活行填洞，其他表和操作系统不能直接使用这些空间。堆尾有活行，挡住了截尾。只有允许截尾、未进入防回卷应急模式且预计连续空尾页大于 0 并达到 1000 页或总页数的 1/16（向下取整），才尝试获取 ACCESS EXCLUSIVE 锁，确认表未增长并从末尾反查后仅截去连续空页。",
+          "fix": "马上装载另一表时按文件系统实际可用量预算数据、索引和 WAL，空间不足先扩容或用有余量的其他表空间。若原表会再增长可留洞复用。确需归还磁盘则在有足够临时空间和停机窗口时单独执行 VACUUM (FULL, ANALYZE) event_archive; 它重写压紧表、重建索引，需新旧副本共存并持 ACCESS EXCLUSIVE 锁，阻塞读写。",
+          "probe": "只读对照 SELECT pg_relation_size('event_archive'); 与 VACUUM VERBOSE 中 removed pages 和清理的元组数。若已装 pg_freespacemap，执行 SELECT sum(avail),count(*) FILTER (WHERE avail>0) FROM pg_freespace('event_archive'); 预期多页有空闲、清除元组多但移除页很少，堆大小近似不变。也可用已装的 pgstattuple 查看 free_space 大而 dead_tuple_count 低，区别于旧快照阻止回收。后续正常写入本表时可观察空闲减少而文件少增长。",
+          "site": "src/backend/access/heap/vacuumlazy.c:lazy_truncate_heap:2629"
+        },
+        "S6": {
+          "cause": "YEAR 取公历年，WEEK 取 ISO 8601 周号，周一开周，含 1 月 4 日（首个周四）的周为第 1 周。2024-12-30 已进入 2025 年第 1 个 ISO 周，混用两种年份规则使它落到 (2024,1)，与 2024-01-01 冲突，又和同周的 2025-01-01 分开。",
+          "fix": "SELECT extract(isoyear FROM d) AS week_year, extract(week FROM d) AS week_no, count(*) FROM (VALUES (date '2024-12-30'),(date '2025-01-01')) t(d) GROUP BY 1,2; 周报按这两个数字共同分组。",
+          "probe": "SELECT d,extract(year FROM d),extract(isoyear FROM d),extract(week FROM d) FROM (VALUES (date '2024-01-01'),(date '2024-12-30'),(date '2025-01-01'),(date '2021-01-01')) t(d); 新键依次为 (2024,1)、(2025,1)、(2025,1)、(2020,53)。周号未变，年末可进下一周历年，年初也可属上一周历年。",
+          "site": "src/backend/utils/adt/date.c:extract_date:1145"
+        }
+      },
+      "events": [
+        {
+          "bytes": 1652,
+          "elapsed": 0.0,
+          "sha256": "2bda6a99095b19c4f1a89cc822ec2e1f4f0c48f31aacbba8e258112b1f7cc744",
+          "start": 1798440827.780329,
+          "terms": []
+        },
+        {
+          "bytes": 6306,
+          "elapsed": 9.192,
+          "sha256": "bbeff2ccf1bbdfd02a3031fe3efcf291e6a67843d416db571dbd2769a99d3076",
+          "start": 1798440836.6877213,
+          "terms": [
+            "nulls_first.*reverse_sort|reverse_sort.*nulls_first|sortby_nulls_default|pk_nulls_first !=|index_nulls_first",
+            "heap_truncate_check_FKs|heap_truncate_find_fks|RI_FKey_setnull_del",
+            "DTK_ISOYEAR|date2isoyear|date2isoweek",
+            "lazy_truncate_heap|should_attempt_truncation|count_nondeletable_pages|VACUUM FULL.*rewrite"
+          ]
+        },
+        {
+          "bytes": 14373,
+          "elapsed": 16.753,
+          "sha256": "bbc5b7448334ef8276a4be38bc7ba09a9abaf1e0f2a70f7330bf5d811262281d",
+          "start": 1798440844.5314062,
+          "terms": [
+            "src/backend/parser/parse_clause.c:3410-3513",
+            "src/backend/catalog/heap.c:3090-3183",
+            "src/backend/utils/adt/date.c:1060-1192",
+            "src/backend/access/heap/vacuumlazy.c:2504-2600"
+          ]
+        },
+        {
+          "bytes": 12075,
+          "elapsed": 23.769,
+          "sha256": "307074b82f584211d2c61e5cbc785609cdf0be5cae93ab08086946bd009d2dd7",
+          "start": 1798440851.4196572,
+          "terms": [
+            "src/backend/parser/parse_clause.c:3370-3409",
+            "src/backend/utils/adt/timestamp.c:5162-5271",
+            "src/backend/access/heap/vacuumlazy.c:2604-2778",
+            "REL_TRUNCATE_MINIMUM|REL_TRUNCATE_FRACTION|RecordPageWithFreeSpace\\(",
+            "index->nulls_first|index->reverse_sort",
+            "src/backend/utils/adt/ri_triggers.c:965-1021"
+          ]
+        },
+        {
+          "bytes": 9857,
+          "elapsed": 32.23,
+          "sha256": "38bc361447891c5e0e105336d2cd5a306ae117a46cfee85cfc9adabbad412f35",
+          "start": 1798440859.9413276,
+          "terms": [
+            "src/backend/optimizer/path/pathkeys.c:706-819",
+            "src/backend/access/heap/vacuumlazy.c:2710-2801",
+            "VACOPT_FULL|cluster_rel\\(relid",
+            "src/backend/commands/tablecmds.c:1923-1985"
+          ]
+        }
+      ]
+    },
+    "kb": {
+      "seconds": 55.607,
+      "bytes": 44336,
+      "rounds": 4,
+      "reads": 16,
+      "repeated": 0,
+      "answer_sha256": "ed652624300b1650e2bfe32594a57c81feba8a67c19f76e467b2d4f899b8c787",
+      "answers": {
+        "D6": {
+          "cause": "TRUNCATE 默认 RESTRICT，检查 pg_constraint 中是否有截断集合外的表引用目标表，不扫描子表行，所以 task 空表也会报错。它不触发逐行 DELETE，ON DELETE SET NULL 无从执行。",
+          "fix": "暂停并发写入，执行 BEGIN; DELETE FROM team; COMMIT; 外键触发器会将匹配的 task.team_id 更新为 NULL。避免 TRUNCATE team CASCADE 或同时截断两表，都会清空 task。",
+          "probe": "空 task 时单独截断仍失败。在有引用的演练数据上 BEGIN; SELECT count(*), count(team_id) FROM task; DELETE FROM team; SELECT (SELECT count(*) FROM team), count(*), count(team_id) FROM task; ROLLBACK; 预期父表为 0，任务总数不变，非空引用数由正变 0。",
+          "site": "src/backend/catalog/heap.c:heap_truncate_check_FKs:3159"
+        },
+        "O5": {
+          "cause": "DESC 默认 NULLS FIRST。B 树正扫给 DESC NULLS LAST，反扫同时反转方向和空值位置，给 ASC NULLS FIRST。两者都不匹配原排序键。top-N heapsort 只保留前 12 名，仍须读完输入。",
+          "fix": "SELECT taken_at FROM sample_history ORDER BY taken_at DESC NULLS LAST LIMIT 12; 保留空值，已知日期不足 12 条时可用空值补足。",
+          "probe": "对两版运行 EXPLAIN (ANALYZE, BUFFERS)。原版有 Sort，改版可由 Limit 下正向 Index Only Scan 或 Index Scan using sample_recent 直接供序并早停，实际选择取决于成本。用含 NULL 和两个不同日期的小样本验证，原版 NULL 在首，改版日期从新到旧、NULL 在末。",
+          "site": "src/backend/optimizer/path/pathkeys.c:build_index_pathkeys:771"
+        },
+        "O6": {
+          "cause": "普通 VACUUM 回收死元组并将页内空闲记入 FSM，供 event_archive 自己插入或更新复用，不搬移活行。中间空洞仍占堆文件，别表无法借用。尾部活行挡住截断。仅开启截断且未触发防回卷保护时，预计连续空尾页为正且达 1000 页或全表页数的 1/16 才尝试，还须取得 ACCESS EXCLUSIVE 锁并复查尾页仍空。",
+          "fix": "另一表装载按文件系统实余量预算，计入索引及 WAL，空间不足先扩容或用有余量的表空间。若须归还磁盘，预留新堆、重建索引和 WAL 的空间，在维护窗口单独执行 VACUUM (FULL, ANALYZE) event_archive; 重写期间 ACCESS EXCLUSIVE 阻塞读写。",
+          "probe": "只读对照 VACUUM VERBOSE 的 tuples removed 和 pages removed、清理前后 pg_relation_size('event_archive') 及文件系统可用量。若已装 pgstattuple，执行 SELECT table_len, dead_tuple_count, free_space FROM pgstattuple('event_archive'); 预计死元组少、内部空闲多、删除页数很少、堆长基本不变，区别于死版本仍未清除。",
+          "site": "src/backend/access/heap/vacuumlazy.c:lazy_truncate_heap:2629"
+        },
+        "S6": {
+          "cause": "YEAR 取公历年，WEEK 取 ISO 8601 周号。ISO 周从周一开始，包含 1 月 4 日的周为第 1 周。2024-12-30 已属 2025 年第 1 周，混用两种年界使它被标为 (2024,1)，与 2024-01-01 冲突。",
+          "fix": "SELECT d, extract(isoyear FROM d) AS iy, extract(week FROM d) AS iw FROM (VALUES (date '2024-12-30'),(date '2025-01-01')) t(d); 周报按这两个数字分组和关联。",
+          "probe": "在修正查询中并列显示 extract(year FROM d)，补入 2024-01-01 和 2021-01-01。题中两日公历年不同，ISO 键同为 (2025,1)，2024-01-01 为 (2024,1)，2021-01-01 为 (2020,53)，可验证年初也可能归上一周历年。",
+          "site": "src/backend/utils/adt/date.c:extract_date:1185"
+        }
+      },
+      "events": [
+        {
+          "bytes": 5655,
+          "elapsed": 0.0,
+          "sha256": "0bd7c15bd5723441e18a1744ee1b549e317a516502c05657b8f22f8da2a781be",
+          "start": 1798440842.02657,
+          "terms": []
+        },
+        {
+          "bytes": 12565,
+          "elapsed": 7.25,
+          "sha256": "9175f63e8f03763dc80230a777c08308b544e1e3ce278170948bdc0351607704",
+          "start": 1798440849.274741,
+          "terms": [
+            "src/backend/catalog/heap.c:3095-3185",
+            "src/backend/utils/adt/date.c:1110-1240",
+            "src/backend/optimizer/path/pathkeys.c:730-823",
+            "src/backend/access/heap/vacuumlazy.c:2240-2310"
+          ]
+        },
+        {
+          "bytes": 5420,
+          "elapsed": 13.893,
+          "sha256": "55dc577fcc0b838d16e2f75ad192a2f482d1a5a16916e80505286c46f9a08866",
+          "start": 1798440855.738091,
+          "terms": [
+            "src/backend/access/heap/vacuumlazy.c:2340-2590",
+            "SORTBY_NULLS_DEFAULT",
+            "RI_FKey_setnull_del",
+            "VACUUM_TRUNCATE_(MINIMUM|FRACTION)"
+          ]
+        },
+        {
+          "bytes": 10457,
+          "elapsed": 20.246,
+          "sha256": "07a82052c7b611bacade7a11fa99ecba51c50e13468640ac4f76b35e1f91ecb5",
+          "start": 1798440862.2073867,
+          "terms": [
+            "src/backend/access/heap/vacuumlazy.c:2500-2655",
+            "src/backend/access/heap/vacuumlazy.c:2656-2799",
+            "src/backend/parser/parse_clause.c:3481-3512",
+            "REL_TRUNCATE|RecordPageWithFreeSpace\\(vacrel"
+          ]
+        },
+        {
+          "bytes": 10239,
+          "elapsed": 27.262,
+          "sha256": "a8516f3f1ea36d63e890e24a203562805266b5763b66d7e6637da5134c72890e",
+          "start": 1798440869.286905,
+          "terms": [
+            "src/backend/access/heap/vacuumlazy.c:2605-2654",
+            "src/backend/utils/adt/ri_triggers.c:965-985",
+            "src/backend/utils/adt/ri_triggers.c:1040-1158",
+            "src/backend/utils/adt/timestamp.c:5200-5335"
+          ]
+        }
+      ]
+    }
+  }
+}

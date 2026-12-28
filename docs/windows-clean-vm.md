@@ -37,7 +37,17 @@ Windows 11 客机选第 2 代虚拟机，开启 Secure Boot 和虚拟 TPM 2.0。
 .\scripts\verify-clean-windows.ps1 -VMName 'HeteroKB-Test' -GuestUser 'TestUser'
 ```
 
-验收入口使用 UTF-8 BOM，便于 Windows PowerShell 5.1 正确读取脚本里的中文。宿主账户的 Hyper-V Administrators 成员资格在重新登录后生效。
+默认从桌面配置读取候选版本，从 1.8.3 升级。脚本按版本查找 `.local/github-release-v版本`，缺包时再查 `.local/releases`。指定 `-PackageDirectory` 时，两个候选包都从该目录取。宿主先运行 `.\scripts\verify-clean-windows.ps1 -CheckPackages`，按各自目录的 `SHA256SUMS.txt` 检查三个包，不连接虚拟机。历史组合可指定 `-Candidate 0.9.8 -UpgradeFrom 0.9.6`。脚本为 UTF-8 BOM，兼容 Windows PowerShell 5.1。
+
+### 验证安装程序自动重启桌面
+
+从干净检查点开始，使用断网的普通测试账户。PowerShell Direct 不运行交互式桌面，宿主只传包和校验文件。
+
+```powershell
+.\scripts\verify-clean-windows.ps1 -VMName 'HeteroKB-Test' -GuestUser 'TestUser' -StageOnly
+```
+
+在 VMConnect 登录同一账户，打开 Windows PowerShell，切到上一步打印的目录，执行打印的 `-Guest -VerifyRestart` 命令。不要手动打开应用。脚本新装离线包并测试卸载保留库，再安装旧版、建库，以桌面更新采用的 `/P /UPDATE /R` 执行在线包。它检查新进程的启动时间、会话、安装路径、版本、窗口响应和正常关闭，再检查旧模型迁移、索引代际、旧引文及原件。将该目录的 `clean-windows-result.json` 带回宿主，检查 `installer_restart_verified` 和各次升级的 `restarted_pid`。非交互验收不计重启。两种模式都没有触发旧版应用内的下载与退出，也不覆盖 Store。
 
 2026-12-03 已在隔离测试虚拟机上通过普通用户离线新装、卸载保留测试工作区和 V0.9.6 → V0.9.8 升级。另验证了中文语义检索、PDF 第 2 页、聊天消息 ID，以及重启后原页引用。客机实际版本为 Windows 11 26H2 Build 26300.9974。随后以普通测试账户登录，完成桌面端示例来源索引、证据检索和 SQL 查询。[客机验收记录](measurements/clean-windows-v098.json)
 

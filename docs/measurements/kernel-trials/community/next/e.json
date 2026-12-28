@@ -1,0 +1,318 @@
+{
+  "search_seconds": 1.761,
+  "candidates": {
+    "N5": [
+      {
+        "site": "src/backend/commands/view.c:checkViewColumns:290",
+        "object_id": "chunk-fa971ec7b4cd799068fe4e9c22ba406894b673b1a015f6f669ee9823f2dec18a",
+        "version": 1
+      },
+      {
+        "site": "src/backend/catalog/pg_proc.c:ProcedureCreate:488",
+        "object_id": "chunk-bc6221da4c9b860c1c6e69993948c90cb33ec940ff8eac252644a7e2315743a8",
+        "version": 1
+      },
+      {
+        "site": "src/backend/rewrite/rewriteHandler.c:rewriteTargetView:3374",
+        "object_id": "chunk-df0e427e389fb7e0c00c28cf9f7bf90f98a15dd29717e0cc5f7e52105e671fe5",
+        "version": 1
+      },
+      {
+        "site": "src/backend/executor/execMain.c:CheckValidResultRel:1072",
+        "object_id": "chunk-1f7176d05241db049d37459036b26c7876d615b290e33960393a63c83190570a",
+        "version": 1
+      },
+      {
+        "site": "src/backend/commands/tablecmds.c:ATExecSetIdentity:8112",
+        "object_id": "chunk-498b3235a20bc37c745d227732c8fd1a3d5117c531efb7f6b16ee7e93a8c9854",
+        "version": 1
+      }
+    ],
+    "N6": [
+      {
+        "site": "src/backend/utils/sort/tuplesortvariants.c:tuplesort_begin_index_brin:566",
+        "object_id": "chunk-4d6e084ae224c5562199e0d6b5394aaad5874920ac2736003a78e1cc9259131c",
+        "version": 1
+      },
+      {
+        "site": "src/backend/optimizer/path/pathkeys.c:append_pathkeys:136",
+        "object_id": "chunk-3272e809345bff3874e57eb6ce40f21d15746d7af0b18bb4aedeef4edd5ab6bd",
+        "version": 1
+      },
+      {
+        "site": "src/backend/utils/sort/tuplesortvariants.c:tuplesort_begin_index_hash:458",
+        "object_id": "chunk-f51273c896301d656eef14af4a3c6f2468124b499b69025ef9860d3ab5248bef",
+        "version": 1
+      },
+      {
+        "site": "src/backend/utils/sort/tuplesortvariants.c:tuplesort_begin_index_btree:374",
+        "object_id": "chunk-b64d2be1f192ba18322e24dbc800bab813360bda36f8901ad583c9d5c9534100",
+        "version": 1
+      },
+      {
+        "site": "src/backend/utils/sort/tuplesortvariants.c:tuplesort_begin_index_gist:509",
+        "object_id": "chunk-32f3c2dc060474e838ebf3be0922d3788c9fbc8d386163b537d7b35333cd52fe",
+        "version": 1
+      }
+    ],
+    "N7": [
+      {
+        "site": "src/backend/utils/adt/jsonb.c:to_jsonb_is_immutable:1085",
+        "object_id": "chunk-5386672ad729caa2bc28613168c0792350cfb7e08837980189cf3db135d0b831",
+        "version": 1,
+        "anchor": [
+          1084,
+          1104
+        ]
+      },
+      {
+        "site": "src/backend/utils/adt/jsonb.c:to_jsonb:1088",
+        "object_id": "chunk-5386672ad729caa2bc28613168c0792350cfb7e08837980189cf3db135d0b831",
+        "version": 1,
+        "anchor": [
+          1084,
+          1104
+        ]
+      },
+      {
+        "site": "src/backend/utils/adt/jsonfuncs.c:elements_worker_jsonb:2233",
+        "object_id": "chunk-850fe82e3359b8f762382659fd6157c808c1505c7778e203833d744bd5eb0340",
+        "version": 1
+      },
+      {
+        "site": "src/backend/utils/adt/jsonfuncs.c:jsonb_array_elements_text:2212",
+        "object_id": "chunk-9d34afafc477902ecc4124a71467fee9be97f435e4e79cd5e64db7cc062bea3b",
+        "version": 1
+      },
+      {
+        "site": "src/backend/parser/parse_expr.c:transformJsonValueExpr:3394",
+        "object_id": "chunk-da0a303bbb9e040919814aec18b1c6f9f114dcd7ed42d6c31796da83e602da43",
+        "version": 1
+      }
+    ],
+    "N8": [
+      {
+        "site": "src/backend/parser/parse_utilcmd.c:get_opclass:2053",
+        "object_id": "chunk-8313b7f9b0868732c0ec057e46a5255c85f6b460b18f9cd2b34b2f1f06aecf31",
+        "version": 1
+      },
+      {
+        "site": "src/backend/commands/tablecmds.c:transformColumnNameList:11894",
+        "object_id": "chunk-f29e1fbe888a81dd853fe299a2087695c2168f0572fa69c36306a19fca984b32",
+        "version": 1
+      },
+      {
+        "site": "src/backend/commands/tablecmds.c:transformFkeyGetPrimaryKey:11944",
+        "object_id": "chunk-8775b8dbf9615b249d75e63c145af644829e99c59d20f17f70a7126729028628",
+        "version": 1
+      },
+      {
+        "site": "src/backend/parser/parse_utilcmd.c:transformIndexConstraint:2573",
+        "object_id": "chunk-f4b6f98121dbdb8539ba7a31fb8b86d37916075655b59c098f7b6c2c84dbef18",
+        "version": 1
+      },
+      {
+        "site": "src/backend/catalog/pg_constraint.c:get_domain_constraint_oid:1135",
+        "object_id": "chunk-9a3405336986856305f15b461f5636e2ceb70e4cb17519a8ba9c4c5bc5dd2bfe",
+        "version": 1
+      }
+    ]
+  },
+  "arms": {
+    "direct": {
+      "seconds": 65.254,
+      "bytes": 44054,
+      "rounds": 5,
+      "reads": 19,
+      "repeated": 0,
+      "answer_sha256": "6e2601c7b3016c86008b0d1d6851366e99add28ef228a6257e9540fdfb219553",
+      "answers": {
+        "N5": {
+          "cause": "替换视图时按序号逐列比较，旧列必须是新列的完整前缀，名称、类型、类型修饰符和排序规则都要相同，依赖视图按列号引用。原第2列 title 现为 district，故被判为改名，即使 title 在第3列仍存在。",
+          "fix": "CREATE OR REPLACE VIEW stop_list AS SELECT id,title,district FROM stops; 仅末尾追加，保留旧列和 names。新导出显式投影 SELECT id,district,title FROM stop_list; 旧客户端需要两列时用 SELECT id,title FROM stop_list，重新执行 SELECT * 会多一列。",
+          "probe": "变更前后 SELECT 'stop_list'::regclass::oid,'names'::regclass::oid; 两个 OID 各自不变。SELECT * FROM stop_list LIMIT 0; 表头由 id,title 变为 id,title,district。用 title 和 district 不同的样本验证 SELECT title FROM names; 仍返回原标题，与 SELECT title FROM stops 一致，导出则第二列为地区、第三列为标题。",
+          "site": "src/backend/commands/view.c:checkViewColumns:287"
+        },
+        "N6": {
+          "cause": "等值是普通 B-tree 直接支持的运算。常量 LIKE 能提取固定前缀 PX837，但要转成范围，必须保证前缀在索引顺序下可用相应上下界覆盖。确定性 ICU 英文序仍不是 C 序，普通 text_ops 依赖语言排序，规划器拒绝生成这种范围条件。ANALYZE 和禁用顺扫都不能补出不可用的条件。",
+          "fix": "保留原索引供语言排序及普通范围查询，另在事务块外执行 CREATE INDEX CONCURRENTLY catalogue_code_like_idx ON catalogue USING btree (code text_pattern_ops); 新索引按字节比较前缀，列排序规则及查询均不变。",
+          "probe": "恢复正常规划设置，建前后执行 EXPLAIN (ANALYZE, BUFFERS) SELECT payload FROM catalogue WHERE code LIKE 'PX837%'; 原无前缀 Index Cond，新增后预计 Index Scan 或 Bitmap Index Scan 使用新索引，条件 code ~>=~ 'PX837' 和 code ~<~ 'PX838'，可仍有 LIKE Filter，结果行数相同。再 EXPLAIN SELECT payload FROM catalogue WHERE code >= 'PX837' AND code < 'PX838'; 检查普通范围仍可用原索引。",
+          "site": "src/backend/utils/adt/like_support.c:match_pattern_prefix:436"
+        },
+        "N7": {
+          "cause": "11 的 ::jsonb 解析 JSON 得到顶层数组，12 的 to_jsonb(text) 把整段文本编码成一个 JSON 字符串，内部引号被转义。展开函数先检查根类型，遇到标量即报错，不会递归解析字符串内容。",
+          "fix": "以后传 JSON 文本时写 INSERT INTO logs(id,tags) VALUES ($1,$2::jsonb); 若传原生 text[] 则用 to_jsonb($2::text[])。旧数据只在读取时归一化，#>> '{}' 取根字符串解码后的文本，再解析一次。SELECT l.id,t.tag FROM logs l CROSS JOIN LATERAL jsonb_array_elements_text(CASE jsonb_typeof(l.tags) WHEN 'string' THEN (l.tags #>> '{}')::jsonb ELSE l.tags END) WITH ORDINALITY AS t(tag,n) ORDER BY l.id,t.n;",
+          "probe": "SELECT id,jsonb_typeof(tags),jsonb_typeof(tags::text::jsonb),jsonb_typeof((tags #>> '{}')::jsonb) FROM logs WHERE id IN (11,12); 11 是 array,array,array，12 是 string,string,array，直接转 text 再转回不能解开外层字符串。修正后的查询对两个 id 各返回 north、south 两行，共四行。",
+          "site": "src/backend/utils/adt/jsonfuncs.c:elements_worker_jsonb:2230"
+        },
+        "N8": {
+          "cause": "bigserial 建表时已展开为 bigint NOT NULL 和引用源序列的 nextval(...::regclass) 默认表达式。LIKE INCLUDING ALL 复制该表达式，序列引用不变，不会重新展开 bigserial。只有真正的 identity 才走复制身份列并新建序列的路径。两个表交替取用同一序列，故为 1、2、3，与空表无关。",
+          "fix": "每张新空表换一个表名，在首次写入前执行 BEGIN; CREATE TABLE trial_a (LIKE batch INCLUDING ALL); ALTER TABLE trial_a ALTER COLUMN id DROP DEFAULT; ALTER TABLE trial_a ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (START WITH 1); COMMIT; 保留复制的主键和 note 默认值，给新表单独建立身份序列，不重置源序列。",
+          "probe": "SELECT adrelid::regclass,pg_get_expr(adbin,adrelid) FROM pg_attrdef WHERE adrelid IN ('batch'::regclass,'trial'::regclass) AND adnum=1; 原两表均指向同一 nextval。按新步骤另建 trial_b，SELECT pg_get_serial_sequence('batch','id'),pg_get_serial_sequence('trial_a','id'),pg_get_serial_sequence('trial_b','id'); 三个序列应不同。依次对 trial_a、trial_b、trial_a 执行 INSERT INTO trial_a DEFAULT VALUES RETURNING id,note; 替换对应表名，预期 1、1、2 且均为 ready。源序列 last_value 仍为 3。查 pg_constraint 中两新表各有 contype='p' 的主键。",
+          "site": "src/backend/parser/parse_utilcmd.c:expandTableLikeClause:1243"
+        }
+      },
+      "events": [
+        {
+          "bytes": 2149,
+          "elapsed": 0.0,
+          "sha256": "1c7a5f495514e68551df3f2d5a8780ab7bb244d617fb6a5e8af6983fc5efb99a",
+          "start": 1798441264.9704027,
+          "terms": []
+        },
+        {
+          "bytes": 5907,
+          "elapsed": 7.683,
+          "sha256": "76402688d719d0f65eb0a1ac3519cd2061559854b230b360bd4616d69fda4a7b",
+          "start": 1798441272.3932939,
+          "terms": [
+            "checkViewColumns|cannot change name of view column",
+            "match_pattern_prefix|indexcollation|text_pattern_ops",
+            "cannot extract elements from a scalar|elements_worker_jsonb",
+            "expandTableLikeClause|CREATE_TABLE_LIKE_DEFAULTS|generateSerialExtraStmts"
+          ]
+        },
+        {
+          "bytes": 12452,
+          "elapsed": 13.221,
+          "sha256": "05e2ca83901d448caef2ebfde1ce92aab3fdc72b35d2a1b45a206fc24dd960d6",
+          "start": 1798441278.189157,
+          "terms": [
+            "src/backend/commands/view.c:256-335",
+            "src/backend/utils/adt/like_support.c:241-470",
+            "src/backend/utils/adt/jsonfuncs.c:2210-2275",
+            "src/backend/parser/parse_utilcmd.c:1209-1298"
+          ]
+        },
+        {
+          "bytes": 11401,
+          "elapsed": 20.416,
+          "sha256": "a69bb1a5ff3ce1a0d26dbc7440b921332747481a7233b282e9cddfba0c2cff51",
+          "start": 1798441285.3178973,
+          "terms": [
+            "src/backend/utils/adt/like_support.c:389-470",
+            "src/backend/parser/parse_utilcmd.c:602-681",
+            "src/backend/parser/parse_utilcmd.c:1060-1115",
+            "src/backend/commands/view.c:118-185",
+            "npath <= 0|npath == 0|jsonb_get_element\\("
+          ]
+        },
+        {
+          "bytes": 6921,
+          "elapsed": 27.616,
+          "sha256": "a119c45766f98193f19235f488accadf8e44e05c0174333e6eca0a124d4bb9b4",
+          "start": 1798441292.5121722,
+          "terms": [
+            "src/backend/utils/adt/jsonfuncs.c:1529-1668",
+            "src/backend/parser/parse_utilcmd.c:3425-3470",
+            "datum_to_jsonb_internal\\(|to_jsonb\\(PG_FUNCTION_ARGS\\)|ATExecAddIdentity\\("
+          ]
+        },
+        {
+          "bytes": 5224,
+          "elapsed": 34.188,
+          "sha256": "686923020d8b81f9a51bf0a3407fa978f431a5ee6613d8c833623f87beaf9f09",
+          "start": 1798441299.087993,
+          "terms": [
+            "src/backend/utils/adt/jsonb.c:760-832",
+            "src/backend/commands/tablecmds.c:7990-8058",
+            "pg_get_serial_sequence\\(PG_FUNCTION_ARGS\\)"
+          ]
+        }
+      ]
+    },
+    "kb": {
+      "seconds": 61.427,
+      "bytes": 44746,
+      "rounds": 4,
+      "reads": 18,
+      "repeated": 0,
+      "answer_sha256": "602f981c2d2d3131b3e3579288412919cfcf914307511b2bbdbe00e90a839b08",
+      "answers": {
+        "N5": {
+          "cause": "替换视图时按列序号逐一核对旧列，要求新输出以原列清单为前缀，名称、类型、类型修饰符和排序规则都要保留。插在中间使第 2 列从 title 变成 district，触发同位置的改名检查，即使第 3 列仍叫 title。",
+          "fix": "CREATE OR REPLACE VIEW stop_list AS SELECT id,title,district FROM stops; 新导出用 SELECT id,district,title FROM stop_list; 旧调用显式选 id,title，names 无需修改。若旧调用依赖 SELECT * 恰好两列，扩列后须改用显式投影。",
+          "probe": "前后查 SELECT 'stop_list'::regclass::oid; 应不变。SELECT * FROM stop_list LIMIT 0; 列序应为 id,title,district。SELECT title FROM names; 仍返回原 title；导出查询 LIMIT 0 应为 id,district,title。对比中插失败与尾加成功。",
+          "site": "src/backend/commands/view.c:checkViewColumns:287"
+        },
+        "N6": {
+          "cause": "普通 text B-tree 能支持等值，但 PX837% 只有部分固定前缀。确定性 ICU 英文排序仍非 C 顺序，不能保证字节前缀对应安全的语言排序范围。规划器对这种依赖排序规则的索引不生成范围条件，更新统计或压低顺扫优先级也造不出该条件。",
+          "fix": "保留原索引用于语言排序及普通范围查询，另执行 CREATE INDEX CONCURRENTLY catalogue_code_like_idx ON catalogue USING btree (code text_pattern_ops); 在事务块外执行。该操作符类按字节比较前缀，不改列排序规则或原查询。",
+          "probe": "RESET enable_seqscan; 建索引前后执行 EXPLAIN (ANALYZE, BUFFERS) SELECT payload FROM catalogue WHERE code LIKE 'PX837%'; 原先只有过滤，之后预期新索引或位图索引扫描出现 Index Cond 中的 code ~>=~ 'PX837' 和 code ~<~ 'PX838'，仍可有 LIKE Filter。另 EXPLAIN 同表 code >= 'PX8371' AND code < 'PX8372' 的选择性查询，应仍可用原索引。",
+          "site": "src/backend/utils/adt/like_support.c:match_pattern_prefix:435"
+        },
+        "N7": {
+          "cause": "11 的 ::jsonb 将 JSON 文本解析为数组；12 的 to_jsonb(text) 按 SQL 文本类型编码，把整段内容作为一个 JSON 字符串。展开函数先检查根类型，遇字符串标量即报错，不会递归解析字符串内容。",
+          "fix": "以后 JSON 文本参数直接写 INSERT INTO logs(id,tags) VALUES ($1,$2::jsonb); 或传真正的 text[] 给 to_jsonb。读历史用 SELECT l.id,t.tag FROM logs l CROSS JOIN LATERAL jsonb_array_elements_text(CASE WHEN jsonb_typeof(l.tags)='string' THEN (l.tags #>> '{}')::jsonb ELSE l.tags END) WITH ORDINALITY AS t(tag,n) ORDER BY l.id,t.n; 空路径取出解码后的字符串再解析，原数组照用。",
+          "probe": "SELECT id,jsonb_typeof(tags),jsonb_typeof((tags #>> '{}')::jsonb) FROM logs WHERE id IN (11,12); 11 为 array/array，12 为 string/array。原函数单查 11 成功，查 12 报错；兼容查询两条各输出 north、south，共四行。",
+          "site": "src/backend/utils/adt/jsonfuncs.c:elements_worker_jsonb:2230"
+        },
+        "N8": {
+          "cause": "bigserial 建表时展开为 bigint NOT NULL 和调用所属序列 nextval 的普通默认表达式。LIKE INCLUDING ALL 包含 DEFAULTS，复制表达式中原有的 regclass 序列引用。id 并非 identity，不会触发复制身份列时的新建序列逻辑。两表共用 batch_id_seq，所以交替得到 1、2、3，与表是否为空无关。",
+          "fix": "每次换新表名，在首次写入前执行 BEGIN; CREATE TABLE trial_new (LIKE batch INCLUDING ALL); ALTER TABLE trial_new ALTER COLUMN id DROP DEFAULT; ALTER TABLE trial_new ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (START WITH 1); COMMIT; 只替换新表 id 的默认机制，自动创建独立序列，保留主键和 note 默认值，不重置源序列。",
+          "probe": "SELECT adrelid::regclass,pg_get_expr(adbin,adrelid) FROM pg_attrdef WHERE adrelid IN ('batch'::regclass,'trial'::regclass) AND adnum=1; 原两表指向同一 nextval。SELECT pg_get_serial_sequence('batch','id'),pg_get_serial_sequence('trial_new','id'); 应为不同序列。演练库接题中状态依次对 batch、trial_new、batch、trial_new 执行 INSERT INTO 表名 DEFAULT VALUES RETURNING id,note; 应得 4、1、5、2，备注均 ready。",
+          "site": "src/backend/parser/parse_utilcmd.c:expandTableLikeClause:1251"
+        }
+      },
+      "events": [
+        {
+          "bytes": 6882,
+          "elapsed": 0.0,
+          "sha256": "c80577d58e9d7c23c09630044955f304b6631a2e7e30585835f89f1e3044925c",
+          "start": 1798441292.1708856,
+          "terms": []
+        },
+        {
+          "bytes": 9345,
+          "elapsed": 7.309,
+          "sha256": "363b9e26ef47eba16708ca65ca23090d12c61c07a8f1dbed11eeee6263057e83",
+          "start": 1798441299.347232,
+          "terms": [
+            "src/backend/commands/view.c:85-179",
+            "src/backend/commands/view.c:253-338",
+            "match_pattern_prefix|text_pattern_ops|collation_aware",
+            "CREATE_TABLE_LIKE_DEFAULTS|CREATE_TABLE_LIKE_IDENTITY|generateSerialExtraStmts"
+          ]
+        },
+        {
+          "bytes": 14004,
+          "elapsed": 14.361,
+          "sha256": "7a7159c4b4491c1594b9fd1e0a96284396c8102795c2b702b48dadf46e9a0e44",
+          "start": 1798441306.5289924,
+          "terms": [
+            "src/backend/utils/adt/like_support.c:237-339",
+            "src/backend/utils/adt/like_support.c:390-480",
+            "src/backend/parser/parse_utilcmd.c:1172-1282",
+            "src/backend/parser/parse_utilcmd.c:609-680",
+            "src/backend/parser/parse_utilcmd.c:1069-1113"
+          ]
+        },
+        {
+          "bytes": 8566,
+          "elapsed": 22.535,
+          "sha256": "fa17e6a54bf76c0e19e7093ef83fee230eed1b1a26b9e255b727d79d033f0fe9",
+          "start": 1798441314.7034297,
+          "terms": [
+            "src/backend/utils/adt/jsonfuncs.c:2208-2275",
+            "src/backend/utils/adt/jsonfuncs.c:1524-1583",
+            "src/backend/utils/adt/jsonb.c:1084-1107",
+            "src/backend/utils/adt/jsonb.c:665-749",
+            "src/backend/parser/parse_utilcmd.c:1151-1175",
+            "src/backend/utils/adt/like_support.c:329-339"
+          ]
+        },
+        {
+          "bytes": 5949,
+          "elapsed": 30.481,
+          "sha256": "455b995c111b53c7a80c04499fd2dfb2749f508aa14b5979d292c22d0bef05a5",
+          "start": 1798441322.6492488,
+          "terms": [
+            "src/backend/utils/adt/jsonb.c:749-850",
+            "src/backend/parser/parse_utilcmd.c:3421-3470",
+            "src/backend/utils/adt/jsonfuncs.c:1657-1699"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -31,6 +31,16 @@ class Trials(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'changed artifact'):
                 score(root)
 
+    def test_followup_records_match_rubric(self):
+        folder = FIRST.parent/'second'
+        rubric = Path(__file__).with_name('followup-rubric.json')
+        keys = set(json.loads(rubric.read_bytes()))
+        self.assertEqual(set(json.loads((folder/'blind.json').read_bytes())), keys)
+        self.assertEqual(set(json.loads((folder/'context.json').read_bytes())['results']), keys)
+        for result in score(folder).values():
+            self.assertEqual((result['total'], result['both']), (5, 5))
+            self.assertEqual((result['controls'], result['abstained']), (2, 2))
+
     def test_original_and_variant_both_required(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)/'example'

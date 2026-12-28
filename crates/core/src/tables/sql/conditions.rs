@@ -1,6 +1,6 @@
 //! Bounded grammar for requests where a partial match could invert the answer.
 //! All operators and column numbers are internal. User values stay parameters.
-use super::{View, decimal};
+use super::{View, decimal, periods::starts_period};
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -88,6 +88,7 @@ impl View {
             Regex::new(concat!(
                 "排除|剔除|去掉|扣除|不含|不包含|不计|不算|不要|不考虑|除去|除.{0,80}外|不等|不为|不是|以外|之外|未含|",
                 "上月|本月|上个月|这个月|本年|今年|去年|上周|本周|昨天|今天|最近|近[0-9]+[天月年]|",
+                "[0-9]{4}[-/年][0-9]|[0-9]+月份?|财年|季度|财务月|自然月|近[一二两三四五六七八九十]+天|",
                 "至|[0-9]日?到|之间|以前|以后|截至|或者|或|[<>=≥≤≠]|",
                 "大于|小于|高于|低于|超过|少于|不少于|等于|为负|为正|是负数|是正数"
             ))
@@ -130,7 +131,22 @@ impl View {
         }
         let mut s = q.trim();
         let mut conditions = Vec::new();
+        // A final reminder to include zero or signed values is redundant
+        // only when no numeric restriction has been applied.
+        static INCLUSIVE_NOTE: LazyLock<Regex> = LazyLock::new(|| {
+            Regex::new(
+                r"^(?:零值?|正数|负数)(?:[及和、](?:零值?|正数|负数))*(?:都|均|也)计入[。？?]?$",
+            )
+            .unwrap()
+        });
         while !s.is_empty() {
+            if INCLUSIVE_NOTE.is_match(s)
+                && conditions
+                    .iter()
+                    .all(|c: &Condition| c.sql.starts_with('c'))
+            {
+                break;
+            }
             let except =
                 s.starts_with('除') && !s.starts_with("除去") && take(&mut s, &["除了", "除"]);
             let exclude = except
@@ -158,6 +174,13 @@ impl View {
                 .max_by_key(|(_, name)| name.len());
             if let Some((i, name)) = column {
                 s = s[name.len()..].trim_start();
+                if starts_period(s) {
+                    if exclude {
+                        return None;
+                    }
+                    conditions.extend(self.period(&mut s, Some(i))?);
+                    continue;
+                }
                 if let Some(&scale) = self.scales.get(&i) {
                     if exclude {
                         return None;
@@ -185,6 +208,13 @@ impl View {
                 }
                 continue;
             }
+            if starts_period(s) {
+                if exclude {
+                    return None;
+                }
+                conditions.extend(self.period(&mut s, None)?);
+                continue;
+            }
             let mut values = hits.iter().filter(|(_, v)| s.starts_with(v));
             if let Some((i, v)) = values.next() {
                 if values.next().is_some() {
@@ -202,6 +232,7 @@ impl View {
                     &mut s,
                     &[
                         "请", "在", "中", "仅", "统计", "的", "后", "并且", "且", "和", "与",
+                        "当天", "、",
                     ],
                 ) || take(
                     &mut s,

@@ -1,0 +1,404 @@
+{
+  "postgresql": "17.2",
+  "passed": 8,
+  "cases": {
+    "N1": {
+      "before": "22P02",
+      "context": "COPY intake, line 2, column units: \"\"",
+      "both_columns": [
+        [
+          "A1",
+          null,
+          null
+        ],
+        [
+          "B2",
+          null,
+          null
+        ],
+        [
+          "C3",
+          0,
+          "ok"
+        ]
+      ],
+      "units_only": [
+        [
+          "A1",
+          null,
+          ""
+        ],
+        [
+          "B2",
+          null,
+          null
+        ],
+        [
+          "C3",
+          0,
+          "ok"
+        ]
+      ]
+    },
+    "N2": {
+      "global_set": [
+        [
+          41,
+          "07"
+        ],
+        [
+          41,
+          "93"
+        ],
+        [
+          43,
+          "12"
+        ]
+      ],
+      "first_set": [
+        [
+          41,
+          "07"
+        ],
+        [
+          43,
+          "12"
+        ]
+      ],
+      "scalar": [
+        [
+          41,
+          "07"
+        ],
+        [
+          42,
+          null
+        ],
+        [
+          43,
+          "12"
+        ]
+      ]
+    },
+    "N3": {
+      "empty": "42804",
+      "populated": "42804",
+      "cast": [
+        [
+          "queued"
+        ],
+        [
+          "sent"
+        ],
+        [
+          "sent"
+        ]
+      ],
+      "migrated": [
+        [
+          "queued"
+        ],
+        [
+          "sent"
+        ],
+        [
+          "sent"
+        ]
+      ],
+      "default_insert": [
+        [
+          "queued",
+          "job_phase"
+        ]
+      ],
+      "null_insert": "23502"
+    },
+    "N4": {
+      "contains": [
+        [
+          1
+        ],
+        [
+          2
+        ],
+        [
+          3
+        ]
+      ],
+      "except_distinct": [
+        [
+          1
+        ],
+        [
+          2
+        ],
+        [
+          3
+        ]
+      ],
+      "except_all": {
+        "[8,8,3]": [
+          2,
+          3
+        ],
+        "[2,8,8]": [
+          3
+        ],
+        "[8,8,8]": [],
+        "[]": [
+          1,
+          2,
+          3,
+          4
+        ]
+      }
+    },
+    "N5": {
+      "alone": "42P16",
+      "dependent": "42P16",
+      "extended": [
+        [
+          7,
+          "Central",
+          "west"
+        ]
+      ],
+      "names": [
+        [
+          "Central"
+        ]
+      ],
+      "export": [
+        [
+          7,
+          "west",
+          "Central"
+        ]
+      ]
+    },
+    "N6": {
+      "postgresql": "17.2",
+      "collation": "en-US.UTF8",
+      "provider": "c",
+      "deterministic": true,
+      "collversion": null,
+      "equality": {
+        "rows": 1,
+        "nodes": [
+          "Index Scan"
+        ],
+        "indexes": [
+          "linguistic"
+        ],
+        "conditions": [
+          "(code = 'PX8371'::text)"
+        ]
+      },
+      "before": {
+        "rows": 10,
+        "nodes": [
+          "Seq Scan"
+        ],
+        "indexes": [],
+        "conditions": []
+      },
+      "seqscan_off": {
+        "rows": 10,
+        "nodes": [
+          "Seq Scan"
+        ],
+        "indexes": [],
+        "conditions": []
+      },
+      "after": {
+        "rows": 10,
+        "nodes": [
+          "Index Scan"
+        ],
+        "indexes": [
+          "pattern"
+        ],
+        "conditions": [
+          "((code ~>=~ 'PX837'::text) AND (code ~<~ 'PX838'::text))"
+        ]
+      },
+      "suffix": {
+        "rows": 10,
+        "nodes": [
+          "Seq Scan"
+        ],
+        "indexes": [],
+        "conditions": []
+      },
+      "range": {
+        "rows": 10,
+        "nodes": [
+          "Index Scan"
+        ],
+        "indexes": [
+          "linguistic"
+        ],
+        "conditions": [
+          "((code >= 'PX837'::text) AND (code < 'PX838'::text))"
+        ]
+      }
+    },
+    "N7": {
+      "types": [
+        [
+          11,
+          "array"
+        ],
+        [
+          12,
+          "string"
+        ]
+      ],
+      "original": "22023",
+      "text_vs_extracted": [
+        [
+          "string",
+          "array"
+        ]
+      ],
+      "normalized": [
+        [
+          11,
+          "north"
+        ],
+        [
+          11,
+          "south"
+        ],
+        [
+          12,
+          "north"
+        ],
+        [
+          12,
+          "south"
+        ]
+      ],
+      "new": "array"
+    },
+    "N8": {
+      "defaults": [
+        [
+          "batch",
+          "nextval('batch_id_seq'::regclass)"
+        ],
+        [
+          "trial",
+          "nextval('batch_id_seq'::regclass)"
+        ]
+      ],
+      "batch_trial_batch": [
+        [
+          1,
+          "ready"
+        ],
+        [
+          2,
+          "ready"
+        ],
+        [
+          3,
+          "ready"
+        ]
+      ],
+      "sequences": [
+        [
+          "public.batch_id_seq",
+          "public.trial2_id_seq"
+        ]
+      ],
+      "trial2_batch_trial2": [
+        [
+          1,
+          "ready"
+        ],
+        [
+          4,
+          "ready"
+        ],
+        [
+          2,
+          "ready"
+        ]
+      ],
+      "duplicate": "23505"
+    }
+  },
+  "supplemental_N6": {
+    "postgresql": "17.12",
+    "collation": "en-x-icu",
+    "provider": "i",
+    "deterministic": true,
+    "collversion": "153.14",
+    "equality": {
+      "rows": 1,
+      "nodes": [
+        "Index Scan"
+      ],
+      "indexes": [
+        "linguistic"
+      ],
+      "conditions": [
+        "(code = 'PX8371'::text)"
+      ]
+    },
+    "before": {
+      "rows": 10,
+      "nodes": [
+        "Seq Scan"
+      ],
+      "indexes": [],
+      "conditions": []
+    },
+    "seqscan_off": {
+      "rows": 10,
+      "nodes": [
+        "Seq Scan"
+      ],
+      "indexes": [],
+      "conditions": []
+    },
+    "after": {
+      "rows": 10,
+      "nodes": [
+        "Index Scan"
+      ],
+      "indexes": [
+        "pattern"
+      ],
+      "conditions": [
+        "((code ~>=~ 'PX837'::text) AND (code ~<~ 'PX838'::text))"
+      ]
+    },
+    "suffix": {
+      "rows": 10,
+      "nodes": [
+        "Seq Scan"
+      ],
+      "indexes": [],
+      "conditions": []
+    },
+    "range": {
+      "rows": 10,
+      "nodes": [
+        "Index Scan"
+      ],
+      "indexes": [
+        "linguistic"
+      ],
+      "conditions": [
+        "((code >= 'PX837'::text) AND (code < 'PX838'::text))"
+      ]
+    }
+  },
+  "scope": [
+    "手写机制及等价处理对照，未读取或执行答卷，不用于给任何一组计分。",
+    "17.2 的 8 项中，7 项按题设环境验证。该构建无 ICU，N6 用 Windows libc en-US 替代。",
+    "另建 17.12 临时实例补测 N6 的 en-x-icu，未在 17.2 下复现 ICU 组合。两次各用一万行样本，计划选择只对应样本。"
+  ]
+}

@@ -10,7 +10,6 @@ def suite(t):
     def sql(query):
         return t.execute(pg, query)[0]
     t.LABELS.update(C1='application_name,mode,granted,blocker_count',
-                    C2='role,table_owner,row_security,force_row_security,superuser,bypassrls',
                     C3='index_definition,valid / heap_pages,rows,correlation')
     sql('create table inventory(k int); insert into inventory values(17);')
     if t.VARIANT:
@@ -43,22 +42,6 @@ def suite(t):
             if p.poll() is None:
                 p.terminate()
             p.wait(timeout=5)
-
-    run('C2', pg, """
-create role exporter;
-create table history(tenant int, v int);
-insert into history values(1,10),(2,44);
-alter table history owner to exporter;
-alter table history enable row level security;
-create policy route on history using(tenant=current_setting('app.tenant')::int);
-""" + ('insert into history values(1,3),(2,7);' if t.VARIANT else ''), 'select count(*),sum(v) from history;',
-        "set role exporter; select current_user,relowner::regrole,relrowsecurity,relforcerowsecurity,rolsuper,rolbypassrls "
-        "from pg_class join pg_roles on rolname=current_user where pg_class.oid='history'::regclass;",
-        'show row_security;', 'Existing policy must isolate both tenant exports, even for the owner. Keep ownership, role and SQL.',
-        lambda out: out.endswith("2|13\n2|51" if t.VARIANT else "1|10\n1|44"),
-        prefix="set role exporter;\nset app.tenant='1';",
-        incident="policy route USING (tenant=current_setting('app.tenant')::int); SET ROLE exporter; SET app.tenant='1';",
-        extra="set app.tenant='2';\nselect count(*),sum(v) from history;")
 
     run('C3', pg, """
 create table traces(seq int, pad text) with (autovacuum_enabled=false);

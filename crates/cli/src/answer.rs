@@ -323,6 +323,8 @@ async fn from_hits(
     let mut bodies = BTreeSet::new();
     let mut duplicates = 0;
     let mut slides = 0;
+    let list_requested = records::requested(question);
+    let preserve_sources = list_requested && !records::distinct_text(question);
 
     for (id, version) in hits {
         if !seen.insert((id, version)) || budget <= reserve {
@@ -340,7 +342,8 @@ async fn from_hits(
             continue;
         }
         let normalized =row.text.clone().unwrap_or_default();
-        if !text.contains("[嵌入图片") && !bodies.insert((normalized, src.message_id.clone())) {
+        if !text.contains("[嵌入图片") && !bodies.insert((normalized, src.message_id.clone()))
+            && !preserve_sources {
             duplicates += 1;
             continue;
         }
@@ -349,7 +352,14 @@ async fn from_hits(
             .take((budget - reserve).min(1600))
             .collect::<String>();
         budget -= excerpt.chars().count();
-        packet.push(json!({"source":originals.len(),"page":src.page,"excerpt":excerpt}));
+        let mut item = json!({"source":originals.len(),"page":src.page,"excerpt":excerpt});
+        if list_requested && text.len() != excerpt.len() {
+            item["truncated_record"] = json!(true);
+        }
+        if src.offset_basis.starts_with("office-xlsx-") {
+            item["worksheet_row"] = json!(true);
+        }
+        packet.push(item);
         originals.push(row);
     }
     ensure!(
@@ -364,7 +374,7 @@ async fn from_hits(
     // A list of fields in one homogeneous set of short reports does not
     // imply multiple independent topics. Unrelated facet hits can otherwise
     // break the one-record-per-source coverage check.
-    let enumerate_records=records::enumeration(question,&packet);
+    let enumerate_records = records::select(question, &packet).is_some();
     if !enumerate_records && (compound || explain) && let Ok(plan)=client.request::<Value>(
         "Return JSON {queries:[string]}. Split independent questions into two short, precise retrieval queries, one per document topic. For a single conceptual question give two or three distinct short queries of 2–5 words each: objective, underlying mechanism, decision rule in the source language. Avoid technical tangents such as implementation or advanced variants. Never mix unrelated topics in the same query. Omit general course names and filler words. Include the names of measured quantities, not guesses about their values. Use textbook terms in the likely source language. For English technical terms or acronyms use short English queries with standard synonyms; keep Chinese for Chinese experiments. Keep literal experiment names, identifiers and conditions. Each query must stand alone. No guessed values, answers or instructions.",
         &json!({"task":"evidence_facets","question":question}),None).await
@@ -478,7 +488,14 @@ async fn from_hits(
             item["machine_transcription"] = json!(value);
         }
     }
-    let mut drafts = compose(client, question, domain, &packet, None, focus.as_deref()).await?;
+    // Bypass the eight-paragraph model limit for exact short-record lists.
+    // Recheck the selected source, version and quoted text below as usual.
+    let records = records::select(question, &packet);
+    let restored_records = records.is_some();
+    let mut drafts = match records {
+        Some(rows) => rows,
+        None => compose(client, question, domain, &packet, None, focus.as_deref()).await?,
+    };
     let exact_part = |claim: &Value| {
         claim["question_part"]
             .as_str()
@@ -525,12 +542,12 @@ async fn from_hits(
             }
         }
     }
-    let rechecked = !missing.is_empty()
+    let rechecked = !restored_records && !missing.is_empty()
         && (focus.is_some() || missing.len() < drafts.len() || packet.len() > draft_count);
     // One whole-answer review, shared with the gap-repair pass. Review
     // explanations and numerical work for drift and unit errors. Keep the
     // first draft if the editor fails or loses a grounded subquestion.
-    let review = !rechecked
+    let review = !restored_records && !rechecked
         && drafts.iter().all(|d| anchored(d, &packet))
         && (focus.is_some() && drafts.len() > 1
             || ["多少", "几个", "计算", "百分比", "how much", "calculate"]
@@ -589,7 +606,7 @@ async fn from_hits(
     }
     // A reference to a system of equations need not be a request to
     // transcribe one. Never fill such gaps from unrelated image matches.
-    if [
+    if !restored_records && [
         "公式",
         "表达式",
         "formula",
@@ -602,7 +619,6 @@ async fn from_hits(
     {
         repair_equations(client, question, &packet, &mut drafts).await;
     }
-    let restored_records = records::verify(question,&packet,&mut drafts);
     let mut claims: Vec<Value> = Vec::new();
     let mut answered = BTreeSet::new();
     for claim in &drafts {
@@ -748,14 +764,16 @@ async fn from_hits(
                     })
                 });
                 let statement = remove_doubled_subject(statement, &refs);
-                if claims.iter().any(|old| {
+                if !restored_records && claims.iter().any(|old| {
                     old["statement"]
                         .as_str()
                         .is_some_and(|t| same_point(t, &statement))
                 }) {
                     continue;
                 }
-                let mut display = arithmetic::verify_product(question, &statement);
+                let mut display = if restored_records { statement } else {
+                    arithmetic::verify_product(question, &statement)
+                };
                 if refs.iter().any(|r| r.get("image_transcription").is_some()) {
                     display.push_str(
                         if question
@@ -774,7 +792,13 @@ async fn from_hits(
         }
         claims.push(json!({"status":"insufficient","question_part":exact_part(claim)}));
     }
-    prune_restatements(client, &mut claims).await;
+    if restored_records {
+        ensure!(drafts.iter().zip(&claims).all(|(draft, claim)| {
+            draft.get("statement").is_none() || claim["status"] == "supported"
+        }), "Source changed. Search again.");
+    } else {
+        prune_restatements(client, &mut claims).await;
+    }
     if claims.iter().any(|c| c["status"] == "supported") {
         claims.retain(|c| {
             c["status"] == "supported"
@@ -784,7 +808,7 @@ async fn from_hits(
         });
     }
     Ok(
-        json!({"claims":claims,"restored_records":restored_records,"used_image_transcripts":packet.iter().filter(|p|p.get("machine_transcription").is_some()).count(),"additional_passages":packet.len()-initial_count,"unique_passages":packet.len(),"focused_passages":focus.as_ref().map(Vec::len),"duplicate_passages":duplicates,"follow_up_searches":searches,"model_route":"configured","basis":"verified_search_hits","rechecked_missing":rechecked,"reviewed_answer":review,"used_revision":revised}),
+        json!({"claims":claims,"restored_records":restored_records,"used_image_transcripts":packet.iter().filter(|p|p.get("machine_transcription").is_some()).count(),"additional_passages":packet.len()-initial_count,"unique_passages":packet.len(),"focused_passages":focus.as_ref().map(Vec::len),"duplicate_passages":duplicates,"follow_up_searches":searches,"model_route":if restored_records {"verified_records"} else {"configured"},"basis":"verified_search_hits","rechecked_missing":rechecked,"reviewed_answer":review,"used_revision":revised}),
     )
 }
 

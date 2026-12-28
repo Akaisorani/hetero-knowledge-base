@@ -1,0 +1,8 @@
+{
+  "S1": "PostgreSQL 17。旧的两路报表能合并，第三路加进来后分析查询时报 UNION types text and bigint cannot be matched。最小查询 SELECT NULL AS ticks UNION ALL SELECT NULL UNION ALL SELECT sum(n) FROM (VALUES (7::int),(9::int)) t(n)。去掉任一旧分支即正常。输出须为 bigint，缺测必须保留为 SQL NULL。解释失败机制，给出修正和一个能区分根因的验证。",
+  "S2": "PostgreSQL 17。SELECT string_agg(DISTINCT label, '|' ORDER BY seq) FROM (VALUES ('blue',8),('gold',3),('blue',1),('red',3)) t(label,seq) 报 42P10。看板每种标签仅显示一次，按最早序号升序，同序按标签升序。请解释失败机制，给出满足口径的 SQL 和一个能区分根因的验证。",
+  "S3": "PostgreSQL 17。SELECT pos, last_value(qty) OVER (ORDER BY pos), last_value(qty) OVER (ORDER BY pos DESC) FROM (VALUES (1,11),(2,37),(3,14)) t(pos,qty) ORDER BY pos。两列逐行相同，均为 11、37、14。pos 唯一；需求是让每条记录同时显示按正序和逆序各自排在最后的数量。解释现象，给出修正和一个能区分根因的验证。",
+  "S4": "PostgreSQL 17。纽约日历服务要求从 3 月 9 日到 11 日每天本地零点各一条。查询 SELECT x AT TIME ZONE 'America/New_York' FROM generate_series('2024-03-09 00:00 America/New_York'::timestamptz, '2024-03-11 00:00 America/New_York'::timestamptz, interval '1 day') AS t(x)。同一 SQL 在会话 TimeZone 为 UTC 时只有两行，在 America/New_York 时有三行。解释机制，给出不更改会话设置的修正和一个能区分根因的验证。",
+  "S5": "PostgreSQL 17。SELECT p.id, coalesce(json_agg(c.note), '[]'::json) FROM (VALUES (1),(2)) p(id) LEFT JOIN (VALUES (2,NULL::text)) c(pid,note) ON c.pid=p.id GROUP BY p.id。两个父项都返回 [null]。接口约定无子项应为 []，有子项但备注为空时须保留数组中的 null。请解释机制，给出修正和一个能区分根因的验证。",
+  "S6": "PostgreSQL 17。周报使用 SELECT d, extract(year FROM d), extract(week FROM d) FROM (VALUES (date '2024-12-30'),(date '2025-01-01')) t(d)。同一个周一到周日的周期被分到两个键，第一条竟然与 2024-01-01 同键。业务要求保留当前周序号及周一开周规则，并用年与周两个数字唯一标识该周。解释机制，给出修正和一个能区分根因的验证。"
+}

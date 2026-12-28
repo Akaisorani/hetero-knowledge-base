@@ -1,17 +1,18 @@
 {
-  "input_sha256": "1e14434d19374df3e4a0f55cbf165ef506b4d432dec2796e619ca3a025f14294",
-  "context_sha256": "382a6c761da7a1a65456a776f1e2e80fa2d8e12ddac5a07e4120fa5ed6cbc7f7",
+  "scope": "Retained cases only. Digests cover the subset. All times refer to the original batch.",
+  "input_sha256": "da88e393e96c9ee32bbeea7848137775cf3ffd8f04ff9b7cee2c1fe98d59b89a",
+  "context_sha256": "731a97b4427abf6f64ace12e0fda71de312d3de2ff3cb6c23e1ae0dd837d5fb5",
   "retrieval_seconds": 1.715,
   "arms": {
     "direct": {
-      "sha256": "3fc72cad0d1544d5057e8f5f142f3fa27f399cc5ea9ff2976f65226d77f71e8c",
+      "sha256": "99364ea9d37665412f04309513dd08bf7c798dfe0d22ac9be55f955aa5ee245c",
       "started": "2026-12-26T16:49:57+00:00",
       "finished": "2026-12-26T16:52:24.803920+00:00",
       "seconds": 147.804,
       "total_seconds": 147.804
     },
     "kb": {
-      "sha256": "23a67ddd405ab79ac6056250b5089b897592ca03979e7e5159cbb9817499bb49",
+      "sha256": "6cc8bd7b0da93b9e0550b13cd8648c84b0431fce4f3cfe7d6acf752b51cd9153",
       "started": "2026-12-26T16:49:43+00:00",
       "finished": "2026-12-26T16:52:14.427143+00:00",
       "seconds": 151.427,

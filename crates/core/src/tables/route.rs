@@ -67,10 +67,7 @@ fn candidates(
 // executable input. Re-open both the catalog and the authorized source.
 pub fn query(data: &Path, scope: Option<&str>, question: &str) -> Result<Option<Value>> {
     let q = question.to_lowercase();
-    static TOP: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-        regex::Regex::new("前\\s*[0-9一二两三四五六七八九十百]+\\s*[笔条行名个]").unwrap()
-    });
-    let ranked = TOP.is_match(&q);
+    let ranked = sql::ranking::requested(&q);
     let intent = [
         "笔数", "行数", "统计", "总数", "总计", "汇总", "合计", "总额", "总和", "最大", "最高",
         "最低", "最小", "平均", "空值", "几行", "多少", "排名", "分组", "分布", "概括", "摘要",
@@ -107,11 +104,8 @@ pub fn query(data: &Path, scope: Option<&str>, question: &str) -> Result<Option<
             json!({"notice":format!("匹配多张表，请指定一个文件名或数据源 · {}",names.join(" / "))}),
         ));
     }
-    if candidate.score < 500 && [".xlsx", ".csv", ".tsv"].iter().any(|s| q.contains(s)) {
+    if candidate.score < 1000 && [".xlsx", ".csv", ".tsv"].iter().any(|s| q.contains(s)) {
         return Ok(None);
-    }
-    if ranked {
-        return Ok(Some(json!({"notice":"原表统计暂不执行前 N 条明细，请指定排序字段、顺序和条数后使用 SQL 查询。"})));
     }
     let ws = Workspace::open(&candidate.path, None, false)?;
     let _reader = ws.reader()?;
@@ -158,6 +152,9 @@ pub fn query(data: &Path, scope: Option<&str>, question: &str) -> Result<Option<
     };
     let tables = parse(&ext, &bytes, &text)?;
     ensure!(tables.len() <= 16, "工作表过多，请拆分后再分析");
+    if ranked && tables.len() != 1 {
+        return Ok(Some(json!({"notice":"排名需要唯一工作表，请将目标工作表单独导出后查询。"})));
+    }
     let mut reports = Vec::new();
     // The selected file name may itself contain category values or operators.
     let request = match candidate.score {

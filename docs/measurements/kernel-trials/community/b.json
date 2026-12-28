@@ -1,0 +1,331 @@
+{
+  "search_seconds": 10.996,
+  "candidates": {
+    "D4": [
+      {
+        "site": "src/backend/executor/nodeLimit.c:ExecLimit:40",
+        "object_id": "chunk-c0ed24905f2c7b443fed1e3995f0ed64b9c0b534a5c2439d3225e64b018e66fa",
+        "version": 1
+      },
+      {
+        "site": "src/backend/executor/nodeUnique.c:ExecUnique:46",
+        "object_id": "chunk-b2e7909fa30c6846f13d49d55d47147e5a2793a8994f7832064769a1cbc2ab45",
+        "version": 1
+      },
+      {
+        "site": "src/backend/parser/parse_utilcmd.c:transformAlterTableStmt:3632",
+        "object_id": "chunk-01399edfe2981e28cb3f5c6d4cbb27ef338a3cf828379d3099349e14275a8647",
+        "version": 1
+      },
+      {
+        "site": "src/backend/commands/indexcmds.c:DefineIndex:954",
+        "object_id": "chunk-cc3f26870d5f2ff0a38ab3af89ed696ada75775ae53c4bfeda8dacd625d12945",
+        "version": 1
+      },
+      {
+        "site": "src/backend/rewrite/rewriteHandler.c:rewriteTargetListIU:872",
+        "object_id": "chunk-869b8d4f0774222613ed6fa36b86b03f329de0d6b2f2c7513a6dc845d3dea7c7",
+        "version": 1
+      }
+    ],
+    "S5": [
+      {
+        "site": "src/backend/executor/nodeGroup.c:ExecGroup:36",
+        "object_id": "chunk-94709bf67e1c877d34ef3dc51b9af0081eb6a74ce0f5f96237747fffcad2a43f",
+        "version": 1
+      },
+      {
+        "site": "src/backend/access/gist/gistproc.c:gist_box_picksplit:764",
+        "object_id": "chunk-476e08c126741095642d1da00ae2ced9dabf370c3fcfa515b83ef1e1dd3393ca",
+        "version": 1
+      },
+      {
+        "site": "src/backend/storage/lmgr/proc.c:ProcSendSignal:1889",
+        "object_id": "chunk-5d1e0fc7bf1c2a99886985fd9f2ad55e097c9821937076f896fe63580f2e0663",
+        "version": 1
+      },
+      {
+        "site": "src/backend/storage/lmgr/proc.c:BecomeLockGroupLeader:1916",
+        "object_id": "chunk-560502cacec41177542232bf6fb2219f1ef0542ad7e86cbe9e0ed15ba26a7671",
+        "version": 1
+      },
+      {
+        "site": "src/backend/storage/lmgr/proc.c:BecomeLockGroupMember:1949",
+        "object_id": "chunk-560502cacec41177542232bf6fb2219f1ef0542ad7e86cbe9e0ed15ba26a7671",
+        "version": 1
+      }
+    ],
+    "O4": [
+      {
+        "site": "src/backend/commands/tablecmds.c:QueuePartitionConstraintValidation:18418",
+        "object_id": "chunk-2ca2ce32089113442584ffb10585ef80145500e68447a182ffa7b97b8f8f5f26",
+        "version": 1
+      },
+      {
+        "site": "src/backend/catalog/heap.c:heap_drop_with_catalog:1901",
+        "object_id": "chunk-4c4d7d4949c66fda835891fe517b4fc7cf03cdd986d3fe88cd784bc4386abbbc",
+        "version": 1
+      },
+      {
+        "site": "src/backend/commands/tablecmds.c:ATExecAttachPartition:18555",
+        "object_id": "chunk-657245b748429d6c6b7537a70425e739f61b159e244cebf4097ecfa8982214eb",
+        "version": 1
+      },
+      {
+        "site": "src/backend/commands/tablecmds.c:RangeVarCallbackForAttachIndex:19752",
+        "object_id": "chunk-fe87d8df485bea8ce339e5ea7f0447fd0f83b953443650a774817c650d89b89e",
+        "version": 1
+      },
+      {
+        "site": "src/backend/commands/tablecmds.c:refuseDupeIndexAttach:19919",
+        "object_id": "chunk-bfad279ec00b8086f4419b8b52fcb703ceae31ff2a68125c0b3e6170f3fbc34a",
+        "version": 1
+      }
+    ],
+    "D5": [
+      {
+        "site": "src/backend/commands/tablecmds.c:CheckTableNotInUse:4299",
+        "object_id": "chunk-55f840bbcc29474cf8da6364473bc43710f829676cd19582271dcdf2133ac8a7",
+        "version": 1
+      },
+      {
+        "site": "src/backend/commands/trigger.c:AfterTriggerSetState:5961",
+        "object_id": "chunk-a83d55efcbd081e2fa887a1cc7a976a9dea0ce4b71cab6562e439af4fc09f51b",
+        "version": 1
+      },
+      {
+        "site": "src/backend/commands/trigger.c:TriggerEnabled:3523",
+        "object_id": "chunk-a71b1d1b4555891aadfa38b3f352995ac76f5cfaa531e220c06f0cdf13735f6a",
+        "version": 1
+      },
+      {
+        "site": "src/backend/commands/trigger.c:CreateTriggerFiringOn:788",
+        "object_id": "chunk-0f347a8f9550b3ec1b3d46ebb8317248ebf9f8258f10e55101d2f02b70de3449",
+        "version": 1
+      },
+      {
+        "site": "src/backend/commands/tablecmds.c:truncate_check_activity:2381",
+        "object_id": "chunk-0bdec9ec22c7dd670f6f7c22a138dad8a0c91a7e71235db408979648fa67babb",
+        "version": 1
+      }
+    ]
+  },
+  "arms": {
+    "direct": {
+      "seconds": 66.525,
+      "bytes": 51260,
+      "rounds": 5,
+      "reads": 26,
+      "repeated": 0,
+      "answer_sha256": "2364fd26750bb2b964f377ff6ffe0f68cf82dadd0a0030fe7cba6919748b7e28",
+      "answers": {
+        "D4": {
+          "cause": "唯一索引用 DirtySnapshot 查重，等甲结束再复查。甲提交后乙确认冲突，READ COMMITTED 允许对语句快照不可见的行执行 DO NOTHING，故 made 无 RETURNING 行。外层和 CTE 共用等待前的语句快照，基表分支也看不到甲的行。",
+          "fix": "在 READ COMMITTED 事务内执行 INSERT INTO tag_book(tag) VALUES($1) ON CONFLICT(tag) DO NOTHING RETURNING id。有结果就用，否则另发 SELECT id FROM tag_book WHERE tag=$1 FOR KEY SHARE 取新快照并防止事务内被删或改键。若竞态删除导致仍为空，循环重试这两步，设置超时。无需 UPDATE。",
+          "probe": "用不同新标签复现。甲在乙等待后提交，原语句零行，乙同事务下一条 SELECT 得甲的 id。改成甲回滚则乙从 made 得新 id。甲在乙开始前提交则基表分支直接命中。",
+          "site": "src/backend/executor/nodeModifyTable.c:ExecInsert:1084"
+        },
+        "D5": {
+          "cause": "外键由系统 AFTER ROW 约束触发器检查。INITIALLY DEFERRED 使 INSERT 在 bin 上留下待执行事件，即使 7 存在也尚未检查。ALTER 按整张表检查本会话的未完成事件以保护元组引用，改无关列 mark 也会被拒。",
+          "fix": "已报错先 ROLLBACK，再执行 BEGIN; INSERT INTO bin(depot_id,mark) VALUES(7,'ok'); SET CONSTRAINTS ALL IMMEDIATE; ALTER TABLE bin ALTER COLUMN mark SET NOT NULL; COMMIT; 切换会立即补检已排队事件。若另有需延迟的约束，可将 ALL 换为该外键的实际约束名。",
+          "probe": "在可回滚测试中，7 配合 IMMEDIATE 时检查和 ALTER 均成功，省去切换则 ALTER 报原错。换成确认不存在的父键，INSERT 仍先成功，到 SET CONSTRAINTS 即报外键违反，表明检查已提前执行。",
+          "site": "src/backend/commands/tablecmds.c:CheckTableNotInUse:4295"
+        },
+        "O4": {
+          "cause": "PG17 的 autovacuum 主表扫描只选普通表和物化视图，跳过无自身存储的分区父表。叶子自动分析只更新局部统计，不会合并为父表的继承统计。ATTACH 改变全树分布后，父表统计可能缺失或陈旧，影响跨分区分组等估算。",
+          "fix": "挂接后执行 ANALYZE meter_log，按整个分区树抽样更新父表统计。保留叶子自动分析，在批量导入、增删分区、分布大变后及定期调度父表 ANALYZE。",
+          "probe": "分析前后比较 SELECT attname,n_distinct,most_common_vals,histogram_bounds FROM pg_stats WHERE schemaname='public' AND tablename='meter_log' AND inherited（按实际模式替换）。父表继承统计应新增或反映新分布。另查 pg_stat_all_tables 中 relid='meter_log'::regclass 的 last_analyze 应在挂接后推进，last_autoanalyze 仍可为空。对照同一 EXPLAIN ANALYZE 的分组估计和实测行数。",
+          "site": "src/backend/postmaster/autovacuum.c:do_autovacuum:1986"
+        },
+        "S5": {
+          "cause": "LEFT JOIN 给父项 1 补一行右侧全为 SQL NULL 的记录，父项 2 真匹配了一行但 note 也是 NULL。普通 json_agg 将每个 SQL NULL 写成 JSON null，两个 [null] 都是非空 SQL 值，COALESCE 不触发。",
+          "fix": "保留原连接和分组，改用 COALESCE(json_agg(c.note) FILTER (WHERE c.pid IS NOT NULL), '[]'::json)。等值连接命中必有 pid，只过滤补行，零个输入时聚合返回 SQL NULL。按 note 过滤或用 json_agg_strict 会丢掉真空备注。",
+          "probe": "原分组同时查 count(*), count(c.pid), count(c.note)，父项 1 为 (1,0,0)，2 为 (1,1,0)。修正后分别为 [] 和 [null]。",
+          "site": "src/backend/utils/adt/json.c:json_agg_transfn_worker:821"
+        }
+      },
+      "events": [
+        {
+          "bytes": 1715,
+          "elapsed": 0.0,
+          "sha256": "687ff9c4265bd5f86f6cf04a21ab08bf0086f9925b13e30b510e91fbdd434814",
+          "start": 1798440731.4833176,
+          "terms": []
+        },
+        {
+          "bytes": 6125,
+          "elapsed": 7.421,
+          "sha256": "62826e6f7047721803d7e01a9e6962d7eae99d3f42489bc12e0dfe63cbd02655",
+          "start": 1798440738.648784,
+          "terms": [
+            "ONCONFLICT_NOTHING|ExecCheckTIDVisible",
+            "json_agg_transfn_worker|json_agg_finalfn",
+            "partitioned tables|partitioned table.*analy|analy.*partitioned table",
+            "pending trigger events|AfterTriggerPendingOnRel|AfterTriggerSetState"
+          ]
+        },
+        {
+          "bytes": 15441,
+          "elapsed": 15.134,
+          "sha256": "87530a29208fea3cbb13c82b2ab61cc0228b949637667f26aad9530a7a0d2865",
+          "start": 1798440746.6135135,
+          "terms": [
+            "src/backend/executor/nodeModifyTable.c:995-1101",
+            "src/backend/executor/nodeModifyTable.c:270-348",
+            "src/backend/utils/adt/json.c:765-892",
+            "src/backend/commands/tablecmds.c:4240-4306",
+            "src/backend/commands/analyze.c:197-281"
+          ]
+        },
+        {
+          "bytes": 10188,
+          "elapsed": 23.205,
+          "sha256": "496a5fd5a6ef9b32eda5c2a4606f52023fe0863e5bbef23f555de4847bb5462f",
+          "start": 1798440754.6141558,
+          "terms": [
+            "src/backend/executor/nodeModifyTable.c:1074-1096",
+            "src/backend/utils/adt/json.c:870-898",
+            "src/backend/commands/analyze.c:659-724",
+            "src/backend/postmaster/autovacuum.c:1930-2080",
+            "src/backend/commands/trigger.c:5890-5963",
+            "ExecInsert\\(ModifyTableContext|^analyze_rel\\(|^do_autovacuum\\(|^ExecCheckIndexConstraints\\("
+          ]
+        },
+        {
+          "bytes": 9957,
+          "elapsed": 31.976,
+          "sha256": "b6be8468ca7f88df1c45caf50c515d35d3bb608e18f92472621013f5593c699f",
+          "start": 1798440763.3287292,
+          "terms": [
+            "src/backend/executor/execIndexing.c:607-671",
+            "src/backend/executor/execIndexing.c:748-885",
+            "src/backend/commands/trigger.c:5971-6030",
+            "RI_FKey_check_ins|^CreateFKCheckTrigger",
+            "acquire_inherited_sample_rows\\(|^GetTransactionSnapshot\\(|^AfterTriggerSetState\\("
+          ]
+        },
+        {
+          "bytes": 7834,
+          "elapsed": 40.179,
+          "sha256": "dfcd86cee9e291d54fea06f82c366c7154e259888ca6698547208a3e485d47f3",
+          "start": 1798440771.5941067,
+          "terms": [
+            "src/backend/commands/tablecmds.c:12318-12357",
+            "src/backend/commands/analyze.c:1340-1398",
+            "src/backend/executor/execIndexing.c:831-860",
+            "src/backend/utils/time/snapmgr.c:245-277",
+            "src/backend/commands/analyze.c:515-550",
+            "stainherit"
+          ]
+        }
+      ]
+    },
+    "kb": {
+      "seconds": 77.386,
+      "bytes": 42579,
+      "rounds": 5,
+      "reads": 24,
+      "repeated": 0,
+      "answer_sha256": "b5c6bceb663f6c1683b49aebe13d5066cbcd721271f2e014a4a30d157cceba70",
+      "answers": {
+        "D4": {
+          "cause": "READ COMMITTED 每条语句取一次快照，made 和外层扫描共享乙开始时的快照。唯一索引冲突检查用 DirtySnapshot，见到甲未提交的键会等待并重查。甲提交后冲突成立，DO NOTHING 跳过插入，RETURNING 不返回旧行。等待不会刷新语句快照，外层仍看不到甲的行，两支都空。下一语句才看得见。",
+          "fix": "在 READ COMMITTED 循环执行 INSERT INTO tag_book(tag) VALUES ('peach') ON CONFLICT(tag) DO NOTHING RETURNING id; 有结果即返回，否则另发一条 SELECT id FROM tag_book WHERE tag='peach' FOR KEY SHARE; 用新快照取号。如并发删除或改名使查询落空，回到插入步骤重试。需要保护该行到使用完时，在同一事务内完成取号和使用再提交。无需 UPDATE。",
+          "probe": "用新键，甲 BEGIN 后插入并记下 id，乙运行原语句等阻塞。甲 COMMIT 时乙得零行，乙同事务下一条 SELECT 得甲的 id。换新键让甲 ROLLBACK，乙可自行插入并由 made 返回一行。若甲在乙语句前已提交，原查询直接从表取回 id。",
+          "site": "src/backend/executor/nodeModifyTable.c:ExecInsert:1084"
+        },
+        "D5": {
+          "cause": "外键由内部 AFTER ROW 约束触发器执行。INITIALLY DEFERRED 使 INSERT 的外键检查在本事务中排队，即使父键 7 存在也尚未执行。ALTER 的 CheckTableNotInUse 按关系检查待处理事件，bin 上有未完成事件便拒绝，和修改的是 mark 列、值是否为空无关。",
+          "fix": "若已报错先 ROLLBACK，再完整执行 BEGIN; INSERT INTO bin(depot_id,mark) VALUES(7,'ok'); SET CONSTRAINTS ALL IMMEDIATE; ALTER TABLE bin ALTER COLUMN mark SET NOT NULL; COMMIT; SET 会追溯执行尚未检查的约束。若需保留其他约束的延迟模式，改用该外键实际名称代替 ALL。此前表空也可先 ALTER 再 INSERT，最后一起提交。",
+          "probe": "在可回滚的测试事务中，省略 SET 则原 ALTER 报 pending trigger events，加入 SET 后 7 能通过检查且 ALTER 成功。再换成确认不存在的父键，INSERT 起初成功，到 SET 即报外键违反，说明延迟检查在该处真正执行。可查 SELECT tgname,tgisinternal,tgdeferrable,tginitdeferred FROM pg_trigger WHERE tgrelid='bin'::regclass; 核对内部延迟触发器。",
+          "site": "src/backend/commands/tablecmds.c:CheckTableNotInUse:4295"
+        },
+        "O4": {
+          "cause": "分区父表自身不存行，PG17 的 autovacuum 主表扫描只选普通表和物化视图，跳过分区父表。叶子的本地统计不会自动合成为父表 inherited=true 的全树抽样统计。ATTACH 改变总体分布后，父表统计可能缺失或过时，影响依赖全树分布的估计。父表 last_autoanalyze 为空符合预期，不能据此断定从未手动分析。",
+          "fix": "在 ATTACH 后执行 ANALYZE meter_log; 由父表发起跨分区抽样。将其纳入大批导入、挂接或摘除及分布明显变化后的维护，并按变化频率定期执行。保留叶子自动分析，单调低叶子触发阈值不能代替父表分析。",
+          "probe": "在维护前后比较 SELECT last_analyze,last_autoanalyze FROM pg_stat_all_tables WHERE relid='meter_log'::regclass; 以及 SELECT attname,n_distinct,most_common_vals,histogram_bounds FROM pg_stats WHERE schemaname='public' AND tablename='meter_log' AND inherited; 按实际模式替换 public。手动分析后父表 last_analyze 应推进，last_autoanalyze 可仍为空，关注列的继承统计应生成或反映新分布。对同一汇总做 EXPLAIN (ANALYZE, BUFFERS) 比较估计和实际行数，尤其分组数。只分析叶子不会刷新父表继承统计。",
+          "site": "src/backend/postmaster/autovacuum.c:do_autovacuum:1986"
+        },
+        "S5": {
+          "cause": "LEFT JOIN 为父项 1 产生一行右侧补 NULL 的记录，父项 2 有一行真实记录但 note 为 SQL NULL。普通 json_agg 对这两行都写入 JSON null，各得到非 SQL NULL 的 [null]，因此 COALESCE 不会替换它。零输入时该聚合才返回 SQL NULL。",
+          "fix": "SELECT p.id, COALESCE(json_agg(c.note) FILTER (WHERE c.pid IS NOT NULL), '[]'::json) FROM (VALUES (1),(2)) p(id) LEFT JOIN (VALUES (2,NULL::text)) c(pid,note) ON c.pid=p.id GROUP BY p.id ORDER BY p.id; 用匹配时必非空的键过滤聚合输入，不能过滤 note 或在外层 WHERE 去掉父项。",
+          "probe": "原查询同组加 count(*), count(c.pid), count(c.note)。父项 1 得 (1,0,0)，父项 2 得 (1,1,0)，可区分补行和真实空备注。修正后依次为 [] 与 [null]。若按 note 排空，则两组都会得到 []。",
+          "site": "src/backend/utils/adt/json.c:json_agg_transfn_worker:821"
+        }
+      },
+      "events": [
+        {
+          "bytes": 6349,
+          "elapsed": 0.0,
+          "sha256": "690189e306450796937b088921ee93d8990160208995700852d279a41b6c825c",
+          "start": 1798440718.3823867,
+          "terms": []
+        },
+        {
+          "bytes": 5439,
+          "elapsed": 7.08,
+          "sha256": "1cf7c4d32ebc73fb59bda5a408a64aaacb60cf7f991f6a7e2fcfffdbba0211ca",
+          "start": 1798440725.264107,
+          "terms": [
+            "ExecCheckTIDVisible|ExecCheckTupleVisible|do nothing.*conflict",
+            "json_agg_transfn_worker|json_agg_finalfn",
+            "partitioned tables.*analy|analy.*partitioned table|partitioned tables.*auto|autovacuum.*partition",
+            "src/backend/commands/tablecmds.c:4275-4302",
+            "src/backend/commands/trigger.c:5890-5962"
+          ]
+        },
+        {
+          "bytes": 11522,
+          "elapsed": 15.043,
+          "sha256": "43e21c45acc26d8e4b5a9da1eed46ac69ca30231984edaac9188a86b03269c0f",
+          "start": 1798440733.3588083,
+          "terms": [
+            "src/backend/executor/nodeModifyTable.c:1030-1092",
+            "src/backend/executor/nodeModifyTable.c:283-337",
+            "src/backend/utils/adt/json.c:770-892",
+            "src/backend/commands/analyze.c:186-282",
+            "classForm->relkind != RELKIND_RELATION|classForm->relkind == RELKIND_RELATION"
+          ]
+        },
+        {
+          "bytes": 7866,
+          "elapsed": 24.44,
+          "sha256": "c7fcfcf9d23a31e0a9b8a9575f5c463cc1b260011d736a78fa36e575360e76dd",
+          "start": 1798440742.6844747,
+          "terms": [
+            "src/backend/postmaster/autovacuum.c:1930-2019",
+            "^do_autovacuum\\(|^ExecInsert\\(|^analyze_rel\\(",
+            "src/backend/utils/adt/json.c:877-893",
+            "pgstat_report_analyze\\(|acquire_inherited_sample_rows\\(onerel|inherited statistics|inh.*pg_statistic",
+            "src/backend/executor/execIndexing.c:765-895"
+          ]
+        },
+        {
+          "bytes": 8379,
+          "elapsed": 34.166,
+          "sha256": "7dc931327cd9d356f6dddc53500ad6c64e94c7db99796364918f6433c450a636",
+          "start": 1798440752.419912,
+          "terms": [
+            "src/backend/commands/analyze.c:660-698",
+            "RI_FKey_check_ins|CreateFKCheckTrigger\\(",
+            "src/backend/commands/trigger.c:5960-6014",
+            "src/backend/executor/execIndexing.c:585-622",
+            "check_exclusion_or_unique_constraint\\(",
+            "src/backend/commands/analyze.c:510-534"
+          ]
+        },
+        {
+          "bytes": 3024,
+          "elapsed": 42.891,
+          "sha256": "12d405bf16cab5dd9c56277e982db65fe97abcc0413d6ddf3c5194511dd39f08",
+          "start": 1798440761.2698977,
+          "terms": [
+            "src/backend/commands/tablecmds.c:12314-12351",
+            "src/backend/executor/execIndexing.c:625-642",
+            "src/backend/commands/analyze.c:593-620"
+          ]
+        }
+      ]
+    }
+  }
+}

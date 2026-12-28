@@ -1,0 +1,16 @@
+{
+  "frozen_utc": "2026-12-28T06:59:30.382165+00:00",
+  "sha256": {
+    "scripts/kernel-trials/community/next-input.json": "9f1849f23ed95cc54ce2fcec5fb789e67425ac97358510ea24331404292c6ff0",
+    "scripts/kernel-trials/community/next-key.json": "018993f7f099c119838a9da344ea23223b69f7f278a833d094fdc55d6f65cd62",
+    "scripts/kernel-trials/community/read.py": "5ebfa1258ba1b84f17e59da3c260f537d99b02225f817a31908e6200566bec59",
+    "scripts/kernel-trials/community/retrieve.py": "312563dbd77b87d4b66f11b980249f70316dbd8778d0436e1fb35ab7a6d452bf",
+    "scripts/kernel-trials/community/focus.py": "9c22fb36b4561532ce1d227d516a71c73e211a119f0ad66761fb3d3a35fa46b7",
+    "scripts/kernel-trials/community/protocol.md": "c832321ac9721d61beff21e0a0fce4393ea51ded313c0a1c0ecaa6900372e9df",
+    "scripts/kernel-trials/community/prepare.py": "54de9fd18c36c4c0d2b6d2c01ca78b53d5050e417692df6b8a645edc0bbbaf55",
+    "scripts/kernel-trials/community/followup.py": "b353119820de86a536d26a8f437b40304ed7557ba4e229a70b517782fe4dd43f",
+    "scripts/kernel-trials/evidence.py": "e5b7b374f839df71fe2e33f497ab4eaae790596c9822ab2305f4cc6eb61f38e6",
+    "target/release/kb.exe": "3a92c90158d2c70a9c4f5891ab8936626c4e5a165a54d54926e74bd78608869b",
+    ".local/community17/hashes.json": "02846a54995ed3cc94c0065622fb31123f51fa9b77809a57158b0a5a21a907af"
+  }
+}

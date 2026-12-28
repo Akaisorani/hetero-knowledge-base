@@ -15,12 +15,12 @@
 .\target\debug\kb.exe catalog --data-dir .local/fraud-hybrid-knowledge --fraud-dir .local/fraud-v02
 
 # 内置 Agent 生成、校验并本地运行 SQL，结果含 SQL、计划、行与引用
-.\target\debug\kb.exe ask --data-dir .local/fraud-hybrid-knowledge --key-file '.local/llm-key.txt' --question '搜索两个冒充银行客服要求共享屏幕的合成案例，返回路径、行号和文件版本'
+.\target\debug\kb.exe ask --data-dir .local/fraud-hybrid-knowledge --key-file '.local/llm-key.txt' --question '搜索两个酒店退房后押金重复入账的合成案例，返回路径、行号和文件版本'
 ```
 
 在第一条命令增加 `--mode plan`，能看到 `VectorApplyExec` 的 `s.query_text`、`GraphApplyExec` 的 `h.root_id` 和 `SqliteApplyExec` 的 `g.neighbor_id`。规划可在数据目录尚未创建时执行。图命中来自向量召回的工单映射，样例中的工单映射由合成文件名和 SQLite 对象元数据建立。
 
-## 本机结果
+## 原版样本的本机结果
 
 - 银行链路返回 165 行。3 条输入预警去重为 2 条文本，一次 LanceDB 请求完成检索。9 条向量命中对应 5 个不同根，在一次 LadybugDB 请求中查图。SQLite 在 5 次回查中共收到 63 个原生键，包含前置行为筛选、工单元数据和邻居特征。图算子的最大输出批为 165 行，SQLite 的最大输出批为 32 行。样例的一次本机耗时约 11.6 秒，含本地 E5 推理，尚缺同语义逐参数和完整物化基线。
 - 最短路用例返回 `2, 2, NULL, NULL`。两条相同端点对复用了结果，空参数保留左行；两个不同的非空参数对共一次图查询。另用知识库 `Object` 图查关联 Chunk，将 SQLite 摘要列传给 LanceDB，验证图结果能驱动向量查询。

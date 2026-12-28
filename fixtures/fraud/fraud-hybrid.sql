@@ -9,7 +9,7 @@ WITH case_users(user_id, case_filename) AS (
         e.object_id AS case_object_id,
         e.score AS semantic_score,
         e.path AS case_path
-    FROM knowledge_evidence('冒充银行客服要求共享手机画面，随后出现陌生扣款', 3, 0, 3) e
+    FROM knowledge_evidence('酒店退房后，信用卡账单上出现两笔相同的押金，想退回多扣的一笔', 3, 0, 3) e
     JOIN case_users c ON ends_with(e.path, c.case_filename)
     WHERE e.relation = 'MATCH'
 ), cases AS (

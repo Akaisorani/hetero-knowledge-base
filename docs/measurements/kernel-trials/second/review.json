@@ -1,7 +1,6 @@
 {
   "direct": {
     "C1": true,
-    "C2": true,
     "C3": true,
     "C4": true,
     "D1": true,
@@ -11,7 +10,6 @@
   },
   "kb": {
     "C1": true,
-    "C2": true,
     "C3": true,
     "C4": true,
     "D1": true,

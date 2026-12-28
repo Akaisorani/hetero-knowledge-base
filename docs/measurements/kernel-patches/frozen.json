@@ -1,0 +1,22 @@
+{
+  "inputs": {
+    "blind.json": "8900c17f670aece03cb9d587768258d55999d9cd2281d021943838df3e363a2c",
+    "public.json": "942ed16b83b7a1b11600f5cee2d8983f024fe752f1632edf710f6f2264410194",
+    "holdout.json": "3a12135e213d2f57207d0b2d4c6ba97ac515f8135b1adfab549fa80511c630cd",
+    "rubric.json": "aec9055962c45ae4eef754baf65e86f7e5f567eb718533a59824c34d67aa1dce"
+  },
+  "arms": {
+    "direct": {
+      "sha256": "77ad1063ecbcf2b25df2456e1e9a08ddd96ec293405e76626354fa8c68a45f2a",
+      "started": "2026-12-26T17:08:59+00:00",
+      "finished": "2026-12-26T17:16:37.876463+00:00",
+      "seconds": 458.876
+    },
+    "kb": {
+      "sha256": "22e4ae602441c1a02fabc2fe46cdd94baac3e0a0e918a76d46d594772558bb7b",
+      "started": "2026-12-26T17:09:18+00:00",
+      "finished": "2026-12-26T17:16:32.220030+00:00",
+      "seconds": 434.22
+    }
+  }
+}

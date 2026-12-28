@@ -1,0 +1,91 @@
+{
+  "started_utc": "2026-12-26 17:08:59 UTC",
+  "cases": {
+    "Q1": {
+      "cause": "src/backend/optimizer/util/clauses.c:contain_nonstrict_functions_walker 漏掉 JsonConstructorExpr。JSON 数组和对象遇到 NULL 参数仍能构造非空值。prepjointree.c:pullup_replace_vars_callback 上拉右侧子查询时见到本层 code 且未发现非严格节点，省略了整项的 PlaceHolderVar，只给内部 Var 加了 varnullingrels。未匹配的 4 因而在补 NULL 后重新执行 json_array(99,NULL)，默认 ABSENT ON NULL 生成 [99]。将构造器判为非严格，使外连接对整个投影补 SQL NULL。",
+      "edits": [
+        {
+          "path": "src/backend/optimizer/util/clauses.c",
+          "old": "\tif (IsA(node, XmlExpr))\n\t\treturn true;\n\tif (IsA(node, NullTest))",
+          "new": "\tif (IsA(node, XmlExpr))\n\t\treturn true;\n\tif (IsA(node, JsonConstructorExpr))\n\t\treturn true;\n\tif (IsA(node, NullTest))"
+        }
+      ],
+      "test": "原查询前两行不变，4 的 details IS NULL 为真。改用 json_array(99,code NULL ON NULL) 或 json_object('k' VALUE code)，未匹配行也须为 SQL NULL。用独立连接键使匹配行的 code 为 NULL，默认数组仍须得到 [99]。"
+    },
+    "Q2": {
+      "cause": "src/backend/optimizer/plan/analyzejoins.c:join_is_removable、remove_rel_from_eclass 与 path/equivclass.c:generate_base_implied_equalities_no_const 之间存在时序问题。CTE 内联后 5 被包成 PlaceHolderVar，第二个左连接因 WHERE 的严格等号而简化，删除单行 RESULT 时把占位符求值范围移到 parcel、tag 及第一层外连接。p.depot=PHV(5) 被吸收进等价类，此时两成员不都属于 parcel，未产生基表限制。唯一约束允许移除 tag 后，PHV 缩到 parcel，等价类的基表推导已结束，后续也没有连接来执行等式，导致 6 和 9 混入。对无常量、多成员等价类中会降至单表的外连接成员，保留该次连接，以便按原求值层级执行等式。",
+      "edits": [
+        {
+          "path": "src/backend/optimizer/plan/analyzejoins.c",
+          "old": "\t\t\treturn false;\t\t/* contained expression references innerrel */\n\t}\n\n\t/*\n\t * Search for mergejoinable clauses that constrain the inner rel against",
+          "new": "\t\t\treturn false;\t\t/* contained expression references innerrel */\n\t}\n\n\t/*\n\t * Base equalities have already been generated.  If removing this\n\t * join demotes an EC member (e.g. a PHV) to a single baserel,\n\t * a required equality could escape both base and join processing.\n\t */\n\tif (innerrel->has_eclass_joins)\n\t{\n\t\tint\t\t\ti = -1;\n\n\t\twhile ((i = bms_next_member(innerrel->eclass_indexes, i)) >= 0)\n\t\t{\n\t\t\tEquivalenceClass *ec = list_nth(root->eq_classes, i);\n\n\t\t\tif (ec->ec_has_const || list_length(ec->ec_members) <= 1 ||\n\t\t\t\t!bms_is_member(sjinfo->ojrelid, ec->ec_relids))\n\t\t\t\tcontinue;\n\t\t\tforeach(l, ec->ec_members)\n\t\t\t{\n\t\t\t\tEquivalenceMember *em = lfirst(l);\n\t\t\t\tRelids\t\tremaining;\n\n\t\t\t\tif (!bms_is_member(sjinfo->ojrelid, em->em_relids))\n\t\t\t\t\tcontinue;\n\t\t\t\tremaining = bms_difference(em->em_relids, innerrel->relids);\n\t\t\t\tremaining = bms_del_member(remaining, sjinfo->ojrelid);\n\t\t\t\tif (bms_membership(remaining) == BMS_SINGLETON)\n\t\t\t\t\treturn false;\n\t\t\t\tbms_free(remaining);\n\t\t\t}\n\t\t}\n\t}\n\n\t/*\n\t * Search for mergejoinable clauses that constrain the inner rel against"
+        }
+      ],
+      "test": "原例仅有 8。将 target 值改为 3 只返回 6。改成 99 则无行。插入 tag(8,4) 仍只返回 8。普通的 SELECT p.id FROM parcel p LEFT JOIN tag t ON t.parcel=p.id AND t.kind=4 应仍能消去该连接。"
+    },
+    "Q3": {
+      "cause": "src/backend/optimizer/path/equivclass.c:generate_base_implied_equalities_const 将 a=b 与 b=伪常量推导成 a、b 各与同一表达式比较。IN 的子查询跨层引用 r.zone，对 fee 层没有直接 parParam，可以用哈希，但仍依赖外层参数。src/backend/executor/nodeSubplan.c:ExecInitSubPlan 为两份表达式各建 SubPlanState 和哈希表，却按 plan_id 共享底层 PlanState。execAmi.c:ExecReScan 只在共享状态上传递 chgParam。ExecHashSubPlan 首份重建时消耗了这个标记，第二份仍能命中旧哈希。zone 从 1 变为 0 后两列被要求取不同值，漏掉 (1,1)。重扫时为每个相关哈希实例单独记下失效，直到该实例重建完成才清除。",
+      "edits": [
+        {
+          "path": "src/include/nodes/execnodes.h",
+          "old": "\tbool\t\thavenullrows;\t/* true if hashnulls is not empty */",
+          "new": "\tbool\t\thavenullrows;\t/* true if hashnulls is not empty */\n\tbool\t\thashInvalid;\t/* parameter change pending for this hash table */"
+        },
+        {
+          "path": "src/backend/executor/execAmi.c",
+          "old": "\t\t\tif (splan->plan->extParam != NULL)\n\t\t\t\tUpdateChangedParamSet(splan, node->chgParam);",
+          "new": "\t\t\tif (splan->plan->extParam != NULL)\n\t\t\t{\n\t\t\t\tUpdateChangedParamSet(splan, node->chgParam);\n\t\t\t\t/* Other copies can consume the shared PlanState's chgParam. */\n\t\t\t\tif (sstate->subplan->useHashTable && splan->chgParam != NULL)\n\t\t\t\t\tsstate->hashInvalid = true;\n\t\t\t}"
+        },
+        {
+          "path": "src/backend/executor/nodeSubplan.c",
+          "old": "\tif (node->hashtable == NULL || planstate->chgParam != NULL)\n\t\tbuildSubPlanHash(node, econtext);",
+          "new": "\tif (node->hashtable == NULL || node->hashInvalid ||\n\t\tplanstate->chgParam != NULL)\n\t{\n\t\tbuildSubPlanHash(node, econtext);\n\t\tnode->hashInvalid = false;\n\t}"
+        }
+      ],
+      "test": "原查询排序后应为 (0,1) 两次、(1,2) 两次、(2,2) 一次。按 0、1、NULL、1、0 的物理顺序重新插入，计数按输入分别为 1、2、0、2、1。另测无外部参数的 IN，重复扫描仍能复用哈希表。"
+    },
+    "Q4": {
+      "cause": "src/backend/optimizer/plan/subselect.c:build_subplan 在外层表达式预处理时就调用 cost_subplan。costsize.c:cost_qual_eval_walker 估算 testexpr 中 ScalarArrayOpExpr 的代价，对 array_agg(qty) 调用 src/backend/utils/adt/selfuncs.c:estimate_array_length。此时外层 PlannerInfo 已存在，但 query_planner 尚未建立 simple_rel_array。examine_variable 提取聚合参数的 relid 1 并调用 find_base_rel，触发 no relation entry。只在数组统计所需的关系数组已初始化时查统计，其余复杂表达式沿用默认长度。",
+      "edits": [
+        {
+          "path": "src/backend/utils/adt/selfuncs.c",
+          "old": "\telse if (arrayexpr && root)\n\t{\n\t\t/* See if we can find any statistics about it */",
+          "new": "\telse if (arrayexpr && root && root->simple_rel_array != NULL)\n\t{\n\t\t/* SubPlan costing can precede setup_simple_rel_arrays() */"
+        }
+      ],
+      "test": "原例返回一行 true。把 2 换成 4，结果 false。清空 sale 后 array_agg 为 NULL，结果 SQL NULL。另测常量数组和已 ANALYZE 的数组列，仍可使用已知长度或统计。"
+    },
+    "Q5": {
+      "cause": "src/backend/optimizer/plan/analyzejoins.c:remove_rel_from_restrictinfo 在删除唯一性可证的 receipt 左连接时，只清理 clause_relids 和 required_relids。prepjointree.c:replace_vars_in_jointree 给 FULL JOIN 的常量输出加 PlaceHolderVar 以标识来源，右侧 NULL 的求值范围本来含 receipt 和下层外连接编号。即使 ph_eval_at 已缩小，等号对应的 right_relids 仍带着这些编号，path/joinpath.c:clause_sides_match_join 无法将它归到现存任一输入，合并和哈希连接路径均失败。同步清理二元条件两侧的集合及基表计数，并在修改可能与条件共享的等价类成员集合前复制。",
+      "edits": [
+        {
+          "path": "src/backend/optimizer/plan/analyzejoins.c",
+          "old": " * We only bother to clean out bits in clause_relids and required_relids,\n * not nullingrel bits in contained Vars and PHVs.  (This might have to be\n * improved sometime.)  However, if the RestrictInfo contains an OR clause\n * we have to also clean up the sub-clauses.\n */\nstatic void\nremove_rel_from_restrictinfo(RestrictInfo *rinfo, int relid, int ojrelid)\n{\n\t/*\n\t * initsplan.c is fairly cavalier about allowing RestrictInfos to share\n\t * relid sets with other RestrictInfos, and SpecialJoinInfos too.  Make\n\t * sure this RestrictInfo has its own relid sets before we modify them.\n\t * (In present usage, clause_relids is probably not shared, but\n\t * required_relids could be; let's not assume anything.)\n\t */\n\trinfo->clause_relids = bms_copy(rinfo->clause_relids);\n\trinfo->clause_relids = bms_del_member(rinfo->clause_relids, relid);\n\trinfo->clause_relids = bms_del_member(rinfo->clause_relids, ojrelid);\n\t/* Likewise for required_relids */\n\trinfo->required_relids = bms_copy(rinfo->required_relids);\n\trinfo->required_relids = bms_del_member(rinfo->required_relids, relid);\n\trinfo->required_relids = bms_del_member(rinfo->required_relids, ojrelid);",
+          "new": " * Update both the clause and operand relids.  Nulling bits in the\n * contained Vars and PHVs are left alone.\n */\nstatic void\nremove_rel_from_restrictinfo(RestrictInfo *rinfo, int relid, int ojrelid)\n{\n\tRelids\t\tremoved = bms_add_member(bms_make_singleton(relid), ojrelid);\n\n\t/* These sets can be shared with other planner nodes. */\n\tif (bms_is_member(relid, rinfo->clause_relids))\n\t\trinfo->num_base_rels--;\n\trinfo->clause_relids = bms_difference(rinfo->clause_relids, removed);\n\trinfo->required_relids = bms_difference(rinfo->required_relids, removed);\n\trinfo->left_relids = bms_difference(rinfo->left_relids, removed);\n\trinfo->right_relids = bms_difference(rinfo->right_relids, removed);\n\tbms_free(removed);"
+        },
+        {
+          "path": "src/backend/optimizer/plan/analyzejoins.c",
+          "old": "\t\t\tcur_em->em_relids = bms_del_member(cur_em->em_relids, relid);",
+          "new": "\t\t\t/* em_relids can be shared with an ec_sources operand. */\n\t\t\tcur_em->em_relids = bms_copy(cur_em->em_relids);\n\t\t\tcur_em->em_relids = bms_del_member(cur_em->em_relids, relid);"
+        }
+      ],
+      "test": "原查询返回 (7,NULL) 和 (NULL,NULL) 各一行。交换 ON 等号左右两边也应相同。把 z.id 换为 7 时应只有一行 (7,7)。保留不满足唯一性、可产生重复结果的内表进行对照，不能消掉有重复匹配的左连接。"
+    },
+    "Q6": {
+      "cause": "src/backend/optimizer/prep/prepjointree.c:pull_up_simple_subquery 在展开连接别名之前就做了第二次 is_simple_subquery 检查。递归上拉 f 后，s.id 藏在 pair 的 joinaliasvars 中，目标列表仍只有本层整行 Var，故 pull_varnos_of_level 未发现它指向上方 LEFT JOIN 之外的 s。随后展开为 RowExpr 并替换 t.flag，导致 c.id=t.flag 的 ON 条件越出原连接作用域，被推迟到补 NULL 之后过滤，丢掉 flag=0 的两条左行。先在副本上展开目标列表，再复检 LATERAL 外部引用，保留不安全的子查询边界。",
+      "edits": [
+        {
+          "path": "src/backend/optimizer/prep/prepjointree.c",
+          "old": "\t/*\n\t * We must flatten any join alias Vars in the subquery's targetlist,\n\t * because pulling up the subquery's subqueries might have changed their\n\t * expansions into arbitrary expressions, which could affect\n\t * pullup_replace_vars' decisions about whether PlaceHolderVar wrappers\n\t * are needed for tlist entries.  (Likely it'd be better to do\n\t * flatten_join_alias_vars on the whole query tree at some earlier stage,\n\t * maybe even in the rewriter; but for now let's just fix this case here.)\n\t */\n\tsubquery->targetList = (List *)\n\t\tflatten_join_alias_vars(subroot, subroot->parse,\n\t\t\t\t\t\t\t\t(Node *) subquery->targetList);\n\n\t/*\n\t * Adjust level-0 varnos in subquery",
+          "new": "\t/*\n\t * Adjust level-0 varnos in subquery"
+        },
+        {
+          "path": "src/backend/optimizer/prep/prepjointree.c",
+          "old": "\tpull_up_subqueries(subroot);\n",
+          "new": "\tpull_up_subqueries(subroot);\n\n\t/*\n\t * Pullup can put arbitrary expressions in join aliases.  Flatten them\n\t * before checking for lateral references hidden in the targetlist and\n\t * before deciding which output expressions need PlaceHolderVars.\n\t */\n\tsubquery->targetList = (List *)\n\t\tflatten_join_alias_vars(subroot, subroot->parse,\n\t\t\t\t\t\t\t\t(Node *) subquery->targetList);\n"
+        }
+      ],
+      "test": "应得到 (1,0,NULL)、(2,0,NULL)、(NULL,1,1)。把内部 ON false 改为 ON true，第二列恒为 0，三个 s 行全部保留，第三列均为 NULL。再加入 sensor(0) 后 flag=0 的行应能匹配 c.id=0。"
+    }
+  }
+}

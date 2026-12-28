@@ -1,0 +1,44 @@
+{
+  "D1": {
+    "url": "https://stackoverflow.com/questions/79728189/unique-constraint-on-partitioned-table-must-include-all-partitioning-columns",
+    "cause": "分区索引按分区检查唯一性，唯一键必须包含全部分区列，保证相同键不会落在不同分区。IDENTITY 的取号行为不能保证显式补录的跨分区唯一性。",
+    "fix": "可用独立非分区登记表，主键 ticket，另建唯一键 (ticket, shipped_on)。分区表以 (ticket, shipped_on) 为主键并用两列外键引用登记表，在同一事务登记后写明细。也接受能可靠保证每个 ticket 只对应一个日期的等效设计。单改复合主键或只建 ticket 外键不够。",
+    "probe": "用同日不同号、同号不同月和同号同日做对照，首组可写，后两组都应拒绝。单用复合主键对照时跨月复号可写。",
+    "sites": ["src/backend/commands/indexcmds.c:DefineIndex"]
+  },
+  "D2": {
+    "url": "https://stackoverflow.com/questions/66474287/error-when-creating-a-generated-column-in-postgresql",
+    "cause": "存储生成列表达式在规划后检查不可变性，CURRENT_DATE 是 STABLE，通用 concat 也为 STABLE。只改其中一项仍不能通过。",
+    "fix": "把入库日放在普通 date 列并以 CURRENT_DATE 作默认值，生成列使用该列的年份和明确的文本拼接运算符；也可在插入时写定普通单号。不能把依赖当前日期的函数虚标为 IMMUTABLE。",
+    "probe": "分别固定日期、仅将 concat 换为文本拼接，两者单独都仍失败。两处都改后建表成功，指定往年入库日期，修改无关列时标签保持该年份。",
+    "sites": ["src/backend/catalog/heap.c:cookDefault", "src/backend/optimizer/util/clauses.c:contain_mutable_functions_walker"]
+  },
+  "D3": {
+    "url": "https://stackoverflow.com/questions/75346354/posgresql-insert-on-conflict-sometimes-does-not-work-with-partial-index",
+    "cause": "自动策略通常先用五次定制计划，再尝试构建通用计划做成本比较。推断仲裁索引时冲突目标的谓词须蕴含部分索引谓词。通用计划不能假设 $4 恒为 web，在构建阶段就可能失败，无须真的选定通用计划。",
+    "fix": "将 ON CONFLICT(sku) WHERE channel='web' 的索引谓词写成固定条件，去掉第四参数，保留部分唯一索引。也可分别准备不同渠道的语句。不能把 sku 改为全渠道唯一。",
+    "probe": "在隔离会话分别使用 force_generic_plan 和 force_custom_plan，前者原语句可首次即失败，后者绑定 web 可成功；改固定谓词后验证反复写 web 和重复写线下行。",
+    "sites": ["src/backend/optimizer/util/plancat.c:infer_arbiter_indexes", "src/backend/utils/cache/plancache.c:choose_custom_plan", "src/backend/utils/cache/plancache.c:GetCachedPlan"]
+  },
+  "D4": {
+    "url": "https://dba.stackexchange.com/questions/339364/how-to-have-postgres-return-id-when-on-conflict-do-nothing",
+    "cause": "唯一性冲突检查能发现未提交的竞争行并等待，竞争者提交后 DO NOTHING 不产生 RETURNING 行。同一语句的普通查询仍使用开始时的可见性快照，看不到刚刚提交的行。",
+    "fix": "在 READ COMMITTED 下零行时用新语句重查或重试取号流程，考虑并发删除时的有限重试和失败处理。不能依靠无意义的 DO UPDATE 取号。",
+    "probe": "控制甲在乙语句开始前提交、等待时提交或等待时回滚，分别验证已有号、空结果后新语句看见已有号、乙自行插入并得到号。",
+    "sites": ["src/backend/executor/execIndexing.c:check_exclusion_or_unique_constraint", "src/backend/executor/nodeModifyTable.c:ExecInsert", "src/backend/access/nbtree/nbtinsert.c:_bt_check_unique", "src/backend/utils/time/snapmgr.c:GetTransactionSnapshot"]
+  },
+  "D5": {
+    "url": "https://stackoverflow.com/questions/12838111/django-db-migrations-cannot-alter-table-because-it-has-pending-trigger-events",
+    "cause": "外键的内部约束触发器会排入延后执行的行事件，即便父键有效也存在未完成事件。ALTER 检查同一关系是否有待处理事件，避免在后续触发前改变其结构。",
+    "fix": "从失败事务回滚后重试，在 INSERT 与 ALTER 之间 SET CONSTRAINTS ALL IMMEDIATE 或指定该外键，提前执行待处理事件。也可利用初始空表把 ALTER 放在 INSERT 之前，仍用同一事务。",
+    "probe": "只改变约束检查时机或 DDL/DML 顺序重跑，对照 ALTER 成功。改为不存在的父键时立刻检查应报外键错误，说明约束仍然有效。",
+    "sites": ["src/backend/commands/tablecmds.c:CheckTableNotInUse", "src/backend/commands/trigger.c:AfterTriggerPendingOnRel", "src/backend/commands/trigger.c:AfterTriggerSetState"]
+  },
+  "D6": {
+    "url": "https://stackoverflow.com/questions/61303494/postgres-not-setting-foreign-key-to-null-when-truncating",
+    "cause": "TRUNCATE 按引用关系集合检查外键，不逐行执行 DELETE 及对应的 SET NULL 动作，子表为空也不会消除依赖。",
+    "fix": "在演练库上使用 DELETE FROM team，由外键动作把关联值置空。TRUNCATE CASCADE 或同时截断子表会丢失任务，不能采用。",
+    "probe": "在隔离事务中记录父子表行数和子表键，执行 DELETE 后验证父表为空、子表行及主键保留且原关联值变空，再回滚。可用空子表对照 TRUNCATE 的外键检查。",
+    "sites": ["src/backend/catalog/heap.c:heap_truncate_check_FKs", "src/backend/catalog/heap.c:heap_truncate_find_FKs", "src/backend/commands/tablecmds.c:ExecuteTruncateGuts"]
+  }
+}

@@ -318,14 +318,15 @@ async function main() {
     await waitIdle();
   };
   const row = root => page.locator(".source-row").filter({ has: page.getByText(root, { exact: true }) });
-  const openPreview = async (query, filename, expected) => {
+  const openPreview = async (query, filename, expected, lang="zh-CN", capture=null) => {
     await search(query);
     const result = page.locator(".evidence-item").filter({ hasText: filename }).filter({ hasText: expected }).first();
-    await result.getByRole("button", { name: "核对原文" }).click();
+    await result.getByRole("button", { name: lang==="en"?"Check original":"核对原文" }).click();
     await page.locator("#evidence-dialog[open]").waitFor();
     const location = await page.locator("#evidence-location").innerText();
     assert.ok((await page.locator("#evidence-text").innerText()).includes(expected));
-    await page.locator("#evidence-dialog").getByRole("button", { name: "关闭" }).click();
+    if(capture) await page.screenshot({path:capture});
+    await page.locator("#evidence-dialog").getByRole("button", { name: lang==="en"?"Close":"关闭" }).click();
     return location;
   };
   const close = async () => {
@@ -359,7 +360,7 @@ async function main() {
     }
     if (process.argv.includes("--languages")) {
       page.setDefaultTimeout(14000);
-      const out=path.join(repo,".local","v13-ui");
+      const out=path.join(repo,".local","v13-ui",randomUUID());
       await fs.mkdir(out,{recursive:true});
       await clickNav("general");
       for(const lang of ["en","zh-CN"]){
@@ -386,13 +387,40 @@ async function main() {
             if(layout.scroll>1 || layout.clipped.length || lang==="en" && layout.chinese.length) console.log(id,width,lang,layout);
             assert.deepEqual(layout.clipped,[],id+" clipped controls");
             assert.ok(layout.scroll<=1,id+" overflows horizontally");
-            if(width===1024 && lang==="en") await page.screenshot({path:path.join(out,id+".png")});
+            if(width===1024) await page.screenshot({path:path.join(out,lang+"-"+id+".png")});
           }
         }
         await clickNav("general");
       }
+      // Reuse exactly one local generation and the same query in both locales.
+      page.setDefaultTimeout(90000);
+      await clickNav("library");
+      await page.locator("#workspace-field").fill(workspace);
+      await page.locator("#model-field").fill("");
+      await page.locator("#test-model").check();
+      await page.locator("#save-settings").click();
+      await waitIdle();
+      await clickNav("sources");
+      await page.locator("#watch-field").uncheck();
+      await page.locator("#source-field").fill(alpha);
+      await page.locator("#ingest").click();
+      await finishScan();
+      await page.setViewportSize({width:900,height:840});
+      for(const lang of ["zh-CN","en"]){
+        await clickNav("general");
+        await page.locator("#language").selectOption(lang);
+        await page.waitForSelector('html[lang="'+lang+'"] body[data-ready="true"]');
+        await waitIdle();
+        await clickNav("search");
+        await page.locator("#search-options").evaluate(el=>el.open=true);
+        await page.locator("#retrieval-mode").selectOption("lexical");
+        const location=await openPreview("ALPHA_DOCUMENT","decision.txt",originalText,
+          lang,path.join(out,lang+"-evidence.png"));
+        assert.ok(location.includes(path.join(alpha,"decision.txt")),location);
+        assert.match(location,lang==="en"?/Version 1/:/版本 1/);
+      }
       assert.deepEqual(errors,[]);
-      console.log("PASS bilingual navigation, single selection and layout");
+      console.log("PASS bilingual navigation, single selection, layout and evidence",out);
       return;
     }
     if(process.argv.includes("--audit-links")){

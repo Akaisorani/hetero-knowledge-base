@@ -1,0 +1,16 @@
+{
+  "version": 170002,
+  "sql": "select jsonb_typeof(v), v ->> 0, jsonb_typeof((v #>> '{}')::jsonb) from (values ('[\"north\",\"south\"]'::jsonb), (to_jsonb('[\"north\",\"south\"]'::text))) t(v)",
+  "results": [
+    [
+      "array",
+      "north",
+      "array"
+    ],
+    [
+      "string",
+      "[\"north\",\"south\"]",
+      "array"
+    ]
+  ]
+}

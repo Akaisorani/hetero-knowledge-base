@@ -1,0 +1,58 @@
+{
+  "N1": {
+    "url": "https://stackoverflow.com/questions/18297980/pg-copy-error-invalid-input-syntax-for-integer",
+    "cause": "COPY 的 CSV 模式默认用零长度字段表示 NULL。未加引号时按此规则识别，带引号的空字段则交给类型输入函数作为空串。整数列允许 NULL 也不能解析空字符串。",
+    "fix": "COPY intake FROM STDIN WITH (FORMAT csv, FORCE_NULL (units))。只在 units 列把带引号且与空值标记相同的输入也转成 NULL。",
+    "probe": "以相同字段分别试导 A1 和 B2，原命令只在 B2 失败。修改后按 ref 核对 (units,memo IS NULL,memo='')，A1 为 (NULL,false,true)，B2 为 (NULL,true,NULL)，C3 为 (0,false,false)。若把 FORCE_NULL 也用于 memo，A1 的空串会丢失。",
+    "sites": ["src/backend/commands/copyfromparse.c:CopyReadAttributesCSV", "src/backend/commands/copyfromparse.c:NextCopyFrom"]
+  },
+  "N2": {
+    "url": "https://stackoverflow.com/questions/39730041/query-with-regexp-matches-in-select-returns-empty-result-set",
+    "cause": "regexp_matches 在投影中返回集合，g 使 41 的两次匹配各生成一行，42 没有匹配就不产生行，43 产生一行。[1] 只取每个匹配数组的首个捕获组。",
+    "fix": "改成 SELECT id, (regexp_match(note,'box=([0-9]+)'))[1] AS code FROM t，使用单数标量函数且不带 g。41、42、43 分别得到文本 07、SQL NULL、文本 12。",
+    "probe": "只去掉 g 仍用 regexp_matches，41 变为一行但 42 仍缺失。改用 regexp_match 后 42 回来且 code IS NULL 为真，可区分匹配次数和空集的影响。",
+    "sites": ["src/backend/utils/adt/regexp.c:regexp_matches", "src/backend/executor/nodeProjectSet.c:ExecProjectSet", "src/backend/executor/nodeProjectSet.c:ExecProjectSRF", "src/backend/utils/adt/regexp.c:regexp_match"]
+  },
+  "N3": {
+    "url": "https://stackoverflow.com/questions/31567599/postgres-default-for-column-string-cannot-be-cast-automatically-to-type-enum",
+    "cause": "USING 指定旧行值怎样转换。列已有的默认表达式会另按赋值转换规则检查，原默认值已是 text，不能在该规则下自动转换为 job_phase。显式转换现有行成功不能证明默认表达式能自动转换。",
+    "fix": "在新的事务中执行 BEGIN; ALTER TABLE outbox ALTER COLUMN phase DROP DEFAULT; ALTER TABLE outbox ALTER COLUMN phase TYPE job_phase USING phase::job_phase; ALTER TABLE outbox ALTER COLUMN phase SET DEFAULT 'queued'::job_phase; COMMIT; 原非空限制保留。",
+    "probe": "用同定义空表重复原 ALTER 也会失败。仅去掉默认值后原转换可过，恢复新默认后 INSERT INTO outbox DEFAULT VALUES RETURNING phase,pg_typeof(phase) 应返回 queued 和 job_phase，核对旧值各组数量不变。",
+    "sites": ["src/backend/commands/tablecmds.c:ATExecAlterColumnType"]
+  },
+  "N4": {
+    "url": "https://dba.stackexchange.com/questions/53811/why-would-you-index-text-pattern-ops-on-a-text-column",
+    "cause": "jsonb 数组的 @> 对右侧每个标量在左侧数组中查找，找到后不消耗该元素。两次查找 8 可复用同一个 8，所以左侧数量不足时也可能为真。",
+    "fix": "以 $1 为需求数组，SELECT s.id FROM stock s WHERE NOT EXISTS (SELECT value FROM jsonb_array_elements($1::jsonb) EXCEPT ALL SELECT value FROM jsonb_array_elements(s.parts))。按重数扣减后不存在剩余需求即满足。也可分别按零件计数并排除任何缺数项。",
+    "probe": "对同长的 [8,3,2] 和 [8,3,8] 要求 [8,8,3]，原判定都为真，正确结果仅后者为真。再试 [3,8,2,8] 也为真，空需求匹配全部。只比较总长度或用不带 ALL 的差集会误收第一箱。",
+    "sites": ["src/backend/utils/adt/jsonb_util.c:JsonbDeepContains", "src/backend/utils/adt/jsonb_util.c:findJsonbValueFromContainer"]
+  },
+  "N5": {
+    "url": "https://www.postgresql.org/message-id/21213.1573744342%40sss.pgh.pa.us",
+    "cause": "替换视图时按原列位置核对名字、类型、类型修饰和排序规则，保留旧列前缀才可在末尾追加。新定义第二列变为 district，即使原 title 仍在第三列且类型相同，也被判为列名变化。",
+    "fix": "CREATE OR REPLACE VIEW stop_list AS SELECT id,title,district FROM stops; 新导出使用 SELECT id,district,title FROM stop_list，也可按此顺序另建导出视图。原有两列名称和位置及 names 的含义都保留。",
+    "probe": "在没有任何下游依赖的测试副本上把 district 放在第二列仍报错，改为末尾追加即成功。用 district 和 title 不同的记录核对 names 仍返回 title，新导出的第二列为 district。",
+    "sites": ["src/backend/commands/view.c:checkViewColumns"]
+  },
+  "N6": {
+    "url": "https://stackoverflow.com/questions/12264719/how-to-copy-structure-and-contents-of-a-table-but-with-separate-sequence",
+    "cause": "普通 text B-tree 遵循该 ICU 排序，不能用字节前缀安全推导连续的大小范围。规划器可为等值构造索引条件，但在这个非 C 排序的普通索引上拒绝为部分前缀生成范围条件。行数少和提高顺序扫描代价都无法补出条件。",
+    "fix": "保留原索引给语言排序和普通范围比较，另建 CREATE INDEX catalogue_code_pattern ON catalogue (code text_pattern_ops); 模式运算符类提供适合前缀匹配的比较顺序。",
+    "probe": "在同一数据上比较建索引前后的 EXPLAIN (ANALYZE, BUFFERS)。前缀查询在新索引应可见 ~>=~ 'PX837' 和 ~<~ 'PX838' 一类的范围 Index Cond，仍可有 LIKE 过滤。改成 LIKE '%837' 则没有固定前缀，不会获得该范围。是否最终选用索引还取决于代价。",
+    "sites": ["src/backend/utils/adt/like_support.c:match_pattern_prefix"]
+  },
+  "N7": {
+    "url": "https://stackoverflow.com/questions/75382194/postgres-jsonb-array-elements-returns-cannot-extract-elements-from-a-scalar",
+    "cause": "直接将合法数组文本转为 jsonb 会解析其结构。to_jsonb(text) 把文字内容编码成 JSON 字符串，顶层仍是标量。jsonb_array_elements_text 检查根类型时拒绝该值，即使字符串内容看起来是数组。",
+    "fix": "新写入把数组文本用参数 $1::jsonb 解析。历史查询可用 SELECT id, jsonb_array_elements_text(CASE WHEN jsonb_typeof(tags)='string' THEN (tags #>> '{}')::jsonb ELSE tags END) FROM logs。先提取未加 JSON 引号的内容再解析，原数组保持不变。",
+    "probe": "按 id 查询 jsonb_typeof(tags)，11 为 array，12 为 string。比较 12 的 tags::text::jsonb 和 (tags #>> '{}')::jsonb，前者仍是 string，后者才是 array。修正后两个 id 各有 north 和 south 两行。",
+    "sites": ["src/backend/utils/adt/jsonfuncs.c:elements_worker_jsonb", "src/backend/utils/adt/jsonb.c:datum_to_jsonb_internal"]
+  },
+  "N8": {
+    "url": "https://stackoverflow.com/questions/73680662/postgres-jsonb-contains-should-consider-duplicates",
+    "cause": "bigserial 展开成 bigint、序列和引用该序列的 nextval 默认表达式。LIKE INCLUDING ALL 会复制这个默认表达式，仍引用源序列。它没有按 identity 列的规则另建独立序列。",
+    "fix": "例如新建表时执行 CREATE TABLE trial2 (LIKE batch INCLUDING ALL); ALTER TABLE trial2 ALTER COLUMN id DROP DEFAULT; ALTER TABLE trial2 ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY; 在首次写入前完成，保留其他默认值和主键。也可为新表单建专属序列并把 id 默认值改指新序列。",
+    "probe": "比较 pg_get_expr 展开的两份旧默认表达式或 information_schema.columns.column_default，原两列指向同一个 nextval。新表可用 pg_get_serial_sequence 确认拥有独立序列。在题中三次插入之后，依次向 trial2、batch、trial2 默认插入，id 应为 1、4、2，备注均为 ready。",
+    "sites": ["src/backend/parser/parse_utilcmd.c:expandTableLikeClause", "src/backend/parser/parse_utilcmd.c:transformColumnDefinition"]
+  }
+}

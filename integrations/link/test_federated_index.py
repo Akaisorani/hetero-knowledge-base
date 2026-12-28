@@ -6,11 +6,13 @@ import json
 import os
 import subprocess
 import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
-from federated_index import Index, db, BLOCK
+from federated_index import Index, db, digest, BLOCK, SYNC_RESERVE
 from federation import Center
-from hub import Problem
+from hub import Problem, encode
 
 RUNTIME = Path(os.environ.get("HKB_RUNTIME", Path(__file__).resolve().parents[2] / "target/release"))
 KB = RUNTIME / ("kb.exe" if os.name == "nt" else "kb")
@@ -27,6 +29,64 @@ def ingest(folder, dest):
 
 @unittest.skipUnless(KB.exists(), "requires HKB_RUNTIME")
 class Versions(unittest.TestCase):
+    def test_low_disk_resume_and_commit(self):
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t)
+            folder = root / "inputs"
+            folder.mkdir()
+            origin = Index(root / "origin.sqlite")
+            dest = Index(root / "replica.sqlite")
+            data = folder / "report.txt"
+
+            def version(n, marker, body):
+                data.write_bytes(marker.encode() + body)
+                sha = digest(data.read_bytes())
+                payload = encode([dict(
+                    object_id="item", file_name=data.name, kind="chunk",
+                    file_version=n, excerpt=marker, page=None, start_line=None, end_line=None,
+                )])
+                row = ("fid", str(data), sha, payload)
+                # Supply synthetic export rows to exercise real block framing and
+                # native storage without invoking the document parser on padding.
+                with patch("federated_index.fingerprint", return_value=sha), \
+                     patch("federated_index.export", return_value=[row]):
+                    stamp = origin.refresh(folder)
+                key, = dest.stage(origin.page(""), True)
+                return stamp, key
+
+            old, key = version(1, "PREVIOUS", b"")
+            dest.accept(key, 0, origin.block(key, 0))
+            dest.commit(old)
+            stamp, key = version(2, "REPLACEMENT", b" " * (8 * 1024**2))
+            with dest.receiving():
+                for offset in range(0, 3 * BLOCK, BLOCK):
+                    self.assertEqual(dest.accept(key, offset, origin.block(key, offset)), BLOCK)
+                low = SimpleNamespace(free=SYNC_RESERVE)
+                with patch("federated_index.shutil.disk_usage", return_value=low):
+                    with self.assertRaisesRegex(Problem, "空间不足"):
+                        dest.accept(key, 3 * BLOCK, origin.block(key, 3 * BLOCK))
+            dest = Index(dest.path)
+            self.assertEqual(dest.status()[0], old)
+            self.assertTrue(dest.query(dict(query="PREVIOUS")))
+            self.assertFalse(dest.query(dict(query="REPLACEMENT")))
+            dest.stage(origin.page(""), True)
+            self.assertEqual(dest.pending(), [(key, 3 * BLOCK)])
+            with dest.receiving():
+                offset = 3 * BLOCK
+                while dest.accept(key, offset, origin.block(key, offset)):
+                    offset += BLOCK
+                with patch("federated_index.shutil.disk_usage", return_value=low):
+                    with self.assertRaisesRegex(Problem, "空间不足"):
+                        dest.commit(stamp)
+            dest = Index(dest.path)
+            self.assertEqual(dest.status()[0], old)
+            dest.stage(origin.page(""), True)
+            self.assertEqual(dest.pending(), [])
+            dest.commit(stamp)
+            self.assertEqual(dest.status()[0], stamp)
+            self.assertFalse(dest.query(dict(query="PREVIOUS")))
+            self.assertTrue(dest.query(dict(query="REPLACEMENT")))
+
     def test_shards_and_disabled_sources(self):
         with tempfile.TemporaryDirectory() as t:
             p = Path(t)

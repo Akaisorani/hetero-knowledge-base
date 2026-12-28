@@ -1,0 +1,44 @@
+{
+  "S1": {
+    "url": "https://stackoverflow.com/questions/63997315/union-types-text-and-bigint-cannot-be-matched",
+    "cause": "无括号的 UNION ALL 按左结合的二叉树逐层推断列类型。前两个未定型 NULL 先合并，全部 unknown 时公共类型定为 text。上层再与 sum(int) 的 bigint 合并时类型类别冲突。",
+    "fix": "至少在左边第一对分支中把一个 NULL 显式写成 NULL::bigint。两项缺测仍为 NULL，第三项为 16，列类型为 bigint。",
+    "probe": "对只含两个 NULL 的 UNION 子查询取 pg_typeof 得 text。改成其中一项为 NULL::bigint 后得到 bigint。也可只改变括号先合并右边两项，验证同样的合并值在改变推断顺序后可用。",
+    "sites": ["src/backend/parser/parse_coerce.c:select_common_type", "src/backend/parser/analyze.c:transformSetOperationTree"]
+  },
+  "S2": {
+    "url": "https://www.postgresql.org/message-id/CALZg0g5XLwoqFXsiC05SBiaCZhcB1QXDairtz%2BHexf-NSCXPTw%40mail.gmail.com",
+    "cause": "带 DISTINCT 的聚合要求内部排序表达式属于聚合的常规参数。seq 仅为排序追加的 resjunk 项，解析阶段拒绝。一个标签可对应多个序号，无法由去重值唯一决定排列。",
+    "fix": "先分组 SELECT label,min(seq) AS first_seq FROM t GROUP BY label，再对结果 string_agg(label,'|' ORDER BY first_seq,label)，得到 blue|gold|red。",
+    "probe": "只把内部 ORDER BY 改为 label 会通过但语义不同。把 blue 的最小序号从 1 改为 6，正确输出应变为 gold|red|blue，可排除错误的字母序修正。",
+    "sites": ["src/backend/parser/parse_clause.c:transformDistinctClause", "src/backend/parser/parse_agg.c:transformAggregateCall"]
+  },
+  "S3": {
+    "url": "https://stackoverflow.com/questions/42299101/window-functions-last-valueorder-by-asc-same-as-last-valueorder-by-d",
+    "cause": "last_value 取当前帧末项。有 ORDER BY 的默认 RANGE 帧终点是当前行的最后一个同序行；pos 唯一时不论正逆序，末项均是当前行。",
+    "fix": "两个 OVER 的 ORDER BY 后各加 ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING，或用各自反序的 first_value。每一行分别得到 14、11。",
+    "probe": "只把正序列帧末端放到分区末端，核对中间行从 (37,37) 变为 (14,37)。也可将默认帧的同序行分组测试，与 ROWS 模式比较。",
+    "sites": ["src/backend/utils/adt/windowfuncs.c:window_last_value", "src/backend/executor/nodeWindowAgg.c:WinGetFuncArgInFrame", "src/backend/executor/nodeWindowAgg.c:update_frametailpos"]
+  },
+  "S4": {
+    "url": "https://stackoverflow.com/questions/53270410/generate-series-over-daylight-savings-change-varied-results-depending-on-server-timezone",
+    "cause": "timestamptz 只携带时刻。三参数序列按会话时区做日历日加法，外层换显示时区不会改变步进。纽约进入夏令时使起止只隔 47 小时。UTC 下第 3 个候选时刻是 11 日 05:00 UTC，晚于终点 04:00 UTC。",
+    "fix": "为 generate_series 的 timestamptz 重载显式传第 4 个参数 'America/New_York'。也可先生成当地日期或无时区的本地零点序列，再按纽约解释各项。",
+    "probe": "比较两种序列相邻时刻的 epoch 秒差，纽约跨切换为 82800。显式指定纽约后即使会话仍是 UTC 也得到三行。未跨切换的相同区间两种会话均得到三行。",
+    "sites": ["src/backend/utils/adt/timestamp.c:generate_series_timestamptz_internal", "src/backend/utils/adt/timestamp.c:timestamptz_pl_interval_internal"]
+  },
+  "S5": {
+    "url": "https://stackoverflow.com/questions/24155190/postgresql-left-join-json-agg-ignore-remove-null",
+    "cause": "LEFT JOIN 给未匹配父项保留一条右侧全 NULL 的行。普通 json_agg 把 SQL NULL 写成 JSON null，产生非空 JSON 数组，COALESCE 不会选择备用值。",
+    "fix": "使用 coalesce(json_agg(c.note) FILTER (WHERE c.pid IS NOT NULL),'[]'::json)，按连接键是否匹配过滤，不按备注是否为空过滤。也可用相关聚合子查询消除补行。",
+    "probe": "同时看 count(*)、count(c.pid)、count(c.note)。第一组为 1、0、0，第二组为 1、1、0。按 note 过滤或使用跳过 NULL 的聚合会把第二组也误改为 []。",
+    "sites": ["src/backend/utils/adt/json.c:json_agg_transfn_worker", "src/backend/utils/adt/json.c:json_agg_transfn"]
+  },
+  "S6": {
+    "url": "https://stackoverflow.com/questions/31249468/extract-matching-year-for-week-number-in-postgresql",
+    "cause": "YEAR 取公历年，WEEK 使用周一起算、含 1 月 4 日的那周为第一周的 ISO 周历。公历年末可属于下一周年，年初也可属于上一周年。",
+    "fix": "将 extract(year FROM d) 改为 extract(isoyear FROM d)，与原来的 week 配对，两条均为 (2025,1)。按这两个值分组。",
+    "probe": "补测反向跨年：2021-01-01 与 2020-12-31 同为 (2020,53)，2021-01-04 为 (2021,1)，排除只修正十二月的做法。",
+    "sites": ["src/backend/utils/adt/date.c:extract_date", "src/backend/utils/adt/timestamp.c:date2isoweek", "src/backend/utils/adt/timestamp.c:date2isoyear"]
+  }
+}

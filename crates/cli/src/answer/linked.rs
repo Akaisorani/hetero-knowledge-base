@@ -82,7 +82,12 @@ pub(super) async fn answer(
         texts.iter().any(|s| !s.trim().is_empty()),
         "No verified text"
     );
-    let drafts = compose(client, question, None, &packet, None, None).await?;
+    let records = super::records::select(question, &packet);
+    let restored_records = records.is_some();
+    let drafts = match records {
+        Some(rows) => rows,
+        None => compose(client, question, None, &packet, None, None).await?,
+    };
     let claims = drafts
         .iter()
         .map(|draft| resolve(draft, &packet, hits))
@@ -91,7 +96,9 @@ pub(super) async fn answer(
         texts == originals(home, hits).await?,
         "Source changed. Search again."
     );
-    Ok(json!({"claims":claims,"model_route":"configured","basis":"verified_search_hits"}))
+    Ok(json!({"claims":claims,"restored_records":restored_records,
+        "model_route":if restored_records {"verified_records"} else {"configured"},
+        "basis":"verified_search_hits"}))
 }
 
 #[test]

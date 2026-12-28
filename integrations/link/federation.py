@@ -338,6 +338,9 @@ class Center:
         return value
 
     async def receive(self, peer, key, ref, idx):
+        # Polling peers should not repeatedly fetch a manifest when the receiver
+        # has no room even for the next transaction.
+        await offload(idx.check_space)
         after = ""
         while True:
             page = await self.transfer(peer, "manifest", after=after, **ref)

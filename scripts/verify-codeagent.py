@@ -1,8 +1,10 @@
-"""Exercise the shipped CAC stdio service in an isolated home, without CodeAgent."""
+"""Verify a CAC package in an isolated home. Optionally launch an interactive test host."""
 import argparse
+from contextlib import closing
 import json
 import os
 from pathlib import Path
+import platform
 import re
 import shlex
 import subprocess
@@ -43,7 +45,10 @@ def unpack(package, dest):
     assert spec["args"] == [PLUGIN_ROOT + "/server.cjs"], spec["args"]
     cmd = [spec["command"], *(a.replace(PLUGIN_ROOT, str(dest)) for a in spec["args"])]
     assert Path(cmd[1]).is_absolute() and Path(cmd[1]) == dest / "server.cjs"
-    for groups in read("hooks/hooks.json")["hooks"].values():
+    hooks = read("hooks/hooks.json")["hooks"]
+    assert set(hooks) == {"UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "Stop"}
+    for groups in hooks.values():
+        assert len(groups) == len(groups[0]["hooks"]) == 1
         for group in groups:
             for handler in group["hooks"]:
                 assert handler["type"] == "command" and PLUGIN_ROOT in handler["command"]
@@ -60,12 +65,19 @@ def unpack(package, dest):
     return cmd
 
 
-def verify(package, kb, tmp):
+def verify(package, kb, tmp, host=None):
     dest = tmp / "CAC plugin 知识库"
     cmd = unpack(package, dest)
-    env = dict(os.environ, LOCALAPPDATA=str(tmp), HOME=str(tmp), USERPROFILE=str(tmp))
-    home = tmp / "com.heterokb.desktop"
-    home.mkdir()
+    profile_dir = tmp / "user"
+    env = dict(os.environ, HOME=str(profile_dir), USERPROFILE=str(profile_dir),
+               APPDATA=str(profile_dir / "roaming"), XDG_CONFIG_HOME=str(profile_dir / ".config"),
+               XDG_DATA_HOME=str(profile_dir / ".local/share"), XDG_CACHE_HOME=str(profile_dir / ".cache"))
+    env.pop("CODEAGENT3_PLUGIN_ROOT", None)
+    env.pop("LOCALAPPDATA", None)
+    if os.name == "nt":
+        env["LOCALAPPDATA"] = str(profile_dir / "local")
+    home = Path(env.get("LOCALAPPDATA", env["XDG_DATA_HOME"])) / "com.heterokb.desktop"
+    home.mkdir(parents=True)
 
     def request(command, method, **params):
         messages = [dict(jsonrpc="2.0",id=1,method="initialize",params=dict(protocolVersion="2025-03-26")),
@@ -88,12 +100,14 @@ def verify(package, kb, tmp):
     assert call("list_libraries")["libraries"] == []
     call("configure_retrieval",set={"mode":"lexical"})
     assert call("read_settings")["values"]["mode"] == "lexical"
-    print("PASS native launcher, Python zipapp, empty home and persisted settings", flush=True)
+    print("PASS native launcher", platform.system(), platform.machine(),
+          "Python zipapp, empty home and persisted settings", flush=True)
     if not kb:
         return
     inputs = tmp / "inputs"
     inputs.mkdir()
-    (inputs / "timing.md").write_text("CACPROBE834 retry interval 37 seconds", encoding="utf8")
+    interval = str(uuid.uuid4().int % 900000 + 100000)
+    (inputs / "timing.md").write_text(f"CACPROBE834 retry interval {interval} seconds", encoding="utf8")
     db = tmp / "db"
     subprocess.run([kb,"ingest","--root",inputs,"--data-dir",db,"--embedding","test"],
                    check=True,stdout=subprocess.DEVNULL,env=env,timeout=90)
@@ -103,7 +117,10 @@ def verify(package, kb, tmp):
     (home/"agent-connection.json").write_text(json.dumps(profile),encoding="utf8")
     hit = call("search_knowledge",query="CACPROBE834",scope="documents")["citations"][0]
     ref = {k:hit[k] for k in ("library","object_id","file_version")}
-    assert ref["library"]=="local" and "37 seconds" in call("get_evidence",**ref)["excerpt"]
+    assert ref["library"]=="local" and f"{interval} seconds" in call("get_evidence",**ref)["excerpt"]
+    if host:
+        verify_host(host, dest, home, tmp, env, kb, call, interval)
+        return
     note = call("save_private_memory",title="Example",text="CACNOTE225",request_id=str(uuid.uuid4()))
     assert note["revision"]==1
     assert call("search_knowledge",query="CACNOTE225",scope="memory")["citations"]
@@ -114,30 +131,80 @@ def verify(package, kb, tmp):
     print("PASS indexed search, versioned evidence, private memory and opt-out")
 
 
-def verify_capture(dest,home,tmp,env,kb,call):
-    sys.path.insert(0, str(ROOT/"integrations/link"))
+def project_grant(dest, home, project, kb):
+    # Use the settings schema shipped in this exact CAC archive.
+    sys.path.insert(0, str(dest / "linux/kb-link"))
     from hub import Hub
-    from codeagent_capture import status
+    hub = Hub(home, kb.resolve().parent, "codeagent")
+    hub.preferences(["local"], True, True, "lexical", capture=dict(root=str(project), target="local"))
+    return hub
+
+
+def verify_host(host, dest, home, tmp, env, kb, call, interval):
+    project = tmp / "demo project"
+    project.mkdir()
+    hub = project_grant(dest, home, project, kb)
+    from codeagent_capture import database, digest, status
+    marker = "CACSTYLE" + uuid.uuid4().hex[:10]
+    prompt = f"我更喜欢 {marker}。"
+    # Do not replay any events or supply the answer to the CLI.
+    print(f"""Use the test account with heterokb enabled in this disposable project.
+Check /hooks for five heterokb handlers. Send these as two separate prompts:
+/hkb 仅查知识库原文，CACPROBE834 的 retry interval 为多少秒？请附原文出处。
+{prompt}
+Check the MCP call and citation, then exit the CLI.""", flush=True)
+    subprocess.run([arg.replace("{plugin}", str(dest)) for arg in host],
+                   cwd=project, env=env, check=True)
+    if input("Enter only the six digits from the cited MCP result: ").strip() != interval:
+        raise RuntimeError("Host lookup did not return the indexed value")
+    grant = hub.grants["capture"]
+    key = digest(grant["scope"], grant["root"], "preference", prompt)
+    with closing(database(hub)) as db:
+        for _ in range(40):
+            if db.execute("SELECT 1 FROM saved WHERE id=?", (key,)).fetchone():
+                break
+            time.sleep(.25)
+        else:
+            raise RuntimeError("Missing automatic write from UserPromptSubmit: " + status(hub))
+    verify_memory(call, marker)
+    print("PASS operator-reported host lookup and automatic preference readback")
+
+
+def verify_memory(call, query):
+    hits=call("search_knowledge",query=query,scope="memory")["citations"]
+    assert hits,query
+    ref={k:hits[0][k] for k in ("library","object_id","file_version")}
+    assert ref["library"] == "local" and query in call("get_evidence",**ref)["text"]
+
+
+def verify_capture(dest,home,tmp,env,kb,call):
     project=tmp/"demo project"
     project.mkdir()
     hooks=json.loads((dest/"hooks/hooks.json").read_text(encoding="utf8"))["hooks"]
-    assert set(hooks)=={"UserPromptSubmit","PreToolUse","PostToolUse","PostToolUseFailure","Stop"}
 
-    def send(event, **fields):
-        handler=hooks[event][0]["hooks"][0]
-        command=[arg.replace(PLUGIN_ROOT,str(dest)) for arg in shlex.split(handler["command"])]
+    def send(event, shell=False, **fields):
+        group=hooks[event][0]
+        if "tool_name" in fields:
+            assert re.fullmatch(group["matcher"], fields["tool_name"])
+        handler=group["hooks"][0]
+        if shell:
+            command=(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command"]
+                     if os.name=="nt" else ["/bin/sh", "-c"]) + [handler["command"]]
+            child_env=dict(env, CODEAGENT3_PLUGIN_ROOT=str(dest))
+        else:
+            command=[arg.replace(PLUGIN_ROOT,str(dest)) for arg in shlex.split(handler["command"])]
+            child_env=env
         data=dict(hook_event_name=event,session_id="session-1",cwd=str(project),**fields)
         proc=subprocess.run(command,input=json.dumps(data).encode(),
-                            cwd=project,env=env,capture_output=True,check=True,timeout=handler["timeout"])
+                            cwd=project,env=child_env,capture_output=True,check=True,timeout=handler["timeout"])
         assert not proc.stdout and not proc.stderr
-
-    def hub():
-        return Hub(home,kb.resolve().parent,"codeagent")
 
     send("UserPromptSubmit",prompt="我喜欢 DISABLED927。")
     assert not (home/"codeagent-capture").exists()
-    hub().preferences(["local"],True,True,"lexical",capture=dict(root=str(project),target="local"))
-    send("UserPromptSubmit",prompt="我更喜欢 CACSTYLE827。")
+    hub = project_grant(dest, home, project, kb)
+    from codeagent_capture import database, status
+    from hub import protect
+    send("UserPromptSubmit",shell=True,prompt="我更喜欢 CACSTYLE827。")
     file=project/"probe.py"
     file.write_text("value = 1",encoding="utf8")
     send("PostToolUse",tool_name="Edit",tool_input={"file_path":str(file)},
@@ -147,24 +214,34 @@ def verify_capture(dest,home,tmp,env,kb,call):
     send("PostToolUse",**tool,tool_response={"stdout":"7 passed in 0.12s","interrupted":False})
     send("Stop")
     for _ in range(40):
-        info=status(hub())
+        info=status(hub)
         if "已保存 3 条" in info:
             break
         time.sleep(.25)
     assert "已保存 3 条" in info,info
     for query in ("CACSTYLE827","probe.py"):
-        hits=call("search_knowledge",query=query,scope="memory")["citations"]
-        assert hits,query
-        ref={k:hits[0][k] for k in ("library","object_id","file_version")}
-        assert query in call("get_evidence",**ref)["text"]
+        verify_memory(call, query)
     assert not call("search_knowledge",query="DISABLED927",scope="memory")["citations"]
-    print("PASS packaged CAC hooks, background writes and MCP memory evidence",flush=True)
+    send("UserPromptSubmit",prompt="run tests again")
+    send("PostToolUseFailure",shell=True,**tool)
+    with closing(database(hub)) as db:
+        [(state,)] = db.execute("SELECT state FROM turns").fetchall()
+        assert json.loads(protect(state,True))["invalid"] is True
+        send("Stop")
+        assert not db.execute("SELECT 1 FROM turns").fetchone()
+    print("PASS five simulated CAC hooks, shell expansion, failure flag and memory evidence",flush=True)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--package",type=Path,default=ROOT/"target/codeagent/heterokb.zip")
     parser.add_argument("--kb",type=Path,help="Also test a real index with kb and kb-agent-bridge")
+    parser.add_argument("--host",nargs=argparse.REMAINDER,
+                        help="Interactive test CLI and arguments, last option. {plugin} is the unpacked root.")
     args = parser.parse_args()
+    if not __debug__:
+        parser.error("Verification requires Python assertions")
+    if args.host is not None and (not args.host or not args.kb):
+        parser.error("--host requires --kb and an interactive CLI command")
     with tempfile.TemporaryDirectory() as tmp:
-        verify(args.package,args.kb,Path(tmp))
+        verify(args.package,args.kb,Path(tmp).resolve(),args.host)

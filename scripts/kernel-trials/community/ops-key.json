@@ -1,0 +1,44 @@
+{
+  "O1": {
+    "url": "https://dba.stackexchange.com/questions/282506/diff-in-idx-tup-read-and-idx-tup-fetch-in-postgres-pg-stat-all-indexes",
+    "cause": "覆盖索引能返回列值，MVCC 可见性仍需判断。更新会清除涉及堆页的 all-visible 标志，执行器在可见性映射无法保证整页可见时回堆核对。ANALYZE 收集统计，不能替代清理。",
+    "fix": "在允许清理的窗口对 receipts 执行普通 VACUUM，留意长事务与持续写入对恢复 all-visible 的影响，不承诺始终零回堆。",
+    "probe": "相同数据及索引、无并发写和旧快照阻碍时，对照仅 ANALYZE 与 VACUUM 后同一 Index Only Scan 的 Heap Fetches，后者应显著下降。可在测试副本再更新部分行观察回升。",
+    "sites": ["src/backend/executor/nodeIndexonlyscan.c:IndexOnlyNext"]
+  },
+  "O2": {
+    "url": "https://dba.stackexchange.com/questions/226654/how-can-i-disable-parallel-queries-in-postgresql",
+    "cause": "max_parallel_workers 限制运行时并行工作进程的可用数量，规划时能否考虑并行另看 max_parallel_workers_per_gather 等条件。无工作进程时 Gather 可由领导进程自己扫描，实际启动数不证明生成了串行计划。",
+    "fix": "会话内 SET max_parallel_workers_per_gather=0，或事务内 SET LOCAL，在新规划的查询完成比较后恢复设置。",
+    "probe": "记录两项 SHOW 值，对同一 SQL 分别只设 max_parallel_workers=0、再设每个 Gather 的上限为 0。比较新 EXPLAIN 中 Gather 及并行扫描节点是否消失，不仅看启动数。",
+    "sites": ["src/backend/optimizer/plan/planner.c:standard_planner", "src/backend/postmaster/bgworker.c:RegisterDynamicBackgroundWorker", "src/backend/executor/nodeGather.c:ExecGather"]
+  },
+  "O3": {
+    "url": "https://stackoverflow.com/questions/66274884/postgresql-12-performance-issue-with-overlap-operator-and-join-on-very-same-tab",
+    "cause": "该 CTE 被两个别名引用，默认不会按单引用规则内联。独立计算的共享结果外层再按别名过滤，不能像直接查基表那样分别向下推入两个索引访问条件。",
+    "fix": "改为 WITH d AS NOT MATERIALIZED (SELECT id, parent_id FROM dispatch) 并保留主查询。本例是非递归、无副作用的 SELECT，不能假定递归、修改数据或含易变函数的 CTE 可同样处理。多次展开可能重复昂贵计算。",
+    "probe": "同一快照比较原式与改写式的返回值和 EXPLAIN (ANALYZE, BUFFERS)，检查两处 CTE Scan 是否被基表访问替代，过滤条件是否进入索引及读块变化，不保证所有数据分布都选同一计划。",
+    "sites": ["src/backend/optimizer/plan/subselect.c:SS_process_ctes"]
+  },
+  "O4": {
+    "url": "https://dba.stackexchange.com/questions/344688/when-to-run-vacuum-analyze-on-postgresql-tables",
+    "cause": "分区父表自身不存行，PG17 自动维护的常规扫描不将分区父表作为普通堆表处理。叶子表自动分析并不刷新父表继承统计。整体分布变化可能使跨分区估计失准。",
+    "fix": "在挂接或大幅改动后安排 ANALYZE meter_log，定期维护父级统计，保留叶子表自动维护。",
+    "probe": "前后对比 pg_stats 中父表 inherited=true 的行、父表 last_analyze 和相同查询的估计及实际行数。手动分析不会使 last_autoanalyze 变成此次时间，不保证所有估计误差消失。",
+    "sites": ["src/backend/postmaster/autovacuum.c:do_autovacuum", "src/backend/commands/analyze.c:analyze_rel", "src/backend/commands/analyze.c:acquire_inherited_sample_rows"]
+  },
+  "O5": {
+    "url": "https://dba.stackexchange.com/questions/193985/selecting-top-10-from-indexed-field-of-a-big-table-takes-too-long",
+    "cause": "DESC 未指定空值顺序时默认 NULLS FIRST。索引正向是 DESC NULLS LAST，逆向同时翻转方向和空值位置，变为 ASC NULLS FIRST，两者均与原排序要求不符。能否提供顺序与优化器最终成本选择需分开。",
+    "fix": "显式写 ORDER BY taken_at DESC NULLS LAST LIMIT 12，符合业务和现有索引顺序。不能丢掉 NULL 或将排序反转。",
+    "probe": "用含 NULL 和非空时间的数据对照两种排序的首批结果，比较 EXPLAIN 中是否可按索引顺序直接取前 12 条、省掉 Sort。小表即使匹配也可能仍走排序。",
+    "sites": ["src/backend/parser/parse_clause.c:addTargetToSortList", "src/backend/optimizer/path/pathkeys.c:build_index_pathkeys", "src/backend/optimizer/path/pathkeys.c:make_canonical_pathkey"]
+  },
+  "O6": {
+    "url": "https://dba.stackexchange.com/questions/248950/does-a-postgres-vacuum-free-up-space-for-any-database-object",
+    "cause": "普通 VACUUM 回收页内空隙供原关系复用，通常不搬迁活行。只有尾部连续空页满足截断条件、可获得所需锁时才可能归还文件空间。末尾还有活行时，中间空洞不能直接转给其他表。",
+    "fix": "不能按已删除行数预算其他表的可用磁盘。先核实独立容量或扩容，若确需压缩则评估维护窗口、排他锁和额外磁盘后再安排 VACUUM FULL 等表重写。",
+    "probe": "在独立副本对比普通清理前后堆大小及装回同表的增长量，或只读观察活行的 ctid 块号与末页位置。可比较末端连续空页与分散空洞的两个副本，避免在生产库为实验执行重写。",
+    "sites": ["src/backend/access/heap/vacuumlazy.c:should_attempt_truncation", "src/backend/access/heap/vacuumlazy.c:lazy_truncate_heap", "src/backend/access/heap/vacuumlazy.c:count_nondeletable_pages"]
+  }
+}

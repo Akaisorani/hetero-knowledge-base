@@ -1,0 +1,289 @@
+{
+  "search_seconds": 13.728,
+  "candidates": {
+    "S3": [
+      {
+        "site": "src/backend/utils/adt/windowfuncs.c:window_last_value:670",
+        "object_id": "chunk-9aef2cecc652f3d3f5c7aa1d666a909e856c7f04f0595b5590e78c6c5bab4b0d",
+        "version": 1
+      },
+      {
+        "site": "src/backend/utils/adt/windowfuncs.c:window_first_value:665",
+        "object_id": "chunk-9aef2cecc652f3d3f5c7aa1d666a909e856c7f04f0595b5590e78c6c5bab4b0d",
+        "version": 1
+      },
+      {
+        "site": "src/backend/parser/parse_func.c:ParseFuncOrColumn:608",
+        "object_id": "chunk-6d97391d65219d6fdeed2a1af9753d1a759b0ef06665cfc3253e9b34fe1ae302",
+        "version": 1
+      },
+      {
+        "site": "src/backend/utils/adt/windowfuncs.c:rank_up:67",
+        "object_id": "chunk-0f7e469c62511cebe8340d6abe5b53fe431452bee0c021589f58d560955feb56",
+        "version": 1
+      },
+      {
+        "site": "src/backend/access/gin/ginget.c:collectMatchesForHeapRow:1776",
+        "object_id": "chunk-2596f930e11ff082582c4f4073905ec5f6b7e47db12fd706fede44b07b4d8bb6",
+        "version": 1
+      }
+    ],
+    "O3": [
+      {
+        "site": "src/backend/optimizer/path/allpaths.c:set_cte_pathlist:2921",
+        "object_id": "chunk-2227df3da02fa5dd1855a06000e34c118f7cb8d31f5aa6cdf94e7e0f8f49b72c",
+        "version": 1
+      },
+      {
+        "site": "src/backend/executor/nodeCtescan.c:ExecCteScan:160",
+        "object_id": "chunk-2c77090f84e6233a1f24414de9e6d0e3729b3b2352610a5cc44977744b2efe60",
+        "version": 1
+      },
+      {
+        "site": "src/backend/executor/nodeMergejoin.c:ExecInitMergeJoin:1579",
+        "object_id": "chunk-a8820486d5a8aedd1b805d8a386e873e0f02e7dba12f7c5d578e18e6f7a5d500",
+        "version": 1
+      },
+      {
+        "site": "src/backend/commands/tablecmds.c:transformColumnNameList:11894",
+        "object_id": "chunk-f29e1fbe888a81dd853fe299a2087695c2168f0572fa69c36306a19fca984b32",
+        "version": 1
+      },
+      {
+        "site": "src/backend/utils/adt/ruleutils.c:get_json_table_nested_columns:11691",
+        "object_id": "chunk-e5c290b76a5238f9d6335a26a0338b1a894f8bebec558cc2052fe8d2c596a8e3",
+        "version": 1
+      }
+    ],
+    "D3": [
+      {
+        "site": "src/backend/optimizer/util/plancat.c:infer_arbiter_indexes:945",
+        "object_id": "chunk-b97d88fa7378e05ab8bcfbf58509dc872cf7b5a4531bdbaaf408bde03ed7f56c",
+        "version": 1
+      },
+      {
+        "site": "src/backend/executor/nodeUnique.c:ExecUnique:46",
+        "object_id": "chunk-b2e7909fa30c6846f13d49d55d47147e5a2793a8994f7832064769a1cbc2ab45",
+        "version": 1
+      },
+      {
+        "site": "src/backend/parser/parse_clause.c:resolve_unique_index_expr:3292",
+        "object_id": "chunk-96870148c8c17964565cda54be04e6451cc1560f10bf8aa10f03a5e4e6953f2c",
+        "version": 1
+      },
+      {
+        "site": "src/backend/access/nbtree/nbtinsert.c:_bt_search_insert:385",
+        "object_id": "chunk-6e51bd93349fe5d9d9329bf363c80cb0073981ea524e5fe8c6aba19b680dd706",
+        "version": 1
+      },
+      {
+        "site": "src/backend/parser/parse_utilcmd.c:transformIndexConstraint:2283",
+        "object_id": "chunk-ecfd895d3cac6679b96bdd24546fd8c1e0befa021206815ee94c31dc75c9aef3",
+        "version": 1
+      }
+    ],
+    "S4": [
+      {
+        "site": "src/backend/utils/adt/int.c:generate_series_int4:1503",
+        "object_id": "chunk-aec385cb552cc3eea86fe4589ed5cae2b5cbacb4281dae39ef46b68698e664a2",
+        "version": 1
+      },
+      {
+        "site": "src/backend/utils/adt/int8.c:generate_series_int8:1377",
+        "object_id": "chunk-cc4125b5c6b19828d2a88b44ff4f1eacb39eef6b4446d03ea88d1603ab3a2cdc",
+        "version": 1
+      },
+      {
+        "site": "src/backend/utils/adt/int.c:generate_series_step_int4:1509",
+        "object_id": "chunk-c608455923fe4006a462227b35e5339bca08f5f77f4cc089f646edb9997cb8be",
+        "version": 1
+      },
+      {
+        "site": "src/backend/utils/adt/int8.c:generate_series_step_int8:1383",
+        "object_id": "chunk-47baa7df8a5c682e8d09fb46ad3936894886f895634b6bc1dc99e08226fffa84",
+        "version": 1
+      },
+      {
+        "site": "src/backend/commands/variable.c:check_timezone:313",
+        "object_id": "chunk-d993f3458b2627cfbae1adff21f07cfa22a34712bf8776ba0e0a97b416929764",
+        "version": 1
+      }
+    ]
+  },
+  "arms": {
+    "direct": {
+      "seconds": 60.376,
+      "bytes": 34482,
+      "rounds": 4,
+      "reads": 17,
+      "repeated": 0,
+      "answer_sha256": "ac12da5802232ffb58aa576b3437ffd5164ac76435ec6fb6cfd603b91437ecba",
+      "answers": {
+        "D3": {
+          "cause": "默认 auto 前五次用定制计划，可把 $4 代成 'web'。第六次先试建通用计划以比较成本，尚未选定就失败。ON CONFLICT 的 WHERE 用于规划时推断仲裁索引，须蕴含部分索引谓词。未知 $4 使 channel=$4 无法保证 channel='web'，即使 $2、$4 历来都是 web 也无效，找不到索引便报 42P10，与实际有无重复行无关。重新准备会重置计数。",
+          "fix": "保留部分唯一索引，改用 PREPARE put_v2(text,text,int) AS INSERT INTO parcel VALUES ($1,$2,$3) ON CONFLICT (sku) WHERE channel='web' DO UPDATE SET qty=excluded.qty。调用去掉第四参。只有 web 行参与该索引，线下同 sku 仍可多行。临时可在事务内 SET LOCAL plan_cache_mode=force_custom_plan 并保证原 $4 为 web。",
+          "probe": "在自动提交下对原语句分别 SET plan_cache_mode=force_custom_plan 和 force_generic_plan，执行同一 EXPLAIN EXECUTE put('s','web',1,'web')。前者可反复显示 Conflict Arbiter Indexes 为 parcel_web，后者首次即报 42P10，无需写入数据。改写后强制通用也能匹配。最后 RESET plan_cache_mode。",
+          "site": "src/backend/optimizer/util/plancat.c:infer_arbiter_indexes:931"
+        },
+        "O3": {
+          "cause": "d 被 c、p 引用两次，默认不内联，规划器独立为 d 规划全量读取，两个 CTE Scan 共享物化结果。c.id=4709 在扫描结果时才过滤，无法下推到 dispatch，p 也无法按连接键在物化结果上利用基表主键查找。",
+          "fix": "WITH d AS NOT MATERIALIZED (SELECT id,parent_id FROM dispatch) SELECT p.id FROM d c JOIN d p ON p.id=c.parent_id WHERE c.id=4709。这里是非递归、无副作用的普通 SELECT，可内联并联合优化。递归、写操作、行锁或含 VOLATILE 函数的 CTE 不能这样内联。多次引用昂贵计算可能增加重复工作。",
+          "probe": "同一数据上分别对原式、AS MATERIALIZED、AS NOT MATERIALIZED 执行 EXPLAIN (ANALYZE, BUFFERS)。前两者预期有两处 CTE Scan 和大量 Rows Removed by Filter，后者应无 CTE Scan，通常为嵌套循环配合两次主键访问，Index Cond 分别用 4709 和 c.parent_id，读块显著减少。核对三者返回同一 p.id，具体路径由成本决定。",
+          "site": "src/backend/optimizer/plan/subselect.c:SS_process_ctes:941"
+        },
+        "S3": {
+          "cause": "last_value 取当前窗口帧的末行。有 ORDER BY 时默认 RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW，帧止于当前行的最后一个排序同值行。pos 唯一，升降序帧尾都恰为本行。外层排序只控制展示。",
+          "fix": "SELECT pos, last_value(qty) OVER (ORDER BY pos ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING), last_value(qty) OVER (ORDER BY pos DESC ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) FROM (VALUES (1,11),(2,37),(3,14)) t(pos,qty) ORDER BY pos。每行分别为 14 和 11。",
+          "probe": "保持两个排序方向和外层排序不变，只给升序窗口改为全分区帧。升序变成 14、14、14，降序仍为 11、37、14。也可并列比较 count(*) OVER (ORDER BY pos) 和 count(*) OVER (ORDER BY pos DESC)，按 pos 展示分别为 1、2、3 和 3、2、1，证明排序方向已生效。",
+          "site": "src/backend/utils/adt/windowfuncs.c:window_last_value:677"
+        },
+        "S4": {
+          "cause": "timestamptz 端点表示确定时刻，三参 generate_series 按会话时区递增日历日，外层 AT TIME ZONE 仅转换输出。纽约 3 月 10 日进入夏令时，起止为 9 日 05:00 UTC 和 11 日 04:00 UTC。UTC 下第三项为 11 日 05:00，超过含端点的上界。纽约下从 10 日到 11 日零点仅隔 23 小时，恰好命中终点。",
+          "fix": "SELECT x AT TIME ZONE 'America/New_York' FROM generate_series('2024-03-09 00:00 America/New_York'::timestamptz, '2024-03-11 00:00 America/New_York'::timestamptz, interval '1 day', 'America/New_York') AS t(x) ORDER BY x。第四参固定步进时区，均得三天零点。",
+          "probe": "保持会话和端点不动，分别指定第四参 'UTC' 与 'America/New_York'，同时输出 x AT TIME ZONE 'UTC'。前者只得 9、10 日 05:00，后者多出 11 日 04:00。后者若仅把步长换成 interval '24 hours' 又只得两行，区分日历日与固定时长。",
+          "site": "src/backend/utils/adt/timestamp.c:generate_series_timestamptz_internal:6624"
+        }
+      },
+      "events": [
+        {
+          "bytes": 1802,
+          "elapsed": 0.0,
+          "sha256": "0fa477437b35d2b4c4e1d486b4a4c638337ceaaf0f58509cbd327a500b814a88",
+          "start": 1798440631.972825,
+          "terms": []
+        },
+        {
+          "bytes": 5330,
+          "elapsed": 8.204,
+          "sha256": "0825e39baf3ce6b001c7d03b4b92aa66fa41463e403cf4cce6c6de8fa9987868",
+          "start": 1798440639.8102431,
+          "terms": [
+            "WinGetFuncArgInFrame|WINDOW_SEEK_TAIL",
+            "FRAMEOPTION_END_CURRENT_ROW",
+            "CTEMaterializeNever",
+            "num_custom_plans",
+            "pred.*implied_by\\(predExprs",
+            "generate_series_timestamptz|timestamptz_pl_interval_internal"
+          ]
+        },
+        {
+          "bytes": 9611,
+          "elapsed": 14.927,
+          "sha256": "a57362a530b5595045932a49720974bd5cda028762ffa1bd211c101c98a33705",
+          "start": 1798440646.8974016,
+          "terms": [
+            "src/backend/utils/adt/windowfuncs.c:662-685",
+            "src/backend/executor/nodeWindowAgg.c:1723-1824",
+            "src/backend/executor/nodeWindowAgg.c:3481-3500",
+            "src/backend/optimizer/plan/subselect.c:863-972"
+          ]
+        },
+        {
+          "bytes": 9391,
+          "elapsed": 21.863,
+          "sha256": "474163cadfe414a6f899e84acaa65f2d53c392c6eccc785dd64731f4b3ac3979",
+          "start": 1798440653.834174,
+          "terms": [
+            "src/backend/utils/cache/plancache.c:1030-1095",
+            "src/backend/utils/cache/plancache.c:1170-1255",
+            "src/backend/optimizer/util/plancat.c:700-755",
+            "src/backend/optimizer/util/plancat.c:903-957"
+          ]
+        },
+        {
+          "bytes": 8348,
+          "elapsed": 28.658,
+          "sha256": "dbc6f8ce366b404098d2999b9ddc5ccdd18a75a254d26cf3b9be59011b0495bf",
+          "start": 1798440660.560009,
+          "terms": [
+            "src/backend/utils/adt/timestamp.c:6585-6681",
+            "src/backend/utils/adt/timestamp.c:3180-3310",
+            "generate_series_timestamptz_at_zone|timestamptz timestamptz interval text"
+          ]
+        }
+      ]
+    },
+    "kb": {
+      "seconds": 56.116,
+      "bytes": 28448,
+      "rounds": 3,
+      "reads": 15,
+      "repeated": 0,
+      "answer_sha256": "c46b6177a370b1995ce04022f76b7bd2cbde31b1615221873a8bee2787dd6351",
+      "answers": {
+        "D3": {
+          "cause": "默认 auto 前五次用定制计划，$4 可代入 'web'。第六次先尝试构建通用计划以比较成本，此时 $4 未知，规划器无法证明推断条件 channel=$4 蕴含部分索引谓词 channel='web'，找不到仲裁索引而报 42P10，尚未执行插入。$2 的值和 sku 是否重复均无关。重新准备会重置计数。",
+          "fix": "保留部分唯一索引，固定推断谓词并移除第四个实参。DEALLOCATE put; PREPARE put(text,text,int) AS INSERT INTO parcel VALUES($1,$2,$3) ON CONFLICT(sku) WHERE channel='web' DO UPDATE SET qty=excluded.qty; 该 WHERE 用于推断索引，线下行不进入部分索引，允许重复。暂时可在 $4 保证为 web 时强制定制计划。",
+          "probe": "对原语句 SET plan_cache_mode=force_custom_plan; EXPLAIN EXECUTE put('a','web',1,'web'); 应显示 Conflict Arbiter Indexes: parcel_web。改 SET plan_cache_mode=force_generic_plan; 同参数立即报 42P10。固定谓词后强制通用也能规划，同 sku 两次 web 更新为一行、两次线下新增两行。最后 RESET plan_cache_mode;",
+          "site": "src/backend/optimizer/util/plancat.c:infer_arbiter_indexes:931"
+        },
+        "O3": {
+          "cause": "d 被 c、p 引用两次，默认不内联。优化器单独规划无过滤的 d，两次 CTE Scan 共享物化结果，外层 c.id 条件和 p.id 连接条件不能下推为 dispatch 主键查找，返回一行仍可能扫描大量行。",
+          "fix": "WITH d AS NOT MATERIALIZED (SELECT id,parent_id FROM dispatch) SELECT p.id FROM d c JOIN d p ON p.id=c.parent_id WHERE c.id=4709; 保留内连接。适用于本例非递归、无副作用的普通 SELECT，可分别优化两处引用。递归、数据修改、行锁或含 VOLATILE 的 CTE 不能这样内联。重复昂贵计算或两侧都读大部分数据时可能更慢。",
+          "probe": "同数据对原句、显式 AS MATERIALIZED 和 AS NOT MATERIALIZED 分别 EXPLAIN (ANALYZE, BUFFERS)，核对结果一致。前两者有两处 CTE Scan 和大量过滤，后者应无 CTE Scan，预计嵌套循环配合 id=4709 和 id=c.parent_id 两次索引查找，比较实际行数及缓冲块数，具体路径由成本决定。",
+          "site": "src/backend/optimizer/plan/subselect.c:SS_process_ctes:941"
+        },
+        "S3": {
+          "cause": "last_value 取当前窗口帧的尾行。有窗口 ORDER BY 时默认 RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW，帧尾到当前行的最后一个排序同值行。pos 唯一，正反两帧都以本行结束。外层排序仅控制展示。",
+          "fix": "SELECT pos,last_value(qty) OVER (ORDER BY pos ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING),last_value(qty) OVER (ORDER BY pos DESC ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) FROM (VALUES (1,11),(2,37),(3,14)) t(pos,qty) ORDER BY pos; 每行得到 14、11。",
+          "probe": "保持原排序，增列 count(*) OVER (ORDER BY pos) 和 count(*) OVER (ORDER BY pos DESC)，按 pos 展示帧行数分别为 1,2,3 和 3,2,1，说明方向已生效。只给正序 last_value 加全帧，正序全为 14，逆序仍逐行 11,37,14。",
+          "site": "src/backend/utils/adt/windowfuncs.c:window_last_value:677"
+        },
+        "S4": {
+          "cause": "起止 timestamptz 是确定的瞬间，分别为 3 月 9 日 05:00 UTC 和 11 日 04:00 UTC。三参数按会话时区加一个日历日，外层 AT TIME ZONE 只转换结果。纽约 10 日进入夏令时，10 日到 11 日零点仅隔 23 小时。按 UTC 递增第三项是 11 日 05:00 UTC，超过含端点上限，按纽约递增恰好到上限。",
+          "fix": "SELECT x AT TIME ZONE 'America/New_York' FROM generate_series('2024-03-09 00:00 America/New_York'::timestamptz,'2024-03-11 00:00 America/New_York'::timestamptz,interval '1 day','America/New_York') AS t(x); 第四参指定步进时区，两个会话均得三天零点。",
+          "probe": "同一会话固定起止和输出，分别将第四参设为 'UTC' 和 'America/New_York'，增列 x AT TIME ZONE 'UTC'。前者仅 9、10 日 05:00，后者多出 11 日 04:00。纽约组仅把步长换为 interval '24 hours' 也只出两行，区分日历日与固定时长。",
+          "site": "src/backend/utils/adt/timestamp.c:generate_series_timestamptz_internal:6624"
+        }
+      },
+      "events": [
+        {
+          "bytes": 5876,
+          "elapsed": 0.0,
+          "sha256": "bb8345cc6c7e5ad689e6e9b3623cd77cd8d96f08855cfb2a960284fb8f8191db",
+          "start": 1798440646.291349,
+          "terms": []
+        },
+        {
+          "bytes": 8934,
+          "elapsed": 7.976,
+          "sha256": "19ac9ed592fb217377a19f83054a1451fe644819f10ccac20aa46db44cfea4f2",
+          "start": 1798440654.077717,
+          "terms": [
+            "src/backend/utils/adt/windowfuncs.c:662-694",
+            "src/backend/optimizer/plan/subselect.c:871-964",
+            "src/backend/optimizer/util/plancat.c:908-954",
+            "num_custom_plans|choose_custom_plan",
+            "generate_series_timestamptz|timestamptz_pl_interval_internal",
+            "fram[e]Options & FRAMEOPTION_END_CURRENT_ROW"
+          ]
+        },
+        {
+          "bytes": 12833,
+          "elapsed": 16.141,
+          "sha256": "665ad82a045c5f52eb384b90b0fec9bb195fef5b224fc4523c683b9b47655c86",
+          "start": 1798440662.4294796,
+          "terms": [
+            "src/backend/optimizer/plan/subselect.c:937-956",
+            "src/backend/utils/cache/plancache.c:1046-1099",
+            "src/backend/utils/cache/plancache.c:1186-1249",
+            "src/backend/utils/adt/timestamp.c:6590-6668",
+            "src/backend/utils/adt/timestamp.c:3252-3310",
+            "src/backend/executor/nodeWindowAgg.c:1746-1804"
+          ]
+        },
+        {
+          "bytes": 805,
+          "elapsed": 23.47,
+          "sha256": "c530f678afc088f13a995089f51160fcabcfde85b84102d02e967da805895ef4",
+          "start": 1798440669.5791898,
+          "terms": [
+            "^infer_arbiter_indexes\\(",
+            "arbiterWhere = ",
+            "PARAM_FLAG_CONST"
+          ]
+        }
+      ]
+    }
+  }
+}

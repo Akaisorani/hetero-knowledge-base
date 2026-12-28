@@ -97,7 +97,7 @@ final class Models {
             File target=new File(dir,names[i]), part=new File(dir,names[i]+".part");
             if(target.length()!=sizes[i]) {
                 if(part.length()>sizes[i] && !part.delete()) throw new IOException();
-                if(dir.getUsableSpace()<sizes[i]-part.length()+10000000) throw new IOException();
+                PartialDownload.checkSpace(part,sizes[i]);
                 String[] hosts=this==detector?new String[]{"www.modelscope.cn","modelscope.cn"}:
                     this==ocr || this==photoOcr?new String[]{"mirrors.cloud.tencent.com/pypi","mirrors.aliyun.com/pypi",
                     "mirrors.tuna.tsinghua.edu.cn/pypi/web","files.pythonhosted.org"}:
@@ -117,7 +117,8 @@ final class Models {
                         }
                         if(cancel || !part.renameTo(target)) throw new IOException();
                         break;
-                    } catch(IOException ignored) { /* keep prefix for next origin or retry */ }
+                    } catch(PartialDownload.LowSpace e) { throw e; }
+                    catch(IOException ignored) { /* keep prefix for next origin or retry */ }
                 }
                 if(target.length()!=sizes[i]) throw new IOException();
             }
@@ -133,19 +134,8 @@ final class Models {
             c.setReadTimeout(25000);
             c.setRequestProperty("Accept-Encoding","identity");
             if(offset>0) c.setRequestProperty("Range","bytes="+offset+"-");
-            int code=c.getResponseCode();
-            if(code==200) offset=0;
-            else if(code!=206 || !("bytes "+offset+"-"+(size-1)+"/"+size).equals(c.getHeaderField("Content-Range")))
-                throw new IOException();
-            try(InputStream in=c.getInputStream(); OutputStream out=new FileOutputStream(part,offset>0)) {
-                byte[] b=new byte[65536];
-                for(int n;(n=in.read(b))!=-1;) {
-                    if(cancel || (offset+=n)>size) throw new IOException();
-                    out.write(b,0,n);
-                    progress=(int)Math.min(99,100*(done+offset)/total);
-                }
-                if(offset!=size) throw new IOException();
-            }
+            PartialDownload.append(c,part,size,()->cancel,
+                count->progress=(int)Math.min(99,100*(done+count)/total));
         } finally { c.disconnect(); }
     }
     private boolean verified(File f,String hash) throws Exception {
