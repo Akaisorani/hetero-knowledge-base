@@ -55,7 +55,7 @@ async fn write(dst: &mut (impl AsyncWrite + Unpin), data: &[u8]) -> Result<()> {
 #[derive(Clone)]
 struct Events {
     ready: mpsc::Sender<Arc<RTCDataChannel>>,
-    packets: mpsc::Sender<Bytes>,
+    packets: mpsc::Sender<Option<Bytes>>,
     done: Arc<Notify>,
 }
 impl Events {
@@ -64,10 +64,14 @@ impl Events {
             self.done.notify_one();
             return;
         }
-        let done = self.done.clone();
+        let packets = self.packets.clone();
         dc.on_close(Box::new(move || {
-            done.notify_one();
-            Box::pin(async {})
+            // Queue orderly close behind any final chunks. Only a complete
+            // frame boundary may become a successful EOF on the host pipe.
+            let packets = packets.clone();
+            Box::pin(async move {
+                let _ = packets.send(None).await;
+            })
         }));
         let done = self.done.clone();
         dc.on_message(Box::new(move |msg| {
@@ -77,7 +81,7 @@ impl Events {
                 if msg.is_string
                     || msg.data.is_empty()
                     || msg.data.len() > CHUNK
-                    || packets.send(msg.data).await.is_err()
+                    || packets.send(Some(msg.data)).await.is_err()
                 {
                     done.notify_one();
                 }
@@ -127,14 +131,18 @@ impl Buffer {
         Ok((self.0.len() == n + 4).then(|| std::mem::take(&mut self.0)))
     }
 }
-async fn incoming(mut output: tokio::io::Stdout, mut packets: mpsc::Receiver<Bytes>) -> Result<()> {
+async fn incoming(
+    mut output: impl AsyncWrite + Unpin,
+    mut packets: mpsc::Receiver<Option<Bytes>>,
+) -> Result<()> {
     let mut buffer = Buffer::default();
-    while let Some(chunk) = packets.recv().await {
+    while let Some(chunk) = packets.recv().await.context("transport stopped")? {
         if let Some(data) = buffer.push(&chunk)? {
             output.write_all(&data).await?;
             output.flush().await?;
         }
     }
+    ensure!(buffer.0.is_empty(), "truncated frame");
     Ok(())
 }
 async fn run() -> Result<()> {
@@ -210,7 +218,7 @@ async fn run() -> Result<()> {
         tokio::select! {
             result=outgoing(input,dc)=>result,
             result=incoming(output,rx)=>result,
-            _=done.notified()=>Ok(()),
+            _=done.notified()=>Err(anyhow::anyhow!("transport failed")),
         }
     } else {
         Ok(())
@@ -253,4 +261,15 @@ fn framing() {
             .push(&((MAX + 1) as u32).to_be_bytes())
             .is_err()
     );
+}
+
+#[tokio::test]
+async fn closes_only_between_frames() {
+    for data in [&[0, 0, 0, 1, 42][..], &[0, 0], &[0, 0, 0, 1]] {
+        let (tx, rx) = mpsc::channel(2);
+        tx.send(Some(Bytes::copy_from_slice(data))).await.unwrap();
+        tx.send(None).await.unwrap();
+        let mut buf = Vec::new();
+        assert_eq!(incoming(&mut buf, rx).await.is_ok(), data.len() == 5);
+    }
 }

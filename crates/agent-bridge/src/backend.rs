@@ -566,7 +566,7 @@ async fn host_task(
     }
     let instruction = match task {
         "summarize" => {
-            "Draft a concise summary with object IDs and versions for each supported claim."
+            "Draft a concise summary with a source for each supported claim. Keep exact IDs and versions in evidence records. In prose use document names and available pages or lines, omitting raw IDs unless requested."
         }
         "intake" => {
             "Draft titles, tags and suggested source categories from the selected excerpts. Cite each selected object. Return a proposal for review."

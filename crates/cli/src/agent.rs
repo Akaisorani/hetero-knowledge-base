@@ -196,9 +196,7 @@ pub(super) async fn ask_scoped(
                     .or_else(|| strategy.mismatch(&prepared.plan().physical_text));
                 if attempt < 3
                     && let Some(hint) = feedback
-                    && !input["validation_error"]
-                        .as_str()
-                        .is_some_and(|s| s == hint)
+                    && input["validation_error"].as_str() != Some(hint)
                 {
                     input["validation_error"] = json!(hint);
                     input["rejected_sql"] = json!(sql.chars().take(8192).collect::<String>());

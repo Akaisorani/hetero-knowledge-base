@@ -187,7 +187,7 @@ pub fn list_tools(p: &Profile) -> Vec<Value> {
     );
     add(
         "search_knowledge",
-        "Search authorized evidence. For cross-module changes and incident triage use retrieval_mode: hybrid with exact caller and callee names, review or commit IDs. Check declarations, callers, fix history and regression tests against the affected version. A match alone cannot establish root cause. Use retrieval_mode: prepared for questions that need multiple conversations or short contextual replies. With compile_context: true, Prepared returns a bounded quotable context. Use graph: true to fill an evidence gap, optionally with a known focus_object. Verify citations with get_evidence.",
+        "Search authorized evidence. For cross-module changes and incident triage use retrieval_mode: hybrid with exact caller and callee names, review or commit IDs. Check declarations, callers, fix history and regression tests against the affected version. A match alone cannot establish root cause. Use retrieval_mode: prepared for questions that need multiple conversations or short contextual replies. With compile_context: true, Prepared returns a bounded quotable context. Use graph: true to fill an evidence gap, optionally with a known focus_object. Verify citations with get_evidence. Keep object_id and file_version exact in tool calls. In answers cite the document and precise location, omitting full or shortened chunk IDs unless requested.",
         &[
             ("query", "string"),
             ("limit", "integer"),
@@ -200,7 +200,7 @@ pub fn list_tools(p: &Profile) -> Vec<Value> {
     );
     add(
         "get_evidence",
-        "Read a cited object at its expected version.",
+        "Read a cited object at its expected version. Cite the file name and page, lines or message location in prose. Omit raw IDs and version numbers unless requested or needed to distinguish revisions.",
         &[("object_id", "string"), ("file_version", "integer")],
         &["object_id", "file_version"],
     );

@@ -28,14 +28,28 @@ pub(crate) fn parse(ext: &str, bytes: &[u8], text: &str) -> Result<Vec<Table>> {
         .from_reader(text.as_bytes());
     let mut rows = Vec::new();
     let mut count = 0;
+    let mut cursor = 0;
+    let mut line = 1;
+    let input = text.as_bytes();
     for row in reader.records() {
         let row = row?;
         ensure!(row.len() <= 512, "too many columns for a table view");
         count += row.len();
         ensure!(count <= 1_000_000, "table exceeds cell budget");
-        let n = row.position().context("missing record position")?.line() as usize;
+        // csv can position a record on the LF of the preceding CRLF, or
+        // before skipped blank lines. Count physical lines once, including
+        // embedded newlines in earlier quoted fields.
+        let start = row.position().context("missing record position")?.byte() as usize;
+        while cursor < start || matches!(input.get(cursor), Some(b'\r' | b'\n')) {
+            match input[cursor] {
+                b'\r' => line += 1,
+                b'\n' if cursor == 0 || input[cursor - 1] != b'\r' => line += 1,
+                _ => {}
+            }
+            cursor += 1;
+        }
         if row.iter().any(|s| !s.is_empty()) {
-            rows.push((n, row.iter().map(str::to_owned).collect()));
+            rows.push((line, row.iter().map(str::to_owned).collect()));
         }
     }
     Ok(if rows.is_empty() {

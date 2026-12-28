@@ -151,7 +151,7 @@ async fn strategy(
         .filter(|s| !s.blocked)
         .map(|s| s.route.clone())
         .collect::<Vec<_>>();
-    let mut counts = std::collections::BTreeMap::new();
+    let mut recent = None;
     for body in bodies {
         let run: Run = serde_json::from_str(&body)?;
         if run.state != "success" {
@@ -163,21 +163,26 @@ async fn strategy(
             .filter(|s| !s.blocked)
             .map(|s| s.route.clone())
             .collect::<Vec<_>>();
-        if routes.len() < 2
-            || routes.len() <= completed.len()
-            || !routes.starts_with(&completed)
+        if !routes.starts_with(&completed)
             || valid(p, kb, view, &run.steps, seen).await != run.steps.len()
         {
             continue;
         }
-        let n = counts.entry(routes.clone()).or_insert(0);
-        *n += 1;
-        if *n >= 2 {
+        // Don't let an older majority override a changed workflow. Even a
+        // shorter, already completed path can mean the next step is obsolete.
+        if routes.len() < 2 || routes.len() <= completed.len() {
+            break;
+        }
+        if let Some(previous) = recent {
+            if previous != routes {
+                break;
+            }
             return Ok(
                 json!({"routes":routes,"remaining_routes":&routes[completed.len()..],
-                "verified_tasks":*n,"requires_new_evidence":true}),
+                "verified_tasks":2,"requires_new_evidence":true}),
             );
         }
+        recent = Some(routes);
     }
     Ok(Value::Null)
 }

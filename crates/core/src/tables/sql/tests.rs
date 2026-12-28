@@ -126,3 +126,130 @@ fn existing_summary_can_request_both_ledger_and_subtotal() {
     assert!(lines.contains("全表 · 7 行"));
     assert!(lines.contains("状态=完成 · 5 行"));
 }
+
+fn sheet(csv: &str) -> View {
+    View::new(&parse("csv", csv.as_bytes(), csv).unwrap()[0]).unwrap()
+}
+
+#[test]
+fn csv_row_numbers_follow_physical_lines_with_quoted_and_blank_lines() {
+    for eol in ["\r\n", "\n", "\r"] {
+        let raw = "编号,金额\n001,88\n\n\"two\nlines\",70\n005,15\n".replace('\n', eol);
+        let report = sheet(&raw).report("按金额降序前3条", false).unwrap();
+        assert_eq!(
+            report["ranking"],
+            json!([
+                {"rank":1,"line":2,"value":"88"},
+                {"rank":2,"line":4,"value":"70"},
+                {"rank":3,"line":6,"value":"15"}
+            ]),
+            "{eol:?}"
+        );
+    }
+}
+
+#[test]
+fn calendar_days_are_closed_and_bound_to_every_query() {
+    let v = sheet(
+        "日期,区域,状态,金额\n2024-02-28,华南,入账,-0.10\n2024-02-29,华南,入账,0.00\n2024-03-01,华北,撤销,8.00\n,华北,入账,99.00\n",
+    );
+    let result = v
+        .report("日期从2024-02-27至2024-02-29金额合计", false)
+        .unwrap();
+    assert_eq!(result["params"], json!(["2024-02-27", "2024-02-29"]));
+    assert_eq!(result["matched_rows"], 2);
+    assert!(result["lines"].to_string().contains("金额 · 合计 -0.10"));
+    assert!(
+        result["sql"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|s| s.as_str().unwrap().contains("WHERE c0>=? AND c0<=?"))
+    );
+    assert_eq!(
+        result,
+        v.report("日期截至2024-02-29近3天金额合计", false).unwrap()
+    );
+    let exact = v
+        .report(
+            "仅统计 2024-02-29 当天华南区域、状态为入账的笔数和金额总和。零及负数都计入。",
+            false,
+        )
+        .unwrap();
+    assert_eq!(exact["matched_rows"], 1, "{exact}");
+    assert_eq!(exact["params"], json!(["2024-02-29", "华南", "入账"]));
+    let empty = v.report("日期为2024-02-27的金额合计", false).unwrap();
+    assert_eq!(empty["matched_rows"], 0);
+    for q in [
+        "截至2024-02-29近0天金额合计",
+        "2024-02-29后金额合计",
+        "2024-02-29之后金额合计",
+        "日期为2023-02-29的金额合计",
+        "2024年2月合计",
+        "按财务月计算金额合计",
+        "2024-03-01至2024-02-29金额合计",
+        "日期2024-02-29T23:00:00Z金额合计",
+        "2024-02-29与2024-03-01之间的金额合计",
+        "2024-02-29未指定条件金额合计",
+        "金额2024-02-29合计",
+        "排除2024-02-29金额合计",
+    ] {
+        assert!(v.report(q, false).unwrap()["notice"].is_string(), "{q}");
+    }
+}
+
+#[test]
+fn dates_require_one_identified_valid_column() {
+    for v in ["2024-02-29", "2024-02-29 09:45:00", "2024-02-30", ""] {
+        let table = sheet(&format!("订单日期,付款日期,金额\n2024-02-28,{v},0.05\n"));
+        for q in ["2024-02-28至2024-02-29合计", "2024-02-28当天合计"] {
+            assert!(table.report(q, false).unwrap()["notice"].is_string());
+        }
+        assert_eq!(
+            table
+                .report("订单日期2024-02-28至2024-02-29合计", false)
+                .unwrap()["matched_rows"],
+            1
+        );
+        assert_eq!(
+            table
+                .report("付款日期2024-02-28至2024-02-29合计", false)
+                .unwrap()["notice"]
+                .is_string(),
+            v != "2024-02-29"
+        );
+    }
+}
+
+#[test]
+fn ranked_details_are_numeric_stable_and_include_boundary_ties() {
+    let v = ledger();
+    let asc = v.report("按金额升序前二条", false).unwrap();
+    assert_eq!(
+        asc["ranking"],
+        json!([
+            {"rank":1,"line":4,"value":"-30.20"},
+            {"rank":2,"line":5,"value":"-1.50"},
+            {"rank":2,"line":6,"value":"-1.50"}
+        ])
+    );
+    let desc = v
+        .report("请列出按金额降序取前 10 行（含并列）", false)
+        .unwrap();
+    assert_eq!(desc["matched_rows"], 6);
+    assert_eq!(desc["ranking"][0]["line"], 2);
+    for q in [
+        "金额前2名",
+        "按金额降序前0条",
+        "按单号降序前3条",
+        "华南按金额降序前3条",
+        "按金额升序前1条不含并列",
+        "按金额降序前51条",
+        "金额TOP3合计",
+    ] {
+        assert!(v.report(q, false).unwrap()["notice"].is_string(), "{q}");
+    }
+    let many = sheet(&format!("金额\n{}", "1\n".repeat(51)));
+    let capped = many.report("按金额降序前1条", false).unwrap();
+    assert!(capped["notice"].is_string() && capped.get("ranking").is_none());
+}
