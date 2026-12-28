@@ -18,6 +18,25 @@ def schema(name, description, fields, required):
         k:dict(type=v) for k,v in fields.items()},required=required,additionalProperties=False))
 
 
+CITATION_GUIDE = (
+    " Keep library, object_id and file_version exact for tool calls. In answers cite the verified "
+    "source_label (library, document and location). Omit full and abbreviated chunk IDs, raw fields "
+    "and version numbers unless requested or distinguishing revisions."
+)
+
+
+def source_label(item):
+    # User-visible metadata only. Never derive a citation label from an opaque ID.
+    parts = [item.get("name"), item.get("file_name") or item.get("title")]
+    labels = [" ".join(part.split()) for part in parts if isinstance(part, str) and part.strip()]
+    page, start, end = (item.get(k) for k in ("page", "start_line", "end_line"))
+    if type(page) is int and page > 0:
+        labels.append(f"p. {page}")
+    if type(start) is int and start > 0:
+        labels.append(f"L{start}–{end}" if type(end) is int and end > start else f"L{start}")
+    return " · ".join(labels)
+
+
 TOOLS = {
     "add_contribution": ("contribute",schema("add_contribution",
         "Attach a note to a federated citation. Pass its library ID as target. Use cite, supplement, correct, verify, conflict or supersede for relation. Defaults to your personal library. Only if explicitly asked to share, set shared=true and library to a writable center library. Never infer an upstream write. Use a stable UUID request_id.",
@@ -27,12 +46,12 @@ TOOLS = {
     "open_settings": ("open_settings",schema("open_settings","Only at the user's explicit request, open the local HeteroKB settings window. Never ask for credentials in chat.",{},[])),
     "list_libraries": ("libraries", schema("list_libraries","List available knowledge libraries. Only enabled libraries are searched.",{},[])),
     "search_knowledge": ("search",schema("search_knowledge",
-        "Search enabled libraries or one library. Only send user-approved query terms. Never send private details from one library to another. Use mode hybrid, lexical, vector, vision or multimodal. Graph paths with SHARED_IDENTIFIER are leads to verify. Retain library, object_id, file_version for citations.",
+        "Search enabled libraries or one library. Only send user-approved query terms. Never send private details from one library to another. Use mode hybrid, lexical, vector, vision or multimodal. Graph paths with SHARED_IDENTIFIER are leads to verify." + CITATION_GUIDE,
         dict(query="string",library="string",limit="integer",mode="string",scope="string",graph="boolean"),["query"])),
     "read_original_block": ("original",schema("read_original_block",
         "Read up to 384 KiB of a synced original by citation only on explicit request. Start at byte offset zero, advance by decoded length until end and verify sha256.",
         dict(library="string",object_id="string",file_version="integer",offset="integer"),["library","object_id","file_version","offset"])),
-    "get_evidence": ("evidence",schema("get_evidence","Read the original in the cited library.",
+    "get_evidence": ("evidence",schema("get_evidence","Read the original in the cited library." + CITATION_GUIDE,
         dict(library="string", object_id="string",file_version="integer"),["library","object_id","file_version"])),
     "save_private_memory": ("private",schema("save_private_memory",
         "Save a requested private note. Pass library for your personal library on a specific server. Use a stable UUID request_id for retries. Never publishes to a team.",
@@ -49,7 +68,7 @@ def respond(hub, msg):
     if hub.agent=="codex":
         caps["extensions"]=caps["experimental"]=panel.EXTENSION
     if method=="server/discover":
-        return dict(capabilities=caps,_meta={"io.modelcontextprotocol/serverInfo":dict(name="HeteroKB",version="1.8.4")})
+        return dict(capabilities=caps,_meta={"io.modelcontextprotocol/serverInfo":dict(name="HeteroKB",version=VERSION)})
     if method=="resources/list" and graphical:
         return dict(resources=[panel.RESOURCE])
     if method=="resources/templates/list" and graphical:
@@ -60,7 +79,7 @@ def respond(hub, msg):
         version=msg["params"].get("protocolVersion")
         if version not in ("2024-11-05","2025-03-26","2025-06-18","2025-11-25"):
             version="2025-11-25"
-        return dict(protocolVersion=version,capabilities=caps,serverInfo=dict(name="HeteroKB",version="1.8.4"))
+        return dict(protocolVersion=version,capabilities=caps,serverInfo=dict(name="HeteroKB",version=VERSION))
     if method=="ping":
         return {}
     if method=="tools/list":
@@ -86,6 +105,11 @@ def respond(hub, msg):
             result=launch(hub)
         else:
             result=hub.dispatch(dict(args,action=op))
+        if op in ("search", "evidence"):
+            for row in result["citations"] if op == "search" else [result]:
+                label = source_label(row)
+                if label:
+                    row["source_label"] = label
         return dict(content=[dict(type="text", text=encode(result).decode())],structuredContent=result)
     raise KeyError()
 
