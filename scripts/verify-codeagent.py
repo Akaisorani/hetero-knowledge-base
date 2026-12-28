@@ -130,7 +130,15 @@ def verify(package, kb, tmp, host=None):
     (home/"agent-connection.json").write_text(json.dumps(profile),encoding="utf8")
     hit = call("search_knowledge",query="CACPROBE834",scope="documents")["citations"][0]
     ref = {k:hit[k] for k in ("library","object_id","file_version")}
-    assert ref["library"]=="local" and f"{interval} seconds" in call("get_evidence",**ref)["excerpt"]
+    evidence = call("get_evidence", **ref)
+    assert ref["library"]=="local" and f"{interval} seconds" in evidence["excerpt"]
+    if tuple(map(int, version.split("."))) >= (1,3,1):
+        assert all(evidence[k] == ref[k] for k in ("object_id","file_version"))
+        for item in (hit,evidence):
+            label = item["source_label"]
+            assert "timing.md" in label and "chunk-" not in label and ref["object_id"] not in label
+            assert "file_version" not in label and str(inputs) not in label
+        print("PASS concise source labels and exact machine evidence", flush=True)
     if host:
         verify_host(host, dest, home, tmp, env, kb, call, interval)
         return
