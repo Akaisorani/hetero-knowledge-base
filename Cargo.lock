@@ -577,7 +577,7 @@ checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 
 [[package]]
 name = "base64ct"
-version = "1.8.3"
+version = "1.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 
@@ -3518,7 +3518,7 @@ dependencies = [
 
 [[package]]
 name = "kb-agent-bridge"
-version = "1.8.3"
+version = "1.8.4"
 dependencies = [
  "anyhow",
  "axum",
@@ -3536,7 +3536,7 @@ dependencies = [
 
 [[package]]
 name = "kb-catalog"
-version = "1.8.3"
+version = "1.8.4"
 dependencies = [
  "anyhow",
  "rusqlite",
@@ -3545,7 +3545,7 @@ dependencies = [
 
 [[package]]
 name = "kb-center"
-version = "1.8.3"
+version = "1.8.4"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -3563,7 +3563,7 @@ dependencies = [
 
 [[package]]
 name = "kb-cli"
-version = "1.8.3"
+version = "1.8.4"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -3585,7 +3585,7 @@ dependencies = [
 
 [[package]]
 name = "kb-core"
-version = "1.8.3"
+version = "1.8.4"
 dependencies = [
  "anyhow",
  "arrow-array",
@@ -3647,7 +3647,7 @@ dependencies = [
 
 [[package]]
 name = "kb-engine-smoke"
-version = "1.8.3"
+version = "1.8.4"
 dependencies = [
  "anyhow",
  "arrow-array",
@@ -3677,7 +3677,7 @@ dependencies = [
 
 [[package]]
 name = "kb-transport"
-version = "1.8.3"
+version = "1.8.4"
 dependencies = [
  "anyhow",
  "bytes",
