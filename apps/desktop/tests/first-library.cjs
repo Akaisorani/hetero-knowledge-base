@@ -468,8 +468,13 @@ async function main() {
         assert.equal(log.match(/INFO host (Direct|Relay) ready/g)?.length,1);
         await request({action:"forget",library:id});
         assert.ok(!(await request({action:"libraries"})).libraries.some(l=>l.id===id));
+        const relay = {action:"update-relay",enabled:true,source:"github"};
+        assert.equal((await request(relay)).running,true);
+        await page.waitForTimeout(1200);
+        assert.equal((await request({...relay,refresh:true})).running,true);
+        assert.equal((await request({...relay,enabled:false})).running,false);
         assert.deepEqual(errors,[]);
-        console.log("PASS desktop discovery, enrollment, error and catalog on one session, forget");
+        console.log("PASS desktop discovery, enrollment, error and catalog on one session, forget and update relay lifecycle");
       } finally {
         server.stdin.end();
         if(server.exitCode===null) await new Promise(resolve=>server.once("exit",resolve));

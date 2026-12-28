@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import socket
 import ssl
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -226,14 +227,30 @@ def check(kind, choice):
     raise RuntimeError("Update check failed")
 
 
+def matches(path, item):
+    """A cached name alone is never evidence of a verified package."""
+    try:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size != item["bytes"]:
+            return False
+        digest = hashlib.sha256()
+        with path.open("rb") as src:
+            for block in iter(lambda: src.read(1024 * 1024), b""):
+                digest.update(block)
+        return digest.hexdigest() == item["sha256"]
+    except OSError:
+        return False
+
+
 def download(item, choice, directory):
+    target = directory / item["file"]
+    if matches(target, item):
+        return target
     for source in sorted(sources(choice), key=lambda s: s != item["source"]):
-        tmp = tempfile.NamedTemporaryFile(dir=directory, delete=False)
+        tmp = tempfile.NamedTemporaryFile(dir=directory, prefix=".hkb-part-", delete=False)
         tmp.close()
         path = Path(tmp.name)
         try:
             transfer(source, item, path)
-            target = directory / item["file"]
             os.replace(path, target)
             return target
         except Exception:
@@ -241,12 +258,11 @@ def download(item, choice, directory):
     raise RuntimeError("Download or verification failed")
 
 
-def install_linux(root, archive, kind):
+def install_linux(root, archive, kind, expected_version=None):
     """Exchange dedicated bundle directories in one filesystem operation."""
     import ctypes
     import fcntl
     import shutil
-    import subprocess
     require(root.is_absolute() and root.parent != root and root != Path.home())
     require(root.stat().st_uid == os.geteuid())
     if kind != "client":
@@ -283,7 +299,10 @@ def install_linux(root, archive, kind):
             subprocess.run([stage / "kb-link", "--help"], check=True, stdout=subprocess.DEVNULL, timeout=20)
             if kind != "client":
                 subprocess.run(["sha256sum", "--quiet", "-c", "SHA256SUMS"], cwd=stage, check=True)
-                subprocess.run([stage / "kb", "--version"], check=True, timeout=30, stdout=subprocess.DEVNULL)
+                engine = subprocess.check_output([stage / "kb", "--version"], timeout=30, text=True)
+                if expected_version:
+                    link = subprocess.check_output([stage / "kb-link", "--version"], timeout=30, text=True)
+                    require(link.strip() == "HKB Link " + expected_version and engine.strip() == "kb " + expected_version)
             stage.chmod(root.stat().st_mode & 0o777)
             libc = ctypes.CDLL(None, use_errno=True)
             if libc.renameat2(-100, os.fsencode(stage), -100, os.fsencode(root), 2):
@@ -305,7 +324,20 @@ def run(argv):
     parser.add_argument("--verbose", action="store_true", help="Show update connection stages on stderr")
     parser.add_argument("--expect", help="Only install this exact version")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--home", type=Path, default=Path(os.getenv("LOCALAPPDATA", str(Path.home()/".local/share")))/"com.heterokb.desktop")
+    peer = parser.add_mutually_exclusive_group()
+    peer.add_argument("--peers", choices=("off","check","download","auto","status","install"),
+                      help="Linux center: configure or inspect signed updates from connected desktops")
+    peer.add_argument("--relay", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.peers or args.relay:
+        if args.expect or args.check or args.verify_download:
+            parser.error("do not combine peer mode with direct update flags")
+        from peer_updates import command
+        try:
+            return command(args)
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+            sys.exit("中转更新失败，请检查版本、目录权限和剩余空间")
     if args.verify_download and args.expect is not None:
         parser.error("--verify-download cannot be used with --expect")
     logging.basicConfig(format="HKB update %(message)s")

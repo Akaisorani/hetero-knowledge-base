@@ -15,6 +15,61 @@ pub struct Links {
     operation: Client,
     probes: Client,
     service: Mutex<Option<Child>>,
+    relay: Mutex<Option<UpdateRelay>>,
+}
+
+struct UpdateRelay {
+    child: Child,
+    source: String,
+    _job: std::os::windows::io::OwnedHandle,
+}
+
+impl Links {
+    async fn update_relay(
+        &self,
+        exe: &Path,
+        home: &Path,
+        request: &Value,
+    ) -> Result<Value, String> {
+        let mut current = self.relay.lock().await;
+        let enabled = request["enabled"] == true;
+        let source = request["source"].as_str().unwrap_or("auto");
+        if !matches!(source, "github" | "sas207" | "auto")
+            || crate::agent_setup::has_package_identity()
+        {
+            return Err("不支持此更新来源".into());
+        }
+        if let Some(old) = current.as_mut() {
+            if enabled
+                && request["refresh"] != true
+                && old.source == source
+                && old.child.try_wait().map_err(message)?.is_none()
+            {
+                return Ok(json!({"running":true}));
+            }
+            let _ = old.child.kill().await;
+        }
+        *current = None;
+        if enabled {
+            let child = Command::new(exe)
+                .args(["update", "--relay", "--source", source, "--home"])
+                .arg(home)
+                .creation_flags(0x08004000)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .kill_on_drop(true)
+                .spawn()
+                .map_err(message)?;
+            let job = crate::background_scan::own_process(&child, false).map_err(message)?;
+            *current = Some(UpdateRelay {
+                child,
+                source: source.to_owned(),
+                _job: job,
+            });
+        }
+        Ok(json!({"running":enabled}))
+    }
 }
 
 const IDLE: Duration = Duration::from_secs(40);
@@ -118,6 +173,9 @@ pub async fn knowledge_links(
         return Err("请安装包含连接组件的完整版本".into());
     }
     let action = request["action"].as_str().unwrap_or("");
+    if action == "update-relay" {
+        return state.update_relay(&exe, &root, &request).await;
+    }
     if action == "configuration" {
         return Ok(json!({"path":exe}));
     }

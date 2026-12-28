@@ -144,6 +144,11 @@ _guard=threading.Lock()
 _sessions={}
 
 
+def using_gateway(url):
+    session = _sessions.get(url)
+    return session is not None and isinstance(session.pipe, Relay)
+
+
 async def exchange(url, msg):
     if url not in _sessions:
         _sessions[url]=Session(url)
@@ -168,14 +173,19 @@ async def exchange(url, msg):
 
 def request(url,path,headers,body):
     global _loop, _thread
+    msg=dict(method="GET" if body is None else "POST",path=path,
+             headers={k.lower():v for k,v in headers.items() if k.lower()!="content-type"},
+             body="" if body is None else json.dumps(body))
+    if sys.platform.startswith("linux"):
+        from session_pool import request as pooled
+        reply = pooled(url, msg)
+        if reply is not None:
+            return reply
     with _guard:
         if _loop is None:
             _loop=asyncio.new_event_loop()
             _thread=threading.Thread(target=_loop.run_forever,daemon=True)
             _thread.start()
-    msg=dict(method="GET" if body is None else "POST",path=path,
-             headers={k.lower():v for k,v in headers.items() if k.lower()!="content-type"},
-             body="" if body is None else json.dumps(body))
     future = asyncio.run_coroutine_threadsafe(exchange(url, msg), _loop)
     try:
         return future.result(50)
@@ -277,6 +287,10 @@ async def service(home,runtime,public,lan_port,managed=False,lan=True):
     listener=None
     status=home/"sharing-status.json"
     stop=asyncio.Event()
+    inbox = None
+    if sys.platform.startswith("linux"):
+        from peer_updates import Inbox
+        inbox = Inbox(home)
     loop=asyncio.get_running_loop()
     if managed:
         def watch():
@@ -327,6 +341,10 @@ async def service(home,runtime,public,lan_port,managed=False,lan=True):
                 pass
         last=None
         while child.returncode is None and not stop.is_set():
+            if inbox and inbox.package.exists() and await offload(inbox.pending):
+                # Return only after the normal shutdown path has drained the
+                # server, closed the database workers and released listeners.
+                return inbox
             result=dict(server_id=server_id,alias=short_id(server_id),online=master["online"],gateway=public,
                         lan=f"{addr}:{local['port']}" if local and local["online"] and addr!="127.0.0.1" else "",
                         updated=time.time(),pid=os.getpid())

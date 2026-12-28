@@ -524,6 +524,10 @@ class Center:
                 require(not scope.startswith("private:"))
             if op == "list":
                 value = self.catalog()
+            elif op == "peer_update":
+                from peer_updates import Inbox
+                require(not key and not scope.startswith("private:"))
+                value = await offload(Inbox(self.home).receive, args)
             elif op == "manage":
                 from center_storage import manage
 

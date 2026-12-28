@@ -65,6 +65,8 @@ Windows 和 Linux 完整包内置[单中心混合联邦](federation.md)。资料
 
 桌面连续访问同一服务器时会复用会话。版本探测独立运行，空闲约 40 秒后自动释放连接。服务端的 `INFO host Direct ready` 表示直连成功，`INFO session closed Direct` 表示会话正常结束，服务仍在运行。若看到 `WARN session disconnected`，请结合客户端操作是否成功判断。写入时遇到断线，先核对结果再决定是否重试。
 
+Linux 上如需让多个短命令共享连接，可在单独的终端运行 `./kb-link pool`。同一用户、同一配置目录的客户端会通过本机 Unix 套接字复用只读请求的连接。使用自定义目录时，给两端指定相同的 `--home`。按 Ctrl+C 可停止，未启动时客户端照常直连。每次请求仍使用自己的授权，写操作不经连接池。更新程序后请重启连接池。
+
 Linux 终端中的 `invite`、`devices`、`storage` 等命令读取缓存的版本提示，过期后后台刷新，后续命令可显示新版本。要立即联网检查可运行 `./kb-link update --check`。
 
 ## 网络与隐私

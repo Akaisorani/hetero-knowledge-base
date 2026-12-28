@@ -191,7 +191,7 @@ def main():
     parser=argparse.ArgumentParser(epilog="kb-link update [--check] [--source auto|sas207|github]")
     parser.add_argument("--version", action="version", version="HKB Link "+VERSION)
     parser.add_argument("--recover",help="Recover a cold file key into --directory (storage --id LIB)")
-    parser.add_argument("command",choices=["admin","configure","install","desktop","mcp","capture","capture-flush","tunnel","setup","serve","join","catalog","create","share","invite","devices","unshare","revoke","select","provide","publication","center","storage"])
+    parser.add_argument("command",choices=["admin","configure","install","desktop","mcp","capture","capture-flush","tunnel","setup","serve","pool","join","catalog","create","share","invite","devices","unshare","revoke","select","provide","publication","center","storage"])
     admin = parser.add_mutually_exclusive_group()
     admin.add_argument("--admin-user",help="Set an enrolled center account as administrator")
     admin.add_argument("--clear-admin",action="store_true",help="Remove the center administrator")
@@ -233,6 +233,18 @@ def main():
             input("按回车退出 > ")
         return
     args=parser.parse_args()
+    if args.command=="pool":
+        if not sys.platform.startswith("linux"):
+            parser.error("pool requires Linux")
+        import asyncio
+        import session_pool
+        try:
+            return asyncio.run(session_pool.serve(args.home))
+        except KeyboardInterrupt:
+            return
+    if sys.platform.startswith("linux") and args.command in ("mcp","catalog","desktop","configure"):
+        import session_pool
+        session_pool.HOME = args.home
     # CAC updates the entire extension, including its private copy of kb-link.
     if (sys.platform.startswith("linux") and sys.stderr.isatty()
             and args.command not in ("mcp","desktop","serve") and args.agent!="codeagent"):
@@ -261,8 +273,11 @@ def main():
     elif args.command=="serve":
         import network
         import asyncio
-        asyncio.run(network.service(args.home,args.runtime,args.gateway or network.DEFAULT,
+        pending = asyncio.run(network.service(args.home,args.runtime,args.gateway or network.DEFAULT,
             args.port if "--port" in sys.argv else 38763,args.managed,not args.no_lan))
+        if pending:
+            from peer_updates import restart
+            restart(pending)
     elif args.command=="join":
         from portable import connect
         connect(args)

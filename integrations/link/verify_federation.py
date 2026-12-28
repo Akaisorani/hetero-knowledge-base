@@ -154,6 +154,22 @@ def verify(tmp, stack):
     assert all(r["result"]["versions"][local]["state"] == "compatible" for r in replies)
     assert sessions() == before + 1
     print("PASS 18 probes, one connection, isolated request error", round(time.monotonic()-start, 2), "s", flush=True)
+    if sys.platform.startswith("linux"):
+        pool = subprocess.Popen([*CLIENT, "pool", "--home", tmp / "Carol"], stdout=subprocess.PIPE)
+        try:
+            import select
+            assert select.select([pool.stdout], [], [], 10)[0]
+            assert pool.stdout.readline().strip() == b"HKB session pool ready"
+            before = sessions()
+            for _ in range(3):
+                result = subprocess.check_output(desktop, input=probe, timeout=15)
+                assert json.loads(result)["versions"][local]["state"] == "compatible"
+            assert sessions() == before + 1
+            print("PASS three Linux CLI processes, one pooled session", flush=True)
+        finally:
+            pool.terminate()
+            pool.wait(timeout=10)
+            pool.stdout.close()
     stop_b = serve("B")
     stack.callback(network.shutdown)
 
@@ -166,6 +182,10 @@ def verify(tmp, stack):
     lib = wait(lambda: status("synced"))
     key = lib["id"]
     assert not lib["write"] and lib["sync"] == "on"
+    publisher = {r["id"]: r for r in node("B").dispatch(dict(action="libraries"), True)["libraries"]}
+    assert publisher[key]["same_workspace_as"] == upstream and not publisher[key]["enabled"]
+    assert publisher[upstream]["enabled"] and lib["enabled"] and "same_workspace_as" not in lib
+    print("PASS publisher prefers its registered local library, other members use its replica", flush=True)
 
     def search(query, user="Carol"):
         return node(user).dispatch(dict(action="search", query=query, mode="lexical", limit=10))[
@@ -190,6 +210,12 @@ def verify(tmp, stack):
     assert "30 seconds" in rpc("get_evidence", library=key, **ref)["excerpt"]
     from center_storage import authorize
     admin = node("Carol").sources[local]
+    if sys.platform.startswith("linux") and (CLIENT[0].parent / "bin/kb").exists():
+        assert center_call(admin, "peer_update", dict(step="status")) == {"mode":"off"}
+        subprocess.check_output([*CLIENT, "update", "--peers", "check", "--home", tmp / "A"], timeout=15)
+        assert center_call(admin, "peer_update", dict(step="status"))["mode"] == "check"
+        subprocess.check_output([*CLIENT, "update", "--peers", "off", "--home", tmp / "A"], timeout=15)
+        print("PASS Linux center update policy over member connection", flush=True)
     authorize(tmp / "A", "CarolUser")
     denied(lambda: authorize(tmp / "A", "unknown"))
     info = center_call(admin, "manage", dict(action="status"))
