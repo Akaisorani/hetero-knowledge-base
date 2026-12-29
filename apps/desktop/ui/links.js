@@ -198,7 +198,7 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
     for(const id of new Set(remote.map(l=>l.server_id))){
       const libs=remote.filter(l=>l.server_id===id);
       for (const lib of libs) {
-        const status={offline:"来源离线",live:"仅在线",paused:"暂停同步",syncing:"同步中",synced:"已同步",partial:"首次同步未完成，仅检索已校验的文件"};
+        const status={offline:"来源离线",live:"仅在线",paused:"暂停同步",syncing:"同步中",synced:"已同步",partial:"同步未完成，仅检索已校验的文件"};
         const r=row(lib.name,lib.username+" · "+id+(lib.federated?" · "+tr(lib.same_workspace_as?"本机库的联邦副本":"联邦")+" · "+tr(status[lib.status])+
           (lib.updated?" · "+new Date(lib.updated*1000).toLocaleString():""):""));
         r.firstChild.append(peerLabel(lib));

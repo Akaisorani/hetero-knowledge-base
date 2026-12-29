@@ -214,6 +214,8 @@ def main():
     parser.add_argument("--oss-config",type=Path,help="Server-local OSS configuration JSON")
     parser.add_argument("--policy",type=Path,help="Storage policy JSON")
     parser.add_argument("--run",action="store_true",help="Run a storage maintenance pass")
+    parser.add_argument("--replica-dir", type=Path, metavar="ABSOLUTE_PATH",
+                        help="storage: set one directory for all federated replicas and migrate existing data (stop serve first)")
     parser.add_argument("--sync",choices=["on","paused","off"],default="on")
     parser.add_argument("--withdraw",action="store_true")
     for flag in ("name","id"):
@@ -249,6 +251,9 @@ def main():
             input("按回车退出 > ")
         return
     args=parser.parse_args()
+    if args.replica_dir is not None and (args.command != "storage" or args.run or args.recover
+            or args.id or args.directory or args.oss_config or args.policy or args.admin_user is not None or args.clear_admin):
+        parser.error("use storage --replica-dir ABSOLUTE_PATH [--home HOME] separately")
     if args.command=="pool":
         if not sys.platform.startswith("linux"):
             parser.error("pool requires Linux")

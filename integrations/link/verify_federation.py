@@ -222,6 +222,14 @@ def verify(tmp, stack):
     assert not info["connected"] and len(info["devices"]) == 6
     assert info["admin_user"] == "caroluser"
     assert [r["workspace_id"] for r in info["replicas"]] == [key]
+    progress = center_call(admin, "manage", dict(action="progress"))["replicas"][0]["progress"]
+    assert progress["done"] == progress["total"] == 1 and progress["received"] > 0
+    assert "progress" not in center_call(admin, "list")[0]
+    denied(lambda: center_call(node("B").sources[device], "manage", dict(action="progress")))
+    replicas = tmp / "all-replicas"
+    move = [*CLIENT, "storage", "--home", tmp / "A", "--replica-dir", replicas]
+    assert subprocess.run(move, capture_output=True, timeout=15).returncode != 0
+    assert not replicas.exists()
     pause = dict(action="pause-replica", workspace_id=key, paused=True)
     denied(lambda: center_call(node("B").sources[device], "manage", pause))
     paused = center_call(admin, "manage", pause)["replicas"][0]
@@ -305,8 +313,14 @@ def verify(tmp, stack):
     assert "30 seconds" in node("Carol").dispatch(dict(action="evidence", library=key, **ref))["excerpt"]
     stop_a()
     network.shutdown()
+    moved = json.loads(subprocess.check_output(move, timeout=60))
+    assert moved["migration"]["moved"] == 1 and not moved["migration"]["cleanup_pending"]
+    assert not (tmp / "A/federation" / (key + ".sqlite")).exists()
+    assert (replicas / (key + ".sqlite")).is_file()
     serve("A")
     assert status("offline") and search("NEBULA203")
+    assert "30 seconds" in node("Carol").dispatch(dict(action="evidence", library=key, **ref))["excerpt"]
+    print("PASS guarded migration and offline retrieval with original versioned evidence", flush=True)
     src = tmp / "B-inputs"
     (src / "design.md").write_text("VIOLET402 revised design ORCHID902 OPS-741")
     ingest(src, tmp / "B-workspace")
@@ -325,7 +339,7 @@ def verify(tmp, stack):
     )
     policy("off")
     wait(lambda: status("live"))
-    assert not (tmp / "A/federation" / (key + ".sqlite")).exists()
+    assert not (replicas / (key + ".sqlite")).exists()
     assert search("VIOLET402")
     node("B").dispatch(dict(action="provide", library=device, enabled=False), True)
     wait(lambda: not any(lib.get("federated") for lib in catalog()))
@@ -359,14 +373,14 @@ def verify(tmp, stack):
                 dict(private, federated=key), "traverse", dict(libraries=[key, end], seeds=[seed])
             )
         )
-        assert (tmp / "A/federation" / (key + ".engines")).exists()
+        assert (replicas / (key + ".engines")).exists()
         print(
             "PASS packaged center E5 and two-hop LadybugDB path across three source computers", flush=True
         )
     node("B").admin("unshare", dict(workspace_id=upstream))
     wait(lambda: not any(lib["id"] == key for lib in catalog()))
-    assert not (tmp / "A/federation" / (key + ".sqlite")).exists()
-    assert not (tmp / "A/federation" / (key + ".engines")).exists()
+    assert not (replicas / (key + ".sqlite")).exists()
+    assert not (replicas / (key + ".engines")).exists()
     remaining = {hit["library"] for hit in search("VIOLET402")}
     assert len(remaining) == 3 and key not in remaining
     print("PASS four source nodes, one center, two members, selective withdrawal", flush=True)

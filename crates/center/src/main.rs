@@ -295,13 +295,18 @@ async fn main() -> Result<()> {
         }
         ensure!(line.last() == Some(&b'\n'), "oversize local request");
         // Avoid leaking keys, bearer tokens, URLs or note contents in diagnostics.
-        let result = match serde_json::from_slice::<Request>(&line) {
-            Ok(req) => handle(req, &mut writer, &mut http).await.ok(),
-            Err(_) => None,
-        };
-        let msg = match result {
-            Some(v) => json!({"result":v}),
-            None => json!({"error":"rejected"}),
+        let msg = match serde_json::from_slice::<Request>(&line) {
+            Ok(req) => {
+                let sync_request = matches!(req, Request::Sync { .. });
+                match handle(req, &mut writer, &mut http).await {
+                    Ok(v) => json!({"result":v}),
+                    Err(e) if sync_request => {
+                        json!({"error":"rejected","reason":sync::diagnostic(&e)})
+                    }
+                    Err(_) => json!({"error":"rejected"}),
+                }
+            }
+            Err(_) => json!({"error":"rejected"}),
         };
         let mut out = io::stdout().lock();
         serde_json::to_writer(&mut out, &msg)?;

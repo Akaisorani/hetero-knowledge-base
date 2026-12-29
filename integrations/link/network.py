@@ -267,6 +267,12 @@ def configure_models(home, runtime):
 
 
 async def service(home,runtime,public,lan_port,managed=False,lan=True):
+    from replica_store import guard
+    with guard(home):
+        return await _serve(home,runtime,public,lan_port,managed,lan)
+
+
+async def _serve(home,runtime,public,lan_port,managed,lan):
     home.mkdir(parents=True,exist_ok=True,mode=0o700)
     folder=home/"server-identity"
     if not folder.exists():

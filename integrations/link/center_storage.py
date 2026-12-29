@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import shutil
+import sqlite3
 from pathlib import Path
 import sys
 import time
@@ -284,7 +285,8 @@ def inventory(center, candidates=False):
         used=used + cached,
         cached=cached,
         reusable=reclaimable,
-        free=shutil.disk_usage(center.home).free,
+        free=shutil.disk_usage(center.replica_dir).free,
+        replica_dir=str(center.replica_dir),
         cold=cold,
         history=history,
         **load(center.home, "center-run.bin"),
@@ -368,6 +370,8 @@ def manage(center, device, args):
             AND e.share NOT LIKE 'private:%' AND m.principal=?""", (device, principal)).fetchone()
     require(row, "需要中心管理员账号的有效共享库授权")
     op = args["action"]
+    if op == "progress":
+        return dict(replicas=center.catalog(managed=True))
     if op == "limits":
         configure(home, args["policy"])
         cache(home, args["policy"]["cache_mib"])
@@ -384,7 +388,7 @@ def manage(center, device, args):
     else:
         require(op == "status")
     result = inventory(center)[0]
-    result["replicas"] = center.catalog()
+    result["replicas"] = center.catalog(managed=True)
     with db(state(home), True) as c:
         result["admin_user"] = row[0]
         result["devices"] = [
@@ -433,9 +437,22 @@ def recover(home, path, key, directory, archive=None):
 
 
 def command(args):
+    import replica_store
+    from hub import Problem
+
+    try:
+        with replica_store.guard(args.home, args.replica_dir is not None):
+            return _command(args)
+    except (OSError, sqlite3.Error) as exc:
+        raise Problem(f"副本存储操作失败 · {exc}") from exc
+
+
+def _command(args):
     from federation import Center
+    from replica_store import migrate
 
     center = Center(args.home)
+    migration = migrate(center, args.replica_dir) if args.replica_dir is not None else None
     if args.admin_user is not None or args.clear_admin:
         authorize(args.home, args.admin_user)
     if args.oss_config:
@@ -445,6 +462,9 @@ def command(args):
     if args.run:
         maintain(center)
     result = inventory(center)[0]
+    if migration is not None:
+        result["migration"] = migration
+    result["replicas"] = center.local_status()
     account = load(args.home, "center-admin.bin")
     result["admin_user"] = None
     if account.get("principal"):

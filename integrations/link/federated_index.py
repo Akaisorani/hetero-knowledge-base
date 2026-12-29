@@ -16,11 +16,28 @@ import time
 import native
 from hub import Problem, encode, require
 from replica_features import Features, extra_state, validate
+from sync_status import TransferIssue
 
 BLOCK = 384 * 1024
 # Leave some room for the active generation, WAL checkpoints and local edits.
 # The transaction still handles ENOSPC if space changes during the write.
 SYNC_RESERVE = 16 * 1024 * 1024
+REJECTIONS = {
+    "disk_full": "副本磁盘空间不足",
+    "busy": "副本数据库正被占用",
+    "access": "副本数据库无法打开或没有写权限",
+    "corrupt": "副本数据库完整性异常",
+    "database": "副本数据库写入失败",
+    "manifest": "文件清单无效或不完整",
+    "checksum": "数据块或文件摘要不匹配",
+    "offset": "续传偏移不匹配",
+    "vector": "向量模型、维度或内容不匹配",
+    "metadata": "文件索引元数据无效",
+}
+
+
+class InvalidFile(Problem):
+    """A rolled-back receive transaction isolated to a particular file."""
 
 
 def digest(data):
@@ -82,21 +99,24 @@ def generation(c):
     )
 
 
-def fingerprint(root):
+def fingerprint(root, scopes=None):
     state = []
     for path in catalogs(root):
         with db(path, True) as c:
-            state.append(
-                (str(path), path.stat().st_ino, generation(c), extra_state(path))
-            )
+            gen = generation(c)
+            if scopes is not None:
+                scopes[path] = set(gen[1])
+            state.append((str(path), path.stat().st_ino, gen, extra_state(path)))
     return digest(encode([3, state]))
 
 
-def export(root):
+def export(root, scopes=None):
     """Read only active, enabled objects. Never export the catalog or memory tables."""
     for path in catalogs(root):
         with db(path, True) as c, ExitStack() as stack:
-            gen = generation(c)[0]
+            gen, enabled = generation(c)
+            if scopes is not None:
+                scopes.setdefault(path, set()).update(enabled)
             features = Features(c, gen, path, stack, db)
             rows = c.execute(
                 """SELECT f.file_id,f.path,f.content_hash,f.version,k.object_json
@@ -204,12 +224,13 @@ class Index:
             return c.execute("SELECT stamp,updated FROM state").fetchone() or ("", 0)
 
     def refresh(self, root):
-        stamp = fingerprint(root)
+        scopes = {}
+        stamp = fingerprint(root, scopes)
         if self.status()[0] == stamp:
             return stamp
         with db(self.path) as c:
             c.execute("DELETE FROM pending")
-            for fid, path, sha, payload in export(root):
+            for fid, path, sha, payload in export(root, scopes):
                 key = digest(sha.encode() + payload)
                 c.execute("INSERT INTO pending VALUES(?,?)", (fid, key))
                 if not c.execute("SELECT 1 FROM files WHERE key=?", (key,)).fetchone():
@@ -228,7 +249,15 @@ class Index:
                     "INSERT OR REPLACE INTO files VALUES(?,?,?,?,?)",
                     (fid, key, path, sha, len(payload)),
                 )
-            require(fingerprint(root) == stamp)
+            # export() reads each catalog in a SQLite snapshot. A newer
+            # generation need not discard those snapshots. Never claim today's
+            # stamp for a mixed pass, and never ignore a source withdrawal.
+            current = {}
+            latest = fingerprint(root, current)
+            require(all(path in current and enabled <= current[path]
+                        for path, enabled in scopes.items()), "共享范围发生变化")
+            if latest != stamp:
+                stamp = digest(encode(["snapshot", stamp, latest]))
             c.execute("DELETE FROM files WHERE fid NOT IN (SELECT fid FROM pending)")
             self.finish(c, stamp)
         return stamp
@@ -273,6 +302,11 @@ class Index:
                 stream=self.receiver is not None,
                 action=action,
             )
+        except native.Rejected as exc:
+            reason = REJECTIONS.get(exc.reason, "联邦分片校验或写入失败")
+            if "receive" in action and exc.reason in ("checksum", "vector", "metadata"):
+                raise InvalidFile(reason) from exc
+            raise Problem(reason) from exc
         except (OSError, RuntimeError) as exc:
             raise Problem("联邦分片校验或写入失败") from exc
 
@@ -296,7 +330,20 @@ class Index:
         size = 0
         with db(self.path, True) as c:
             for key, offset in files[:512]:
-                packet = self.block(key, offset, c)
+                try:
+                    packet = self.block(key, offset, c)
+                except (OSError, Problem) as exc:
+                    # Return a good prefix even to older centers. The next
+                    # request then starts at the single offending original.
+                    if packets:
+                        break
+                    row = c.execute("SELECT path FROM files WHERE key=?", (key,)).fetchone()
+                    if not row or not row[0]:
+                        raise TransferIssue("superseded") from exc
+                    code = ("missing" if isinstance(exc, FileNotFoundError)
+                            else "denied" if isinstance(exc, PermissionError)
+                            else "source_io" if isinstance(exc, OSError) else "changed")
+                    raise TransferIssue(code, Path(row[0]).name) from exc
                 packets.append(packet)
                 size += len(packet["data"])
                 if size >= BLOCK or not packet["end"]:
@@ -307,9 +354,11 @@ class Index:
         with (
             db(self.path, True) if connection is None else nullcontext(connection) as c
         ):
-            path, sha, size = c.execute(
+            row = c.execute(
                 "SELECT path,sha,size FROM files WHERE key=?", (key,)
             ).fetchone()
+            require(row, "来源索引已切换")
+            path, sha, size = row
             require(type(offset) is int and offset >= 0 and offset % BLOCK == 0)
             packet = b""
             if offset < size and size > BLOCK:
@@ -374,6 +423,35 @@ class Index:
 
     def commit(self, stamp):
         self.sync(commit=stamp)
+
+    def progress(self):
+        """Count reusable files and measure only the delta, including resumed blocks."""
+        with db(self.path, True) as c:
+            total, done, received = c.execute("""
+                SELECT count(*), count(coalesce(f.key,r.key)),
+                  sum(CASE WHEN f.key IS NULL THEN
+                    (SELECT offset+length(data) FROM blobs WHERE key=p.key ORDER BY offset DESC LIMIT 1)
+                  END)
+                FROM pending p LEFT JOIN files f USING(key) LEFT JOIN ready r USING(key)
+            """).fetchone()
+        return dict(total=total, done=done, received=received or 0)
+
+    def publish_verified(self, stamp):
+        # On an incremental pass keep the previous version of a blocked file
+        # for offline reads. Only promote verified replacements. Leave pending
+        # and partial blobs intact; the full commit alone publishes the stamp.
+        with db(self.path, existing=True) as c:
+            c.execute("BEGIN IMMEDIATE")
+            previous = c.execute("SELECT stamp FROM state").fetchone()
+            if not previous:
+                return  # first sync already exposes verified files via partial()
+            removed = c.execute("DELETE FROM files WHERE fid NOT IN (SELECT fid FROM pending)").rowcount
+            added = c.execute("""INSERT OR REPLACE INTO files
+                SELECT p.fid,p.key,NULL,r.sha,r.size FROM pending p JOIN ready r USING(key)
+                WHERE NOT EXISTS(SELECT 1 FROM files f WHERE f.key=p.key)""").rowcount
+            if removed or added:
+                partial = digest(encode([previous[0], stamp, time.time_ns()]))
+                c.execute("UPDATE state SET stamp=?", ("partial-" + partial,))
 
     def partial(self):
         with db(self.path, True) as c:

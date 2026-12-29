@@ -4,7 +4,7 @@
 
 ## 中心存储
 
-v1.8.0 见[配置与迁移](../center-storage.md)。v1.8.1 的 storage --admin-user 绑定已有账号，设备撤权独立生效，密钥留在服务端。test_center_storage.py 覆盖回读失败保留热数据、撤回竞态、跨块回读和历史恢复。verify_federation.py 增加管理隔离和 MCP 原件分块。保留 1.7 老库空闲页复用与撤回后 OSS 密文回收限制。
+[中心存储](../center-storage.md) 的 storage --admin-user 绑定账号，设备独立撤权，密钥留在服务端。--replica-dir 停服迁移全部副本，保留 --home。test_sync_recovery.py 测并发索引、坏文件隔离、退避及迁移续传。test_center_storage.py 测回读失败保热、撤回竞态、跨块回读和历史恢复。verify_federation.py 测管理隔离、换盘离线引用和 MCP 原件分块。保留 1.7 空闲页复用和撤回后 OSS 密文回收限制。
 
 ## 联邦引擎
 
@@ -16,7 +16,7 @@ Online、Offline、Linux 节点内置 Rust 联邦引擎。kb 负责 Lance、E5�
 
 ## 版本探测
 
-v1.5.0 的 `/v1/info` 新增 `app_version`，桌面和云端均报告 `api_version` 1。versions 操作按主机合并探测，独立客户端 catalog 的远端条目附 remote 状态。不同软件版本可兼容。复测 integrations/link/test_updates.py 和桌面 --links，三条远端库分别显示 HKB 版本。06B 调整协议前请同步 01、06、08，保留旧主机未报告版本的回归样例。
+`/v1/info` 报告 app_version 和 api_version 1。versions 按主机合并探测，独立客户端 catalog 附 remote 状态。复测 test_updates.py 和桌面 --links，保留旧主机未报告版本的样例。改协议前同步 01、06、08。
 
 ## 当前实现与设计
 

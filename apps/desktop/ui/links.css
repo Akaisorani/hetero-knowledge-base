@@ -57,6 +57,10 @@ label.check.link-choice strong,.link-row strong{font-size:14px;font-weight:600}
 #server-spaces {display:grid;gap:10px}
 .server-row {display:grid;gap:7px;border:1px solid var(--line);border-radius:10px;padding:14px 16px}
 .server-line strong {font-size:15px}
+#center-directory,.replica-progress {overflow-wrap:anywhere}
+.replica-progress {display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;margin:4px 0 14px}
+.replica-progress progress {width:min(180px,100%);accent-color:#3564bd}
+.replica-failure {flex-basis:100%;font-size:13px;color:#a43329}
 .server-line span:first-child,.server-state {margin-right:auto}
 .server-state {padding:2px 9px;border-radius:12px;background:var(--paper);color:var(--muted);font-size:12px}
 .server-state.active {background:#e1f5f1;color:#17655a}

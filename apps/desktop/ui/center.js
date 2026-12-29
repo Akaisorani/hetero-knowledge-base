@@ -4,9 +4,41 @@ export function bindCenter({ $, node, button, request, choosePage, ask, secret, 
   const el = key => $("center-"+key);
   const picker = el("picker"), fields = el("fields"), status = el("status");
   const gib = bytes => (bytes/1073741824).toLocaleString(undefined,{maximumFractionDigits:2})+" GiB";
-  const states = {offline:"来源离线",live:"仅在线",paused:"暂停同步",syncing:"同步中",synced:"已同步",partial:"首次同步未完成，仅检索已校验的文件"};
+  const states = {offline:"来源离线",live:"仅在线",paused:"暂停同步",syncing:"同步中",synced:"已同步",partial:"同步未完成，仅检索已校验的文件"};
   const call = (action, args) => request("center-management",{library:picker.value, request:{action,...args}});
-  let busy = false;
+  let busy = false, polling = false, epoch = 0, monitor = false;
+  const size = bytes => {
+    const unit = Math.min(3, Math.floor(Math.log(Math.max(bytes, 1))/Math.log(1024)));
+    return (bytes/1024**unit).toLocaleString(undefined,{maximumFractionDigits:2})+" "+["B","KiB","MiB","GiB"][unit];
+  };
+
+  function renderProgress(out, library) {
+    const p = library.progress;
+    if (!p?.stage || library.sync==="off") return;
+    const line=node("div",undefined,"replica-progress");
+    const fields=[tr(p.stage)];
+    if(Number.isInteger(p.total) && Number.isInteger(p.done)) {
+      if(p.total>0) {
+        const bar=node("progress");
+        bar.max=p.total;
+        bar.value=p.done;
+        bar.setAttribute("aria-label",tr("@ 同步进度",library.name));
+        line.append(bar);
+      }
+      fields.push(tr("已校验 @ / @ 个文件",p.done,p.total));
+    }
+    if(Number.isFinite(p.received)) fields.push(tr("本轮已接收 @",size(p.received)));
+    if(p.blocked) fields.push(tr("@ 个文件待重试",p.blocked));
+    line.append(node("span",fields.join(" · "),"subtle"));
+    if(p.error) {
+      const [reason,...file]=p.error.split(" · ");
+      const error=[tr(reason),...file].join(" · ");
+      const retry=p.retry_at && library.sync==="on" && !library.center_paused
+        ? tr("计划重试 @",new Date(p.retry_at*1000).toLocaleTimeString()) : "";
+      line.append(node("div",[tr("上次失败 @",error),retry].filter(Boolean).join(" · "),"replica-failure"));
+    }
+    out.append(line);
+  }
 
   function renderSources(replicas) {
     const out=el("sources"), anchor=libraries().find(l=>l.id===picker.value);
@@ -38,13 +70,17 @@ export function bindCenter({ $, node, button, request, choosePage, ask, secret, 
         }));
       }
       out.append(row);
+      if(managed) renderProgress(out,l);
     }
   }
 
   function render(data) {
+    monitor = Boolean(data.replica_dir);
     renderSources(data.replicas);
     fields.hidden = false;
     el("mode").textContent = data.connected ? tr("本地 + OSS") : tr("仅本地");
+    el("directory").textContent = data.replica_dir ? tr("联邦副本目录 @",data.replica_dir) : "";
+    el("directory").hidden = !data.replica_dir;
     el("usage").textContent = tr("本地 @ · 其中缓存 @ · 磁盘剩余 @ · 已归档 @ 个原件 · @ 个历史版本",
       gib(data.used), gib(data.cached), gib(data.free), data.cold, data.history);
     el("enabled").checked = data.connected && data.policy.enabled;
@@ -73,10 +109,12 @@ export function bindCenter({ $, node, button, request, choosePage, ask, secret, 
 
   async function run(action="status", args={}) {
     if (busy) return;
+    epoch++;
     busy = fields.disabled = picker.disabled = true;
     status.textContent = tr("正在处理…");
     try {
       if (action==="status") {
+        monitor=false;
         fields.hidden = true;
         el("sources").replaceChildren();
         await refresh();
@@ -106,6 +144,24 @@ export function bindCenter({ $, node, button, request, choosePage, ask, secret, 
       status.textContent = String(e)+(action==="status" ? tr(" · 管理操作需由服务器通过 kb-link storage --admin-user 指定管理员账号。") : "");
     } finally { busy = fields.disabled = picker.disabled = false; }
   }
+  // Refresh the member list only. Never replace an administrator's in-progress
+  // storage policy edits, or apply replies for a previously selected center.
+  setInterval(async()=>{
+    if(!monitor || busy || polling || document.hidden || !el("panel").open ||
+       !el("panel").getClientRects().length || el("sources").contains(document.activeElement)) return;
+    const current=epoch;
+    polling=true;
+    try {
+      const data=await call("progress");
+      if(current===epoch && !busy && el("panel").open) renderSources(data.replicas);
+    } catch {
+      if(current===epoch) {
+        monitor=false;
+        status.textContent=tr("同步进度刷新失败，请刷新状态。");
+        renderSources();
+      }
+    } finally { polling=false; }
+  },5000);
   el("links").onclick=()=>choosePage("remote");
   el("panel").ontoggle=()=>{ if(el("panel").open) void run(); };
   picker.onchange=el("refresh").onclick=()=>run();

@@ -11,6 +11,39 @@ use std::{
 };
 
 const BLOCK: usize = 384 * 1024;
+
+/// Only stable codes cross the worker boundary. Never echo paths, JSON or SQL.
+pub(super) fn diagnostic(error: &anyhow::Error) -> &'static str {
+    use rusqlite::ErrorCode;
+    if let Some(e) = error.downcast_ref::<rusqlite::Error>() {
+        return match e.sqlite_error_code() {
+            Some(ErrorCode::DiskFull) => "disk_full",
+            Some(ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked) => "busy",
+            Some(ErrorCode::ReadOnly | ErrorCode::CannotOpen | ErrorCode::PermissionDenied) => {
+                "access"
+            }
+            Some(ErrorCode::DatabaseCorrupt) => "corrupt",
+            _ => "database",
+        };
+    }
+    match error.to_string().as_str() {
+        "invalid block" | "changed while syncing" => "checksum",
+        "invalid offset" | "discontinuous offset" | "invalid partial packet" => "offset",
+        "invalid manifest" | "oversize manifest" | "incomplete publication" => "manifest",
+        "invalid vector" | "wrong embedding dimension" | "wrong model" => "vector",
+        "missing references"
+        | "invalid reference"
+        | "invalid symbol"
+        | "invalid size"
+        | "bad links"
+        | "bad edge"
+        | "invalid visual"
+        | "oversize image metadata"
+        | "invalid timestamp"
+        | "invalid transcript" => "metadata",
+        _ => "rejected",
+    }
+}
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(super) enum Action {
@@ -340,6 +373,16 @@ pub(super) fn run(
     tx.commit()?;
     Ok(result)
 }
+#[test]
+fn report_only_safe_sync_error_categories() {
+    assert_eq!(diagnostic(&anyhow::anyhow!("invalid block")), "checksum");
+    assert_eq!(diagnostic(&anyhow::anyhow!("invalid vector")), "vector");
+    assert_eq!(diagnostic(&anyhow::anyhow!("private path")), "rejected");
+    let db = Connection::open_in_memory().unwrap();
+    let error = db.execute("INSERT INTO absent VALUES(1)", []).unwrap_err();
+    assert_eq!(diagnostic(&error.into()), "database");
+}
+
 #[test]
 fn compatible_tokens() {
     assert_eq!(terms(" F_01a文AbC 问题集。"), "f_01a 文 abc 问题 题集");

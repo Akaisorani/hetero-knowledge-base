@@ -238,7 +238,7 @@ def lookup(source, query, scope, mode, candidates, focus=None):
     results, warnings = [], []
     if source.get("federated"):
         if source["status"]!="synced":
-            warnings.append({"offline":"来源离线，使用最后同步的版本","syncing":"同步中，在线补查","partial":"首次同步未完成，仅检索已校验的文件",
+            warnings.append({"offline":"来源离线，使用最后同步的版本","syncing":"同步中，在线补查","partial":"同步未完成，仅检索已校验的文件",
                              "paused":"暂停同步","live":"仅在线查询"}[source["status"]])
     if source.get("personal") and scope=="documents":
         return [],[]

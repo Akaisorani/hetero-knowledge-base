@@ -10,8 +10,10 @@ import re
 import time
 import uuid
 import native
+import replica_store
+from sync_status import Progress, TransferIssue, failure, safe_label, source_error
 
-from federated_index import Index, db, digest, terms
+from federated_index import Index, InvalidFile, db, digest, terms
 from hub import Hub, Problem, encode, require
 from link import offload
 
@@ -70,6 +72,7 @@ class Origin:
         self.host = host
         self.indexes = {}
         self.delta = {}
+        self.errors = {}
 
     def offered(self):
         h = Hub(self.home, self.home)
@@ -89,6 +92,10 @@ class Origin:
             for sid, (name, root, opt) in entries.items():
                 mode = opt.get("sync", "on")
                 row = dict(sid=sid, name=name, mode=mode, write=opt.get("write", False))
+                previous = self.errors.get(sid, {})
+                if previous.get("retry_at", 0) > time.time():
+                    out.append(dict(row, stamp=None, issue=previous["error"]))
+                    continue
                 try:
                     require(
                         root.resolve(strict=True) == root
@@ -101,16 +108,26 @@ class Origin:
                             / ("export-" + digest(sid.encode()) + ".sqlite")
                         )
                     row["stamp"] = self.indexes[sid].refresh(root)
-                except (Problem, OSError, ValueError, sqlite3.Error):
-                    logging.warning("Cannot export shared library %s", sid)
+                    self.errors.pop(sid, None)
+                except (Problem, OSError, ValueError, sqlite3.Error, RuntimeError) as exc:
+                    code = source_error(exc)
+                    self.errors[sid], warn = failure(previous, code, "导出")
+                    if warn:
+                        logging.warning("联邦导出失败 库=%s ID=%s 原因=%s (%s)",
+                                        safe_label(name), sid, TransferIssue(code), type(exc).__name__)
                     row["stamp"] = None
+                    row["issue"] = code
                 out.append(row)
             with db(state(self.home), True) as c:
                 return c.execute("SELECT identity FROM hosts").fetchone()[0], out
         sid = request["sid"]
         _, _, opt = entries[sid]
         idx = self.indexes[sid]
-        require(idx.status()[0] == request["stamp"])
+        # A second center may refresh this export while a transfer is in
+        # progress. Block keys bind the full payload and the original digest;
+        # current membership of each key is checked again in Index.block().
+        if action != "blocks" and idx.status()[0] != request["stamp"]:
+            raise TransferIssue("snapshot")
         if action in ("manifest", "blocks", "delta"):
             require(opt.get("sync", "on") == "on")
             if action == "manifest":
@@ -161,6 +178,8 @@ async def offer(home, host, source):
                     finally:
                         work.cancel()
                     await pipe.send(dict(result=value))
+                except TransferIssue as exc:
+                    await pipe.send(dict(error=True, issue=exc.code, file=exc.name))
                 except (KeyError, ValueError, OSError, Problem, sqlite3.Error):
                     await pipe.send(dict(error=True))
         finally:
@@ -225,7 +244,8 @@ class Peer:
             except BaseException:
                 self.failed = True
                 raise
-            require("result" in reply)
+            if "result" not in reply:
+                raise TransferIssue(reply.get("issue"), reply.get("file"))
             return reply["result"]
 
 
@@ -234,6 +254,8 @@ class Center:
         self.home = home
         self.root = folder(home)
         self.registry = self.root / "directory.sqlite"
+        self.replica_dir, self.replica_token = replica_store.location(self.registry)
+        self.progress = Progress(self.registry, db)
         self.peers = {}
         self.relay_rate = max(0, int(os.environ.get("HKB_RELAY_SYNC_KIB", "0"))) * 1024
         self.relay_next = 0.0
@@ -254,6 +276,10 @@ class Center:
                 c.execute("INSERT OR IGNORE INTO paused_replicas VALUES(?)", (key,))
             else:
                 c.execute("DELETE FROM paused_replicas WHERE id=?", (key,))
+        if not paused:
+            info = self.progress.get(key)
+            if info.get("retry_at"):
+                self.progress.save(key, dict(info, retry_at=0), True)
 
     def paused(self, key):
         with db(self.registry, True) as c:
@@ -261,15 +287,17 @@ class Center:
 
     def path(self, key):
         require(re.fullmatch("fed-[a-f0-9]{40}", key))
-        return self.root / (key + ".sqlite")
+        replica_store.check(self.replica_dir, self.replica_token)
+        return self.replica_dir / (key + ".sqlite")
 
-    def purge(self, key):
+    def purge(self, key, connection=None):
         from replica_engines import purge
 
         p = self.path(key)
         purge(p)
         for suffix in ("", "-shm", "-wal"):
             Path(str(p) + suffix).unlink(missing_ok=True)
+        self.progress.forget(key, connection)
 
     def remove(self, device, keep=()):
         with db(self.registry) as c:
@@ -279,7 +307,7 @@ class Center:
                 if key not in keep:
                     c.execute("DELETE FROM paused_replicas WHERE id=?", (key,))
                     c.execute("DELETE FROM libraries WHERE id=?", (key,))
-                    self.purge(key)
+                    self.purge(key, c)
 
     def drop(self, device, sid=None):
         peer = self.peers.get(device)
@@ -297,9 +325,16 @@ class Center:
                         peer.live.pop(key, None)
                     c.execute("DELETE FROM paused_replicas WHERE id=?", (key,))
                     c.execute("DELETE FROM libraries WHERE id=?", (key,))
-                    self.purge(key)
+                    self.purge(key, c)
 
-    def catalog(self):
+    def local_status(self):
+        with db(self.registry, True) as c:
+            return [dict(workspace_id=key, name=name, sync=mode, center_paused=bool(paused),
+                         progress=self.progress.get(key))
+                    for key, name, mode, paused in c.execute(
+                        "SELECT id,name,mode,id IN (SELECT id FROM paused_replicas) FROM libraries")]
+
+    def catalog(self, managed=False):
         with db(self.registry, True) as c, db(state(self.home), True) as auth:
             items = []
             paused = {row[0] for row in c.execute("SELECT id FROM paused_replicas")}
@@ -325,7 +360,7 @@ class Center:
                     if stamp == live["stamp"]
                     else "syncing"
                 )
-                if not live and not stamp and idx and idx.partial():
+                if not live and (stamp.startswith("partial-") or (not stamp and idx and idx.partial())):
                     status = "partial"
                 items.append(
                     dict(
@@ -336,18 +371,43 @@ class Center:
                         center_paused=key in paused,
                         status=status,
                         updated=updated,
+                        **({"progress":self.progress.get(key)} if managed else {}),
                     )
                 )
             return items
 
-    async def sync(self, peer, key, ref):
+    async def sync(self, peer, key, ref, name="", issue=None):
         if self.paused(key):
             return
-        idx = Index(self.path(key))
-        if idx.status()[0] == ref["stamp"]:
+        previous = self.progress.get(key)
+        stamp = ref.get("stamp")
+        if previous.get("retry_at", 0) > time.time() and previous.get("stamp") == stamp:
             return
-        with idx.receiving():
-            await self.receive(peer, key, ref, idx)
+        info = dict(stage="导出", stamp=stamp)
+        try:
+            if not stamp:
+                raise TransferIssue(issue or "source_index")
+            info["stage"] = "打开副本"
+            idx = Index(self.path(key))
+            if idx.status()[0] == stamp:
+                if previous.get("stage") == "完成" and previous.get("stamp") == stamp:
+                    return
+                info.update(previous if previous.get("stamp") == stamp else {})
+                for field in ("error", "failures", "retry_at", "logged"):
+                    info.pop(field, None)
+            else:
+                with idx.receiving():
+                    if not await self.receive(peer, key, ref, idx, info):
+                        return
+            info["stage"] = "完成"
+            self.progress.save(key, info, True)
+            if previous.get("error"):
+                logging.info("联邦同步恢复 库=%s ID=%s", safe_label(name), key)
+        except (OSError, ValueError, Problem, sqlite3.Error, KeyError, EOFError) as exc:
+            if ref["sid"] not in peer.withdrawn:
+                self.progress.failed(key, name, previous, info, exc)
+            if peer.failed:
+                raise
 
     async def transfer(self, peer, op, **args):
         """Pace bulk relay traffic without holding the peer lock during sleep."""
@@ -361,22 +421,32 @@ class Center:
             await asyncio.sleep(self.relay_next - now)
         return value
 
-    async def receive(self, peer, key, ref, idx):
+    async def receive(self, peer, key, ref, idx, info):
         # Polling peers should not repeatedly fetch a manifest when the receiver
         # has no room even for the next transaction.
+        info["stage"] = "检查空间"
         await offload(idx.check_space)
+        info.update(stage="清单", total=0)
         after = ""
         while True:
             if self.paused(key):
                 return
             page = await self.transfer(peer, "manifest", after=after, **ref)
+            require(key in peer.live, "来源已撤回")
             missing = await offload(idx.stage, page, not after)
+            info["total"] += len(page)
+            self.progress.save(key, info)
             await self.transfer(peer, "delta", keys=missing, **ref)
             if not page:
                 break
             require(page[-1][0] > after)
             after = page[-1][0]
         peer.live[key]["delta"] = True
+        info.update(await offload(idx.progress))
+        info.update(stage="传输文件", blocked=0)
+        self.progress.save(key, info, True)
+        first_error = None
+        first_stage = None
         after = ""
         while pending := await offload(idx.pending, after, 1024):
             after = pending[-1][0]
@@ -386,9 +456,49 @@ class Center:
                 if self.paused(key):
                     return
                 batch = pending[cursor : cursor + 512]
-                packets = await self.transfer(peer, "blocks", files=batch, **ref)
-                require(key in peer.live)
-                count, resume = await offload(idx.accept_many, batch, packets)
+                info["stage"] = "传输文件"
+                try:
+                    while True:
+                        try:
+                            packets = await self.transfer(peer, "blocks", files=batch, **ref)
+                            break
+                        except TransferIssue as exc:
+                            # A legacy sender rejects the entire batch on one
+                            # bad file. Find a good prefix or isolate that file.
+                            if exc.code != "remote" or len(batch) == 1:
+                                raise
+                            batch = batch[:len(batch)//2]
+                except TransferIssue as exc:
+                    if exc.code not in ("changed", "missing", "denied", "source_io", "superseded", "remote"):
+                        raise
+                    if first_error is None:
+                        first_error, first_stage = exc, info["stage"]
+                    info["blocked"] += 1
+                    cursor += 1
+                    continue
+                require(key in peer.live, "来源已撤回")
+                info["stage"] = "校验写入"
+                try:
+                    while True:
+                        try:
+                            count, resume = await offload(idx.accept_many, batch, packets)
+                            break
+                        except InvalidFile:
+                            # A rejected batch is transactional. Narrow to a good
+                            # prefix or a single bad file, never skip its peers.
+                            if len(packets) <= 1:
+                                raise
+                            packets = packets[:len(packets)//2]
+                except InvalidFile as exc:
+                    if first_error is None:
+                        first_stage = info["stage"]
+                        first_error = Problem(f"{exc} · 文件 {batch[0][0][:12]}")
+                    info["blocked"] += 1
+                    cursor += 1
+                    continue
+                info["received"] += sum(len(p["data"]) // 4 * 3 - p["data"].count("=") for p in packets)
+                info["done"] += count
+                self.progress.save(key, info)
                 cursor += count
                 if resume:
                     pending[cursor] = resume
@@ -396,8 +506,15 @@ class Center:
         require(key in peer.live)
         if self.paused(key):
             return
+        info["stage"] = "提交副本"
+        if first_error:
+            await offload(idx.publish_verified, ref["stamp"])
+            peer.live[key].pop("delta", None)
+            info["stage"] = first_stage
+            raise first_error
         await offload(idx.commit, ref["stamp"])
         peer.live[key].pop("delta", None)
+        return True
 
     async def attach(self, pipe, msg):
         token = msg["token"]
@@ -458,14 +575,10 @@ class Center:
                     for k, v in keep.items()
                     if v["stamp"]
                 }
-                for key, ref in list(peer.live.items()):
-                    if keep[key]["mode"] == "on":
-                        try:
-                            await self.sync(peer, key, ref.copy())
-                        except (OSError, ValueError, Problem, sqlite3.Error, KeyError):
-                            logging.warning("Transfer incomplete for %s", key)
-                            if peer.failed:
-                                raise
+                for key, row in keep.items():
+                    if row["mode"] == "on" and row["sid"] not in peer.withdrawn:
+                        await self.sync(peer, key, dict(sid=row["sid"], stamp=row["stamp"]),
+                                        author + " · " + row["name"], row.get("issue"))
                 peer.withdrawn.clear()
                 await asyncio.sleep(2)
         finally:

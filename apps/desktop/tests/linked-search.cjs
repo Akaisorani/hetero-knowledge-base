@@ -159,7 +159,10 @@ async function setup(page) {
         if(r.action==="discover")return {federation:1,workspaces:[{name:"Team",workspace_id:"shared",write:false}]};
         if(r.action==="center-management" && r.request.action==="pause-replica")window.paused=r.request.paused;
         if(r.action==="center-management")return {admin_user:"person",connected:true,used:1048576,cached:0,free:1073741824,cold:3,history:1,
-          replicas:[{workspace_id:"origin",name:"Remote",sync:"on",status:"synced",center_paused:!!window.paused},
+          replica_dir:"/data1/hkb",
+          replicas:[{workspace_id:"origin",name:"Remote",sync:"on",status:"syncing",center_paused:!!window.paused,
+            progress:{stage:"传输文件",done:3,total:5,received:2097152,blocked:2,
+              error:"来源原件不存在，请核对文件并重新索引 · demo.txt",retry_at:Date.now()/1000+60}},
                     {workspace_id:"live",name:"Live",sync:"off",status:"live"}],
           policy:r.request.policy||{enabled:true,capacity_mib:20480,cache_mib:1024,high:80,low:60},
           devices:[{device_id:"adminDevice",username:"person",workspace_id:"Team",admin:true,current:true},
@@ -270,6 +273,10 @@ async function test(page) {
     assert.match(await page.textContent("#center-sources"),/Remote/);
     assert.match(await page.textContent("#center-sources"),/中心共享库 · Team/);
     assert.match(await page.textContent("#center-sources"),/成员共享的知识库（2）/);
+    assert.match(await page.textContent("#center-directory"),/\/data1\/hkb/);
+    assert.match(await page.textContent("#center-sources"),/已校验 3 \/ 5 个文件.*2 MiB.*2 个文件待重试/);
+    assert.match(await page.textContent("#center-sources"),/上次失败.*demo.txt.*计划重试/);
+    assert.equal(await page.locator("#center-sources progress").evaluate(p=>p.position),0.6);
     assert.equal(await page.locator("#center-sources button").count(),1);
     for(const paused of [true,false]) {
       await page.locator("#center-sources button").filter({hasText:paused?"暂停接收":"恢复接收"}).click();

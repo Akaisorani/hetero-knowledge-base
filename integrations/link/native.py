@@ -39,7 +39,9 @@ def command_line(command):
 
 
 class Rejected(RuntimeError):
-    pass
+    def __init__(self, reason=None):
+        super().__init__("Local request rejected")
+        self.reason = reason
 
 
 class Worker:
@@ -106,7 +108,7 @@ class Worker:
                         raise RuntimeError("Local replica worker stopped during " + op)
                     message = json.loads(line)
                     if "error" in message:
-                        raise Rejected("Local request rejected")
+                        raise Rejected(message.get("reason"))
                     if "result" in message:
                         return message["result"]
                     if receive is None:

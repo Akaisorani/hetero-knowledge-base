@@ -10,7 +10,7 @@ source = root / "integrations"
 out = root / "target/link-linux"
 out.mkdir(exist_ok=True, parents=True)
 with tempfile.TemporaryDirectory() as scratch:
-    for mod in ["client","codeagent_capture","native","center_storage","federation","federated_index","replica_features","replica_engines","replica_graph","updates","notices","peer_updates","session_pool","cloud_admin_client","agent_settings","settings","settings_ui","network","gateway","install","hub","join","portable","setup_link","link"]:
+    for mod in ["client","codeagent_capture","native","center_storage","replica_store","sync_status","federation","federated_index","replica_features","replica_engines","replica_graph","updates","notices","peer_updates","session_pool","cloud_admin_client","agent_settings","settings","settings_ui","network","gateway","install","hub","join","portable","setup_link","link"]:
         shutil.copyfile(source/"link"/(mod+".py"),Path(scratch)/(mod+".py"))
     shutil.copyfile(source/"s3/index_cache.py", Path(scratch)/"index_cache.py")
     integrations = Path(scratch) / "integrations"
