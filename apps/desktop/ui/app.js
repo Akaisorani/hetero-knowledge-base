@@ -1,5 +1,6 @@
 import { bindInsights } from "./insights.js";
 import { tr, initLanguage } from "./language.js";
+import { bindWindowClose } from "./window-close.js";
 import { bindGuides } from "./domain-guides.js";
 import { bindMemoryTopics } from "./memory-topics.js";
 import { createHostConnection } from "./host-connection.js";
@@ -2813,6 +2814,7 @@ async function afterPreviousTask(operation) {
 }
 async function start() {
   if (!api) return notify(tr("请从 Hetero KB 桌面应用打开此界面。"), true);
+  void bindWindowClose($, notify).catch(error => notify(String(error), true));
   let existing = {};
   try { existing = JSON.parse(localStorage.getItem(storage) || "{}") || {}; }
   catch { localStorage.removeItem(storage); }

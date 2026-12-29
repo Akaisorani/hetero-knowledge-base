@@ -260,7 +260,13 @@ html:lang(en) #rail-projects button::before {margin-right:9px}
   #llm-form>:not(label) {grid-column:2}
 }
 
-#language {width:min(22rem,100%)}
+#general-page > .settings + .settings {margin-top:16px}
+#language,#close-action {width:min(22rem,100%)}
+#close-dialog {width:min(460px,90vw); padding:24px}
+#close-dialog h2 {margin:0}
+#close-dialog .check {align-items:center}
+#close-dialog .actions {margin-top:24px}
+#close-dialog .text-button {margin-right:auto}
 :lang(en):root {--rail:clamp(202px,17vw,250px)}
 html:lang(en) :is(.nav-item,button,.actions,.page-head,.section-head,.field-row,.link-bar,label,summary) {
   min-width:0; max-width:100%; white-space:normal; overflow-wrap:anywhere; height:auto;

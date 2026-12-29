@@ -29,6 +29,7 @@ mod process_worker;
 use process_worker::{run_worker,WorkerOptions};
 mod compute;
 mod local_models;
+mod tray;
 
 #[derive(Serialize)]
 struct Defaults {
@@ -1418,6 +1419,7 @@ fn main() {
         .manage(background_scan::BackgroundScan::default())
         .manage(connectors::Connectors::default())
         .invoke_handler(tauri::generate_handler![
+            tray::minimize_to_tray,
             connectors::connector,
             defaults,
             model_provider::model_provider,

@@ -118,6 +118,25 @@ $original = Join-Path $source 'decision.md'
 [IO.File]::WriteAllText($original, 'CLEANWIN_RECEIPT: the receiver retries at most three times.', [Text.UTF8Encoding]::new($false))
 $firstHash = (Get-FileHash -LiteralPath $original).Hash
 
+function Close-RestartedDesktop([Diagnostics.Process]$App) {
+    $handle = $App.MainWindowHandle
+    if (!$App.CloseMainWindow()) { throw 'Restarted desktop rejected the close request.' }
+    if ($App.WaitForExit(1000)) { return }
+    # Fresh profiles now ask whether to exit or keep the desktop running in the tray.
+    Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+    $condition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, 'close-exit')
+    for ($i = 0; $i -lt 30; $i++) {
+        if ($App.WaitForExit(250)) { return }
+        $window = [Windows.Automation.AutomationElement]::FromHandle($handle)
+        $exit = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $condition)
+        if ($exit) {
+            $exit.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+            break
+        }
+    }
+    if (!$App.WaitForExit(20000)) { throw 'Restarted desktop failed to close.' }
+}
+
 function Wait-RestartedDesktop([datetime]$Started, [string]$Version) {
     $desktop = Join-Path $install 'kb-desktop.exe'
     $timer = [Diagnostics.Stopwatch]::StartNew()
@@ -135,7 +154,7 @@ function Wait-RestartedDesktop([datetime]$Started, [string]$Version) {
                 (Get-Item -LiteralPath $desktop).VersionInfo.ProductVersion -ne $Version) {
                 throw 'Restarted desktop is unstable or has the wrong version.'
             }
-            if (!$app.CloseMainWindow() -or !$app.WaitForExit(30000)) { throw 'Restarted desktop failed to close.' }
+            Close-RestartedDesktop $app
             return $app.Id
         }
         Start-Sleep -Milliseconds 500

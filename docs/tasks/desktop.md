@@ -5,6 +5,7 @@
 ## 当前实现与设计
 
 - [导航与表单](../../apps/desktop/ui/index.html)、[交互](../../apps/desktop/ui/app.js)、[语言](../../apps/desktop/ui/language.js) 和 [英文文案](../../apps/desktop/ui/english.js) 共同维护。统一用「知识库」「数据源」。新建时填名称并选父目录。知识库、库内数据源、插件检索范围分开，普通检索默认覆盖已启用来源。
+- [关闭主窗口](../../apps/desktop/ui/window-close.js)默认每次询问，勾选「下次不再提示」会记住本次操作，取消或按 Esc 不保存。可在「通用设置」改回每次询问、最小化到系统托盘或直接退出。单击[托盘图标](../../apps/desktop/src/tray.rs)恢复窗口，右键菜单可直接退出。用 `first-library.cjs --window-close` 在 Windows 交互桌面复测关闭、恢复和重启。
 - [后台扫描](../../apps/desktop/src/background_scan.rs)、[监控](../../apps/desktop/src/source_watch.rs)、[调度](../../apps/desktop/src/scheduler.rs) 和 [常驻读进程](../../apps/desktop/src/resident.rs) 协调前台检索与后台任务。进度要区分已发布、当前处理、未处理和失败文件。转入后台不能丢掉正在执行的任务。
 - v1.8.1 通过 `withBatchYield` 暂停派发，按本次扫描的票据取消正在运行的分批进程，等进程退出后再执行前台操作。暂停、停用、移除和修改扫描规则只针对同一来源。安装更新、切库、修复、重建、切换计算设备、手动发布快照、备份迁移和优先索引让队列整体让路。检索、检查和下载更新可并行。保留已发布批次，未提交分区可能重做，盘点中断可重新盘点。升级失败恢复队列，成功则重启后按库恢复。
 - 用 `first-library.cjs --interrupt-batch` 复测暂停、切换计算设备、停用及移除，`--scan-queue` 检查其他目录可插队。`linked-search.cjs` 模拟安装失败和重试，并在中英文界面同时扫描和检索，确认侧栏直接下载、验证后列出阻塞任务、任务结束后手动安装。`updates.mjs` 覆盖下载期间任务结束、安装准备期间新增任务及商店版。检查与下载阶段不应取消扫描，安装前必须释放锁。

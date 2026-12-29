@@ -333,11 +333,19 @@ async function main() {
     await page.locator("#evidence-dialog").getByRole("button", { name: lang==="en"?"Close":"关闭" }).click();
     return location;
   };
+  const requestClose = () => {
+    // Send WM_CLOSE only to the process started by this test.
+    execFileSync("powershell.exe", ["-NoProfile", "-Command", "(Get-Process -Id " + child.pid + ").CloseMainWindow()"], { windowsHide: true, stdio: "ignore" });
+  };
+  const expectExit = async () => {
+    for (let i = 0; i < 60 && child.exitCode === null; i++) await new Promise(r => setTimeout(r, 100));
+    assert.equal(child.exitCode, 0, "direct exit should close the process");
+  };
   const close = async () => {
     const running = () => child && child.exitCode === null && !child.signalCode;
     if (running()) {
-      // Send WM_CLOSE to the specific process started by this test, allowing WebView to flush its settings.
-      execFileSync("powershell.exe", ["-NoProfile", "-Command", "(Get-Process -Id " + child.pid + ").CloseMainWindow()"], { windowsHide: true, stdio: "ignore" });
+      requestClose();
+      await page?.locator("#close-dialog[open] #close-exit").click({timeout:2000}).catch(() => {});
       for (let i = 0; i < 60 && running(); i++) await new Promise(r => setTimeout(r, 100));
     }
     await browser?.close().catch(() => {});
@@ -348,6 +356,18 @@ async function main() {
   };
   try {
     await launch();
+    if (process.argv.includes("--window-close")) {
+      await require("./window-close.cjs")({page, child, scratch, clickNav, requestClose});
+      await expectExit();
+      await close();
+      await launch();
+      assert.equal(await page.locator("#close-action").inputValue(), "exit");
+      requestClose();
+      await expectExit();
+      assert.deepEqual(errors, []);
+      console.log("Window close and tray checks passed");
+      return;
+    }
     if (process.argv.includes("--connectors")) {
       await require("./connectors.cjs")({page,workspace,clickNav,waitIdle,secret:env.HKB_IM_QQ_SECRET});
       assert.deepEqual(errors, []);

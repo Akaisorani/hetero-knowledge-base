@@ -21,7 +21,7 @@
       "capabilities": [{
         "identifier": "scan-progress",
         "windows": ["main"],
-        "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+        "permissions": ["core:event:allow-listen", "core:event:allow-unlisten", "core:window:allow-destroy"]
       }],
       "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; style-src 'self'; img-src 'self' data:; media-src 'self' data:; object-src 'none'; frame-src 'none'; base-uri 'none'"
     }
