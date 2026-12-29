@@ -1,7 +1,6 @@
 // Windows WebView2 integration check, run via first-library.cjs --window-close.
 const assert = require("node:assert/strict");
 const { execFileSync } = require("node:child_process");
-const path = require("node:path");
 
 // Deliver the tray-icon 0.25.1 left-button notification to this test process only.
 // This works even when Explorer puts the icon in the overflow area.
@@ -38,7 +37,7 @@ function restoreFromTray(pid, handle) {
   `], {windowsHide:true});
 }
 
-module.exports = async ({page, child, scratch, clickNav, requestClose}) => {
+module.exports = async ({page, child, clickNav, requestClose}) => {
   page.setDefaultTimeout(12000);
   await clickNav("general");
   const handle = execFileSync("powershell.exe", ["-NoProfile", "-Command", "(Get-Process -Id " + child.pid + ").MainWindowHandle.ToInt64()"], {windowsHide:true, encoding:"utf8"}).trim();
@@ -48,7 +47,6 @@ module.exports = async ({page, child, scratch, clickNav, requestClose}) => {
   assert.equal(await picker.inputValue(), "ask");
   requestClose();
   await prompt.waitFor();
-  await prompt.screenshot({path:path.join(scratch, "close-zh.png")});
   await remember.check();
   requestClose();
   assert.ok(await remember.isChecked());
@@ -66,7 +64,6 @@ module.exports = async ({page, child, scratch, clickNav, requestClose}) => {
   requestClose();
   await prompt.waitFor();
   assert.equal(await page.locator("#close-exit").innerText(), "Exit HKB");
-  await prompt.screenshot({path:path.join(scratch, "close-en.png")});
   await remember.check();
   await page.locator("#close-tray").click();
   restoreFromTray(child.pid, handle);

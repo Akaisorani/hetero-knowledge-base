@@ -30,7 +30,7 @@
 - `fb70c49` 的 Windows WebView2 临时库回归覆盖图谱角色、格式、版本、导航、清理，以及表格统计、两张工作表分别回读和返回检索。
 - 1.8.4 Windows 离线解包后跑 `--languages`，9 页 × 3 种宽度（900、1024、1440）× 2 种语言均通过水平溢出和按钮裁切检查。随后用测试向量扫描同一合成目录，在 900 宽度分别用中英文界面词法检索 ALPHA_DOCUMENT，核对原文、完整路径和版本 1。每轮在 `.local/v13-ui/<UUID>` 单独保存两种语言的 18 张页面图和 2 张原文图。切库时 14 秒等待曾超时，现与主流程共用 90 秒上限。未测 Windows 系统缩放。
 
-按[复测环境说明](../workstreams.md)设置桌面程序及 Playwright，先确认独立合成数据已生成。
+单点改动只跑对应场景。例如关闭行为只需 `node apps/desktop/tests/first-library.cjs --window-close`。以下是专项验收命令，按需选择。见[复测环境说明](../workstreams.md)，涉及检索时先确认独立合成数据已生成。
 
 ```powershell
 node apps/desktop/tests/first-library.cjs --languages

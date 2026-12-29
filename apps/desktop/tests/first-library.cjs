@@ -357,7 +357,7 @@ async function main() {
   try {
     await launch();
     if (process.argv.includes("--window-close")) {
-      await require("./window-close.cjs")({page, child, scratch, clickNav, requestClose});
+      await require("./window-close.cjs")({page, child, clickNav, requestClose});
       await expectExit();
       await close();
       await launch();
