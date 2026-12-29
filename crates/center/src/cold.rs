@@ -8,6 +8,36 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 const LIMIT: usize = 4 * 1024 * 1024;
+
+// Do not serialize reqwest errors: they can contain the full private object URL.
+pub(super) fn diagnostic(error: &anyhow::Error) -> String {
+    if let Some(e) = error.downcast_ref::<reqwest::Error>() {
+        return if e.is_timeout() { "timeout" } else { "network" }.into();
+    }
+    if let Some(status) = error.downcast_ref::<StatusCode>() {
+        let method = error.to_string();
+        if matches!(method.as_str(), "HEAD" | "PUT" | "GET") {
+            return format!("{}_{}", method, status.as_u16());
+        }
+    }
+    match error.to_string().as_str() {
+        "invalid OSS settings" | "invalid center store" => "settings",
+        "oversize block" => "oversize",
+        "invalid block" | "invalid digest" => "checksum",
+        "invalid block length" => "length",
+        "invalid existing object" => "conflict",
+        _ => "rejected",
+    }
+    .into()
+}
+
+fn check_status(method: &'static str, status: StatusCode) -> Result<()> {
+    if status == StatusCode::OK || (method == "PUT" && status.is_success()) {
+        return Ok(());
+    }
+    Err(anyhow::Error::msg(status).context(method))
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Store {
@@ -127,23 +157,24 @@ impl Store {
     ) -> Result<Value> {
         if let Some(data) = data {
             let raw = STANDARD.decode(data)?;
+            ensure!(raw.len() <= LIMIT, "oversize block");
             ensure!(
-                raw.len() <= LIMIT && format!("{:x}", Sha256::digest(&raw)) == key,
+                format!("{:x}", Sha256::digest(&raw)) == key,
                 "invalid block"
             );
             let head = self.request(client, Method::HEAD, url, vec![]).await?;
             if head.status() == StatusCode::NOT_FOUND {
                 let put = self.request(client, Method::PUT, url, raw).await?;
-                ensure!(put.status().is_success(), "PUT failed");
+                check_status("PUT", put.status())?;
             } else {
+                check_status("HEAD", head.status())?;
                 ensure!(
-                    head.status() == StatusCode::OK
-                        && head.headers().get("content-length").and_then(|v| v
-                            .to_str()
-                            .ok()?
-                            .parse::<usize>()
-                            .ok())
-                            == Some(raw.len())
+                    head.headers().get("content-length").and_then(|v| v
+                        .to_str()
+                        .ok()?
+                        .parse::<usize>()
+                        .ok())
+                        == Some(raw.len())
                         && head
                             .headers()
                             .get("x-amz-meta-sha256")
@@ -155,9 +186,9 @@ impl Store {
             return Ok(json!(key));
         }
         let mut resp = self.request(client, Method::GET, url, vec![]).await?;
+        check_status("GET", resp.status())?;
         ensure!(
-            resp.status() == StatusCode::OK
-                && resp.content_length().is_some_and(|n| n <= LIMIT as u64),
+            resp.content_length().is_some_and(|n| n <= LIMIT as u64),
             "invalid block length"
         );
         let mut raw = vec![];
@@ -402,9 +433,23 @@ mod tests {
         let read = || store.transfer(&client, &url, &key, None);
         assert_eq!(send().await.unwrap(), key);
         assert_eq!(read().await.unwrap(), STANDARD.encode(b"demo"));
-        assert!(read().await.is_err());
-        assert!(send().await.is_err());
-        assert!(read().await.is_err());
+        assert_eq!(diagnostic(&read().await.unwrap_err()), "checksum");
+        assert_eq!(diagnostic(&send().await.unwrap_err()), "HEAD_403");
+        assert_eq!(diagnostic(&read().await.unwrap_err()), "GET_302");
         handle.join().unwrap();
+        let oversized = STANDARD.encode(vec![0; LIMIT + 1]);
+        let error = store
+            .transfer(&client, &url, &key, Some(oversized))
+            .await
+            .unwrap_err();
+        assert_eq!(diagnostic(&error), "oversize");
+        assert_eq!(
+            diagnostic(&check_status("PUT", StatusCode::FORBIDDEN).unwrap_err()),
+            "PUT_403"
+        );
+        assert_eq!(
+            diagnostic(&anyhow::anyhow!("private object URL")),
+            "rejected"
+        );
     }
 }

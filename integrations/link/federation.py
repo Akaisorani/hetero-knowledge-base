@@ -256,6 +256,7 @@ class Center:
         self.registry = self.root / "directory.sqlite"
         self.replica_dir, self.replica_token = replica_store.location(self.registry)
         self.progress = Progress(self.registry, db)
+        self.archive_retries = {}
         self.peers = {}
         self.relay_rate = max(0, int(os.environ.get("HKB_RELAY_SYNC_KIB", "0"))) * 1024
         self.relay_next = 0.0

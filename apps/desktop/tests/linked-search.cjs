@@ -160,6 +160,9 @@ async function setup(page) {
         if(r.action==="center-management" && r.request.action==="pause-replica")window.paused=r.request.paused;
         if(r.action==="center-management")return {admin_user:"person",connected:true,used:1048576,cached:0,free:1073741824,cold:3,history:1,
           replica_dir:"/data1/hkb",
+          failed:true,draining:true,archived:3,archive_failed:1,
+          archive_error:{file:"123456789abc",stage:"上传归档块",method:"PUT",status:403,
+            reason:"请检查 OSS 凭据和桶权限",offset:0,bytes:3145756},
           replicas:[{workspace_id:"origin",name:"Remote",sync:"on",status:"syncing",center_paused:!!window.paused,
             progress:{stage:"传输文件",done:3,total:5,received:2097152,blocked:2,
               error:"来源原件不存在，请核对文件并重新索引 · demo.txt",retry_at:Date.now()/1000+60}},
@@ -274,6 +277,8 @@ async function test(page) {
     assert.match(await page.textContent("#center-sources"),/中心共享库 · Team/);
     assert.match(await page.textContent("#center-sources"),/成员共享的知识库（2）/);
     assert.match(await page.textContent("#center-directory"),/\/data1\/hkb/);
+    assert.match(await page.textContent("#center-status"),
+      /已归档 3 个文件，失败 1 个.*123456789abc.*上传归档块.*PUT HTTP 403.*桶权限.*偏移 0 字节.*3145756 字节.*自动重试/);
     assert.match(await page.textContent("#center-sources"),/已校验 3 \/ 5 个文件.*2 MiB.*2 个文件待重试/);
     assert.match(await page.textContent("#center-sources"),/上次失败.*demo.txt.*计划重试/);
     assert.equal(await page.locator("#center-sources progress").evaluate(p=>p.position),0.6);

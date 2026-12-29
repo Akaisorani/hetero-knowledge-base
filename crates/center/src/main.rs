@@ -298,10 +298,15 @@ async fn main() -> Result<()> {
         let msg = match serde_json::from_slice::<Request>(&line) {
             Ok(req) => {
                 let sync_request = matches!(req, Request::Sync { .. });
+                let storage_request =
+                    matches!(req, Request::Block { .. } | Request::Validate { .. });
                 match handle(req, &mut writer, &mut http).await {
                     Ok(v) => json!({"result":v}),
                     Err(e) if sync_request => {
                         json!({"error":"rejected","reason":sync::diagnostic(&e)})
+                    }
+                    Err(e) if storage_request => {
+                        json!({"error":"rejected","reason":cold::diagnostic(&e)})
                     }
                     Err(_) => json!({"error":"rejected"}),
                 }

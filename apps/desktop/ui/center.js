@@ -74,6 +74,22 @@ export function bindCenter({ $, node, button, request, choosePage, ask, secret, 
     }
   }
 
+  function archiveFailure(data) {
+    const error = data.archive_error;
+    if (!error) return tr("归档失败，已保留本地原件，将自动重试。");
+    const parts = [tr("本轮已归档 @ 个文件，失败 @ 个",data.archived,data.archive_failed)];
+    if (error.file) parts.push(tr("首个失败文件摘要 @",error.file));
+    if (error.stage) parts.push(tr(error.stage));
+    if (error.method) parts.push(error.method+" HTTP "+error.status);
+    parts.push(tr(error.reason));
+    if (error.sqlite) parts.push(error.sqlite);
+    if (error.errno) parts.push("errno "+error.errno);
+    if (Number.isFinite(error.offset)) parts.push(tr("偏移 @ 字节",error.offset));
+    if (error.bytes) parts.push(tr("加密块 @ 字节",error.bytes));
+    if (data.draining) parts.push(tr("已保留本地原件，将自动重试。"));
+    return parts.join(" · ");
+  }
+
   function render(data) {
     monitor = Boolean(data.replica_dir);
     renderSources(data.replicas);
@@ -89,7 +105,8 @@ export function bindCenter({ $, node, button, request, choosePage, ask, secret, 
     el("cache").value = data.policy.cache_mib / 1024;
     for(const key of ["high","low"]) el(key).value = data.policy[key];
     status.textContent = !data.connected ? tr("可在中心服务器运行 kb-link storage --oss-config <文件> 接入 OSS。") :
-      data.failed ? tr("归档失败，已保留本地原件，将自动重试。") :
+      !data.policy.enabled ? tr("已暂停自动归档") :
+      data.failed ? archiveFailure(data) :
       data.pinned ? tr("索引占用已达高水位，请增加预算或扩容。") :
       data.draining ? tr("正在归档") : data.checked ? tr("上次检查 @",new Date(data.checked*1000).toLocaleString()) : "";
     el("devices").replaceChildren();

@@ -2,16 +2,18 @@
 
 import base64
 import os
-import sqlite3
+import native
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
 
 from center_storage import (
+    ARCHIVE_CHUNK,
     Archive,
     configure,
     DEFAULT,
+    failure,
     inventory,
     maintain,
     read_original,
@@ -27,6 +29,8 @@ class Objects:
         self.data = {}
 
     def put(self, raw):
+        if len(raw) > 4 << 20:
+            raise native.Rejected("oversize")
         key = digest(raw)
         self.data[key] = raw
         return key
@@ -107,6 +111,8 @@ class Storage(unittest.TestCase):
         with db(self.idx.path, True) as c:
             self.assertEqual(c.execute("SELECT count(*) FROM blobs").fetchone()[0], 0)
         self.assertTrue(all(b"isolated" not in obj for obj in self.store.data.values()))
+        self.assertEqual(max(map(len, self.store.data.values())), ARCHIVE_CHUNK + 28)
+        self.read(ARCHIVE_CHUNK - 512)
         self.read(16 * BLOCK - 512)
         self.assertTrue(self.read(len(self.content) - 3)["end"])
         self.store.data.clear()
@@ -139,8 +145,10 @@ class Storage(unittest.TestCase):
 
     def test_error_keeps_hot_and_local_only_works(self):
         self.store.get = lambda key: b"damaged"
-        with self.assertRaises(Problem):
-            maintain(self.center, self.archive)
+        with self.assertLogs(level="WARNING"):
+            result = maintain(self.center, self.archive)
+        self.assertEqual(result["archive_error"]["reason"], "OSS 回读校验失败")
+        self.assertEqual(result["archive_error"]["stage"], "回读归档块")
         self.read()
         self.assertEqual(inventory(self.center)[0]["cold"], 0)
         configure(self.home, dict(DEFAULT, enabled=False))
@@ -159,9 +167,65 @@ class Storage(unittest.TestCase):
             return original_get(key)
 
         self.store.get = withdraw
-        with self.assertRaises(sqlite3.OperationalError):
-            maintain(self.center, self.archive)
+        with self.assertLogs(level="WARNING"):
+            result = maintain(self.center, self.archive)
+        self.assertEqual(result["archive_error"]["sqlite"], "SQLITE_CANTOPEN")
         self.assertFalse(self.idx.path.exists())
+
+    def add_files(self, count):
+        keys = []
+        with db(self.idx.path) as c:
+            c.execute("UPDATE heat SET accessed=0 WHERE key=?", (self.key,))
+            for i in range(count):
+                body = str(i).encode()
+                sha = digest(body)
+                key = digest(sha.encode() + b"[]")
+                c.execute("INSERT INTO files VALUES(?,?,NULL,?,2)", (str(i), key, sha))
+                c.execute("INSERT INTO blobs VALUES(?,0,?)", (key, b"[]" + body))
+                c.execute("INSERT INTO heat VALUES(?,?)", (key, i + 1))
+                keys.append(key)
+        return keys
+
+    def test_failed_second_chunk_preserves_file_and_retries_after_other_files(self):
+        other, = self.add_files(1)
+        put = self.store.put
+        def reject_second(raw):
+            if len(self.store.data) == 1 and len(raw) > 1024:
+                raise native.Rejected("PUT_403")
+            return put(raw)
+
+        with patch.object(self.store, "put", reject_second), self.assertLogs(level="WARNING") as log:
+            maintain(self.center, self.archive)
+        state = inventory(self.center)[0]
+        self.assertEqual((state["archived"], state["archive_failed"]), (1, 1))
+        self.assertTrue(state["failed"] and state["draining"])
+        error = state["archive_error"]
+        self.assertEqual(error["file"], self.key[:12])
+        self.assertEqual(error["offset"], ARCHIVE_CHUNK)
+        self.assertEqual((error["stage"], error["method"], error["status"]), ("上传归档块", "PUT", 403))
+        self.assertNotIn(self.key, str(log.output))
+        with db(self.idx.path, True) as c:
+            self.assertEqual(c.execute("SELECT key FROM cold").fetchall(), [(other,)])
+            self.assertEqual(c.execute("SELECT DISTINCT key FROM blobs").fetchall(), [(self.key,)])
+        self.read()
+        result = maintain(self.center, self.archive)
+        self.assertFalse(result["failed"])
+        self.assertIsNone(result["archive_error"])
+        self.assertEqual(inventory(self.center)[0]["cold"], 2)
+        self.read(ARCHIVE_CHUNK - 512)
+
+    def test_failed_batch_does_not_starve_next_candidate_or_leak_errors(self):
+        keys = self.add_files(32)
+        private = "private/bucket/secret"
+        with patch.object(self.store, "put", side_effect=RuntimeError(private)), self.assertLogs(level="WARNING") as log:
+            result = maintain(self.center, self.archive)
+        self.assertEqual(result["archive_failed"], 32)
+        self.assertNotIn(private, str(result) + str(log.output))
+        self.assertNotIn(private, str(failure(native.Rejected(private))))
+        self.assertEqual(failure(native.Rejected("oversize"))["reason"], "加密块超过 4 MiB 上限")
+        maintain(self.center, self.archive)
+        with db(self.idx.path, True) as c:
+            self.assertTrue(c.execute("SELECT 1 FROM cold WHERE key=?", (keys[-1],)).fetchone())
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@
 
 ## 中心存储
 
-[中心存储](../center-storage.md) 的 storage --admin-user 绑定账号，设备独立撤权，密钥留在服务端。--replica-dir 停服迁移全部副本，保留 --home。test_sync_recovery.py 测并发索引、坏文件隔离、退避及迁移续传。test_center_storage.py 测回读失败保热、撤回竞态、跨块回读和历史恢复。verify_federation.py 测管理隔离、换盘离线引用和 MCP 原件分块。保留 1.7 空闲页复用和撤回后 OSS 密文回收限制。
+[中心存储](../center-storage.md) 的 storage --admin-user 绑定账号，设备独立撤权，密钥留在服务端。--replica-dir 停服迁移副本，保留 --home。test_sync_recovery.py 测并发索引、坏文件隔离、退避及迁移续传。test_center_storage.py 测 3 MiB 分块、归档失败隔离、撤回竞态、跨块回读及历史恢复。verify_federation.py 测管理隔离、换盘离线引用和 MCP 原件分块。01 发版后查 sas207 的 archive_error、cold。保留 1.7 空闲页复用和 OSS 密文回收限制。
 
 ## 联邦引擎
 

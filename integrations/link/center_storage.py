@@ -6,6 +6,7 @@ from hashlib import sha256
 import json
 import logging
 import os
+import re
 import shutil
 import sqlite3
 from pathlib import Path
@@ -15,16 +16,62 @@ import tempfile
 import native
 
 from federated_index import BLOCK, Index, db
-from hub import Hub, encode, protect, require, save
+from hub import Hub, Problem, encode, protect, require, save
 
 # In source checkouts the S3 adapter is a sibling. Frozen builds bundle it.
 if not getattr(sys, "frozen", False) and Path(__file__).is_file():
     sys.path.append(str(Path(__file__).resolve().parents[1] / "s3"))
 
 MIB = 1024**2
+# The Rust worker limits ciphertext (including nonce and tag) to 4 MiB.
+# Source row sizes can vary between replica versions.
+ARCHIVE_CHUNK = 3 * MIB
 DEFAULT = dict(capacity_mib=20480, high=80, low=60, cache_mib=1024, enabled=True)
 SECRET = "center-oss.bin"
 POLICY = "center-policy.bin"
+
+
+def failure(exc, key=None):
+    """Only bounded, known diagnostics may reach the journal or administrators."""
+    if isinstance(exc, ArchiveFailure):
+        info = exc.info
+    elif isinstance(exc, native.Rejected):
+        code = exc.reason if isinstance(exc.reason, str) else ""
+        http = re.fullmatch(r"(HEAD|PUT|GET)_([1-5][0-9]{2})", code)
+        if http:
+            status = int(http[2])
+            reason = {
+                401: "请检查 OSS 凭据和服务器时间",
+                403: "请检查 OSS 凭据和桶权限",
+                404: "请检查 OSS 桶、地域或对象是否存在",
+                429: "OSS 请求过于频繁",
+            }.get(status, "OSS 请求失败")
+            info = dict(reason=reason, method=http[1], status=status)
+        else:
+            info = dict(reason={
+                "settings": "OSS 配置无效",
+                "oversize": "加密块超过 4 MiB 上限",
+                "checksum": "数据块或文件摘要不匹配",
+                "length": "OSS 返回的块长度无效",
+                "conflict": "OSS 已有对象与待上传块不一致",
+                "timeout": "OSS 请求超时",
+                "network": "OSS 网络连接失败",
+            }.get(code, "本地存储引擎拒绝请求"))
+    elif isinstance(exc, sqlite3.Error):
+        info = dict(reason="副本数据库操作失败", sqlite=getattr(exc, "sqlite_errorname", "SQLITE_ERROR"))
+    elif isinstance(exc, OSError):
+        info = dict(reason="本地文件操作失败", errno=exc.errno)
+    else:
+        info = dict(reason="归档处理异常")
+    if key and re.fullmatch("[a-f0-9]{64}", key):
+        info["file"] = key[:12]
+    return info
+
+
+class ArchiveFailure(Problem):
+    def __init__(self, info):
+        self.info = info
+        super().__init__(info["reason"])
 
 
 def load(home, name):
@@ -120,8 +167,14 @@ class Archive:
     def seal(self, key, offset, raw):
         nonce = os.urandom(12)
         encrypted = nonce + self.cipher.encrypt(nonce, raw, encode([key, offset]))
-        oid = self.store.put(encrypted)
-        require(self.store.get(oid) == encrypted, "OSS 回读校验失败")
+        stage = "上传归档块"
+        try:
+            oid = self.store.put(encrypted)
+            stage = "回读归档块"
+            if self.store.get(oid) != encrypted:
+                raise ArchiveFailure(dict(reason="OSS 回读校验失败"))
+        except Exception as exc:
+            raise ArchiveFailure(dict(failure(exc), stage=stage, offset=offset, bytes=len(encrypted))) from exc
         return [offset, len(raw), oid]
 
     def read(self, key, part):
@@ -155,16 +208,17 @@ def archive_file(path, key, archive):
             break
         raw = bytearray()
         for pos, block in rows:
-            require(pos == offset + len(raw))
+            if pos != offset + len(raw) or not block:
+                raise ArchiveFailure(dict(reason="本地数据块缺失或偏移不连续", offset=offset + len(raw)))
             raw.extend(block)
         n = max(0, skip - offset)
         payload.update(raw[:n])
         original.update(raw[n:])
-        parts.append(archive.seal(key, offset, bytes(raw)))
+        for start in range(0, len(raw), ARCHIVE_CHUNK):
+            parts.append(archive.seal(key, offset + start, bytes(raw[start:start + ARCHIVE_CHUNK])))
         offset += len(raw)
-    require(
-        offset >= skip and original.hexdigest() == sha and payload.hexdigest() == key
-    )
+    if offset < skip or original.hexdigest() != sha or payload.hexdigest() != key:
+        raise ArchiveFailure(dict(reason="数据块或文件摘要不匹配", stage="校验本地原件"))
     with db(path, existing=True) as c:
         c.execute("BEGIN IMMEDIATE")
         if not c.execute(
@@ -274,7 +328,7 @@ def inventory(center, candidates=False):
                     for key, age in c.execute("""
                     SELECT f.key,coalesce(h.accessed,0) FROM files f LEFT JOIN heat h USING(key)
                     WHERE f.path IS NULL AND NOT EXISTS(SELECT 1 FROM cold d WHERE d.key=f.key)
-                    ORDER BY 2 LIMIT 128""")
+                    ORDER BY 2,1 LIMIT ?""", (128 + len(center.archive_retries),))
                 )
         used += volume(path.with_suffix(".engines"))
     cached = volume(center.home / "cold-cache")
@@ -293,6 +347,19 @@ def inventory(center, candidates=False):
     ), sorted(files)
 
 
+def report(home, archived, errors, draining, pinned=False):
+    result = dict(
+        checked=int(time.time()), failed=bool(errors), draining=draining, pinned=pinned,
+        archived=archived, archive_failed=len(errors),
+        archive_error=errors[0] if errors else None,
+    )
+    if errors:
+        logging.warning("Center storage archived=%d failed=%d first=%s",
+                        archived, len(errors), json.dumps(errors[0], ensure_ascii=False))
+    save(home / "center-run.bin", result)
+    return result
+
+
 def maintain(center, archive=None):
     home = center.home
     state, files = inventory(center, True)
@@ -304,28 +371,38 @@ def maintain(center, archive=None):
     target = cap * policy["low"] // 100
     trigger = target if state.get("draining") else cap * policy["high"] // 100
     changed = set()
+    archived = 0
+    errors = []
+    retries = center.archive_retries
     if used >= trigger and used > target:
         if state["cached"]:
             cache(home, 0)
             used -= state["cached"]
+        # A full batch of bad files must not permanently starve later candidates.
+        # Preserve LRU order among untried files, then retry oldest failures first.
+        files.sort(key=lambda item: retries.get(item[1:], 0))
+        retries = {item[1:]: retries[item[1:]] for item in files if item[1:] in retries}
         for _, path, key in files[:32]:
             if used <= target:
                 break
             archive = archive or Archive(home)
-            used -= archive_file(path, key, archive)
-            changed.add(path)
+            try:
+                released = archive_file(path, key, archive)
+            except Exception as exc:
+                errors.append(failure(exc, key))
+                retries[path, key] = time.monotonic()
+                continue
+            retries.pop((path, key), None)
+            if released:
+                used -= released
+                archived += 1
+                changed.add(path)
+    draining = bool((errors or changed) and used > target)
+    center.archive_retries = retries if draining else {}
     for path in changed:
         with db(path, existing=True) as c:
             c.execute("PRAGMA incremental_vacuum(4096)").fetchall()
-    save(
-        home / "center-run.bin",
-        dict(
-            checked=int(time.time()),
-            failed=False,
-            draining=bool(changed and used > target),
-            pinned=not files and used >= cap * policy["high"] // 100,
-        ),
-    )
+    return report(home, archived, errors, draining, not files and used >= cap * policy["high"] // 100)
 
 
 async def scheduler(center):
@@ -334,14 +411,10 @@ async def scheduler(center):
             try:
                 await asyncio.to_thread(maintain, center)
             except Exception as exc:
-                logging.warning("Center storage retry (%s)", type(exc).__name__)
                 try:
-                    save(
-                        center.home / "center-run.bin",
-                        dict(checked=int(time.time()), failed=True, draining=True),
-                    )
-                except OSError:
-                    pass
+                    report(center.home, 0, [failure(exc)], True)
+                except (OSError, Problem):
+                    logging.warning("Cannot save center storage status")
         await asyncio.sleep(30)
 
 
@@ -438,8 +511,6 @@ def recover(home, path, key, directory, archive=None):
 
 def command(args):
     import replica_store
-    from hub import Problem
-
     try:
         with replica_store.guard(args.home, args.replica_dir is not None):
             return _command(args)
@@ -459,8 +530,7 @@ def _command(args):
         provision(args.home, json.loads(args.oss_config.read_bytes()))
     if args.policy:
         configure(args.home, json.loads(args.policy.read_bytes()))
-    if args.run:
-        maintain(center)
+    run = maintain(center) if args.run else None
     result = inventory(center)[0]
     if migration is not None:
         result["migration"] = migration
@@ -487,3 +557,5 @@ def _command(args):
                     LEFT JOIN files f USING(key) ORDER BY d.archived DESC""")
             ]
     print(json.dumps(result, ensure_ascii=False, indent=2))
+    if run and run["failed"]:
+        raise Problem("本轮归档未全部成功 · " + run["archive_error"]["reason"])
