@@ -36,6 +36,8 @@ pub struct ScanOptions {
     pub extensions: Option<BTreeSet<String>>,
     pub im_conversations: Option<BTreeSet<String>>,
     pub expected_source_id: Option<String>,
+    /// Opaque receipt for a staged, immutable connector manifest.
+    pub connector_commit: Option<String>,
     #[doc(hidden)]
     pub reparse_im: bool,
     #[doc(hidden)]
@@ -128,6 +130,7 @@ impl Default for ScanOptions {
             extensions: None,
             im_conversations: None,
             expected_source_id: None,
+            connector_commit: None,
             reparse_im: false,
             workspace_remaining: None,
             speech_checkpoint_root: None,

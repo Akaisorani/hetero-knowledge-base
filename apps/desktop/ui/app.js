@@ -17,6 +17,7 @@ import { bindLocalModels } from "./local-models.js";
 import { bindLinks } from "./links.js";
 import { bindModelProviders } from "./model-providers.js";
 import { bindMarket } from "./market.js";
+import { bindConnectors } from "./connectors.js";
 const api = window.__TAURI__?.core;
 const $ = (id) => document.getElementById(id);
 const storage = "hetero-kb.settings.v03";
@@ -601,6 +602,7 @@ function saveSettings() {
     clearWorkspaceOutput();
   }
   app.settings = next;
+  if (scopeChanged) void app.connectors?.reset();
   if (workspaceChanged) void app.providers?.reset().catch(error=>notify(String(error),true));
   if (workspaceChanged) app.resetCloud?.();
   if (workspaceChanged) app.refreshServer?.();
@@ -844,7 +846,7 @@ function renderSources(sources) {
       if (source.last_error) details.append(node("p", source.last_error, "subtle"));
     }
     const actions = node("div", undefined, "actions");
-    if (source.enabled && !source.file && !meta) {
+    if (source.enabled && !source.file && !meta && !source.connector_commit) {
       actions.append(button(tr("文件状态"), () => openCoverage(source)));
       actions.append(sourceAction(tr("排除规则"),()=>{
         selectSourceForScan(source.root);
@@ -860,7 +862,7 @@ function renderSources(sources) {
     if (source.enabled && (large?.published || source.last_success_generation != null)) {
       actions.append(sourceAction(tr("搜索"), () => searchSource(source.source_id)));
     }
-    if (source.enabled && !large?.paused) actions.append(sourceAction(tr("扫描"), () => {
+    if (source.enabled && !large?.paused && !source.connector_commit) actions.append(sourceAction(tr("扫描"), () => {
       if (source.sharded) {
         enqueueLargeScan(app.settings.workspace, source.source_id, source.root, true);
         return;
@@ -876,7 +878,11 @@ function renderSources(sources) {
     const report = app.scanReports.get(sourceKey(app.settings.workspace, source.root));
     if (large) actions.append(button(tr("扫描进度"), () => showLargeDialog(large.id, large.root)));
     if (report) actions.append(button(tr("扫描报告"), () => showPreviousScan(source.root, report)));
-    actions.append(sourceAction(source.enabled ? tr("停用") : tr("启用"), () => changeSource(source, false)),
+    if (source.connector_commit) actions.append(button(tr("管理连接器"), () => {
+      $("connectors").open = true;
+      $("connectors").scrollIntoView();
+    }));
+    else actions.append(sourceAction(source.enabled ? tr("停用") : tr("启用"), () => changeSource(source, false)),
       sourceAction(tr("移除索引"), () => {
         if (app.busy) return;
         const dialog = $("remove-dialog");
@@ -1408,6 +1414,7 @@ function metadataSource(root) {
 }
 
 function sourceLabel(source) {
+  if (source.connector_commit) return tr("连接器") + " · " + visiblePath(source.root).split(/[\\/]/).at(-2);
   const meta = metadataSource(source.root);
   return meta ? meta.root + (meta.git ? tr("（Git 历史）") : meta.discover ? tr("（格式发现）") : tr("（旧版目录清单，不含正文）")) : source.root;
 }
@@ -2338,6 +2345,7 @@ function bind() {
   initAppearance({locals:()=>app.localLibraries||[], choosePage, busy:() => app.busy});
   bindLibraryTools();
   bindSourcePolicies();
+  app.connectors = bindConnectors({ api, $, app, refreshStatus });
   for (const [id, field] of [["add-folder","source-field"], ["add-git","git-root"], ["add-chat","im-file"], ["add-db","manifest-field"]]) {
     $(id).onclick = () => {
       $(field).closest("section").scrollIntoView({block:"start"});

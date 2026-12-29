@@ -103,6 +103,17 @@ async fn run(command: &str, args: &[std::ffi::OsString]) -> Result<()> {
         "__desktop-read" if args.len()==1 => desktop_read::serve(false).await?,
         "__desktop-index" if args.len()==1 => desktop_read::serve(true).await?,
         "__format-plan" if args.len() == 1 => format_agent::run().await?,
+        "__connector-plan" if args.len() == 1 => {
+            use std::io::Read;
+            let mut bytes = Vec::new();
+            std::io::stdin().take(32769).read_to_end(&mut bytes)?;
+            ensure!(bytes.len() <= 32768, "connector description too large");
+            let req: serde_json::Value = serde_json::from_slice(&bytes)?;
+            let output: serde_json::Value = llm::Client::new(Default::default(), 30_000)?
+                .request(req["system"].as_str().context("missing plan instructions")?, &req["input"], None)
+                .await?;
+            println!("{output}");
+        }
         "__archive-profile" if args.len() == 3 => {
             let profile = kb_core::archive_worker::profile(
                 Path::new(&args[1]), args[2].to_str().context("invalid model")?,

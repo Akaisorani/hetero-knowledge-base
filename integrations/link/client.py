@@ -180,6 +180,12 @@ def desktop(args, source, output):
 
 
 def main():
+    if sys.argv[1:2] == ["connector"]:
+        if not getattr(sys, "frozen", False) and Path(__file__).is_file():
+            sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+        from integrations.connectors.cli import main as connectors_main
+        del sys.argv[1]
+        raise SystemExit(connectors_main())
     if sys.argv[1:2] == ["update"]:
         if sys.argv[2:] == ["--notice"]:
             return notify(background=True)

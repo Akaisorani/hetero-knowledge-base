@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="local-models.css">
   <link rel="stylesheet" href="memory-topics.css">
   <link rel="stylesheet" href="links.css">
+  <link rel="stylesheet" href="connectors.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -184,6 +185,13 @@
           <button type="submit" class="primary">检索</button>
           <button id="search-repair" type="button" class="secondary" hidden>补建关键词索引并重试</button>
         </form>
+        <details class="card settings connector-panel" id="wiki-search" hidden>
+          <summary>联邦检索 · 本地与在线 Wiki</summary>
+          <p class="subtle">使用上方问题，同时检索本地已启用来源和勾选的站点。仅向勾选的站点发送问题。在线结果不进入索引或自动回答。</p>
+          <div class="actions" id="wiki-choices"></div>
+          <button type="button" class="secondary" id="wiki-run">联邦检索</button>
+          <div id="wiki-results" aria-live="polite"></div>
+        </details>
         <section class="card" id="analytic-result" hidden aria-live="polite"></section>
         <div id="search-tools">
         <button id="answer-go" type="button" aria-describedby="answer-disclosure" title="使用已配置的模型综合回答，会发送问题和相关资料节选">综合回答<span id="auto-badge" hidden>自动</span></button>
@@ -423,6 +431,28 @@
         <div class="page-head"><div><h1>数据源</h1><p>选择已有资料，原文件保留在原处。</p></div>
           <div class="actions"><button class="primary" id="add-folder">添加目录</button><button class="secondary" id="add-git">添加 Git</button><button class="secondary" id="add-chat">导入聊天</button><button class="secondary" id="add-db">添加数据库</button></div>
         </div>
+          <details class="card settings connector-panel" id="connectors">
+            <summary>自动接入 · 描述数据源或管理连接器</summary>
+            <div id="connector-list"></div>
+            <div class="actions"><button id="connector-refresh" class="secondary">刷新状态</button><small>此工作区打开期间自动运行，暂停保留已发布的索引。</small></div>
+            <label for="connector-description">需要接入什么？</label>
+            <textarea id="connector-description" rows="2" maxlength="4096" placeholder="每 30 分钟同步 https://docs.example.org/guide/ 的正文"></textarea>
+            <div class="actions"><button class="primary" id="connector-plan">生成配置</button><label class="check"><input type="checkbox" id="connector-local">仅使用本地规则</label></div>
+            <p class="subtle">生成配置时会将上面的描述发给已配置的模型。请勿填写密码、令牌和私有消息。</p>
+            <div class="actions">
+              <label>实例名<input id="connector-name" placeholder="研发手册" maxlength="64"></label>
+              <label>选择模板<select id="connector-template"><option value="web">网页</option><option value="http_json">HTTP JSON</option><option value="plugin">已授权的来源插件</option><option value="im.push">IM 事件</option><option value="wiki.rest">Wiki REST</option><option value="wiki.mediawiki">MediaWiki</option><option value="wiki.mcp">Wiki MCP</option></select></label>
+            </div>
+            <label for="connector-config">连接参数 · JSON</label>
+            <textarea id="connector-config" rows="7" spellcheck="false"></textarea>
+            <p class="subtle" id="connector-hint"></p>
+            <div class="actions"><button id="connector-preview" class="secondary">验证并预览</button><button id="connector-add" disabled class="primary">启用连接器</button></div>
+            <details id="connector-handoff"><summary>开发自定义连接器</summary>
+              <p>导出上面的需求及合成示例，交给 CodeAgent、Codex 或 DSH。启动外部 Agent 将按其自身权限和模型配置执行任务。请先核对任务目录，生成的程序需另行审核和授权。</p>
+              <div class="actions"><select id="connector-capability" aria-label="开发能力"><option value="pull">拉取</option><option value="push">事件推送</option><option value="search">在线查询</option></select><button id="connector-export" class="secondary">导出开发任务</button><select id="connector-agent" aria-label="外部开发工具"><option>codex</option><option>dsh</option></select><button id="connector-develop" class="secondary" disabled>启动外部 Agent</button></div>
+            </details>
+            <pre id="connector-report" role="status"></pre>
+          </details>
           <section class="card settings" id="registered-sources">
             <h2>数据源管理</h2>
             <details><summary>最近活动</summary><ol id="local-activity"></ol></details>

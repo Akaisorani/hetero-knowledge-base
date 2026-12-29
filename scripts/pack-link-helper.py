@@ -19,7 +19,8 @@ source = root/"integrations/link"
 excluded = ("aiortc", "aiohttp", "av", "aioice", "pylibsrtp", "botocore", "pydantic", "pydantic_core", "numpy", "pyarrow", "lance", "real_ladybug", "onnxruntime", "tokenizers")
 exclude = [arg for name in excluded
            for arg in ("--exclude-module", name)]
-subprocess.run([sys.executable, "-m", "PyInstaller", "--onedir", "--paths", str(root/"integrations/s3"),
+subprocess.run([sys.executable, "-m", "PyInstaller", "--onedir", "--paths", str(root),
+                "--paths", str(root/"integrations/s3"),
                 "--noconfirm", "--noupx", "--clean",
                 "--distpath", str(out), "--name", "kb-link", "--specpath", str(out),
                 "--workpath", str(out/"temp"), "--log-level", "WARN", *exclude, str(source/"client.py")], check=True)

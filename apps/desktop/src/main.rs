@@ -17,6 +17,7 @@ mod model_provider;
 mod agent_setup;
 mod updates;
 mod background_scan;
+mod connectors;
 mod cloud;
 mod mcp_server;
 mod links;
@@ -1415,7 +1416,9 @@ fn main() {
         .manage(links::Links::default())
         .manage(source_watch::SourceWatches::default())
         .manage(background_scan::BackgroundScan::default())
+        .manage(connectors::Connectors::default())
         .invoke_handler(tauri::generate_handler![
+            connectors::connector,
             defaults,
             model_provider::model_provider,
             local_models::prepare_local_model,

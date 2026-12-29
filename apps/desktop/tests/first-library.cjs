@@ -344,6 +344,11 @@ async function main() {
   };
   try {
     await launch();
+    if (process.argv.includes("--connectors")) {
+      await require("./connectors.cjs")({page,workspace,clickNav,waitIdle});
+      assert.deepEqual(errors, []);
+      return;
+    }
     if (process.argv.includes("--updates-live")) {
       await clickNav("general");
       await page.waitForFunction(() => document.querySelector("#update-version").textContent.startsWith("HKB "));

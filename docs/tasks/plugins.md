@@ -3,6 +3,7 @@
 [协作索引](../workstreams.md) · [桌面主卡](desktop.md) · **下一步用内网 CAC 测试帐号做交互验收，跑 Linux 双架构原生工作流**。发版时核对内置包与独立包清单及原生窗口设置页，同时保留旧版桌面代理与同源 Web 回归。
 
 ## 当前实现与设计
+- [托管连接器及分阶段复测](../managed-connectors.md) 由 `kb-link connector` 调度，02 的代际事务提交清单摘要。别把快照目录逐次注册成新来源。06 的 `first-library.cjs --connectors` 验证桌面接入与联邦检索。复测先重新打包 kb-link。下一步用获授权的真实 IM 和 Wiki 核对断线补录、撤权与页面版本。
 
 - [DSH 清单](../../integrations/dsh/package.json) 标记 1.3.4。`kb-link mcp` 在插件实例内复用，空闲 40 秒关闭，断线不重放请求。[组件声明](../../integrations/dsh/cordis.patch.yml) 只有一个 `heterokb`。[客户端](../../integrations/dsh/client.js) 与 [插件入口](../../integrations/dsh/index.js) 提供宿主设置和工具。旧版四个组件曾因重复服务名冲突，不能当作当前结构。
 - [CodeAgent CAC](../../integrations/codeagent/README.md) 1.3.2 发布包为 `codeagent-heterokb.zip`。Hook 跳过无关命令，Linux 探测缓存 5 分钟。Node 启动 Windows x64 连接程序或 Linux x86_64、aarch64 通用 zipapp。宿主键 `codeagent`，MCP 名 `heterokb`。1.1.0 起 [Hook](../../integrations/codeagent/hooks/hooks.json) 在明确授权目录和个人目标库后，按 [CAC 回执规则](../../integrations/link/codeagent_capture.py) 捕获偏好、测试和已验证变更。模型工具不能开启，按授权隔离待写入表，提交前复核授权。不会自动迁移或更正旧偏好。

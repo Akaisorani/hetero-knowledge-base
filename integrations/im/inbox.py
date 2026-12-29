@@ -67,9 +67,13 @@ def room_key(room):
 
 
 def load_grants(path):
+    return sender_grants(json.loads(path.read_text(encoding="utf-8"))["senders"])
+
+
+def sender_grants(senders):
     grants = {}
     assigned = set()
-    for entry in json.loads(path.read_text(encoding="utf-8"))["senders"]:
+    for entry in senders:
         name = identifier(entry["id"])
         token = os.environ.get(entry["token_env"], "")
         if not re.fullmatch(r"[A-Za-z0-9._~+/-]{32,256}={0,2}", token):
@@ -127,7 +131,7 @@ def read_event(body, grant):
 def publish(path, data):
     temporary = None
     try:
-        with tempfile.NamedTemporaryFile(dir=path.parent, suffix=".tmp", delete=False) as outfile:
+        with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".im-tmp-", suffix=".tmp", delete=False) as outfile:
             temporary = Path(outfile.name)
             outfile.write(data)
             outfile.flush()
@@ -237,6 +241,9 @@ class Inbox(BaseHTTPRequestHandler):
             raise Rejected(400, "incomplete_request")
         return json.loads(raw.decode("utf-8"))
 
+    def store(self, *arguments):
+        return update_export(self.server.directory, *arguments)
+
     def do_POST(self):
         try:
             if self.path != ENDPOINT:
@@ -244,7 +251,7 @@ class Inbox(BaseHTTPRequestHandler):
             grant = self.grant()
             arguments = read_event(self.body(), grant)
             try:
-                status = update_export(self.server.directory, *arguments)
+                status = self.store(*arguments)
             except (OSError, ValueError, TypeError, KeyError, RecursionError):
                 raise Rejected(503, "unable_to_publish") from None
             self.reply(200, {"status": status})

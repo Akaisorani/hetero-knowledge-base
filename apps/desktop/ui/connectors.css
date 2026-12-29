@@ -1,0 +1,18 @@
+.connector-panel { margin-block: 12px; min-width: 0; }
+.connector-panel > summary { font-weight: 600; cursor: pointer; }
+.connector-panel[open] > summary { margin-bottom: 14px; }
+.connector-panel textarea, .connector-panel pre {
+  display: block; width: 100%; max-width: 100%; box-sizing: border-box;
+  padding: 12px; border: 1px solid var(--line, #9ca9ad70);
+  border-radius: 8px; margin: 8px 0 12px; color: inherit; background: transparent;
+  font: inherit; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.connector-panel pre:empty {display:none}
+#connector-config {font: 13px/1.55 Consolas, monospace; resize: vertical}
+.connector-panel .actions {display:flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0}
+.connector-panel article {border-top: 1px solid var(--line, #9ca9ad70); padding-top: 12px; overflow-wrap:anywhere}
+.connector-panel article p {margin: 6px 0; white-space:pre-wrap}
+#connector-report, #wiki-results pre {max-height: 300px; overflow:auto}
+#connector-list small {margin-inline-start:10px}
+#connector-handoff {margin-top: 16px}
+#connector-handoff summary {cursor:pointer}

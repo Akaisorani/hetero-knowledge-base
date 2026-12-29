@@ -15,6 +15,8 @@ use crate::{
 
 #[derive(Serialize)]
 pub struct Source {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub connector_commit: Option<String>,
     pub source_id: String,
     pub root: PathBuf,
     pub file: bool,
@@ -42,7 +44,8 @@ pub(crate) fn source_list(ws: &Workspace) -> Result<Vec<Source>> {
     };
     let mut stmt = db.prepare("SELECT s.source_id,s.root_uri,s.enabled,coalesce(a.phase,'idle'),a.last_attempt_utc,a.last_success_utc,a.last_success_generation,a.last_error,
       (SELECT count(*) FROM index_jobs j WHERE j.object_id=('generation:' || a.pending_generation) AND j.state='failed'),
-      (SELECT count(*) FROM index_jobs j WHERE j.object_id=('generation:' || a.pending_generation) AND j.state IN ('pending','running')),s.kind='filesystem_file',s.kind='sharded'
+      (SELECT count(*) FROM index_jobs j WHERE j.object_id=('generation:' || a.pending_generation) AND j.state IN ('pending','running')),s.kind='filesystem_file',s.kind='sharded',
+      (SELECT value FROM knowledge_state WHERE key=('connector:' || s.source_id))
       FROM sources s LEFT JOIN source_activity a USING(source_id) WHERE s.kind IN ('filesystem','filesystem_file','sharded') ORDER BY s.root_uri")?;
     Ok(stmt
         .query_map([], |r| {
@@ -50,6 +53,7 @@ pub(crate) fn source_list(ws: &Workspace) -> Result<Vec<Source>> {
             let interrupted = !writer && matches!(phase.as_str(), "scanning" | "building");
             let failures: i64 = r.get(8)?;
             Ok(Source {
+                connector_commit: r.get(12)?,
                 source_id: r.get(0)?,
                 root: PathBuf::from(r.get::<_, String>(1)?),
                 file: r.get(10)?,
@@ -226,6 +230,15 @@ fn staged_change(db: &rusqlite::Connection, generation: i64) -> Result<Option<Ch
 }
 
 pub(crate) fn publish_change(tx: &Transaction<'_>, generation: i64) -> Result<()> {
+    let pending = format!("connector-pending:{generation}");
+    let batch: Option<String> = tx.query_row(
+        "SELECT value FROM knowledge_state WHERE key=?1", [&pending], |r| r.get(0)
+    ).optional()?;
+    if let Some(batch) = batch {
+        let (id, receipt): (String, String) = serde_json::from_str(&batch)?;
+        commit_connector(tx, &id, &receipt)?;
+    }
+    tx.execute("DELETE FROM knowledge_state WHERE key GLOB 'connector-pending:*' AND CAST(substr(key,19) AS INTEGER)<=?1", [generation])?;
     if let Some(change) = staged_change(tx, generation)? {
         if let Some(enabled) = change.enabled {
             tx.execute(
@@ -234,6 +247,7 @@ pub(crate) fn publish_change(tx: &Transaction<'_>, generation: i64) -> Result<()
             )?;
         } else {
             // Old generations may still hold a foreign key until their readers finish.
+            tx.execute("DELETE FROM knowledge_state WHERE key=?1", [format!("connector:{}", change.id)])?;
             tx.execute(
                 "UPDATE sources SET kind='removed',root_uri=source_id,enabled=0 WHERE source_id=?1",
                 [change.id],
@@ -244,6 +258,14 @@ pub(crate) fn publish_change(tx: &Transaction<'_>, generation: i64) -> Result<()
             [format!("source_change:{generation}")],
         )?;
     }
+    Ok(())
+}
+
+pub(crate) fn commit_connector(tx: &Transaction<'_>, source: &str, receipt: &str) -> Result<()> {
+    tx.execute(
+        "INSERT INTO knowledge_state VALUES (?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        params![format!("connector:{source}"), receipt],
+    )?;
     Ok(())
 }
 

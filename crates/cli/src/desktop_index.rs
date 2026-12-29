@@ -43,6 +43,7 @@ pub(super) async fn ingest_job(args: &[OsString], ssh: Option<kb_core::embedding
                         | "--embedding"
                         | "--im-conversations"
                         | "--expected-source-id"
+                        | "--connector-commit"
                 ),
             "unknown option {key}"
         );
@@ -61,6 +62,8 @@ pub(super) async fn ingest_job(args: &[OsString], ssh: Option<kb_core::embedding
             .context("ingest requires an explicit --root directory or chat export")?,
     );
     let options = kb_core::ingestion::ScanOptions {
+        connector_commit: values.get("--connector-commit")
+            .map(|value| value.to_string_lossy().into_owned()),
         exclude: values
             .get("--exclude")
             .map(|v| v.to_string_lossy().into_owned())

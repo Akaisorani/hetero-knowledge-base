@@ -423,13 +423,14 @@ impl Workspace {
         snapshot: &Snapshot,
         change: Option<&crate::workspace::Change>,
     ) -> Result<i64> {
-        self.stage_for(snapshot, change, None)
+        self.stage_for(snapshot, change, None, None)
     }
     pub(crate) fn stage_for(
         &self,
         snapshot: &Snapshot,
         change: Option<&crate::workspace::Change>,
         source: Option<&str>,
+        connector_commit: Option<&str>,
     ) -> Result<i64> {
         let mut connection = self.catalog()?;
         let tx = connection.transaction()?;
@@ -469,6 +470,12 @@ impl Workspace {
             )?;
         }
         if let Some(id) = source {
+            if let Some(receipt) = connector_commit {
+                tx.execute(
+                    "INSERT INTO knowledge_state VALUES (?1,?2)",
+                    params![format!("connector-pending:{generation}"), serde_json::to_string(&(id, receipt))?],
+                )?;
+            }
             tx.execute("UPDATE source_activity SET phase='building',pending_generation=?2 WHERE source_id=?1",params![id,generation])?;
         }
         for engine in ["lance", "ladybug"] {

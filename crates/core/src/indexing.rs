@@ -188,6 +188,15 @@ fn stage_source(
     } else {
         workspace.source(&root, file_source)?
     };
+    if let Some(receipt) = options.connector_commit.as_deref() {
+        ensure!(receipt.len() == 64 && receipt.bytes().all(|b| b.is_ascii_hexdigit()), "invalid connector manifest digest");
+    } else {
+        let managed: bool = workspace.catalog()?.query_row(
+            "SELECT EXISTS(SELECT 1 FROM knowledge_state WHERE key=?1)",
+            [format!("connector:{source_id}")], |r| r.get(0)
+        )?;
+        ensure!(!managed, "use the connector to refresh this managed source");
+    }
     crate::workspace::scan_start(&workspace, &source_id)?;
     let prepared = scan_and_stage(
         &workspace,
@@ -272,6 +281,10 @@ fn scan_and_stage(
         .cloned()
         .collect::<Vec<_>>();
     let (new_files, mut scan) = ingestion::scan(root, source_id, &old_files, &options)?;
+    if options.connector_commit.is_some() {
+        ensure!(scan.failed_paths + scan.invalid_text + scan.oversized + scan.unsupported
+            + scan.excluded + scan.filtered == 0, "incomplete connector scan");
+    }
     use crate::model::VisualLocation::{Image, VideoFrame};
     scan.visual_files = new_files.iter().filter(|file| {
         file.objects.iter().any(|object| {
@@ -301,16 +314,22 @@ fn scan_and_stage(
     }
     let generation = if changed {
         ingestion::Progress::new(options.progress).update("publish", root, 0, None);
-        Some(workspace.stage_for(&previous, None, Some(source_id))?)
+        Some(workspace.stage_for(&previous, None, Some(source_id), options.connector_commit.as_deref())?)
     } else {
         active
     };
     if !changed {
+        let mut db = workspace.catalog()?;
+        let tx = db.transaction()?;
+        if let Some(receipt) = &options.connector_commit {
+            crate::workspace::commit_connector(&tx, source_id, receipt)?;
+        }
         crate::workspace::scan_succeeded(
-            &workspace.catalog()?,
+            &tx,
             source_id,
             generation.context("active generation is missing")?,
         )?;
+        tx.commit()?;
     }
     let report = IngestReport {
         source_id: source_id.to_owned(),
