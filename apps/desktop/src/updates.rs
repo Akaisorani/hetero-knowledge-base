@@ -16,6 +16,41 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 static READY: Mutex<Option<(String, String)>> = Mutex::new(None);
 static OPERATION: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
+fn version(value: &str) -> Result<[u32; 3], String> {
+    let mut parts = value.split('.');
+    let mut result = [0; 3];
+    for field in &mut result {
+        let part = parts.next().ok_or("version")?;
+        if part.len() > 6
+            || !part.bytes().all(|b| b.is_ascii_digit())
+            || (part.len() > 1 && part.starts_with('0'))
+        {
+            return Err("version".into());
+        }
+        *field = part.parse().map_err(|_| "version")?;
+    }
+    if parts.next().is_some() {
+        return Err("version".into());
+    }
+    Ok(result)
+}
+
+// NSIS writes the desktop before the runtime. An interrupted install can leave
+// the older signed-manifest verifier in place. It must actually offer the file,
+// and the repair must not downgrade either installed component.
+fn check_components(result: &mut Value, desktop: &str) -> Result<(), String> {
+    let helper = version(result["current"].as_str().ok_or("version")?)?;
+    let target = version(result["version"].as_str().ok_or("version")?)?;
+    let current = version(desktop)?;
+    if helper != current {
+        if target < current || target <= helper || result["newer"] != true {
+            return Err("update-components".into());
+        }
+        result["repair"] = json!(true);
+    }
+    Ok(())
+}
+
 async fn store(window: WebviewWindow, install: bool) -> Result<Value, String> {
     let hwnd = window.hwnd().map_err(message)?.0 as isize;
     let (tx, rx) = oneshot::channel();
@@ -122,7 +157,14 @@ pub async fn software_update(
     if !matches!(source.as_str(), "sas207" | "github" | "auto") {
         return Err("source".into());
     }
-    let exe = worker(&app)?.with_file_name("link").join("kb-link.exe");
+    *READY.lock().map_err(message)? = None;
+    let exe = worker(&app)
+        .map_err(|_| "update-components")?
+        .with_file_name("link")
+        .join("kb-link.exe");
+    if !exe.is_file() {
+        return Err("update-components".into());
+    }
     let mut args = vec![
         "update".into(),
         "--json".into(),
@@ -133,22 +175,16 @@ pub async fn software_update(
         "check" => args.push("--check".into()),
         "download" => {
             let v = expected.as_deref().ok_or("version")?;
-            if v.len() > 24
-                || v.split('.').count() != 3
-                || !v.split('.').all(|s| s.parse::<u32>().is_ok())
-            {
+            if version(v)? < version(VERSION)? {
                 return Err("version".into());
             }
             args.extend(["--expect".into(), v.into()]);
         }
         _ => return Err("action".into()),
     }
-    *READY.lock().map_err(message)? = None;
     let (_guard, rx) = oneshot::channel();
-    let result = run_worker(&exe, args, None, None, rx).await?;
-    if result["current"] != VERSION {
-        return Err("version".into());
-    }
+    let mut result = run_worker(&exe, args, None, None, rx).await?;
+    check_components(&mut result, VERSION)?;
     if action == "download" {
         let v = expected.ok_or("version")?;
         let file = format!("heterokb-windows-x64-{v}-online-setup.exe");
@@ -159,4 +195,30 @@ pub async fn software_update(
         *READY.lock().map_err(message)? = Some((file, hash.into()));
     }
     Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn interrupted_upgrade_can_repair_without_downgrading() {
+        let mut item = json!({"current":"1.8.3","version":"1.8.7","newer":true});
+        check_components(&mut item, "1.8.7").unwrap();
+        assert_eq!(item["repair"], true);
+        assert!(check_components(&mut item, "1.8.10").is_err());
+        item["version"] = json!("1.8.10");
+        check_components(&mut item, "1.8.7").unwrap();
+        item["newer"] = json!(false);
+        assert!(check_components(&mut item, "1.8.7").is_err());
+        item["newer"] = json!(true);
+        item["current"] = json!("1.8.10");
+        assert!(check_components(&mut item, "1.8.7").is_err());
+        for invalid in ["1.8", "1.8.7.0", "1.08.7", "1.8.+7", "../7", "1.8."] {
+            assert!(version(invalid).is_err());
+        }
+        let mut normal = json!({"current":"1.8.7","version":"1.8.7","newer":false});
+        check_components(&mut normal, "1.8.7").unwrap();
+        assert!(normal.get("repair").is_none());
+    }
 }

@@ -111,6 +111,7 @@ Function PreserveRegisteredE5
 FunctionEnd
 
 !macro NSIS_HOOK_PREINSTALL
+  !insertmacro HkbPrepareRuntime
   !insertmacro PreserveLegacyModel $INSTDIR
 !macroend
 

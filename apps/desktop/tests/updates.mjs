@@ -47,10 +47,11 @@ async function fixture(store, failure = false, prefs = {}) {
     if (action === "check") {
       if (failure === true) throw Error();
       if (failure.check) throw failure.check;
+      if (failure.repair) return {newer:true,repair:true,source:"sas207",version:"1.0.0",bytes:12345};
       return {newer:!failure.current, source:store ? "store" : "github", version:"2.0.0", bytes:12345};
     }
     if (action === "download") {
-      assert.equal(expected, "2.0.0");
+      assert.equal(expected, failure.repair ? "1.0.0" : "2.0.0");
       if (failure.download) throw failure.download;
       await app.onDownload?.();
     }
@@ -245,6 +246,18 @@ async function fixture(store, failure = false, prefs = {}) {
   assert.equal($("update-store").hidden, false);
   await $("update-store").onclick();
   assert.deepEqual(calls, ["channel", "check", "open"]);
+}
+{
+  const {calls, $} = await fixture(false, {repair:true});
+  assert.match($("update-state").textContent, /上次安装未完成.*1\.0\.0/);
+  assert.equal($("update-quick-label").textContent, "修复安装并重启");
+  await $("update-install").onclick();
+  assert.deepEqual(calls, ["channel","check","download","yield","cancel_enrichment","install"]);
+}
+{
+  const {$} = await fixture(false, {check:"update-components"});
+  assert.match($("update-state").textContent, /版本不一致.*覆盖安装/);
+  assert.equal($("update-install").hidden,true);
 }
 {
   const check = "HKB update sas207 manifest via=windows CONNECT-200/TLS timeout\r\nprivate detail";

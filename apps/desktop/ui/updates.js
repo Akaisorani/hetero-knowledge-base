@@ -13,6 +13,7 @@ export async function bindUpdates({ app, api, $, choosePage }) {
     api.invoke("software_update", {action, source: source.value, expected});
   const channel = await call("channel");
   const store = channel.store;
+  const incomplete = () => tr("安装组件缺失或版本不一致。请用最新的 Windows 安装包覆盖安装到原目录。");
   function showDiagnostics(error) {
     if (store) return;
     const lines = String(error).split(/\r?\n/).filter(line => line.startsWith("HKB update "));
@@ -41,12 +42,13 @@ export async function bindUpdates({ app, api, $, choosePage }) {
     source.disabled = busy || relayBusy;
     $("update-progress").hidden = !busy;
     install.disabled = quick.disabled = busy || waiting;
-    install.textContent = store ? tr("通过商店更新") : ready ? tr("安装并重启") : tr("下载、安装并重启");
+    install.textContent = store ? tr("通过商店更新") : next?.repair ? tr("修复安装并重启") :
+      ready ? tr("安装并重启") : tr("下载、安装并重启");
     later.hidden = busy || ready;
     if (next) {
       $("update-quick-label").textContent = phase === "download" ? tr("正在下载…") :
         phase === "install" ? tr("正在更新…") : waiting ? tr("等待任务完成") :
-        failed ? tr("重试更新") : store || ready ? install.textContent : tr("更新至 @", next.version);
+        failed ? tr("重试更新") : store || ready || next.repair ? install.textContent : tr("更新至 @", next.version);
     }
     tasks.hidden = !waiting;
     tasks.textContent = waiting ? [...app.taskLabels.values(), tr("任务完成后即可安装。")].join("\n") : "";
@@ -99,7 +101,8 @@ export async function bindUpdates({ app, api, $, choosePage }) {
       status.textContent = tr("当前已是最新版本");
       return;
     }
-    const label = store ? tr("Microsoft Store 有可用更新") : tr("发现新版本 @", next.version);
+    const label = store ? tr("Microsoft Store 有可用更新") : next.repair ?
+      tr("上次安装未完成，可修复至 @。",next.version) : tr("发现新版本 @", next.version);
     status.textContent = label;
     if (!store) {
       info.textContent = (next.source === "github" ? "GitHub" : "sas207") + " · " +
@@ -129,7 +132,7 @@ export async function bindUpdates({ app, api, $, choosePage }) {
     } catch (error) {
       phase = "";
       renderControls();
-      status.textContent = tr("检查失败，请检查网络或稍后重试。");
+      status.textContent = error === "update-components" ? incomplete() : tr("检查失败，请检查网络或稍后重试。");
       showDiagnostics(error);
       open.hidden = !store;
     }
@@ -204,7 +207,7 @@ export async function bindUpdates({ app, api, $, choosePage }) {
       phase = "failed";
       showDiagnostics(error);
       open.hidden = !store;
-      status.textContent = store ? tr("商店更新未完成，可在商店中重试。") :
+      status.textContent = store ? tr("商店更新未完成，可在商店中重试。") : error === "update-components" ? incomplete() :
         tr("更新未完成，当前版本仍可使用。请重新检查或切换更新源。");
     } finally {
       showNotice ||= !downloadOnly && app.page !== "general";
