@@ -50,6 +50,8 @@ The default workspace is under the current Windows user's AppData folder. Local 
 
 Starting with Windows desktop 1.7.1, install a trusted [model authentication plugin](docs/model-auth-plugins.md) from a ZIP in the plugin market. Verify the publisher and digest, authorize the workspace, then select the plugin in LLM settings. You can switch back to your existing API key.
 
+In v1.8.6, open the [managed connector workflow](docs/managed-connectors.md) under Data Sources to describe a website, JSON feed, chat event stream or Wiki. Review a sample before enabling it. For custom adapters, export a task for CodeAgent or explicitly run Codex or DSH locally. Review the resulting code and permissions before use.
+
 ## Downloads and updates
 
 The [latest release](https://github.com/Akaisorani/hetero-knowledge-base/releases/latest) includes Windows x64 online and offline installers, full Linux x86_64 and aarch64 bundles and an Android APK. Standalone Windows builds from 1.5.0 onward support General settings → App updates. For older builds, install the current release manually once. Store installations update through Microsoft Store.

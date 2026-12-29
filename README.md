@@ -48,6 +48,8 @@ v1.5.0 提供[跨库计划优化、营销数据摘要和原表核验示例](docs
 
 从 Windows 桌面 1.7.1 起，可在「插件市场 → 从 ZIP 安装」导入[模型认证插件](docs/model-auth-plugins.md)。核对来源和摘要，授权当前知识库，再到「LLM 配置」选择插件登录。原有 API Key 可随时切回。
 
+从 v1.8.6 起，在「数据源 → 自动接入」描述要接入的网站、JSON 接口、聊天事件或 Wiki，预览结果后启用。需要写新适配器时，展开「开发自定义连接器」，导出任务给 CodeAgent，或选择在本机启动 Codex 或 DSH。生成的代码需审核和授权。[自动接入指南](docs/managed-connectors.md)
+
 ## 下载与更新
 
 [最新发布](https://github.com/Akaisorani/hetero-knowledge-base/releases/latest) 包含 Windows x64 在线和离线安装程序、Linux x86_64 和 aarch64 完整包和 Android APK。Windows 独立版从 1.5.0 开始支持在「通用设置 → 应用更新」检查和下载安装。更早版本请先手动安装当前版本。Microsoft Store 安装的应用通过商店更新。

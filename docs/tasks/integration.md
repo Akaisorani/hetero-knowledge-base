@@ -1,6 +1,6 @@
 # 01　总体设计与集成
 
-[协作索引](../workstreams.md) · 负责公共接口、构建和发布。基线为 HKB v1.8.5。从标签或 `main` 建分支。
+[协作索引](../workstreams.md) · 负责公共接口、构建和发布。基线为 HKB v1.8.6。从标签或 `main` 建分支。
 
 **下一步** 补测[干净 Windows 重启](../windows-clean-vm.md)与商店分发。发版用[候选流程](../updates.md#发布维护)。
 
@@ -27,14 +27,14 @@
 ## 发布边界
 
 - Windows 和 Linux 完整包内置[联邦](../federation.md)，轻量包供查询端使用。
-- v1.8.5 发布 Windows 在线、离线包，Linux x86_64 和 aarch64 完整包、连接包、CAC 1.3.2、DSH 1.3.4、原签名 Android 0.8.5（18）。按 `SHA256SUMS.txt` 校验。ARM64 用 EL8 和内置 OpenSSL 3.5.10。未提交商店。独立版无 Authenticode，在线包排除模型。
-- [客户端和发布约定](../updates.md)。独立版更新接口为 /desktop/updates.json 与 /desktop/文件哈希，GitHub 最新稳定版提供同一签名清单。Android 使用独立的 android.json、heterokb-android.apk 和原签名。本次仅同步更新源，中心沿用协议 1。应用版本与协议独立。桌面按服务器探测、逐库显示，接口缺失、网络不可达、身份变化与协议冲突分开处理。
+- v1.8.6 发布 Windows 在线、离线包，Linux x86_64 和 aarch64 完整包、连接包、CAC 1.3.2、DSH 1.3.4、原签名 Android 0.8.5（18）。按 `SHA256SUMS.txt` 校验。ARM64 用 EL8 和内置 OpenSSL 3.5.10。未提交商店。独立版无 Authenticode，在线包排除模型。
+- [客户端和发布约定](../updates.md)。独立版更新接口为 /desktop/updates.json 与 /desktop/文件哈希，GitHub 最新稳定版提供签名清单。Android 使用独立的 android.json、heterokb-android.apk 和原签名。本次仅发 GitHub，中心沿用协议 1。应用版本与协议独立。桌面按服务器探测、逐库显示，接口缺失、网络不可达、身份变化与协议冲突分开处理。
 
 | 模块 | 后续验证 |
 | --- | --- |
 | 06 桌面、01 发布 | 在干净 Windows 账户从商店旧版升级，核对取消、断网、重启和 Store 灰度。验证已安装实例自动退出、重启和用户库保留。妥善备份发布账户及签名密钥。 |
 | 06B 连接、08 手机 | 复测 EL8 实机从 1.8.2 glibc228 升级。升级协议前验证协议 1、将来版本和缺失字段、旧库兼容和冲突提示。跨运营商复测 sas207 直连、GitHub 回退、断点续传及系统授权。 |
-| 06A 插件、07 评测 | 补测 CAC 真机授权、ARM64 跨机 SSH、同号跨法人和部分缺件，分离输入与预期。 |
+| 06A 插件、07 评测 | 用获授权的 IM、Wiki 验证补录、撤权和修订，实测外部 Agent 生成与审核。保留 CAC 真机、ARM64 跨机和缺件回归。 |
 
 ## 构建与复测
 
@@ -69,15 +69,15 @@ $env:KB_DESKTOP_EXE = Join-Path $offline kb-desktop.exe
 node apps/desktop/tests/first-library.cjs
 ```
 
-## 验收结果与缺口 · 2026-12-28
+## 验收结果与缺口 · 2026-12-29
 
-- 1.8.4 Linux 引擎 52200962696，x86_64 52201348469、ARM64 52203988519 通过选包、目录交换、ELF、恢复及 13 项更新测试。ARM64 同包复验 EL8。保留错架构拒绝与旧清单回退。
+- 1.8.6 Linux 引擎 52477130103，x86_64 52477605486、ARM64 52481101763 通过选包、目录交换、ELF、恢复及 15 项更新测试。ARM64 同包复验 EL8。保留错架构拒绝与旧清单回退。
 
-- 1.8.1 工作区 86 过、6 忽略，桌面 11 过。1.8.4 候选 10 过，清单切换 3 过。S3 测 16/128 MiB 上限与多一字节、凭据排除。
-- python -B -m unittest discover -s 分别测试 integrations/link（70 过、1 Linux 跳过）、integrations/s3（5 通过）、apps/android/updates（2 通过）。DSH 路由用 test_dsh_settings.mjs。历史回归保留 verify-knowledge-collection.py、verify-scan-policy.py、slide_evidence.py 和 windows_long_paths.py（449 字符）。
+- 1.8.1 工作区 86 过、6 忽略，桌面 11 过。1.8.6 候选 10 过。S3 测 16/128 MiB 上限与多一字节、凭据排除。
+- python -B -m unittest discover -s 分别测试 integrations/link（89 过、3 跳过）、integrations/s3（5 通过）、apps/android/updates（2 通过）。DSH 路由用 test_dsh_settings.mjs。历史回归保留 verify-knowledge-collection.py、verify-scan-policy.py、slide_evidence.py 和 windows_long_paths.py（449 字符）。
 - node apps/desktop/tests/ 下分别跑 updates.mjs、local-models.mjs、linked-search.cjs。解包后用 first-library.cjs 测 --languages、--links、--format-only --table-trial。保留 --scan-queue 与 --format-only --graph-roles。表格回归先核验 table_oracle.py --check，只导入 inputs。scripts/verify-windows-runtime.py 验证两包引擎、桥与合成证据一致。
-- 隔离 LOCALAPPDATA、APPDATA、KB_GUI_UPGRADE_DIR。1.8.3→1.8.4 解包过 --upgrade-prepare、--upgrade-check，核对代际、原文哈希、旧引文、向量及关键词。-CheckPackages 过三包清单，模拟迁移 E5 后 CLI 可回读。重启仅模拟，未跑安装器或商店。
-- 双 Linux 过 enterprise_eval.py、enterprise_holdout.py 普通库与分片 --strict。Windows 过 CAC、变更影响权限、技术证据回读、11 个交接场景及四来源联邦。保留 SSH 回环、分片恢复、撤权和快速重开共享测试。
+- 隔离 LOCALAPPDATA、APPDATA、KB_GUI_UPGRADE_DIR。1.8.5→1.8.6 解包过 --upgrade-prepare、--upgrade-check，核对代际、原文哈希、旧引文、向量及关键词。未跑安装器或商店。
+- [自动接入](../managed-connectors.md) 22 测试、三种模拟模型协议、IM、CAC、插件和联邦通过。两款安装包解包过 first-library.cjs --connectors，覆盖计划、调度、Wiki、任务导出。保留分片、SSH、撤权和交接回归。
 - [GitHub 源企业代理复测](../updates.md)通过，1.6.0 及更早版本可能需要手动覆盖。
 
 ## 会话上下文
