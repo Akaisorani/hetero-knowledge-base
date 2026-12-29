@@ -3,9 +3,12 @@
 from hashlib import sha256
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
+from zipfile import ZipFile, ZipInfo
+import io
 
 if __package__:
     from .templates import description_text
@@ -159,6 +162,45 @@ def _examples(capability):
     }
 
 
+def im_provider(description):
+    matches = [provider for provider, pattern in (
+        ("qq", r"(?i)(?<![a-z])qq(?![a-z])"),
+        ("wechat", r"(?i)微信|wechat|weixin|clawbot"),
+    ) if re.search(pattern, description)]
+    return matches[0] if len(matches) == 1 else None
+
+
+def im_brief(provider):
+    return f"""
+## Managed IM adapter development: {provider}
+
+Build a data-only adapter for the HKB IM host. The host owns authentication,
+transport, allowlists, storage, checkpointing, rate limits and HKB ingestion.
+Implement the mapping as JSON, NOT an executable plugin. Also develop a small
+independent Python 3 standard library reference converter and offline unit tests
+for the native input format, run them and report results. Keep inputs separate
+from expected results. Do not access the network, user data or any parent directory.
+
+Deliver {provider}.zip at the task root containing ONLY im.json at its root.
+Also leave im.json, Python sources, build script and tests outside the ZIP.
+im.json has exactly version (integer 1), provider ("{provider}"), routes (array).
+Each route has exactly event, kind, room, sender, id, time, text. All are strings.
+Use field paths relative to the inbound message (QQ dispatch d, WeChat msgs item).
+QQ event is GROUP_AT_MESSAGE_CREATE (group, group_openid, author.member_openid)
+or C2C_MESSAGE_CREATE (direct, author.user_openid as room and sender).
+For both use id, timestamp (RFC3339), content. Implement both QQ routes in qq.zip.
+WeChat has one event USER_TEXT, direct, from_user_id as room and sender, message_id,
+create_time_ms, text path item_list[].text_item.text. Only non-group inbound
+message_type=1 with item type=1 text, never bot echo or attachments.
+Only implement the requested provider. No real credentials. The converter should
+return stable IDs, time and text, skip unsupported events, and reject malformed
+messages. Test duplicate delivery, out-of-scope and mixed media. Use concise code.
+After running tests, your FINAL response must be ONLY the exact contents of
+im.json in plain JSON. HKB uses this second delivery channel if the sandbox
+and the host cannot share file permissions. Keep reports in a local file.
+"""
+
+
 def export_task(description, destination, capability="pull"):
     if capability not in PROTOCOLS:
         raise ValueError("expected pull, push or search")
@@ -166,7 +208,9 @@ def export_task(description, destination, capability="pull"):
     root = Path(destination).resolve()
     root.mkdir(mode=0o700, parents=True, exist_ok=False)
     (root / "fixtures" / "input").mkdir(parents=True)
-    (root / "TASK.md").write_text(INTRO + PROTOCOLS[capability], encoding="utf-8")
+    provider = im_provider(description) if capability == "push" else None
+    brief = im_brief(provider) if provider else PROTOCOLS[capability]
+    (root / "TASK.md").write_text(INTRO + brief, encoding="utf-8")
     for path, value in (("connector-spec.json", spec), ("examples.json", _examples(capability))):
         (root / path).write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding="utf-8")
     return {"directory": str(root), "capability": capability, "task": str(root / "TASK.md")}
@@ -225,6 +269,10 @@ def invoke_agent(directory, agent="codex", timeout=600):
         "APPDATA",
         "LOCALAPPDATA",
         "SYSTEMROOT",
+        "SYSTEMDRIVE",
+        "PROGRAMDATA",
+        "COMSPEC",
+        "PATHEXT",
         "WINDIR",
         "TEMP",
         "TMP",
@@ -237,6 +285,8 @@ def invoke_agent(directory, agent="codex", timeout=600):
     env = {k: v for k, v in os.environ.items() if k.upper() in keep}
     env.setdefault("PATH", os.defpath)
     command = _command(agent, env)
+    spec = json.loads((root / "connector-spec.json").read_bytes())
+    provider = im_provider(spec["description"]) if spec["capability"] == "push" else None
     result = subprocess.run(
         command,
         cwd=root,
@@ -244,11 +294,37 @@ def invoke_agent(directory, agent="codex", timeout=600):
         timeout=timeout,
         shell=False,
         stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
+        stdout=subprocess.PIPE if provider else subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
     artifacts = []
+    if provider and result.returncode == 0:
+        from .im_adapters import _unpack
+        from .publication import encode
+        try:
+            archive = root / (provider + ".zip")
+            if archive.is_symlink() or archive.stat().st_size > 65536:
+                raise ValueError("invalid adapter ZIP")
+            data = archive.read_bytes()
+        except (PermissionError, FileNotFoundError):
+            # Windows sandbox-created files can be readable only by their owner.
+            # Repackage only validated JSON, never executable output or arbitrary paths.
+            raw = result.stdout.strip()
+            if not raw or len(raw) > 8192:
+                raise ValueError("agent returned neither an accessible IM package nor a valid mapping")
+            buf = io.BytesIO()
+            with ZipFile(buf,"w") as z:
+                z.writestr(ZipInfo("im.json"),encode(json.loads(raw)))
+            data = buf.getvalue()
+            archive = root / (provider + "-host.zip")
+        if _unpack(data)["provider"] != provider:
+            raise ValueError("wrong IM package provider")
+        if archive.name.endswith("-host.zip"):
+            with archive.open("xb") as f:
+                f.write(data)
+        return dict(directory=str(root),agent=agent,exit_code=0,status="review_required",provider=provider,
+                    packages=[dict(name=archive.name,sha256=sha256(data).hexdigest())])
     for path in root.glob("*.zip"):
         if not path.is_symlink() and path.is_file() and path.stat().st_size <= 64 * 1024 * 1024:
             artifacts.append({"name": path.name, "sha256": sha256(path.read_bytes()).hexdigest()})

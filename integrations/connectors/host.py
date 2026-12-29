@@ -8,7 +8,7 @@ import threading
 import time
 import uuid
 
-from . import federation, handoff, stream, templates
+from . import federation, handoff, im_adapters, stream, templates
 from .publication import lease, load, save, filename
 
 ONLINE = {"wiki.rest", "wiki.mcp", "wiki.mediawiki"}
@@ -21,7 +21,7 @@ def validate(cfg):
     if kind in ONLINE:
         return federation.validate(cfg)
     if kind == "im.push":
-        if cfg.keys() - {"template", "port", "senders", "queue_limit"}:
+        if cfg.keys() - {"template", "port", "senders", "queue_limit", "adapter"}:
             raise ValueError("unexpected IM setting")
         return stream.validate(cfg)
     if kind == "plugin":
@@ -98,7 +98,15 @@ class Host:
                 status["listen_error"] = self.listener_errors[name]
             if name in self.listeners:
                 status["url"] = self.listeners[name].url
+                if getattr(self.listeners[name], "error", None):
+                    status["listen_error"] = self.listeners[name].error
         return dict(item, **status)
+
+    def checked(self, config):
+        cfg = validate(config)
+        if "adapter" in cfg:
+            im_adapters.resolve(self.base, cfg)
+        return cfg
 
     def control(self, op, name, config=None):
         path = self.directory(name)
@@ -106,7 +114,7 @@ class Host:
             if op == "add":
                 if any(p.name != "writer.lock" for p in path.iterdir()):
                     raise ValueError("instance already exists")
-                row = dict(name=name, config=validate(config), enabled=True)
+                row = dict(name=name, config=self.checked(config), enabled=True)
             else:
                 row = self.instance(name)
                 row["enabled"] = op == "resume"
@@ -193,7 +201,10 @@ class Host:
                 if cfg["template"] == "im.push":
                     if name not in self.listeners:
                         try:
-                            self.listeners[name] = stream.listen(path, cfg)
+                            self.listeners[name] = (
+                                im_adapters.listen(self.base,path,cfg)
+                                if "adapter" in cfg else stream.listen(path,cfg)
+                            )
                             self.listener_errors.pop(name, None)
                         except Exception as exc:
                             self.listener_errors[name] = error_message(exc)
@@ -241,8 +252,10 @@ class Host:
             return self.control(op, name, request.get("config"))
         if op in ("run", "rebuild"):
             return self.run(name, rebuild=op == "rebuild")
+        if op == "install-im":
+            return im_adapters.install(self.base, request["package"], request.get("sha256"))
         if op == "preview":
-            config = validate(request["config"])
+            config = self.checked(request["config"])
             if config["template"] in ONLINE or config["template"] == "im.push":
                 return dict(
                     config=config,
@@ -255,6 +268,10 @@ class Host:
         if op == "plan":
             description = request["description"]
             payload = templates.plan_request(description)
+            provider = handoff.im_provider(description)
+            if provider and not templates.URL.search(description):
+                return dict(planner="local",config=dict(template="custom",description=description,
+                                                       capability="push",provider=provider))
             if not request.get("local"):
                 try:
                     candidate = self.engine.call(

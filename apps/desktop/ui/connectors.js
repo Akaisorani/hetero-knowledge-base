@@ -51,6 +51,7 @@ export function bindConnectors({ api, $, app, refreshStatus }) {
     config.value=JSON.stringify(cfg,null,2);
     add.disabled=true;
     $("connector-hint").textContent=cfg.template==="plugin" ? "在插件市场安装并授权来源插件。预览将以当前用户权限运行它。" :
+      cfg.adapter ? "填写机器人账号和会话白名单。token_env 只填专用环境变量名。QQ 需配置 HTTPS 回调转发，微信使用 iLink 长轮询。" :
       cfg.template==="im.push" ? "仅监听本机。填入发送端令牌的环境变量名和会话白名单。" :
       cfg.template.startsWith("wiki.") ? "仅在线查询。token_env 可选，只填专用环境变量名。启用后在「知识检索」选择站点。" :
       "预览将访问配置中的地址。启用后会保存正文并加入当前知识库，适用该库的共享和备份设置。";
@@ -114,11 +115,20 @@ export function bindConnectors({ api, $, app, refreshStatus }) {
     const plan=await call("plan",{description:description.value,local:$("connector-local").checked});
     if (plan.config.template==="custom") {
       $("connector-handoff").open=true;
+      $("connector-capability").value=plan.config.capability || "pull";
       add.disabled=true;
+      if(plan.config.provider) return "已选择 "+plan.config.provider+" 消息接入。可安装 IM 适配包，或导出任务交给外部 Agent 开发。";
       return "请选用模板或导出开发任务。";
     }
     load(plan.config);
     return (plan.planner==="llm"?"模型已生成配置。":"使用本地规则生成配置。")+"请核对范围后验证。";
+  });
+  $("connector-install-im").onclick=action(async()=>{
+    const file=await api.invoke("choose_file");
+    if (!file) return "已取消";
+    const installed=await call("install-im",{package:file});
+    load(installed.config);
+    return installed.provider+" 已安装，请替换 CHANGE_ME 并验证。\nSHA-256 "+installed.sha256;
   });
   $("connector-preview").onclick=action(async()=>{
     add.disabled=true;
@@ -145,7 +155,16 @@ export function bindConnectors({ api, $, app, refreshStatus }) {
   develop.onclick=action(async()=>{
     if (!task || !window.confirm("由外部 Agent 读取并执行此任务？\n"+task.task)) return "已取消";
     develop.disabled=true;
-    return call("develop",{agent:$("connector-agent").value,destination:task.directory});
+    const result=await call("develop",{agent:$("connector-agent").value,destination:task.directory});
+    if(result.provider && result.packages?.length===1) {
+      const pkg=result.packages[0];
+      if(window.confirm("安装 "+result.provider+" 消息映射？仅安装字段映射，不执行包内代码。\nSHA-256 "+pkg.sha256)) {
+        const installed=await call("install-im",{package:result.directory+"/"+pkg.name,sha256:pkg.sha256});
+        load(installed.config);
+        return installed.provider+" 已安装。请替换 CHANGE_ME 后验证并启用。\nSHA-256 "+installed.sha256;
+      }
+    }
+    return result;
   });
   $("wiki-run").onclick=action(async()=>{
     const sources=[...$("wiki-choices").querySelectorAll("input:checked")].map(e=>e.value);

@@ -93,6 +93,10 @@ async function main() {
     HTTPS_PROXY: "http://127.0.0.1:9", HTTP_PROXY: "http://127.0.0.1:9", NO_PROXY: "127.0.0.1,localhost",
   };
   if (!upgrade) env.LOCALAPPDATA = path.join(scratch, "isolated-appdata");
+  if (process.argv.includes("--connectors")) {
+    env.HKB_IM_QQ_SECRET = require("node:crypto").randomBytes(16).toString("hex");
+    delete env.HKB_IM_WECHAT_TOKEN;
+  }
   const packagedRuntime = bundled ? path.join(path.dirname(desktop), "runtime") : env.KB_DESKTOP_RUNTIME;
   if (bundled) {
     for (const name of ["KB_DESKTOP_PROJECT", "KB_DESKTOP_RUNTIME", "OPENSSL_DIR", "OPENSSL_ROOT_DIR",
@@ -345,7 +349,7 @@ async function main() {
   try {
     await launch();
     if (process.argv.includes("--connectors")) {
-      await require("./connectors.cjs")({page,workspace,clickNav,waitIdle});
+      await require("./connectors.cjs")({page,workspace,clickNav,waitIdle,secret:env.HKB_IM_QQ_SECRET});
       assert.deepEqual(errors, []);
       return;
     }

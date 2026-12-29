@@ -447,7 +447,7 @@
             <label for="connector-config">连接参数 · JSON</label>
             <textarea id="connector-config" rows="7" spellcheck="false"></textarea>
             <p class="subtle" id="connector-hint"></p>
-            <div class="actions"><button id="connector-preview" class="secondary">验证并预览</button><button id="connector-add" disabled class="primary">启用连接器</button></div>
+            <div class="actions"><button id="connector-install-im" class="secondary">安装 IM 适配包</button><button id="connector-preview" class="secondary">验证并预览</button><button id="connector-add" disabled class="primary">启用连接器</button></div>
             <details id="connector-handoff"><summary>开发自定义连接器</summary>
               <p>导出上面的需求及合成示例，交给 CodeAgent、Codex 或 DSH。启动外部 Agent 将按其自身权限和模型配置执行任务。请先核对任务目录，生成的程序需另行审核和授权。</p>
               <div class="actions"><select id="connector-capability" aria-label="开发能力"><option value="pull">拉取</option><option value="push">事件推送</option><option value="search">在线查询</option></select><button id="connector-export" class="secondary">导出开发任务</button><select id="connector-agent" aria-label="外部开发工具"><option>codex</option><option>dsh</option></select><button id="connector-develop" class="secondary" disabled>启动外部 Agent</button></div>

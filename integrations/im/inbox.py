@@ -228,6 +228,9 @@ class Inbox(BaseHTTPRequestHandler):
         raise Rejected(401, "unauthorized")
 
     def body(self):
+        return json.loads(self.raw_body().decode("utf-8"))
+
+    def raw_body(self):
         if self.headers.get("Transfer-Encoding") or self.headers.get_content_type() != "application/json":
             raise Rejected(415, "expected_json")
         lengths = self.headers.get_all("Content-Length", [])
@@ -239,7 +242,7 @@ class Inbox(BaseHTTPRequestHandler):
         raw = self.rfile.read(size)
         if len(raw) != size:
             raise Rejected(400, "incomplete_request")
-        return json.loads(raw.decode("utf-8"))
+        return raw
 
     def store(self, *arguments):
         return update_export(self.server.directory, *arguments)
