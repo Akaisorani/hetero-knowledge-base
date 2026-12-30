@@ -62,16 +62,6 @@ def verify_plugin(engine, example):
             package.writestr("snapshot.json", json.dumps(fixture))
         engine.call("plugin", "install-local", engine.plugins, path)
 
-    def authorize():
-        engine.call(
-            "plugin",
-            "authorize",
-            engine.plugins,
-            cfg["plugin"],
-            workspace,
-            "--trust-current-user",
-        )
-
     def hits(text):
         return engine.call("search", text, "--baseline", "--data-dir", workspace)[
             "evidence"
@@ -86,7 +76,6 @@ def verify_plugin(engine, example):
             "history": [],
         },
     )
-    authorize()
     first = engine.sync(instance, cfg)
     proof = next(row for row in hits("Arcticset") if "three" in row["excerpt"])
     assert not engine.sync(instance, cfg)["changed"]
@@ -103,12 +92,13 @@ def verify_plugin(engine, example):
             ],
         },
     )
+    engine.call("plugin", "disable", engine.plugins, cfg["plugin"])
     try:
         engine.sync(instance, cfg)
-        raise AssertionError("accepted an unauthorized version")
-    except RuntimeError as exc:
-        assert "trust" in str(exc) or "authoriz" in str(exc), exc
-    authorize()
+        raise AssertionError("ran a disabled plugin")
+    except ValueError as exc:
+        assert "enable" in str(exc), exc
+    engine.call("plugin", "enable", engine.plugins, cfg["plugin"])
     # Fail after preparing a new batch, then simulate death immediately after publication.
     original = engine.call
 
@@ -171,7 +161,7 @@ def verify_plugin(engine, example):
     except RuntimeError as exc:
         assert "managed source" in str(exc), exc
 
-    # Emulate a live v1 plugin delta on the authorized revision, including deletion of the last page.
+    # Emulate a live v1 plugin delta on the enabled revision, including deletion of the last page.
     def empty_delta(*args, **kwargs):
         if args[:2] == ("plugin", "changes"):
             assert args[-1] == "s2"
@@ -185,7 +175,7 @@ def verify_plugin(engine, example):
     assert not load(instance / "manifest.json")["files"]
     assert not any("Pinegreen" in row["excerpt"] for row in hits("Pinegreen"))
     print(
-        "PASS P0 single source, upgrades, authorization, insert/edit/delete, no-op, failed ingest, lost response, citation"
+        "PASS P0 single source, upgrades, enable switch, insert/edit/delete, no-op, failed ingest, lost response, citation"
     )
 
 

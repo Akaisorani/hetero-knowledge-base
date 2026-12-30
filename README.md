@@ -46,9 +46,9 @@ v1.5.0 提供[跨库计划优化、营销数据摘要和原表核验示例](docs
 
 默认知识库位于当前 Windows 用户的 AppData 中。普通检索和手写 SQL 无需配置 LLM。配置外部模型后，查询或维护可能将资料节选发给该模型。启用自然语言查询后，桌面文本检索默认请求模型生成回答，可在「知识检索 → 回答设置」关闭。使用宿主插件时，宿主可用自己的模型处理检索结果。
 
-从 Windows 桌面 1.7.1 起，可在「插件市场 → 从 ZIP 安装」导入[模型认证插件](docs/model-auth-plugins.md)。核对来源和摘要，授权当前知识库，再到「LLM 配置」选择插件登录。原有 API Key 可随时切回。
+从 Windows 桌面 1.7.1 起，可在「插件市场 → 从 ZIP 安装」导入[模型认证插件](docs/model-auth-plugins.md)。安装前请核对来源和摘要。1.8.8 起插件默认启用，所有知识库共用一个开关，可直接到「LLM 配置」选择插件登录。原有 API Key 可随时切回。
 
-从 v1.8.6 起，在「数据源 → 自动接入」描述要接入的网站、JSON 接口、聊天事件或 Wiki，预览结果后启用。需要写新适配器时，展开「开发自定义连接器」，导出任务给 CodeAgent，或选择在本机启动 Codex 或 DSH。生成的代码需审核和授权。[自动接入指南](docs/managed-connectors.md)
+从 v1.8.6 起，在「数据源 → 自动接入」描述要接入的网站、JSON 接口、聊天事件或 Wiki，预览结果后启用。需要写新适配器时，展开「开发自定义连接器」，导出任务给 CodeAgent，或选择在本机启动 Codex 或 DSH。生成的代码请先审核再安装。[自动接入指南](docs/managed-connectors.md)
 
 ## 下载与更新
 
@@ -62,9 +62,9 @@ v1.8.0 将成员、共享、同步和存储放在「知识库管理 → 知识�
 
 Windows 和 Linux 完整包均已内置[单中心混合联邦](docs/federation.md)。来源电脑可以向中心提供共享库，默认增量同步原件、文本和可用的向量、图谱及视听索引，禁止中心反向写入。中心支持离线混合检索和跨库多跳引用。仅需查询的 Agent 可用轻量包加入中心。
 
-CodeAgent 使用 [codeagent-heterokb.zip](https://github.com/Akaisorani/hetero-knowledge-base/releases/download/v1.8.7/codeagent-heterokb.zip)，插件 ID 为 `heterokb`。用 `/heterokb:hkb-settings` 选择授权库。CodeAgent、Codex、Claude 和 DSH 可以根据项目设计、历史决策或测试证据等问题主动查库，无需输入命令。是否调用由宿主模型决定。可指定只查某个库或本次不查库。
+CodeAgent 使用 [codeagent-heterokb.zip](https://github.com/Akaisorani/hetero-knowledge-base/releases/download/v1.8.8/codeagent-heterokb.zip)，插件 ID 为 `heterokb`。用 `/heterokb:hkb-settings` 选择授权库。CodeAgent、Codex、Claude 和 DSH 可以根据项目设计、历史决策或测试证据等问题主动查库，无需输入命令。是否调用由宿主模型决定。可指定只查某个库或本次不查库。
 
-以下步骤对应 [GitHub v1.8.7](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.8.7)。商店版按商店进度更新。
+以下步骤对应 [GitHub v1.8.8](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.8.8)。商店版按商店进度更新。
 
 1. **在资料所在电脑上**，打开「跨设备连接 → 共享本机知识库」，勾选要共享的库，点「共享并生成加入码」。保持应用运行，私下发送完整邀请。共享按整库生效，私人文件请留在未共享的库中。
 2. **在另一台电脑上**，打开「跨设备连接 → 加入服务器」，粘贴邀请，选择库并创建用户名。保存只显示一次的身份密钥，换机时使用「已有身份」。在「知识检索 → 设置检索范围」勾选需要的库即可联合检索。

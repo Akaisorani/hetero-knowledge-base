@@ -2,7 +2,7 @@
 
 ## 模型认证插件
 
-Windows 1.7.1 支持从 ZIP 安装独立登录插件。[安装、授权和进程协议](model-auth-plugins.md)。下文的企业连接是独立的全局配置，有全局配置时需先停用它才能启用插件。
+Windows 1.7.1 支持从 ZIP 安装独立登录插件。[安装、启用和进程协议](model-auth-plugins.md)。下文的企业连接是独立的全局配置，有全局配置时需先停用它才能启用插件。
 
 ## 企业模型
 
@@ -44,7 +44,7 @@ kb llm-auth revoke
 
 在 Windows「插件市场」输入可信目录 JSON 的 HTTPS 原始文件地址或选择本机目录 JSON。搜索支持按插件名和仓库筛选，再次搜索可检查更新。目录项可用 `download_url` 指向[内部市场附件](internal-plugin-market.md)。未指定时使用 GitHub Release，校验固定标签和资产。两种方式都检查大小和目录中固定的 SHA-256。选择支持的版本后，勾选信任提示并授权当前工作区。新摘要对应新授权。回滚会切到本机保留的上一个版本。
 
-当前以用户选定的目录作为信任根。可信进程模式下，插件拥有本机当前运行账号的操作系统权限。工作区授权控制知识库是否调用它。发布者签名或构建证明、系统级目录和网络隔离属于后续版本。公开 Release 可直接读取。读取有权限的私有 GitHub Release 可用 `KB_PLUGIN_GITHUB_TOKEN`，该凭据用于 GitHub API。
+当前以用户选定的目录作为信任根。可信进程模式下，插件拥有本机当前运行账号的操作系统权限。1.8.8 起，新安装的插件和从旧版迁移的插件默认启用，包括旧版从未授权或已撤销授权的插件。所有知识库共用一个开关，停用后无法发起新调用，更新和回滚保留开关状态。命令行使用 `kb plugin disable HOME ID` 和 `kb plugin enable HOME ID`。发布者签名或构建证明、系统级目录和网络隔离属于后续版本。公开 Release 可直接读取。读取有权限的私有 GitHub Release 可用 `KB_PLUGIN_GITHUB_TOKEN`，该凭据用于 GitHub API。
 
 目录格式为 `{"version":1,"releases":[...]}`。每项包含 `id`、`name`、`release`、`platform`（例如 `windows-x86_64`）、`requires_host`、`repository`（`owner/repo`）、`tag`、`asset` 和 `sha256`。ZIP 根目录包含 `plugin.json`、平台可执行文件和所需数据文件。清单例如
 
@@ -86,4 +86,4 @@ python -B scripts/verify-plugin-platform.py --kb target/debug/kb.exe --example t
 
 加上 `--desktop target/desktop-im/debug/kb-desktop.exe` 可用 WebView2 回归测试操作插件市场，需准备桌面测试使用的 Node.js 和 Playwright。真实企业 IdP 与实际 GitHub 插件制品需按各自部署配置另行验收。
 
-市场测试使用两个版本的合成手册插件。验证项包括发现固定制品、拒绝摘要不符与越界 ZIP、安装后显式授权、跨工作区拒绝、更新后重新授权、回滚恢复原版本授权。66 份样本覆盖分页和中断续导，导入后可回读原文。企业测试覆盖设备登录、会话交换、令牌到期与 401 续期、主动撤销与服务端撤权，以及截断 SSE 拒绝。
+市场测试使用两个版本的合成手册插件。验证项包括发现固定制品、拒绝摘要不符与越界 ZIP、旧版迁移、跨库启用、停用后拒绝、更新与回滚保留停用状态。66 份样本覆盖分页和中断续导，导入后可回读原文。企业测试覆盖设备登录、会话交换、令牌到期与 401 续期、主动撤销与服务端撤权，以及截断 SSE 拒绝。

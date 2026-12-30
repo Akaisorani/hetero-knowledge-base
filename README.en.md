@@ -48,7 +48,7 @@ The application also supports resumable indexing for large folders, image and au
 
 The default workspace is under the current Windows user's AppData folder. Local search and SQL work without an LLM. Features configured to use a remote model may send authorized excerpts to that model. Desktop text searches request an answer by default when a model is configured and natural language queries are enabled. Turn this off in the workspace’s answer settings to keep ordinary searches local. A host plugin can use the host's existing model to process retrieved results.
 
-Starting with Windows desktop 1.7.1, install a trusted [model authentication plugin](docs/model-auth-plugins.md) from a ZIP in the plugin market. Verify the publisher and digest, authorize the workspace, then select the plugin in LLM settings. You can switch back to your existing API key.
+Starting with Windows desktop 1.7.1, install a trusted [model authentication plugin](docs/model-auth-plugins.md) from a ZIP in the plugin market. Verify the publisher and digest before installation. From 1.8.8, plugins are enabled by default across libraries. Select the plugin in LLM settings to sign in. You can switch back to your existing API key.
 
 In v1.8.6, open the [managed connector workflow](docs/managed-connectors.md) under Data Sources to describe a website, JSON feed, chat event stream or Wiki. Review a sample before enabling it. For custom adapters, export a task for CodeAgent or explicitly run Codex or DSH locally. Review the resulting code and permissions before use.
 
@@ -60,9 +60,9 @@ Extract Linux into a dedicated directory and run `./kb update`, or `./kb-link up
 
 ## Connect devices and configure agents
 
-For CodeAgent install [codeagent-heterokb.zip](https://github.com/Akaisorani/hetero-knowledge-base/releases/download/v1.8.7/codeagent-heterokb.zip) and select libraries with `/heterokb:hkb-settings`. CodeAgent, Codex, Claude and DSH can look up project decisions, documents and test evidence without a slash command. The host model decides when to search. You can limit a lookup to one library or ask to skip it.
+For CodeAgent install [codeagent-heterokb.zip](https://github.com/Akaisorani/hetero-knowledge-base/releases/download/v1.8.8/codeagent-heterokb.zip) and select libraries with `/heterokb:hkb-settings`. CodeAgent, Codex, Claude and DSH can look up project decisions, documents and test evidence without a slash command. The host model decides when to search. You can limit a lookup to one library or ask to skip it.
 
-These steps apply to [GitHub v1.8.7](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.8.7). The Store version can differ.
+These steps apply to [GitHub v1.8.8](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.8.8). The Store version can differ.
 
 1. **On the host**, open **Device sharing → Share local libraries**, choose libraries, and select **Share and create code**. Keep the app running. Share the invitation privately. Sharing includes entire libraries. Keep sensitive files in a separate unshared library.
 2. **On another computer**, choose **Device sharing → Join server**. Paste the invitation, select libraries and create a username. Keep the one-time display of your identity key safe. Choose **Use existing identity** on later devices. Select **Search → Choose libraries** to search across devices.

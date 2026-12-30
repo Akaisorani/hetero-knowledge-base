@@ -277,11 +277,17 @@ def verify_market(kb, example, root, server, url, env, desktop):
     assert invoke(kb, env, "plugin", "search", url + "/catalog", "missing") == []
     invoke(kb, env, "plugin", "install", home, url + "/catalog", id, "1.0.1", "0" * 64, fail="changed after selection")
     invoke(kb, env, "plugin", "install", home, url + "/catalog", id, "1.0.1")
-    invoke(kb, env, "plugin", "enumerate", home, id, workspace, "handbook", fail="requires trusted-process")
-    invoke(kb, env, "plugin", "authorize", home, id, workspace, "--trust-current-user")
+    assert invoke(kb, env, "plugin", "list", home)[id]["enabled"]
+    # A pre-1.8.8 registry with no grants migrates to the default-on switch.
+    registry = home / "registry.json"
+    legacy = json.loads(registry.read_text(encoding="utf8"))
+    entry = legacy["plugins"][id]
+    del entry["enabled"]
+    entry["grants"] = {}
+    registry.write_text(json.dumps(legacy), encoding="utf8")
     page = invoke(kb, env, "plugin", "enumerate", home, id, workspace, "handbook")
     assert page["snapshot"] == "s1" and len(page["objects"]) == 66
-    invoke(kb, env, "plugin", "enumerate", home, id, other, "handbook", fail="requires trusted-process")
+    assert invoke(kb, env, "plugin", "enumerate", home, id, other, "handbook") == page
     cache = root / "snapshot"
     command = [kb, "plugin", "snapshot", home, id, workspace, "handbook", cache]
     with subprocess.Popen(command, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as job:
@@ -316,8 +322,6 @@ def verify_market(kb, example, root, server, url, env, desktop):
     invoke(kb, env, "plugin", "install", home, url + "/catalog", id, "1.0.3", fail="unsafe plugin archive")
     assert invoke(kb, env, "plugin", "list", home)[id]["active"] == "1.0.1"
     invoke(kb, env, "plugin", "install", home, url + "/catalog", id, "1.0.2")
-    invoke(kb, env, "plugin", "open", home, id, workspace, "handbook", "decision", "r2", fail="requires trusted-process")
-    invoke(kb, env, "plugin", "authorize", home, id, workspace, "--trust-current-user")
     changes = invoke(kb, env, "plugin", "changes", home, id, workspace, "handbook", "s1")
     assert changes["removed"] == ["obsolete"] and changes["upserts"][0]["revision"] == "r2"
     assert invoke(kb, env, "plugin", "changes", home, id, workspace, "handbook", "unknown")["status"] == "snapshot_required"
@@ -326,9 +330,9 @@ def verify_market(kb, example, root, server, url, env, desktop):
     invoke(kb, env, "plugin", "open", home, id, workspace, "handbook", "decision", "r0", fail="revision is unavailable")
     assert invoke(kb, env, "plugin", "rollback", home, id)["active"] == "1.0.1"
     assert invoke(kb, env, "plugin", "enumerate", home, id, workspace, "handbook")["snapshot"] == "s1"
-    invoke(kb, env, "plugin", "revoke", home, id, workspace)
-    invoke(kb, env, "plugin", "enumerate", home, id, workspace, "handbook", fail="requires trusted-process")
-    print("PASS plugin search, download verification, authorization, versioned source, update, and rollback")
+    invoke(kb, env, "plugin", "disable", home, id)
+    invoke(kb, env, "plugin", "enumerate", home, id, workspace, "handbook", fail="plugin is disabled")
+    print("PASS plugin search, download verification, global enablement, versioned source, update, and rollback")
     assets = [routes[f"{roots}/releases/assets/{i}"] for i in (1, 2)]
     verify_direct(kb, root, routes, url, env, catalog, assets)
     if desktop:
@@ -366,11 +370,12 @@ def verify_model_packages(kb, root, env):
     package_model(platform="other")
     plugin("install-local", archive, fail="incompatible")
     digest = package_model()
-    assert plugin("install-local", archive)["authorization_required"]
+    assert plugin("install-local", archive)["enabled"]
     assert plugin("list")[name]["versions"]["0.1.0"]["model_auth_protocol"] == 1
-    plugin("model-entry", name, workspace, digest, fail="authorization")
-    plugin("authorize", name, workspace, "--trust-current-user")
-    plugin("model-entry", name, root, digest, fail="authorization")
+    plugin("model-entry", name, root, digest)
+    plugin("disable", name)
+    plugin("model-entry", name, workspace, digest, fail="plugin is disabled")
+    plugin("enable", name)
     plugin("model-entry", name, workspace, "0"*64, fail="version changed")
     plugin("enumerate", name, workspace, "test", fail="expected a source plugin")
     entry = Path(plugin("model-entry", name, workspace, digest)["entry"])
@@ -380,11 +385,11 @@ def verify_model_packages(kb, root, env):
         entry.write_bytes(b"inert")
     new = package_model(release="0.2.0")
     plugin("install-local", archive)
-    plugin("model-entry", name, workspace, new, fail="authorization")
+    plugin("model-entry", name, workspace, new)
     plugin("rollback", name)
     assert Path(plugin("model-entry", name, workspace, digest)["entry"]) == entry
-    plugin("revoke", name, workspace)
-    plugin("model-entry", name, workspace, digest, fail="authorization")
+    plugin("disable", name)
+    plugin("model-entry", name, workspace, digest, fail="plugin is disabled")
     plugin("uninstall", name)
     assert not entry.exists() and name not in plugin("list")
     print("PASS local model package, protocol, permissions, digest, upgrade, rollback and uninstall")

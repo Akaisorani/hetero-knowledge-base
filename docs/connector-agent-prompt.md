@@ -32,7 +32,7 @@ C. search，拟议的在线查询适配器
 【验证与交付】
 1. 提供独立的 fixtures/input、fixtures/expected 和运行目录。仅将输入提供给连接器，预期与断言由测试进程读取。使用独立临时插件目录、凭据占位符和测试库。生产身份与模型密钥不得进入工程、日志和构建产物。
 2. 对所选能力测试正常路径与失败恢复。pull 至少包含跨页、新增、改写、删除、空增量、快照过期、正文缺失、半途断网和重复调用。push 覆盖重复、乱序、重启重放和撤回。search 覆盖不同用户权限隔离与引用回读。报告实际运行的命令、退出码、首个失败和未测项。
-3. 对 pull 给出 kb plugin install-local、authorize、enumerate、changes、open、snapshot、kb ingest、search 和 evidence 的临时库验证步骤。只有在已获准的隔离环境内才运行原生包。区分单次导入成功与连续同步成功。不要自行授权生产工作区。
+3. 对 pull 给出 kb plugin install-local、enable、disable、enumerate、changes、open、snapshot、kb ingest、search 和 evidence 的临时库验证步骤。只有在已获准的隔离环境内才运行原生包。区分单次导入成功与连续同步成功。不要自行授权生产工作区。
 4. 返回源码、依赖锁文件、构建命令、制品与 SHA-256、配置示例、测试结果、资源上限、已知限制、停用与回滚说明。指出哪些条件必须由 HKB 实现后才能托管。不要把未执行的检查标为通过。
 ~~~~
 
