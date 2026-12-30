@@ -128,8 +128,8 @@ class Engine:
 
         def active():
             plugin = self.call("plugin", "list", self.plugins).get(name)
-            if not plugin or not plugin.get("active"):
-                raise ValueError("install and authorize the source plugin first")
+            if not plugin or not plugin.get("active") or not plugin.get("enabled", True):
+                raise ValueError("install and enable the source plugin first")
             return plugin["versions"][plugin["active"]]["source"]["sha256"]
 
         def request(op, *args):

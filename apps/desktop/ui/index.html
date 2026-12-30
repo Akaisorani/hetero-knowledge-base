@@ -449,14 +449,14 @@
             <p class="subtle">生成配置时会将上面的描述发给已配置的模型。请勿填写密码、令牌和私有消息。</p>
             <div class="actions">
               <label>实例名<input id="connector-name" placeholder="研发手册" maxlength="64"></label>
-              <label>选择模板<select id="connector-template"><option value="web">网页</option><option value="http_json">HTTP JSON</option><option value="plugin">已授权的来源插件</option><option value="im.push">IM 事件</option><option value="wiki.rest">Wiki REST</option><option value="wiki.mediawiki">MediaWiki</option><option value="wiki.mcp">Wiki MCP</option></select></label>
+              <label>选择模板<select id="connector-template"><option value="web">网页</option><option value="http_json">HTTP JSON</option><option value="plugin">已启用的来源插件</option><option value="im.push">IM 事件</option><option value="wiki.rest">Wiki REST</option><option value="wiki.mediawiki">MediaWiki</option><option value="wiki.mcp">Wiki MCP</option></select></label>
             </div>
             <label for="connector-config">连接参数 · JSON</label>
             <textarea id="connector-config" rows="7" spellcheck="false"></textarea>
             <p class="subtle" id="connector-hint"></p>
             <div class="actions"><button id="connector-install-im" class="secondary">安装 IM 适配包</button><button id="connector-preview" class="secondary">验证并预览</button><button id="connector-add" disabled class="primary">启用连接器</button></div>
             <details id="connector-handoff"><summary>开发自定义连接器</summary>
-              <p>导出上面的需求及合成示例，交给 CodeAgent、Codex 或 DSH。启动外部 Agent 将按其自身权限和模型配置执行任务。请先核对任务目录，生成的程序需另行审核和授权。</p>
+              <p>导出上面的需求及合成示例，交给 CodeAgent、Codex 或 DSH。启动外部 Agent 将按其自身权限和模型配置执行任务。请先核对任务目录，生成的程序请先审核再安装。</p>
               <div class="actions"><select id="connector-capability" aria-label="开发能力"><option value="pull">拉取</option><option value="push">事件推送</option><option value="search">在线查询</option></select><button id="connector-export" class="secondary">导出开发任务</button><select id="connector-agent" aria-label="外部开发工具"><option>codex</option><option>dsh</option></select><button id="connector-develop" class="secondary" disabled>启动外部 Agent</button></div>
             </details>
             <pre id="connector-report" role="status"></pre>
@@ -648,8 +648,7 @@
         <section class="card settings"><h2>搜索结果</h2><div id="market-results"></div></section>
         <section class="card settings">
           <h2>已安装</h2>
-          <p id="market-workspace" class="subtle"></p>
-          <label class="check"><input type="checkbox" id="market-trust"> 我信任该发布者，允许选中的插件以当前 Windows 用户权限运行</label>
+          <p class="subtle">插件安装后默认启用，适用于所有知识库。插件以当前用户权限运行，请只安装可信来源的插件。</p>
           <div id="market-installed"></div>
         </section>
         <dialog id="market-remove" aria-labelledby="market-remove-text">

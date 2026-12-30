@@ -50,7 +50,7 @@ export function bindConnectors({ api, $, app, refreshStatus }) {
     select.value=cfg.template;
     config.value=JSON.stringify(cfg,null,2);
     add.disabled=true;
-    $("connector-hint").textContent=cfg.template==="plugin" ? "在插件市场安装并授权来源插件。预览将以当前用户权限运行它。" :
+    $("connector-hint").textContent=cfg.template==="plugin" ? "在插件市场安装并启用来源插件。预览将以当前用户权限运行它。" :
       cfg.adapter ? "填写机器人账号和会话白名单。token_env 只填专用环境变量名。QQ 需配置 HTTPS 回调转发，微信使用 iLink 长轮询。" :
       cfg.template==="im.push" ? "仅监听本机。填入发送端令牌的环境变量名和会话白名单。" :
       cfg.template.startsWith("wiki.") ? "仅在线查询。token_env 可选，只填专用环境变量名。启用后在「知识检索」选择站点。" :
