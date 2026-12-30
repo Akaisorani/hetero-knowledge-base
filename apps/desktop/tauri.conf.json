@@ -1,6 +1,6 @@
 {
   "productName": "Hetero Knowledge Base",
-  "version": "1.8.7",
+  "version": "1.8.8",
   "identifier": "com.heterokb.desktop",
   "build": {
     "frontendDist": "ui"

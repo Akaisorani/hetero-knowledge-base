@@ -60,9 +60,9 @@ fn validate(object: &Object) -> Result<()> {
 }
 
 impl<'a> Source<'a> {
-    fn new(home: &'a Home, plugin: &str, workspace: &Path, name: &'a str) -> Result<Self> {
+    fn new(home: &'a Home, plugin: &str, _workspace: &Path, name: &'a str) -> Result<Self> {
         ensure!(component(name), "invalid virtual source name");
-        let (installed, directory) = home.current(plugin, workspace)?;
+        let (installed, directory) = home.current(plugin)?;
         anyhow::ensure!(
             installed.model_auth_protocol.is_none(),
             "expected a source plugin"

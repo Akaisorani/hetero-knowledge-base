@@ -3,7 +3,7 @@ mod distribution;
 mod source;
 
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeMap,
     ffi::OsString,
     fs::{self, File, OpenOptions},
     io::Read,
@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 
 use distribution::{Catalog, Release};
 
-pub const HELP: &str = "kb plugin search CATALOG [QUERY]\nkb plugin install HOME CATALOG ID VERSION [EXPECTED_SHA256]\nkb plugin install-local HOME ZIP\nkb plugin uninstall HOME ID\nkb plugin list HOME\nkb plugin authorize HOME ID WORKSPACE --trust-current-user\nkb plugin revoke HOME ID WORKSPACE\nkb plugin rollback HOME ID\nkb plugin enumerate HOME ID WORKSPACE SOURCE\nkb plugin changes HOME ID WORKSPACE SOURCE SNAPSHOT\nkb plugin open HOME ID WORKSPACE SOURCE OBJECT REVISION\nkb plugin snapshot HOME ID WORKSPACE SOURCE DESTINATION";
+pub const HELP: &str = "kb plugin search CATALOG [QUERY]\nkb plugin install HOME CATALOG ID VERSION [EXPECTED_SHA256]\nkb plugin install-local HOME ZIP\nkb plugin uninstall HOME ID\nkb plugin list HOME\nkb plugin enable HOME ID\nkb plugin disable HOME ID\nkb plugin rollback HOME ID\nkb plugin enumerate HOME ID WORKSPACE SOURCE\nkb plugin changes HOME ID WORKSPACE SOURCE SNAPSHOT\nkb plugin open HOME ID WORKSPACE SOURCE OBJECT REVISION\nkb plugin snapshot HOME ID WORKSPACE SOURCE DESTINATION";
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -43,12 +43,18 @@ struct Installed {
     files: BTreeMap<String, String>,
 }
 
-#[derive(Default, Serialize, Deserialize)]
+fn default_enabled() -> bool {
+    true
+}
+
+#[derive(Serialize, Deserialize)]
 struct LocalPlugin {
     active: Option<semver::Version>,
     previous: Option<semver::Version>,
     versions: BTreeMap<semver::Version, Installed>,
-    grants: BTreeMap<PathBuf, BTreeSet<String>>,
+    // Old registries stored per-workspace grants and have no switch.
+    #[serde(default = "default_enabled")]
+    enabled: bool,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -159,7 +165,16 @@ impl Home {
     ) -> Result<Value> {
         let id = selected.id.clone();
         let version = selected.release.clone();
-        let plugin = self.state.plugins.entry(id.clone()).or_default();
+        let plugin = self
+            .state
+            .plugins
+            .entry(id.clone())
+            .or_insert_with(|| LocalPlugin {
+                active: None,
+                previous: None,
+                versions: BTreeMap::new(),
+                enabled: default_enabled(),
+            });
         if let Some(old) = plugin.versions.get(&version) {
             ensure!(
                 old.source.sha256 == selected.sha256
@@ -202,8 +217,9 @@ impl Home {
         if plugin.active.as_ref() != Some(&version) {
             plugin.previous = plugin.active.replace(version.clone());
         }
+        let enabled = plugin.enabled;
         self.save()?;
-        Ok(json!({"id":id,"active":version,"authorization_required":true}))
+        Ok(json!({"id":id,"active":version,"enabled":enabled}))
     }
 
     fn uninstall(&mut self, id: &str) -> Result<Value> {
@@ -245,23 +261,10 @@ impl Home {
             .context("plugin is not installed")
     }
 
-    fn grant(&mut self, id: &str, workspace: &Path, enabled: bool) -> Result<Value> {
-        let workspace =
-            fs::canonicalize(workspace).context("choose an existing workspace directory")?;
-        ensure!(workspace.is_dir(), "workspace must be a directory");
-        let plugin = self.local(id)?;
-        if enabled {
-            let current = plugin
-                .active
-                .as_ref()
-                .context("plugin has no active version")?;
-            let digest = plugin.versions[current].source.sha256.clone();
-            plugin.grants.entry(workspace).or_default().insert(digest);
-        } else {
-            plugin.grants.remove(&workspace);
-        }
+    fn set_enabled(&mut self, id: &str, enabled: bool) -> Result<Value> {
+        self.local(id)?.enabled = enabled;
         self.save()?;
-        Ok(json!({"id":id,"authorized":enabled}))
+        Ok(json!({"id":id,"enabled":enabled}))
     }
 
     fn rollback(&mut self, id: &str) -> Result<Value> {
@@ -275,8 +278,7 @@ impl Home {
         Ok(json!({"id":id,"active":previous}))
     }
 
-    fn current(&self, id: &str, workspace: &Path) -> Result<(&Installed, PathBuf)> {
-        let workspace = fs::canonicalize(workspace)?;
+    fn current(&self, id: &str) -> Result<(&Installed, PathBuf)> {
         let plugin = self
             .state
             .plugins
@@ -290,13 +292,7 @@ impl Home {
             .versions
             .get(version)
             .context("plugin version missing")?;
-        ensure!(
-            plugin
-                .grants
-                .get(&workspace)
-                .is_some_and(|grants| grants.contains(&installed.source.sha256)),
-            "plugin version requires trusted-process authorization for this workspace"
-        );
+        ensure!(plugin.enabled, "plugin is disabled");
         ensure!(
             component(&installed.directory) && component(&installed.executable),
             "invalid installed plugin entry"
@@ -353,7 +349,7 @@ pub(crate) async fn run(args: &[OsString]) -> Result<()> {
         }
         ("uninstall", 3) => home.uninstall(text(2)?)?,
         ("model-entry", 5) => {
-            let (installed, dir) = home.current(text(2)?, path(3)?)?;
+            let (installed, dir) = home.current(text(2)?)?;
             ensure!(
                 installed.model_auth_protocol == Some(1) && installed.source.sha256 == text(4)?,
                 "model provider version changed or incompatible"
@@ -369,10 +365,7 @@ pub(crate) async fn run(args: &[OsString]) -> Result<()> {
             )
             .await?
         }
-        ("authorize", 5) if text(4)? == "--trust-current-user" => {
-            home.grant(text(2)?, path(3)?, true)?
-        }
-        ("revoke", 4) => home.grant(text(2)?, path(3)?, false)?,
+        ("enable" | "disable", 3) => home.set_enabled(text(2)?, command == "enable")?,
         ("rollback", 3) => home.rollback(text(2)?)?,
         ("enumerate", 5) => source::enumerate(&home, text(2)?, path(3)?, text(4)?).await?,
         ("changes", 6) => source::changes(&home, text(2)?, path(3)?, text(4)?, text(5)?).await?,
