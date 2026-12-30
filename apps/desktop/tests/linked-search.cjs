@@ -134,7 +134,8 @@ async function setup(page) {
         {id:"origin",name:"Remote",server_id:"server",username:"person",center:true,federated:"origin",parent_id:"team",enabled:true,status:"synced",same_workspace_as:"local"});
     };
     localStorage.setItem("hetero-kb.settings.v03", JSON.stringify({watch:false,testModel:true}));
-    window.__TAURI__ = {event:{listen:async()=>{}},core:{invoke:async (name,params={})=>{
+    window.__TAURI__ = {window:{getCurrentWindow:()=>({onCloseRequested:async()=>{}})},
+      event:{listen:async()=>{}},core:{invoke:async (name,params={})=>{
       const r = params.request || {};
       window.calls.push([name,r]);
       if(name==="explorer_target")return null;
