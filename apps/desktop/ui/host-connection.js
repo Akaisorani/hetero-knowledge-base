@@ -6,8 +6,8 @@ export function createHostConnection({ $, api, app, task, notify, visiblePath, c
     if (!connection) return {};
     if (app.hostTab === "dsh") return {
       path: connection.dsh,
-      command: connection.dsh ? `dsh plugin add ${quotePs(visiblePath(connection.dsh))}` : "",
-      detail: tr("在 DSH 桌面「添加插件」中选择本机 .tgz 文件。仅使用桌面版时，可直接打开文件位置。")
+      command: connection.dsh ? `dsh plugin --profile desktop add ${quotePs(visiblePath(connection.dsh))}` : "",
+      detail: tr("在 DSH「添加插件」中选择本机 .tgz 文件或粘贴文件的完整路径，无需解压。使用下方命令前，请先打开一次 DSH 桌面端，再完全退出。")
     };
     return {
       path: connection.zip,

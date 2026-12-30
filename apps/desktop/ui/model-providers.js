@@ -56,8 +56,9 @@ export function bindModelProviders({api, $, app, showLlmConfig, pathKey, registr
     tell("");
   }
   async function reset(op) {
-    if (["revoke","uninstall","rollback","install"].includes(op?.kind) && preference()?.id === op.id) forget();
-    if (!binding || (op && (op.kind === "authorize" || (op.id && op.id !== binding.id)))) return;
+    if (op?.kind === "set_enabled" && op.enabled) return;
+    if (["set_enabled","uninstall","rollback","install"].includes(op?.kind) && preference()?.id === op.id) forget();
+    if (!binding || (op?.id && op.id !== binding.id)) return;
     clear();
     await send(null,{op:"disconnect"});
   }
@@ -71,10 +72,7 @@ export function bindModelProviders({api, $, app, showLlmConfig, pathKey, registr
         const pkg = entry.versions[entry.active];
         if (pkg?.model_auth_protocol !== 1) continue;
         const digest = pkg.source.sha256;
-        if (Object.entries(entry.grants).some(([dir,hashes]) =>
-          pathKey(dir) === pathKey(workspace) && hashes.includes(digest))) {
-          providers.set(id,{name:pkg.source.name, binding:{id,digest,workspace}});
-        }
+        if (entry.enabled) providers.set(id,{name:pkg.source.name, binding:{id,digest,workspace}});
       }
       if (binding && (binding.workspace !== workspace || providers.get(binding.id)?.binding.digest !== binding.digest)) await reset();
       mode.replaceChildren(new Option(tr("API Key / 原有连接"),""),

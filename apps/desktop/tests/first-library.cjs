@@ -1395,11 +1395,9 @@ async function main() {
       assert.equal(await page.locator(".version").innerText(), process.env.KB_GUI_EXPECT_VERSION);
     }
     if (process.argv.includes("--market")) {
-      await fs.mkdir(workspace);
-      await clickNav("library");
-      await page.locator("#workspace-field").fill(workspace);
-      await page.locator("#save-settings").click();
-      await waitIdle();
+      // A fresh install must allow plugin installation before indexing or selecting a custom folder.
+      const defaultWorkspace = path.join(env.LOCALAPPDATA, "com.heterokb.desktop", "knowledge");
+      assert.deepEqual(await fs.readdir(defaultWorkspace), []);
       await clickNav("market");
       await page.locator("#market-installed").getByText("尚未安装插件。").waitFor();
       await page.locator("#market-catalog").fill(process.env.KB_GUI_MARKET_CATALOG);
@@ -1409,21 +1407,23 @@ async function main() {
       const installed = page.locator("#market-installed");
       await installed.getByText("demo.handbook · 1.0.1").waitFor();
       await waitIdle();
-      const authorize = installed.getByRole("button", { name: "授权当前知识库" });
-      await authorize.click();
-      await page.locator("#market-status").filter({ hasText: "请先确认信任" }).waitFor();
-      await page.locator("#market-trust").check();
-      await authorize.click();
-      await installed.getByText(/当前知识库已授权/).waitFor();
+      const toggle = installed.getByRole("switch");
+      assert.equal(await toggle.getAttribute("aria-checked"), "true");
+      await toggle.click();
+      await installed.locator('[role="switch"][aria-checked="false"]').waitFor();
       await waitIdle();
       await page.locator("#market-results").getByRole("button", { name: "更新至 1.0.2" }).click();
       await installed.getByText("demo.handbook · 1.0.2").waitFor();
+      assert.equal(await toggle.getAttribute("aria-checked"), "false");
       await waitIdle();
       await installed.getByRole("button", { name: "回滚至 1.0.1" }).click();
       await installed.getByText("demo.handbook · 1.0.1").waitFor();
-      await installed.getByText(/当前知识库已授权/).waitFor();
+      await waitIdle();
+      assert.equal(await toggle.getAttribute("aria-checked"), "false");
+      await toggle.click();
+      await installed.locator('[role="switch"][aria-checked="true"]').waitFor();
       assert.deepEqual(errors, []);
-      console.log(JSON.stringify({ status: "PASS", market: true, install: true, authorization: true, update: true, rollback: true }));
+      console.log(JSON.stringify({ status: "PASS", market: true, install: true, toggle: true, update: true, rollback: true }));
       return;
     }
     const pickNarrowSearch = async () => {

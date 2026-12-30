@@ -45,9 +45,14 @@ struct Defaults {
 }
 
 #[tauri::command]
-fn defaults(app: AppHandle) -> Result<Defaults, String> {
+fn defaults(app: AppHandle, saved_workspace: Option<PathBuf>) -> Result<Defaults, String> {
     compute::initialize(&app)?;
-    app_defaults(&app)
+    let defaults = app_defaults(&app)?;
+    // Expose the default directory before the first ingest creates the workspace marker.
+    if saved_workspace.as_ref().is_none_or(|path| path == &defaults.workspace) {
+        fs::create_dir_all(&defaults.workspace).map_err(message)?;
+    }
+    Ok(defaults)
 }
 
 fn example_directory(app: &AppHandle) -> Result<PathBuf, String> {
@@ -517,15 +522,7 @@ enum MarketOperation {
         version: String,
         digest: String,
     },
-    Authorize {
-        id: String,
-        workspace: PathBuf,
-        trusted: bool,
-    },
-    Revoke {
-        id: String,
-        workspace: PathBuf,
-    },
+    SetEnabled { id: String, enabled: bool },
     Rollback {
         id: String,
     },
@@ -555,24 +552,9 @@ fn market_args(app: &AppHandle, operation: MarketOperation) -> Result<Vec<OsStri
                 digest.into(),
             ]
         }
-        MarketOperation::Authorize {
-            id,
-            workspace,
-            trusted: true,
-        } => {
-            vec![
-                "authorize".into(),
-                home.into(),
-                id.into(),
-                workspace.into(),
-                "--trust-current-user".into(),
-            ]
-        }
-        MarketOperation::Authorize { .. } => {
-            return Err("需明确授权插件以当前用户权限运行。".into());
-        }
-        MarketOperation::Revoke { id, workspace } => {
-            vec!["revoke".into(), home.into(), id.into(), workspace.into()]
+        MarketOperation::SetEnabled { id, enabled } => {
+            let action = if enabled { "enable" } else { "disable" };
+            vec![action.into(), home.into(), id.into()]
         }
         MarketOperation::Rollback { id } => vec!["rollback".into(), home.into(), id.into()],
     };

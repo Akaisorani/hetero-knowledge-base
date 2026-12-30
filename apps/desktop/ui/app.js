@@ -2471,7 +2471,7 @@ function bind() {
     registry: () => afterPreviousTask(() => perform({ action:"market", operation:{kind:"list"} }))});
   app.refreshMarket = bindMarket({ perform, task, afterPreviousTask,
     resetProvider: op => app.providers.reset(op),
-    workspace: () => app.settings.workspace, locateCatalog: () => api.invoke("choose_file"), notify, pathKey });
+    locateCatalog: () => api.invoke("choose_file"), notify });
   document.querySelectorAll("[data-output]").forEach((item) => item.addEventListener("click", () => chooseOutput(item.dataset.output)));
   document.querySelectorAll("[data-folder]").forEach((item) => item.addEventListener("click", async () => {
     if (item.dataset.folder === "source-field") return chooseScanSource();
@@ -2824,7 +2824,7 @@ async function start() {
     $("search-form").querySelector("button[type=submit]").disabled = $("answer-go").disabled = true;
     showPage(last);
   }
-  app.defaults = await api.invoke("defaults");
+  app.defaults = await api.invoke("defaults", { savedWorkspace: existing.workspace || null });
   $("app-version").textContent = `V${app.defaults.version}`;
   const { agentKey: legacyKeyFile, agentModel: legacyModel, engineManifest: legacyManifest, ...localSettings } = existing;
   app.settings = {

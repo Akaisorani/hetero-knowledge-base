@@ -75,7 +75,7 @@ async fn resolve(kb: &Path, home: &Path, binding: &Binding) -> Result<PathBuf, S
         .map_err(|_| "验证模型插件超时")?
         .map_err(message)?;
     if !result.status.success() {
-        return Err("无法验证模型插件。请检查文件和当前知识库的版本授权。".into());
+        return Err("无法验证模型插件。请检查插件是否已启用且文件完整。".into());
     }
     let data: Value = serde_json::from_slice(&result.stdout).map_err(message)?;
     Ok(PathBuf::from(data["entry"].as_str().ok_or("插件入口无效")?))
@@ -228,7 +228,7 @@ pub async fn model_provider(
     let entry = resolve(&worker(&app)?, &home, &binding).await?;
     if slot.as_ref().is_none_or(|s| s.binding != binding) {
         if request["op"] != "status" {
-            return Err("请重新选择已授权的模型插件".into());
+            return Err("请重新选择已启用的模型插件".into());
         }
         *slot = Some(Service::start(binding, home, &entry)?);
     }
@@ -278,7 +278,7 @@ pub async fn configure(cmd: &mut Command, kb: &Path, args: &[OsString]) -> Resul
     if std::fs::canonicalize(workspace.ok_or("模型请求缺少知识库")?).map_err(message)?
         != service.binding.workspace
     {
-        return Err("模型插件仅对已授权的知识库生效，请重新选择连接".into());
+        return Err("知识库已切换，请重新选择模型连接".into());
     }
     if service.child.try_wait().map_err(message)?.is_some() {
         return Err("模型插件已退出，请重新登录".into());

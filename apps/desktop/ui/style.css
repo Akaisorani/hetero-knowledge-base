@@ -173,6 +173,11 @@ h2 { margin: 0; font-size: 15px; }
 .llm-key-status { margin-top: 6px; }
 .market-row { padding: 10px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .market-row p { margin: 5px 0; }
+.plugin-switch { display: inline-flex; position: relative; align-items: center; gap: 8px; padding: 7px 0; margin-right: auto; color: var(--muted); }
+.plugin-switch::before { content: ""; width: 34px; height: 20px; border-radius: 12px; background: #778399; }
+.plugin-switch::after { content: ""; position: absolute; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: white; }
+.plugin-switch[aria-checked="true"]::before { background: var(--blue); }
+.plugin-switch[aria-checked="true"]::after { transform: translateX(14px); }
 #market-workspace { overflow-wrap: anywhere; }
 .lifecycle-card { margin-top: 14px; }
 .lifecycle-card form { display: grid; gap: 7px; }
