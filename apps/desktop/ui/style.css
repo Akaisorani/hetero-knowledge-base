@@ -178,7 +178,6 @@ h2 { margin: 0; font-size: 15px; }
 .plugin-switch::after { content: ""; position: absolute; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: white; }
 .plugin-switch[aria-checked="true"]::before { background: var(--blue); }
 .plugin-switch[aria-checked="true"]::after { transform: translateX(14px); }
-#market-workspace { overflow-wrap: anywhere; }
 .lifecycle-card { margin-top: 14px; }
 .lifecycle-card form { display: grid; gap: 7px; }
 .lifecycle-card p, #watch-status { margin: 2px 0; overflow-wrap: anywhere; }

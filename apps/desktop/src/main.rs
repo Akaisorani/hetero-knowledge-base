@@ -1242,7 +1242,7 @@ async fn perform(
         Request::Market { operation } => {
             match &operation {
                 MarketOperation::InstallLocal { .. } => model_provider::stop(None).await,
-                MarketOperation::Uninstall {id} | MarketOperation::Revoke {id,..}
+                MarketOperation::Uninstall {id} | MarketOperation::SetEnabled {id, enabled: false}
                 | MarketOperation::Rollback {id} | MarketOperation::Install {id,..} =>
                     model_provider::stop(Some(id)).await,
                 _ => {}
