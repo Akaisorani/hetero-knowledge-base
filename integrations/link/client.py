@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import threading
 
 from hub import AGENTS, Hub, Problem, encode, service_state
 from notices import VERSION, notify
@@ -141,7 +142,7 @@ def rpc(root,runtime,agent):
         sys.stdout.buffer.flush()
 
 
-def desktop_request(args, data):
+def desktop_request(args, data, progress=None):
     # Re-read permissions and library selections on every call. Only the
     # authenticated transport is shared across requests in this process.
     if data["action"] == "agent-settings":
@@ -152,10 +153,21 @@ def desktop_request(args, data):
         return configure_request(Hub(args.home,args.runtime,"dsh"),data["payload"])
     if data["action"] == "status":
         return service_state(args.home)
-    return Hub(args.home,args.runtime).dispatch(data, trusted=True)
+    hub = Hub(args.home,args.runtime)
+    if data["action"] == "search" and data.get("progress_id"):
+        hub.progress = progress
+    return hub.dispatch(data, trusted=True)
 
 
 def desktop(args, source, output):
+    lock = threading.Lock()
+
+    def progress(stage, library=None):
+        # Lookups run on different threads. Only send phase and library ID.
+        with lock:
+            output.write(encode(dict(progress=dict(stage=stage, library=library))) + b"\n")
+            output.flush()
+
     while True:
         if args.persistent:
             raw = source.readline(16 * 1024 * 1024)
@@ -166,7 +178,7 @@ def desktop(args, source, output):
         else:
             raw = source.read()
         try:
-            result = desktop_request(args, json.loads(raw))
+            result = desktop_request(args, json.loads(raw), progress if args.persistent else None)
             packet = encode(dict(result=result) if args.persistent else result)
         except Exception as exc:
             message = str(exc) if isinstance(exc, Problem) else "无法连接，请检查地址、凭据和服务运行状态"

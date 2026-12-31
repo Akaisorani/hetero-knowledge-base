@@ -266,6 +266,10 @@ pub(super) async fn exchange(
         .write_all(payload)
         .await
         .map_err(message)?;
+    read_reply(pipe).await
+}
+
+pub(super) async fn read_reply(pipe: &mut BufReader<ChildStdout>) -> Result<Value, String> {
     let mut line = Vec::new();
     pipe.take(16 * 1024 * 1024)
         .read_until(b'\n', &mut line)

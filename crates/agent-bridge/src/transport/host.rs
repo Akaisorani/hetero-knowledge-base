@@ -148,7 +148,7 @@ impl From<anyhow::Error> for ApiError {
         let c = e.downcast_ref::<Fault>().map_or("internal_error", |f| f.0);
         let status = match c {
             "permission_denied" => StatusCode::FORBIDDEN,
-            "invalid_arguments" => StatusCode::BAD_REQUEST,
+            "invalid_arguments" | "invalid_username" | "invalid_recovery_key" => StatusCode::BAD_REQUEST,
             "conflict" | "stale_evidence" => StatusCode::CONFLICT,
             "workspace_busy" => StatusCode::SERVICE_UNAVAILABLE,
             "evidence_unavailable" | "job_unavailable" => StatusCode::NOT_FOUND,

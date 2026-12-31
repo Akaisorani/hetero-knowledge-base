@@ -173,8 +173,8 @@ fn register(host: &Host, h: &HeaderMap, req: Enrollment) -> Result<Value> {
         (1..=48).contains(&name.chars().count())
             && name
                 .chars()
-                .all(|c| c.is_alphanumeric() || "-_.".contains(c)),
-        Fault("invalid_arguments")
+                .all(|c| c.is_alphanumeric() || "-_. ".contains(c)),
+        Fault("invalid_username")
     );
     let (root, write): (String, bool) = tx
         .query_row("SELECT root,writable FROM shares WHERE id=?1", [&id], |r| {
@@ -210,7 +210,7 @@ fn register(host: &Host, h: &HeaderMap, req: Enrollment) -> Result<Value> {
         tx.execute("DELETE FROM handoffs WHERE digest=?1", [hash(&code)])?;
         principal
     } else if let Some(key) = req.recovery_key {
-        ensure!(key.len() == 64, Fault("invalid_arguments"));
+        ensure!(key.len() == 64, Fault("invalid_recovery_key"));
         tx.query_row(
             "SELECT principal FROM members WHERE name=?1 AND recovery=?2",
             params![name, hash(&key)],

@@ -20,7 +20,7 @@ details[open]>summary{margin-bottom:12px}#existing summary,#advanced summary{fon
 </style>
 <header><b>Hetero KB</b><small>仅在本机开放 · 闲置 15 分钟后关闭</small><button id="lang">English</button></header>
 <h1 id="title">插件设置</h1>
-<section><div class="bar"><h2>检索范围</h2><button id="expand">＋ 加入服务器</button></div>
+<section><div class="bar"><h2>检索范围</h2><div><button id="refresh">刷新</button> <button id="expand">＋ 加入服务器</button></div></div>
 <p>仅向勾选的知识库发送检索词。已在桌面端连接的服务器无需重复加入。</p><div id="libraries"></div></section>
 <section id="join" hidden><h2>加入服务器</h2><p>可将完整邀请粘贴到服务器 ID 栏。</p>
 <div class="line"><div>服务器 ID<input id="sid" aria-label="服务器 ID" placeholder="0000 0000 0000" autocomplete="off"></div>
@@ -79,6 +79,8 @@ const english={
  "共享读写": "Shared read/write",
  "共享只读": "Shared read-only",
  "用户名": "Username",
+ "刷新": "Refresh",
+ "已刷新检索范围": "Search scope refreshed",
  "创建用户名": "Create username",
  "使用已有身份": "Use existing identity",
  "身份密钥": "Identity key",
@@ -175,7 +177,8 @@ function list(id,items,join=false){
  }}
 const selected=id=>Array.from($(id).querySelectorAll("input:checked"),x=>x.value);
 async function load(){
- const {agent,preferences:p,libraries,captureStatus}=await call("load");
+ const {agent,preferences:p,libraries,captureStatus,warning}=await call("load");
+ if(warning)msg(warning);
  host=({codex:"Codex",claude:"Claude Code",dsh:"DeepSeek Harness",codeagent:"CodeAgent"})[agent];$("title").textContent=host+t(" 插件设置");
  $("capture").hidden=!["codex","dsh"].includes(agent)||!libraries.some(lib=>lib.local);
  list("libraries",libraries);$("notes").checked=p.notes??true;$("recall").checked=p.recall??true;
@@ -217,6 +220,12 @@ $("sid").onpaste=e=>{
  if(m){e.preventDefault();$("sid").value=m[1];$("code").value=m[2];$("gateway").value=m[3]||"";$("advanced").open=!!m[3];$("sid").oninput()}
 };
 const value=id=>$(id).value.trim(), login=()=>({server_id:value("sid"),code:value("code"),gateway:$("advanced").open?value("gateway"):""});
+run("refresh",async()=>{
+ const {libraries,warning}=await call("load");
+ const old=new Map(Array.from($("libraries").querySelectorAll("input"),x=>[x.value,x.checked]));
+ list("libraries",libraries.map(lib=>({...lib,enabled:old.get(lib.id)??lib.enabled})));
+ msg(warning||t("已刷新检索范围"));
+});
 run("discover",async()=>{
  const {workspaces}=await call("discover",login());if(!workspaces.length)throw Error(t("服务器还没有共享知识库"));
  list("spaces",workspaces,true);$("account").hidden=false;$("discover").hidden=true;msg(t("选择要加入的知识库"))
@@ -224,6 +233,8 @@ run("discover",async()=>{
 run("enroll",async()=>{
  const ids=selected("spaces"),proof=$("existing").open?value("proof"):"";
  if(!ids.length||!value("user")||($("existing").open&&!proof))throw Error(t("请选择知识库并填写身份信息"));
+ const user=value("user").toLowerCase();
+ if([...user].length>48||(!proof&&!/^[\p{L}\p{N}_. -]+$/u.test(user)))throw Error("用户名需为 1–48 个字符，可用字母、数字、空格和 - _ . / Use 1–48 letters, numbers, spaces, hyphens, underscores or periods.");
  const before=new Set(selected("libraries")),old=new Set(Array.from($("libraries").querySelectorAll("input"),x=>x.value));
  const result=await call("enroll",{...login(),username:value("user"),ids,proof});
  $("join").hidden=true;$("code").value=$("proof").value=$("user").value=$("sid").value="";$("sid").oninput();$("existing").open=false;

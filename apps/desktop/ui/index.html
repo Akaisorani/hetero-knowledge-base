@@ -192,6 +192,10 @@
           <button type="submit" class="primary">检索</button>
           <button id="search-repair" type="button" class="secondary" hidden>补建关键词索引并重试</button>
         </form>
+        <section id="search-progress" class="card" hidden>
+          <div class="search-activity"><strong id="search-phase" role="status"></strong><span id="search-elapsed" class="subtle"></span></div>
+          <div id="search-libraries"></div>
+        </section>
         <details class="card settings connector-panel" id="wiki-search" hidden>
           <summary>联邦检索 · 本地与在线 Wiki</summary>
           <p class="subtle">使用上方问题，同时检索本地已启用来源和勾选的站点。仅向勾选的站点发送问题。在线结果不进入索引或自动回答。</p>
@@ -348,7 +352,9 @@
           <h2>存储与性能</h2>
           <p class="subtle">这里保存索引和知识记录。一个知识库可以登记多个原件目录。</p>
           <button class="text-button" type="button" data-page="sources">前往数据源 →</button>
-          <label for="workspace-field">当前知识库的存储位置</label><div class="field-row"><input id="workspace-field" autocomplete="off"><button type="button" class="secondary" data-folder="workspace-field">选择目录</button></div>
+          <label for="workspace-field">当前知识库的存储位置</label><div class="field-row"><input id="workspace-field" autocomplete="off" aria-describedby="workspace-hint workspace-error"><button type="button" class="secondary" data-folder="workspace-field">选择目录</button></div>
+          <small class="subtle" id="workspace-hint">新建请选择空目录，已有知识库请选择库根目录。原件目录请在「数据源」添加。</small>
+          <div id="workspace-error" class="scan-error" role="alert" hidden></div>
           <div class="actions"><button id="save-settings" type="button" class="secondary">保存设置</button><button id="start-workspace-move" type="button" class="secondary">迁移当前知识库</button><button id="workspace-size" type="button" class="secondary">查看占用</button></div>
           <label for="resource-mode">后台资源使用</label>
           <select id="resource-mode">
@@ -595,7 +601,9 @@
             <div><button id="link-discover" class="primary">查看可加入的知识库</button></div>
             <section id="link-account" hidden>
               <h2>选择知识库</h2><div id="link-space"></div>
-              <label><span id="link-user-label">创建用户名</span><input id="link-user" maxlength="48" placeholder="例 HanYue"></label>
+              <label><span id="link-user-label">创建用户名</span><input id="link-user" aria-describedby="link-user-hint link-user-error" placeholder="例 Wu Jie"></label>
+              <small class="subtle" id="link-user-hint">1–48 个字符，可用字母、数字、空格和 - _ .，不区分大小写。</small>
+              <div id="link-user-error" class="scan-error" role="alert" hidden></div>
               <label class="check" hidden><input type="checkbox" id="link-provide">向此中心所有成员提供本机当前及以后共享的库，默认同步原件和索引，禁止反向写入</label>
               <details id="link-existing"><summary>已在其他设备加入过？使用已有身份</summary>
                 <label>身份密钥<input id="link-proof" type="password" autocomplete="off"></label>

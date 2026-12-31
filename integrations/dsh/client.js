@@ -84,6 +84,7 @@ window.__ModuleLoader__.load({
       };
       async function load(keep=false){
         const r=await call("load");
+        if(r.warning)msg(r.warning);
         if(!keep)setPrefs(v=>({...v,...r.preferences}));
         const old=new Map(keep?libs.map(l=>[l.id,l.enabled]):[]);
         setLibs(r.libraries.map(l=>({...l,enabled:old.get(l.id)??l.enabled})));
@@ -109,6 +110,8 @@ window.__ModuleLoader__.load({
       const enroll=async()=>{
         const ids=spaces.filter(s=>s.enabled).map(s=>s.workspace_id);
         if(!ids.length||!login.username.trim()||existing&&!login.proof.trim())throw Error(t("请选择知识库并填写身份信息"));
+        const user=login.username.trim().toLowerCase();
+        if([...user].length>48||(!existing&&!/^[\p{L}\p{N}_. -]+$/u.test(user)))throw Error("用户名需为 1–48 个字符，可用字母、数字、空格和 - _ . / Use 1–48 letters, numbers, spaces, hyphens, underscores or periods.");
         const r=await call("enroll",{...creds,username:login.username.trim(),proof:existing?login.proof.trim():"",ids});
         key(r.recovery_key||"");set({server_id:"",code:"",gateway:"",username:"",proof:""});
         options(null);restore(false);show(false);await load(true);msg(t("已加入，请核对检索范围。"));
@@ -135,7 +138,7 @@ window.__ModuleLoader__.load({
               existing&&field(t("身份密钥"),"proof",true),button(t("加入所选知识库"),enroll,true)):button(t("查看共享知识库"),discover,true)),
           !libs.length&&h("small",null,t("尚未连接知识库。可直接加入服务器，或在本机建立索引。")),
           ...libs.map(l=>check(l.name,l.enabled,v=>choose(l,v),l.local?
-            (l.paused?t("本机已暂停访问"):t("本机 · ")+l.path):[l.username,l.server_id,l.personal?t("仅自己可见"):l.write?t("共享读写"):t("共享只读")].join(" · "),l.paused))),
+            (l.paused?t("本机已暂停访问"):t("本机 · ")+l.path):[l.federated?(en?"Federated":"联邦"):"",l.username,l.server_id,l.personal?t("仅自己可见"):l.write?t("共享读写"):t("共享只读")].filter(Boolean).join(" · "),l.paused))),
         libs&&h("section",null,h("h3",null,t("检索与记忆")),
           check(t("检索相关记忆"),prefs.recall,v=>changePrefs({recall:v})),
           check(t("允许保存个人记忆"),prefs.notes,v=>changePrefs({notes:v}),t("只写入已选择的当前本机库或自己的个人库。项目自动沉淀由桌面版另行授权。")),

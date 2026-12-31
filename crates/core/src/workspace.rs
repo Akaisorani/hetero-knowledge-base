@@ -13,6 +13,39 @@ use crate::{
     store::Workspace,
 };
 
+/// Open an existing workspace or initialize an empty destination before it is selected.
+pub fn initialize(path: &Path) -> Result<()> {
+    ensure!(path.is_absolute(), "workspace path must be absolute");
+    let root = crate::store::destination(path)?;
+    let create = !root.join(".knowledge-workspace").try_exists()?;
+    if create {
+        ensure!(
+            !root.ancestors().skip(1).any(|dir| dir.join(".knowledge-workspace").exists()),
+            "cannot create a workspace inside another workspace"
+        );
+        ensure!(!root.exists() || root.is_dir(), "workspace path is not a directory");
+    }
+    Workspace::open(&root, None, create)?;
+    Ok(())
+}
+
+#[test]
+fn initialize_only_empty_or_valid_workspace() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let root = tmp.path().join("new");
+    initialize(&root)?;
+    assert!(root.join("catalog.db").is_file());
+    initialize(&root)?;
+    assert!(initialize(&root.join("nested")).is_err());
+    let other = tmp.path().join("documents");
+    std::fs::create_dir(&other)?;
+    std::fs::write(other.join("notes.txt"), "sample")?;
+    assert!(initialize(&other).unwrap_err().to_string().contains("nonempty"));
+    assert!(!other.join(".knowledge-workspace").exists());
+    assert!(!other.join("catalog.db").exists());
+    Ok(())
+}
+
 #[derive(Serialize)]
 pub struct Source {
     #[serde(skip_serializing_if = "Option::is_none")]

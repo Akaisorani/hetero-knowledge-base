@@ -139,8 +139,10 @@ def verify(args, tmp, stack):
         assert client("workspaces", *opts, data=join["join_code"]) == listing
         credential = tmp / "client.device"
         auth = ["--credential", credential]
-        metadata = client("enroll", *opts, "--workspace-id", "archive", "--username", "cli",
+        assert enroll("invalid/name", status=400)["error"] == "invalid_username"
+        metadata = client("enroll", *opts, "--workspace-id", "archive", "--username", "Wu Jie",
                           *auth, data=json.dumps(join))
+        enroll("wu jie", status=409, workspace="archive")
         assert metadata["recovery_key"] and client("info", *auth)["workspace_id"] == "archive"
         from join import request
         assert request(origin, join["host_id"], join["join_code"]) == listing

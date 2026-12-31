@@ -1,5 +1,5 @@
 import { bindInsights } from "./insights.js";
-import { tr, initLanguage } from "./language.js";
+import { tr, initLanguage, bilingualError } from "./language.js";
 import { bindWindowClose } from "./window-close.js";
 import { bindGuides } from "./domain-guides.js";
 import { bindMemoryTopics } from "./memory-topics.js";
@@ -57,7 +57,7 @@ function button(text, handler, className = "text-button") {
 }
 function notify(message, error = false) {
   const banner = $("notice");
-  banner.textContent = message;
+  banner.textContent = error ? bilingualError(message, "操作失败，请检查输入和运行环境。") : message;
   banner.hidden = !message;
   banner.classList.toggle("error", error);
 }
@@ -139,6 +139,9 @@ async function withWriterRetry(operation) {
   }
 }
 async function perform(request, options = {}) {
+  if (app.workspaceError && request.action !== "workspace_init" && request.workspace === app.settings.workspace) {
+    throw new Error(app.workspaceError);
+  }
   if (app.llm?.key_source === "provider_pending" &&
       (["ask", "grounded_answer", "visual_ask", "index_agent"].includes(request.action) ||
        (request.action === "visual_evidence" && request.question) ||
@@ -561,7 +564,21 @@ function discardForeignSource() {
   resetConversationSelection();
   app.sourceWorkspace = workspace;
 }
-function saveSettings() {
+async function prepareWorkspace(workspace) {
+  const field = $("workspace-field"), error = $("workspace-error");
+  try {
+    if (!workspace) throw Error(tr("请填写知识库。"));
+    await perform({action:"workspace_init", workspace});
+    field.removeAttribute("aria-invalid");
+    error.hidden = true;
+  } catch (cause) {
+    error.textContent = bilingualError(cause, "知识库无法打开，请检查存储路径和读写权限。");
+    error.hidden = false;
+    field.setAttribute("aria-invalid","true");
+    throw Error(error.textContent);
+  }
+}
+async function saveSettings() {
   discardForeignSource();
   const next = {};
   for (const [key, id] of Object.entries(fields)) {
@@ -580,11 +597,12 @@ function saveSettings() {
   next.formatPolicy = app.settings.formatPolicy || {};
   next.insights = app.settings.insights || [];
   next.databaseSources = app.settings.databaseSources || [];
-  if (!next.workspace) throw new Error(tr("请填写知识库。"));
   if (next.model && next.testModel) throw new Error(tr("请选择本地 E5 或测试向量中的一种。"));
   const scopeChanged = ["workspace", "source", "extensions", "model", "testModel"].some(key => next[key] !== app.settings[key]);
-  const scheduleChanged = scopeChanged || ["watch", "watchMode", "watchInterval"].some(key => next[key] !== app.settings[key]);
-  const workspaceChanged = pathKey(next.workspace) !== pathKey(app.settings.workspace);
+  const scheduleChanged = app.workspaceError || scopeChanged || ["watch", "watchMode", "watchInterval"].some(key => next[key] !== app.settings[key]);
+  const workspaceChanged = !!app.workspaceError || pathKey(next.workspace) !== pathKey(app.settings.workspace);
+  await prepareWorkspace(next.workspace);
+  app.workspaceError = "";
   if (workspaceChanged) {
     $("vision-index-status").textContent = "";
     $("large-scan-dialog").close();
@@ -603,7 +621,8 @@ function saveSettings() {
     clearWorkspaceOutput();
   }
   app.settings = next;
-  if (scopeChanged) void app.connectors?.reset();
+  if (!app.connectors) app.connectors = bindConnectors({api,$,app,refreshStatus});
+  else if (scopeChanged) void app.connectors.reset();
   if (workspaceChanged) void app.providers?.reset().catch(error=>notify(String(error),true));
   if (workspaceChanged) app.resetCloud?.();
   if (workspaceChanged) app.refreshServer?.();
@@ -734,10 +753,18 @@ function updateScanMode() {
   for (const id of ["large-directory","ext-field","discover-formats"]) $(id).disabled = app.busy;
 
 }
+function checkSourcePath(root) {
+  if (app.workspaceError) throw Error(app.workspaceError);
+  const source=pathKey(root)+"\\", workspace=pathKey(app.settings.workspace)+"\\";
+  if (source.startsWith(workspace) || workspace.startsWith(source)) {
+    throw Error(bilingualError("Workspace and source directory must not overlap."));
+  }
+}
 async function previewSource() {
   const root = $("source-field").value.trim();
   const extensions = $("ext-field").value.trim();
   if (!root) throw new Error(tr("请先选择数据源目录。"));
+  checkSourcePath(root);
   const data = await perform({ action: "preview", root, extensions: extensions || null });
   const types = Object.entries(data.extensions).map(([key, value]) => key + " " + value).join(" · ");
   const panel = $("source-preview");
@@ -937,7 +964,11 @@ async function chooseScanSource() {
   let selected = false;
   try {
     const path = await api.invoke("choose_folder");
-    if (path) { selectSourceForScan(visiblePath(path)); selected = true; }
+    if (path) {
+      checkSourcePath(path);
+      selectSourceForScan(visiblePath(path));
+      selected = true;
+    }
   } catch (error) { notify(String(error), true); }
   finally { setBusy(false); setTaskLabel("exclusive", null); }
   if (selected) $("ingest").focus();
@@ -1128,6 +1159,7 @@ function showPreviousScan(root, report) {
 function scanWithDialog(root, extensions = "", conversations = null, source = null) {
   return scanTask(tr("正在扫描数据源…"), async () => {
     if (!root) throw new Error(tr("请选择要扫描的目录或聊天记录文件。"));
+    checkSourcePath(root);
     setTaskLabel("maintenance", tr("正在扫描 @", root));
     $("scan-close").textContent = tr("收起");
     $("scan-root").textContent = root;
@@ -1174,7 +1206,7 @@ function scanWithDialog(root, extensions = "", conversations = null, source = nu
         localStorage.setItem(storage, JSON.stringify(app.settings));
       }
     } catch (error) {
-      setScanDialogResult(String(error), null, true);
+      setScanDialogResult(bilingualError(error, "扫描失败，请检查数据源路径和读取权限。"), null, true);
       throw error;
     } finally { app.activeScan = false; }
   });
@@ -2141,17 +2173,18 @@ function searchEvidence(repair = false) {
   showCorrection();
   const mode = $("retrieval-mode").value;
   $("analytic-result").hidden=true;
-  if (linked) return readTask(tr("正在分别检索并合并引用…"),async()=>{
+  const searchTask=(label,operation)=>(repair ? task : readTask)(label,()=>app.links.withProgress(linked,operation));
+  if (linked) return searchTask(tr("正在分别检索并合并引用…"),async id=>{
     $("search-repair").hidden=true;
     const range=app.libraryRange;
     const limit=searchRange[$("search-range").value].top_k;
-    const result=await app.links.search(query,mode,limit);
+    const result=await app.links.search(query,mode,limit,null,id);
     if(range!==app.libraryRange || $("search-source").value || $("question").value.trim()!==query) return;
     renderEvidence(result);
     notify("");
   });
   if (!repair && !source && mode==="hybrid" && app.insights?.tryRoute(query)) return;
-  if (mode === "multimodal") return readTask(tr("正在合并文字、画面和已验证的关系…"), async () => {
+  if (mode === "multimodal") return searchTask(tr("正在合并文字、画面和已验证的关系…"), async () => {
     $("search-repair").hidden = true;
     const range = $("search-range").value;
     const result = await perform({
@@ -2168,7 +2201,7 @@ function searchEvidence(repair = false) {
     if (result.stats.rerank_status === "text_fallback") notes.push(tr("带图重排未完成，已用文字节选重排。"));
     notify(notes.join("\n"));
   });
-  if (mode === "vision") return readTask(tr("正在本机匹配画面…"), async () => {
+  if (mode === "vision") return searchTask(tr("正在本机匹配画面…"), async () => {
     $("search-repair").hidden = true;
     const result = await perform({ action: "vision", query, workspace: app.settings.workspace, source_id: source });
     renderEvidence(result);
@@ -2183,7 +2216,7 @@ function searchEvidence(repair = false) {
         top_k: partitioned && mode==="hybrid" && $("answer-auto").checked ? 16 : 8,
         hops: (!source && mode === "prepared") || partitioned ? { small: 0, medium: 1, large: 2 }[range] : 0,
         retrieval_mode: mode, source_id: source };
-  return (repair ? task : readTask)(repair ? tr("正在补建本地索引，完成后重新检索…") : tr("正在检索证据…"), async () => {
+  return searchTask(repair ? tr("正在补建本地索引，完成后重新检索…") : tr("正在检索证据…"), async () => {
     if (repair) await repairWorkspace(request.workspace);
     $("search-repair").hidden = true;
     try {
@@ -2346,7 +2379,7 @@ function bind() {
   initAppearance({locals:()=>app.localLibraries||[], choosePage, busy:() => app.busy});
   bindLibraryTools();
   bindSourcePolicies();
-  app.connectors = bindConnectors({ api, $, app, refreshStatus });
+  if (!app.workspaceError) app.connectors = bindConnectors({ api, $, app, refreshStatus });
   for (const [id, field] of [["add-folder","source-field"], ["add-git","git-root"], ["add-chat","im-file"], ["add-db","manifest-field"]]) {
     $(id).onclick = () => {
       $(field).closest("section").scrollIntoView({block:"start"});
@@ -2609,15 +2642,15 @@ function bind() {
   }));
   $("save-settings").addEventListener("click", () => task(tr("正在保存设置…"), async () => {
     const previous = app.settings.workspace;
-    if (pathKey(previous)!==pathKey($("workspace-field").value.trim())) {
+    if (app.workspaceError || pathKey(previous)!==pathKey($("workspace-field").value.trim())) {
       await withBatchYield(async ()=>{
-        saveSettings();
+        await saveSettings();
         await loadLibrary();
         resumeLargeScans();
         await refreshHostConnection(true);
         await app.refreshLinks();
       });
-    } else saveSettings();
+    } else await saveSettings();
     notify(tr("设置已保存。"));
   }));
   $("preview-source").addEventListener("click", () => task(tr("正在本地预览目录…"), previewSource));
@@ -2682,7 +2715,7 @@ function bind() {
         app.settings.databaseSources.push(...databaseSources(workspace).map(entry => ({ ...entry, workspace: backup })));
         localStorage.setItem(storage + ".projects." + pathKey(backup), JSON.stringify(projects()));
         $("workspace-field").value = backup;
-        saveSettings();
+        await saveSettings();
         await refreshStatus();
         resumeLargeScans();
         void refreshHostConnection(true);
@@ -2696,7 +2729,7 @@ function bind() {
         $("source-field").value = "";
         $("watch-field").checked = false;
         resetConversationSelection();
-        saveSettings();
+        await saveSettings();
         await refreshStatus();
         resumeLargeScans();
         void refreshHostConnection(true);
@@ -2717,7 +2750,11 @@ function bind() {
   $("source-field").addEventListener("input", () => {
     app.sourceWorkspace = pathKey($("workspace-field").value.trim());
   });
-  $("workspace-field").addEventListener("input", discardForeignSource);
+  $("workspace-field").addEventListener("input", () => {
+    $("workspace-error").hidden = true;
+    $("workspace-field").removeAttribute("aria-invalid");
+    discardForeignSource();
+  });
   for (const id of ["source-field", "ext-field", "workspace-field"]) {
     $(id).addEventListener("input", () => $("source-preview").replaceChildren());
   }
@@ -2734,6 +2771,7 @@ function bind() {
     if (!$("large-directory").checked) return scanWithDialog(root,extensions);
     return scanTask(tr("正在登记分批目录…"), () => withBatchYield(async () => {
       if (!root) throw new Error(tr("请选择要扫描的目录。"));
+      checkSourcePath(root);
       const workspace = app.settings.workspace;
       const { source_id } = await perform({ action:"large_register", workspace, root, extensions:extensions || null,
         model:app.settings.testModel ? null : app.settings.model || null, test_model:app.settings.testModel });
@@ -2754,7 +2792,7 @@ function bind() {
     notify(tr("索引修复完成。"));
   }));
   $("reembed").addEventListener("click", () => scanTask(tr("正在重建向量索引…"), () => withBatchYield(async () => {
-    saveSettings();
+    await saveSettings();
     const model = await prepareModel(null, app.settings.model, true);
     await perform({ action: "reembed", workspace: app.settings.workspace, model });
     await refreshStatus();
@@ -2840,6 +2878,11 @@ async function start() {
   } catch { app.enrichQueue = []; }
   app.settings.model = visiblePath(app.settings.model);
   showSettings();
+  try {
+    await prepareWorkspace(app.settings.workspace);
+  } catch (error) {
+    app.workspaceError = error.message;
+  }
   [app.localModels, app.refreshComputeDevice] = await Promise.all([
     bindLocalModels({ app, api, $, node }),
     bindComputeSettings({ $, app, api, storage, notify }),
@@ -2867,11 +2910,18 @@ async function start() {
     $("llm-model").value = "deepseek-flash";
     llmFeedback(String(error));
   }
-  await app.providers.resume();
+  if (!app.workspaceError) await app.providers.resume();
   selectExample(null);
   $("sql").value = "SELECT object_id, file_version, path, excerpt\nFROM knowledge.objects\nWHERE kind = 'chunk'\nLIMIT 20";
   chooseOutput("plan");
   try {
+    if (app.workspaceError) {
+      app.restoringRange = false;
+      choosePage("library", true);
+      notify(app.workspaceError, true);
+      $("workspace-field").focus();
+      return;
+    }
     const ready = await afterPreviousTask(loadLibrary).catch(error => {
       notify(String(error), true);
       return false;
@@ -2891,7 +2941,7 @@ async function start() {
     setBusy(false);
     document.body.dataset.ready = "true";
     void startLibraryTools().catch(e=>notify(String(e),true));
-    resumeLargeScans();
+    if (!app.workspaceError) resumeLargeScans();
   }
 }
 start().catch((error) => notify(String(error), true));

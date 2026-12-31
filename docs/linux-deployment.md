@@ -1,6 +1,6 @@
 # Linux 无桌面知识库
 
-从 [GitHub Release](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.8.8) 下载对应完整包和 `SHA256SUMS.txt`。先运行 `uname -m` 和 `getconf GNU_LIBC_VERSION` 确认环境。
+从 [GitHub Release](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.8.9) 下载对应完整包和 `SHA256SUMS.txt`。先运行 `uname -m` 和 `getconf GNU_LIBC_VERSION` 确认环境。
 
 | 架构 | 已验证环境 | 运行库 |
 | --- | --- | --- |
@@ -21,7 +21,7 @@ case "$(uname -m) $(getconf GNU_LIBC_VERSION)" in
   "x86_64 glibc 2.39") arch=x86_64 ;;
   *) echo "请先核对系统架构和运行库兼容性" >&2; exit 1 ;;
 esac
-pkg="heterokb-linux-$arch-1.8.8.tar.gz"
+pkg="heterokb-linux-$arch-1.8.9.tar.gz"
 awk -v name="$pkg" '$2 == name' SHA256SUMS.txt | sha256sum -c -
 mkdir "$HOME/heterokb"
 tar xzf "$pkg" -C "$HOME/heterokb"

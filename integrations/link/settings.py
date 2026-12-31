@@ -18,6 +18,8 @@ def configure_request(hub, data):
     if action == "load":
         view=dict(agent=hub.agent, preferences=hub.prefs,
                   libraries=hub.dispatch({"action":"libraries"}, True)["libraries"])
+        if hub.unavailable_centers:
+            view["warning"]="部分服务器的联邦列表加载失败，请检查连接后刷新。 / Some federation lists could not load. Check the connection and refresh."
         if hub.agent=="codeagent":
             from codeagent_capture import status
             view["captureStatus"]=status(hub)

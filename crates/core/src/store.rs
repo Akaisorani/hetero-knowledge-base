@@ -20,7 +20,7 @@ pub struct Workspace {
     archive: Option<crate::archive::ArchiveReader>,
 }
 
-fn destination(path: &Path) -> Result<PathBuf> {
+pub(crate) fn destination(path: &Path) -> Result<PathBuf> {
     let absolute = if path.is_absolute() {
         path.to_owned()
     } else {

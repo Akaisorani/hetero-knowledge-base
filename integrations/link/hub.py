@@ -67,6 +67,54 @@ def save(path, data):
         Path(f.name).unlink(missing_ok=True)
 
 
+USERNAME_HINT = ("用户名需为 1–48 个字符，可用中英文等字母、数字、空格和 - _ . / "
+                 "Use 1–48 letters, numbers, spaces, hyphens, underscores or periods.")
+
+
+def enrollment_name(value, existing=False):
+    name = value.strip().lower() if isinstance(value, str) else ""
+    # Older cloud accounts also allowed printable punctuation (e.g. email addresses).
+    require(1 <= len(name) <= 48 and name.isprintable()
+            and (existing or all(c.isalnum() or c in "-_. " for c in name)), USERNAME_HINT)
+    return name
+
+
+def check_response(path, status, raw, body):
+    if status == 200:
+        return
+    try:
+        code = json.loads(raw[:4096]).get("error")
+    except (ValueError, AttributeError, TypeError):
+        code = None
+    # Only render known reasons. Never display arbitrary remote response bodies.
+    if code == "version_mismatch":
+        raise Problem("连接协议版本不匹配，请更新较旧的一端。 / Protocol mismatch. Update the older client or server.")
+    if path == "/v1/enroll":
+        if code == "invalid_username":
+            raise Problem(USERNAME_HINT)
+        if code == "invalid_recovery_key":
+            raise Problem("身份密钥格式错误，请重新复制完整密钥。 / Invalid identity key format. Copy the complete key.")
+        if status == 409:
+            raise Problem("此用户名已登记，请输入身份密钥或换一个用户名。 / Username taken. Enter the identity key or choose another name.")
+        if status in (400, 422):
+            if " " in body.get("username", "") and not body.get("recovery_key"):
+                raise Problem("服务器拒绝了加入请求，旧版服务器可能不支持空格。请更新服务器或改用不含空格的用户名。 / "
+                              "Enrollment rejected. Older servers may require a name without spaces. Update the server or remove spaces.")
+            raise Problem("加入参数有误，请检查用户名、身份密钥和所选知识库。 / Check the username, identity key and selected libraries.")
+    if path == "/v1/admin" and status == 409:
+        raise Problem("云端版本或库名冲突，请刷新后再试。 / Version or library name conflict. Refresh and retry.")
+    raise Problem({
+        400: "请求参数有误 / Invalid request parameters",
+        401: "设备凭据已失效，请重新连接 / Device credentials expired or revoked. Reconnect",
+        403: "请核对加入码、身份密钥或访问权限 / Check the join code, identity key or permissions",
+        404: "远端资源不存在 / Remote resource not found",
+        408: "远端请求超时 / Remote request timed out",
+        409: "远端数据冲突，请刷新后重试 / Remote conflict. Refresh and retry",
+        429: "服务器繁忙，请稍后重试 / Server busy. Retry later",
+        503: "远端服务暂不可用 / Remote service temporarily unavailable",
+    }.get(status, f"远端请求失败 / Remote request failed (HTTP {status})"))
+
+
 def fetch(url, path, token, body=None, host=None):
     headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
                **({"Authorization":"Bearer "+token} if token else {})}
@@ -75,9 +123,7 @@ def fetch(url, path, token, body=None, host=None):
     if url.startswith("kb://"):
         import network
         msg=network.request(url,path,headers,body)
-        if path == "/v1/admin" and msg["status"] == 409:
-            raise Problem("云端版本或库名冲突，请刷新后再试。")
-        require(msg["status"]==200,{403:"请核对加入码、身份密钥或访问权限",409:"此用户名已登记，请输入身份密钥或换一个用户名",401:"设备已撤销"}.get(msg["status"],"远端服务暂不可用"))
+        check_response(path, msg["status"], msg.get("body",""), body)
         return json.loads(msg["body"])
     from join import endpoint
     conn=endpoint(url)
@@ -85,9 +131,8 @@ def fetch(url, path, token, body=None, host=None):
         conn.request("GET" if body is None else "POST", path,
                      None if body is None else encode(body), headers)
         reply = conn.getresponse()
-        require(reply.status == 200, {403:"无权访问，请核对加入码、授权码及设备权限",
-                401:"设备凭据失效",409:"用户名已登记，请使用已有设备授权或恢复密钥"}.get(
-                    reply.status, "服务未就绪，请检查连接和服务器 ID"))
+        if reply.status != 200:
+            check_response(path, reply.status, reply.read(4096), body)
         raw = reply.read(LIMIT+1)
         require(len(raw) <= LIMIT, "响应过大")
         return json.loads(raw)
@@ -291,7 +336,7 @@ def lookup(source, query, scope, mode, candidates, focus=None):
     return results, warnings
 
 
-def expand_graph(sources,ranked,warnings,errors,focus):
+def expand_graph(sources,ranked,warnings,errors,focus,progress=None):
     # Never send IDs to another host, an origin node or a personal library.
     groups={}
     for key,src in sources.items():
@@ -306,6 +351,8 @@ def expand_graph(sources,ranked,warnings,errors,focus):
         score=roots[0][0]
         seeds=[[h["library"],h["object_id"],h["file_version"]] for s,h in roots[:4] if s>=score*.8]
         first=keys[0]
+        if progress:
+            progress("graph", first)
         try:
             results=center_call(sources[first],"traverse",dict(libraries=keys,seeds=seeds))
             for item in results:
@@ -338,7 +385,7 @@ def citation_location(item):
     return location
 
 
-def search(sources, args):
+def search(sources, args, progress=None):
     query = args["query"].strip()
     require(0 < len(query) <= 4096)
     if any("profile" not in source for source in sources.values()):
@@ -366,8 +413,22 @@ def search(sources, args):
         __import__("network")
     # Each source receives exactly the user's query. Never forward local snippets, memory or IDs.
     import concurrent.futures
+    def query_library(key, src):
+        if progress:
+            progress("searching", key)
+        try:
+            result = lookup(src, query, scope, mode, candidates, focus)
+        except Exception:
+            if progress:
+                progress("failed", key)
+            raise
+        if progress:
+            progress("done", key)
+        return result
+
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-        futures = {key:pool.submit(lookup, src, query, scope, mode, candidates, focus) for key,src in sources.items()}
+        futures = {key:pool.submit(query_library, key, src) for key,src in sources.items()}
+        # Progress follows actual completion order, ranking retains selection order.
         for key, future in futures.items():
             try:
                 items, notes = future.result()
@@ -397,7 +458,7 @@ def search(sources, args):
             except Exception:
                 errors.append(key)
     if mode in ("guided","prepared","contextual","hybrid") and scope!="memory" and args.get("graph",True):
-        expand_graph(sources,ranked,warnings,errors,focus)
+        expand_graph(sources,ranked,warnings,errors,focus,progress)
     # Only a public, syntactically bounded issue number can trigger a follow-up.
     # Direction is always remote -> personal, never the reverse. No extra writes.
     if "local" in sources and scope != "memory" and mode not in ("vision","multimodal") and "local" not in errors:
@@ -408,6 +469,8 @@ def search(sources, args):
             if code not in query)
         if anchors:
             anchor=next(iter(anchors))
+            if progress:
+                progress("supplement", "local")
             try:
                 extra=invoke(sources["local"],"search_knowledge",dict(query=anchor,retrieval_mode="lexical",graph=False,limit=3))
                 for row in extra["citations"]:
@@ -430,6 +493,8 @@ def search(sources, args):
                   if s.get("federated") and s["host_id"]==src["host_id"] and not hit["object_id"].startswith("memory:")}
             if not refs:
                 continue
+            if progress:
+                progress("notes", key)
             try:
                 related=center_call(src,"notes",dict(refs=list(refs)[:64]))
                 for row in related:
@@ -439,6 +504,8 @@ def search(sources, args):
                     ranked.append((score*.99,dict(row,library=key,name=src["name"],excerpt=preview(row),rank=1)))
             except Exception:
                 warnings.setdefault(key,[]).append("关联记忆不可用")
+    if progress:
+        progress("merge")
     ranked.sort(key=lambda pair:-pair[0])
     if limit is None:
         chosen=select_evidence(ranked,query,budget,breadth)
@@ -593,6 +660,7 @@ def describe_library(item):
 class Hub:
     def __init__(self, root, runtime, agent=None):
         self.agent=agent
+        self.progress=None
         self.root = Path(root)
         self.runtime = Path(runtime)
         self.path = self.root/"knowledge-links.bin"
@@ -617,11 +685,15 @@ class Hub:
         self.recall=self.prefs.get("recall",True)
         self.children=None
         self.local_copies={}
+        self.unavailable_centers=[]
 
-    def federation(self):
-        if self.children is None:
+    def federation(self, manage=False):
+        # The user's settings page can enumerate connected centers even when
+        # the agent currently searches only local libraries or a single child.
+        if manage or self.children is None:
             self.children={}
             self.local_copies={}
+            self.unavailable_centers=[]
             seen=set()
             for src in sorted(self.sources.values(),key=lambda s:not self.authorized(s)):
                 host=src.get("host_id")
@@ -629,23 +701,29 @@ class Hub:
                     continue
                 selected=self.authorized(src)
                 explicit=self.grants.get("children",{}).get(src["id"],[])
-                if self.agent and not selected and not explicit:
+                if self.agent and not selected and not explicit and (
+                        not manage or src.get("agent_only") not in (None, self.agent)):
                     continue
+                if self.progress:
+                    self.progress("directory", src["id"])
                 try:
                     listing=center_call(src,"list")
                 except Exception:
+                    if manage:
+                        self.unavailable_centers.append(host)
                     continue
                 seen.add(host)
                 for lib in listing:
                     key=lib["workspace_id"]
                     require(re.fullmatch("fed-[a-f0-9]{40}",key))
-                    if self.agent and not selected and key not in explicit:
+                    if self.agent and not manage and not selected and key not in explicit:
                         continue
                     # Never let a remote directory supply executable/profile, URL or credential fields.
                     self.children[key]=dict(src,id=key,workspace_id=key,federated=key,parent_id=src["id"],
                                             name=lib["name"],sync=lib["sync"],status=lib["status"],
                                             updated=lib["updated"],write=lib["write"] is True,
                                             enabled=key not in self.data.get("hidden_federated",[]))
+            self.unavailable_centers=list(dict.fromkeys(h for h in self.unavailable_centers if h not in seen))
             if self.children:
                 local=self.local_list()
                 pairs=same_workspaces(self.root,[*local.values(),*self.children.values()],self.sources.values())
@@ -687,7 +765,12 @@ class Hub:
 
     def authorized(self,source):
         if source.get("federated"):
-            return source["enabled"] and (not self.agent or source["id"] not in self.grants.get("hidden_federated",[]))
+            if not self.agent:
+                return source["enabled"]
+            if "ids" in self.grants:
+                return source["id"] in self.grants["ids"] and source["enabled"]
+            return (source["enabled"] and self.authorized(self.sources[source["parent_id"]])
+                    and source["id"] not in self.grants.get("hidden_federated",[]))
         if self.agent:
             ids=self.grants.get("ids")
             if ids is not None:
@@ -703,7 +786,7 @@ class Hub:
 
     def preferences(self,ids,notes,recall,mode,limit=None,*,capture=None):
         require(self.agent in AGENTS,"请选择宿主")
-        items={i["id"]:i for i in [*self.sources.values(),*self.local_list(True).values(),*self.federation().values()]}
+        items={i["id"]:i for i in [*self.sources.values(),*self.local_list(True).values(),*self.federation(manage=True).values()]}
         require(isinstance(ids,list) and all(i in items for i in ids),"知识库已变化，请刷新")
         require(mode in ("hybrid","lexical") and type(notes)==type(recall)==bool)
         self.prefs=dict(ids=[self.scope_key(items[i]) for i in ids],notes=notes,recall=recall,mode=mode)
@@ -792,11 +875,7 @@ class Hub:
                 path.mkdir(mode=0o700)
             except FileExistsError:
                 raise Problem("同名文件夹已存在，请换一个名称或打开已有知识库")
-            (path/".knowledge-workspace").write_bytes(b"hetero-knowledge-base/workspace-v1\n")
-            # Only bootstrap a freshly allocated directory. Have kb_catalog create
-            # and validate the schema before the client can select or share it.
-            (path/"catalog.db").touch(mode=0o600,exist_ok=False)
-            worker(engine, ["sources","--data-dir",str(path)])
+            worker(engine, ["__workspace-init",str(path)])
         else:
             path=Path(a["path"]).resolve(strict=True)
             marker=path/".knowledge-workspace"
@@ -889,6 +968,8 @@ class Hub:
     def dispatch(self, a, trusted=False):
         op = a["action"]
         key = a.get("library")
+        if op == "libraries" and trusted and self.agent:
+            self.federation(manage=True)
         group = self.enabled() if op in ("libraries","search","evidence","original","private","contribute","dsh","answer_evidence") else {}
         marker=self.root/"knowledge-links-dsh.json"
         if op == "libraries":
@@ -921,7 +1002,7 @@ class Hub:
                 if not self.recall:
                     require(a.get("scope")!="memory","该宿主已关闭记忆检索")
                     a["scope"]="documents"
-            return search(group,a)
+            return search(group,a,self.progress)
         if op == "original":
             require(key in group and group[key].get("federated"),"请选择已同步的联邦库")
             return center_call(group[key],"original",{k:a[k] for k in ("object_id","file_version","offset")})
@@ -992,6 +1073,8 @@ class Hub:
         if op in ("devices","share","unshare","join-code","revoke"):
             return self.admin(op,a)
         if op in ("discover","enroll"):
+            if op == "enroll":
+                username = enrollment_name(a.get("username"), bool(a.get("proof")))
             if a.get("server_id"):
                 from network import endpoint_id
                 ident=re.sub(r"[ -]","",a["server_id"]).upper()
@@ -1020,7 +1103,6 @@ class Hub:
             ids=a.get("ids") or [a.get("workspace_id")]
             names={i["workspace_id"]:i["name"] for i in listing["workspaces"]}
             require(all(i in names for i in ids) and len(set(ids))==len(ids),"请选择要加入的知识库")
-            username=a["username"].strip().lower()
             require(not any(x["host_id"]==host and x["username"]!=username for x in self.sources.values()),
                     "此设备已使用其他身份连接这台服务器，请先断开原身份")
             body=dict(username=username,workspace_id=ids[0],additional=ids[1:])

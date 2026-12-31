@@ -74,6 +74,7 @@ async function testBusyUpdate(page, english) {
         return new Promise((_,reject) => { window.endScan = () => reject(Error("mock scan stopped")); });
       }
       if (name === "knowledge_links" && args.request.action === "search") {
+        window.pendingSearch = args.request.progress_id;
         await new Promise(resolve => { window.endSearch = resolve; });
       }
       if (name === "cancel_enrichment") updates.push(name);
@@ -85,10 +86,23 @@ async function testBusyUpdate(page, english) {
   await page.fill("#source-field", "C:\\fixture\\reports");
   await page.uncheck("#large-directory");
   await page.click("#ingest");
+  await page.locator("#notice").filter({hasText:"不能相同"}).waitFor();
+  assert.match(await page.innerText("#notice"),/must not overlap/);
+  assert.equal(await page.evaluate(()=>!!window.endScan),false);
+  await page.fill("#source-field", "C:\\documents\\reports");
+  await page.click("#ingest");
   await page.click("#scan-close");
   await page.click('[data-page="search"]');
   await page.fill("#question", "evidence");
   await page.click("#search-form button[type=submit]");
+  await page.waitForFunction(()=>!!window.pendingSearch);
+  assert.equal(await page.isVisible("#evidence"),false);
+  await page.evaluate(()=>{
+    const send=(library,stage,id=window.pendingSearch)=>window.searchEvent({payload:{library,stage,id}});
+    send("local","searching");send("team","searching");send("team","done");send("local","done","stale");
+  });
+  assert.match(await page.innerText("#search-phase"),english?/1 of 2/:/1 \/ 2/);
+  assert.match(await page.innerText("#search-libraries"),english?/Local · Local\s+Searching/:/本机 · Local\s+检索中/);
   const button = page.locator("#update-quick"), tasks = page.locator("#update-summary");
   assert.equal(await button.innerText(), english ? "Update to 9.9.9" : "更新至 9.9.9");
   assert.equal(await page.isVisible("#update-notice"), false);
@@ -96,13 +110,14 @@ async function testBusyUpdate(page, english) {
   assert.equal(await page.isVisible("#search-page"), true);
   await tasks.waitFor();
   assert.equal(await button.isDisabled(), true);
-  assert.match(await tasks.innerText(), /C:\\fixture\\reports/);
+  assert.match(await tasks.innerText(), /C:\\documents\\reports/);
   assert.match(await tasks.innerText(), english ? /Searching libraries/ : /正在分别检索/);
   await page.evaluate(() => window.endScan());
   await page.waitForFunction(() => !document.getElementById("update-tasks").textContent.includes("reports"));
   assert.equal(await button.isDisabled(), true);
   await page.evaluate(() => window.endSearch());
   await tasks.waitFor({state:"hidden"});
+  assert.equal(await page.isVisible("#search-progress"),false);
   assert.equal(await button.innerText(), english ? "Install and restart" : "安装并重启");
   assert.deepEqual(await page.evaluate(() => window.updates), ["download"]);
   await button.click();
@@ -133,9 +148,9 @@ async function setup(page) {
       libraries.push({id:"person",name:"Personal",server_id:"server",username:"person",personal:true,center:true,write:true,enabled:true},
         {id:"origin",name:"Remote",server_id:"server",username:"person",center:true,federated:"origin",parent_id:"team",enabled:true,status:"synced",same_workspace_as:"local"});
     };
-    localStorage.setItem("hetero-kb.settings.v03", JSON.stringify({watch:false,testModel:true}));
+    localStorage.setItem("hetero-kb.settings.v03", JSON.stringify({workspace:"C:\\fixture",watch:false,testModel:true,model:""}));
     window.__TAURI__ = {window:{getCurrentWindow:()=>({onCloseRequested:async()=>{}})},
-      event:{listen:async()=>{}},core:{invoke:async (name,params={})=>{
+      event:{listen:async(name,fn)=>{if(name==="library-search-progress")window.searchEvent=fn}},core:{invoke:async (name,params={})=>{
       const r = params.request || {};
       window.calls.push([name,r]);
       if(name==="explorer_target")return null;
@@ -145,6 +160,7 @@ async function setup(page) {
       if(name==="software_update" && params.action==="channel")return {current:"1.0.0",store:false};
       if(name==="defaults")return {workspace:"C:\\fixture",version:"test",model:"C:\\model",fraud:""};
       if(name==="perform"){
+        if(r.action==="workspace_init" && r.workspace==="C:\\documents")throw Error("refusing to use a nonempty directory without a knowledge workspace marker");
         if(r.action==="status")return {active_generation:1,files:1,objects:1};
         if(r.action==="sources")return {sources:[]};
         if(r.action==="related")return {matches:[{object_id:"only-local",excerpt:"Local evidence",source:{path:"note.txt",version:1},depth:0,relation:"MATCH"}],related:[],generation:1};
@@ -191,6 +207,13 @@ async function test(page) {
   try {
     await page.goto("http://localhost/index.html");
     await page.waitForSelector('body[data-ready="true"]');
+    await page.locator('.nav-item[data-page="library"]').click();
+    await page.fill("#workspace-field","C:\\documents");
+    await page.click("#save-settings");
+    await page.locator("#workspace-error").filter({hasText:"请选择空目录"}).waitFor();
+    assert.match(await page.innerText("#workspace-error"),/nonempty directory/);
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("hetero-kb.settings.v03")).workspace),"C:\\fixture");
+    await page.fill("#workspace-field","C:\\fixture");
     await page.locator('.nav-item[data-page="search"]').click();
     await page.locator("#link-summary").filter({hasText:"Team"}).waitFor();
     assert.equal(await page.locator("#link-scope").count(),0);
@@ -249,6 +272,13 @@ async function test(page) {
     }
     await page.locator("#link-form").evaluate(form=>form.dispatchEvent(new Event("submit",{cancelable:true})));
     await page.waitForFunction(()=>document.getElementById("link-provide").checked);
+    await page.fill("#link-user","bad/name");
+    await page.click("#link-join");
+    assert.equal((await calls("enroll")).length,0);
+    assert.equal(await page.isVisible("#link-user-error"),true);
+    await page.fill("#link-user","Wu Jie");
+    await page.click("#link-join");
+    assert.equal((await calls("enroll")).at(-1).username,"Wu Jie");
     await page.locator('.nav-item[data-page="search"]').click();
     await page.locator('#link-list input[value=team]').check();
     await page.locator("#link-summary").filter({hasText:"Team"}).waitFor();

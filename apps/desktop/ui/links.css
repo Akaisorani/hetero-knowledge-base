@@ -71,3 +71,13 @@ label.check.link-choice strong,.link-row strong{font-size:14px;font-weight:600}
 #server-form .actions {justify-content:flex-end}
 #server-dialog {width:min(440px,90vw)}
 #cloud-manual[open] {display:grid;gap:12px}
+#search-page:has(> #search-progress:not([hidden])) #all-hits {display:none}
+.search-activity,#search-libraries > div {display:flex;align-items:center;gap:10px}
+.search-activity::before {content:"";width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:library-spin .8s linear infinite;flex:none}
+@keyframes library-spin {to {transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce) {.search-activity::before {animation:none}}
+#search-elapsed,#search-libraries > div > :last-child {margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+#search-libraries {max-height:14rem;overflow:auto}
+#search-libraries > div {border-top:1px solid var(--line);margin-top:9px;padding-top:9px;overflow-wrap:anywhere}
+#search-libraries [data-stage="failed"],#workspace-error,#link-user-error {color:var(--danger,#bc3629);overflow-wrap:anywhere}
+#search-libraries [data-stage="searching"] {font-weight:600}

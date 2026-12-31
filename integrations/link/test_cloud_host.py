@@ -98,6 +98,14 @@ class RemoteHost(unittest.TestCase):
             "/v1/enroll", self.code, username=username, workspace_id=self.sid, **kw
         )
 
+    def test_enroll_spaced_name_and_invalid_username(self):
+        user = self.join("Wu Jie")
+        self.assertEqual(user["username"], "wu jie")
+        self.assertEqual(self.join(" wu jie ", recovery_key=user["recovery_key"])["username"], "wu jie")
+        with self.assertRaises(Denied) as result:
+            self.join("   ")
+        self.assertEqual(result.exception.args, (400, "invalid_username"))
+
     def rpc(self, token, tool, **kw):
         return self.call(
             "/mcp", token, method="tools/call", params=dict(name=tool, arguments=kw)

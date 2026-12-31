@@ -447,8 +447,9 @@ class Host:
         return dict(id=ident, name=name)
 
     def enroll(self, data):
-        name = data["username"].strip().lower()
-        check(0 < len(name) <= 48 and name.isprintable())
+        name = data["username"].strip().lower() if isinstance(data.get("username"), str) else ""
+        if not (0 < len(name) <= 48 and name.isprintable()):
+            raise Denied(400, "invalid_username")
         ids = [data["workspace_id"], *data.get("additional", [])]
         check(1 <= len(ids) <= 50 and len(ids) == len(set(ids)))
         spaces = []
@@ -681,7 +682,7 @@ class Host:
             if path == "/v1/info":
                 return dict(
                     api_version=1,
-                    app_version="1.8.8",
+                    app_version="1.8.9",
                     host_id=host,
                     invitation=dict(
                         tag=network.binding(invite, self.route), expires=-1
@@ -829,7 +830,7 @@ async def serve(root, config):
                     worker.submit(host.tiers.maintain)
                 return web.json_response(result)
             except Denied as exc:
-                return web.json_response({}, status=exc.args[0])
+                return web.json_response({"error": exc.args[1]} if len(exc.args) > 1 else {}, status=exc.args[0])
             except Exception as exc:
                 logging.warning("Operation failed: %s", type(exc).__name__)
                 return web.json_response({}, status=400)

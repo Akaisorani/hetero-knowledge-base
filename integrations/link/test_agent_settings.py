@@ -29,6 +29,38 @@ class AgentSettings(unittest.TestCase):
     def hub(self,agent="codex"):
         return Hub(self.home,self.home,agent)
 
+    def test_refresh_lists_new_shares_without_enrolling_or_extending_search(self):
+        hub=self.hub("dsh")
+        local=hub.register(dict(action="register",path=str(self.fixture_workspace()),name="Local"))
+        for key in ("first", "private"):
+            hub.sources[key].update(center=True,host_id=key,personal=False,workspace_id="shared")
+        save(hub.path,hub.data)
+        shares={"first":[], "private":[]}
+        def catalog(src,op):
+            self.assertEqual(op,"list")
+            return shares[src["host_id"]]
+        def child(c):
+            return dict(workspace_id="fed-"+c*40,name="Shared "+c,write=False,sync="on",status="synced",updated=1)
+        with patch("hub.center_call",side_effect=catalog):
+            hub.preferences([local["id"]],True,True,"hybrid")
+            def refresh():
+                view=settings.configure_request(hub,dict(action="load"))
+                self.assertNotIn("fakeSecret",json.dumps(view))
+                return {i["id"]:i["enabled"] for i in view["libraries"]}
+            self.assertNotIn(child("a")["workspace_id"],refresh())
+            shares["first"].append(child("a"))       # Desktop connection
+            shares["private"].append(child("b"))     # DSH connection
+            a,b=[child(k)["workspace_id"] for k in "ab"]
+            listed=refresh()
+            self.assertFalse(listed[a] or listed[b])
+            self.assertEqual(set(hub.enabled()),{local["id"]})
+            self.hub("dsh").preferences([a,b],True,True,"hybrid")
+            self.assertEqual(set(self.hub("dsh").enabled()),{a,b})
+            shares["first"].append(child("c"))
+            view=settings.configure_request(self.hub("dsh"),dict(action="load"))
+            self.assertFalse(next(i for i in view["libraries"] if i["id"]==child("c")["workspace_id"])["enabled"])
+            self.assertEqual(set(self.hub("dsh").enabled()),{a,b})
+
     def test_federated_child_can_be_selected_alone(self):
         hub=self.hub()
         hub.sources["first"].update(center=True,host_id="team",personal=False)

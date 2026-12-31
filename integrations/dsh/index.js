@@ -78,7 +78,7 @@ async function readMemories(config, project, signal) {
         }
       }
     });
-    send("initialize", { protocolVersion:"2025-11-25", capabilities:{}, clientInfo:{name:"dsh-heterokb",version:"1.3.4"} }, 1);
+    send("initialize", { protocolVersion:"2025-11-25", capabilities:{}, clientInfo:{name:"dsh-heterokb",version:"1.3.5"} }, 1);
   });
 }
 
@@ -247,7 +247,7 @@ function connector() {
   return command ? {command,args:["mcp","--agent","dsh"]} : legacy;
 }
 
-const hello = {protocolVersion:"2025-11-25",capabilities:{},clientInfo:{name:"dsh-heterokb",version:"1.3.4"}};
+const hello = {protocolVersion:"2025-11-25",capabilities:{},clientInfo:{name:"dsh-heterokb",version:"1.3.5"}};
 
 // Each plugin instance owns a single MCP stream. kb-link reloads the grants
 // for each request. Older profile bridges must keep their one-shot lifetime.

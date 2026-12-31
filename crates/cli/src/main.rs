@@ -271,6 +271,10 @@ async fn run(command: &str, args: &[std::ffi::OsString]) -> Result<()> {
         "mcp" => kb_agent_bridge::stdio(&args[1..], Some(std::env::current_exe()?)).await?,
         "model-prepare" => model_setup::run(&args[1..]).await?,
         "remote" => kb_agent_bridge::remote(&args[1..], Some(std::env::current_exe()?)).await?,
+        "__workspace-init" if args.len() == 2 => {
+            kb_core::workspace::initialize(Path::new(&args[1]))?;
+            println!("{{}}");
+        }
         "__maintain-slides" if args.len()==3 => {
             let batch=kb_core::slide::maintain(Path::new(&args[1]),Path::new(&args[2]))?;
             let (objects,images,formulas)=batch.unwrap_or_default();

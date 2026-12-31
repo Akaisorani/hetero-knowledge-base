@@ -2,7 +2,7 @@
 use crate::{app_data, message, resident, scheduler, worker};
 use serde_json::{Value, json};
 use std::{path::Path, process::Stdio, sync::Arc, time::Duration};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, State};
 use tokio::{
     io::BufReader,
     process::{Child, ChildStdout, Command},
@@ -128,7 +128,7 @@ impl Client {
         })
     }
 
-    async fn request(&self, exe: &Path, home: &Path, request: &Value) -> Result<Value, String> {
+    async fn request(&self, app: &AppHandle, exe: &Path, home: &Path, request: &Value) -> Result<Value, String> {
         let mut data = serde_json::to_vec(request).map_err(message)?;
         data.push(b'\n');
         if data.len() > 16 * 1024 * 1024 {
@@ -149,6 +149,14 @@ impl Client {
             None => self.start(exe, home)?,
         };
         let mut reply = resident::exchange(&mut helper.child, &mut helper.pipe, &data).await?;
+        if request["action"] == "search" && let Some(id) = request["progress_id"].as_str() {
+            while let Some(progress) = reply.get("progress") {
+                let _ = app.emit("library-search-progress", json!({
+                    "id": id, "stage": progress["stage"], "library": progress["library"]
+                }));
+                reply = resident::read_reply(&mut helper.pipe).await?;
+            }
+        }
         if reply.get("result").is_none() && !reply["error"].is_string() {
             return Err("连接组件返回无效响应".into());
         }
@@ -243,5 +251,5 @@ pub async fn knowledge_links(
     } else {
         &state.operation
     };
-    client.request(&exe, &root, &request).await
+    client.request(&app, &exe, &root, &request).await
 }

@@ -62,13 +62,13 @@ v1.8.0 将成员、共享、同步和存储放在「知识库管理 → 知识�
 
 Windows 和 Linux 完整包均已内置[单中心混合联邦](docs/federation.md)。来源电脑可以向中心提供共享库，默认增量同步原件、文本和可用的向量、图谱及视听索引，禁止中心反向写入。中心支持离线混合检索和跨库多跳引用。仅需查询的 Agent 可用轻量包加入中心。
 
-CodeAgent 使用 [codeagent-heterokb.zip](https://github.com/Akaisorani/hetero-knowledge-base/releases/download/v1.8.8/codeagent-heterokb.zip)，插件 ID 为 `heterokb`。用 `/heterokb:hkb-settings` 选择授权库。CodeAgent、Codex、Claude 和 DSH 可以根据项目设计、历史决策或测试证据等问题主动查库，无需输入命令。是否调用由宿主模型决定。可指定只查某个库或本次不查库。
+CodeAgent 使用 [codeagent-heterokb.zip](https://github.com/Akaisorani/hetero-knowledge-base/releases/download/v1.8.9/codeagent-heterokb.zip)，插件 ID 为 `heterokb`。用 `/heterokb:hkb-settings` 选择授权库。CodeAgent、Codex、Claude 和 DSH 可以根据项目设计、历史决策或测试证据等问题主动查库，无需输入命令。是否调用由宿主模型决定。可指定只查某个库或本次不查库。
 
-以下步骤对应 [GitHub v1.8.8](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.8.8)。商店版按商店进度更新。
+以下步骤对应 [GitHub v1.8.9](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.8.9)。商店版按商店进度更新。
 
 1. **在资料所在电脑上**，打开「跨设备连接 → 共享本机知识库」，勾选要共享的库，点「共享并生成加入码」。保持应用运行，私下发送完整邀请。共享按整库生效，私人文件请留在未共享的库中。
 2. **在另一台电脑上**，打开「跨设备连接 → 加入服务器」，粘贴邀请，选择库并创建用户名。保存只显示一次的身份密钥，换机时使用「已有身份」。在「知识检索 → 设置检索范围」勾选需要的库即可联合检索。
-3. **只用 Agent** 也可以直接加入。DSH 在「添加插件」选择 `dsh-heterokb-1.3.4-windows-x64.tgz`，重启后打开 **DSH 设置 → 知识库**。已装旧版请先移除旧插件。Codex 和 Claude Code 解压对应系统的 `heterokb-agent` 包，在解压目录执行下方命令。把 codex 换成 claude 即可切换宿主，Windows 把 `./kb-link` 换成 `.\kb-link.exe`。无桌面环境在第二条后追加 `--terminal`。
+3. **只用 Agent** 也可以直接加入。DSH 在「添加插件」选择 `dsh-heterokb-1.3.5-windows-x64.tgz`，重启后打开 **DSH 设置 → 知识库**。已装旧版请先移除旧插件。Codex 和 Claude Code 解压对应系统的 `heterokb-agent` 包，在解压目录执行下方命令。把 codex 换成 claude 即可切换宿主，Windows 把 `./kb-link` 换成 `.\kb-link.exe`。无桌面环境在第二条后追加 `--terminal`。
 
 ```sh
 ./kb-link install --agent codex

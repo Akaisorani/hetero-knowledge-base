@@ -48,7 +48,7 @@ struct Defaults {
 fn defaults(app: AppHandle, saved_workspace: Option<PathBuf>) -> Result<Defaults, String> {
     compute::initialize(&app)?;
     let defaults = app_defaults(&app)?;
-    // Expose the default directory before the first ingest creates the workspace marker.
+    // The UI initializes the selected workspace before starting background services.
     if saved_workspace.as_ref().is_none_or(|path| path == &defaults.workspace) {
         fs::create_dir_all(&defaults.workspace).map_err(message)?;
     }
@@ -445,6 +445,9 @@ enum Request {
         test_model: bool,
         share_excerpts: bool,
         expect_action: Option<String>,
+    },
+    WorkspaceInit {
+        workspace: PathBuf,
     },
     Status {
         workspace: PathBuf,
@@ -964,6 +967,7 @@ impl Request {
                 }
                 args
             }
+            Self::WorkspaceInit { workspace } => vec!["__workspace-init".into(), workspace.into()],
             Self::Status { workspace } => {
                 vec!["status".into(), "--data-dir".into(), workspace.into()]
             }

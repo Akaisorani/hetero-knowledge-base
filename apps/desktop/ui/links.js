@@ -1,5 +1,5 @@
 import { bindCenter } from "./center.js";
-import { tr } from "./language.js";
+import { tr, bilingualError } from "./language.js";
 export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) {
   const request = (action, args = {}) => api.invoke("knowledge_links", {request:{action, ...args}});
   const status = $("link-status"), dialog = $("link-dialog");
@@ -9,7 +9,7 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
   bindCenter({$, node, button, request, choosePage, ask, secret, refresh, libraries:()=>catalog?.libraries || []});
   const run = fn => async (...args) => {
     try { await fn(...args); }
-    catch (e) { tell(String(e)); }
+    catch (e) { tell(bilingualError(e, "连接操作失败，请检查输入和网络。")); }
   };
   function bind(id, fn) {
     const btn = $("link-"+id);
@@ -123,7 +123,7 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
       await rememberCurrent();
       const r=await request("new",{name:value("label"),parent:value("parent")});
       await refresh();openLibrary(r.path);create.close();
-    }catch(err){$("create-error").textContent=String(err).replace(/^Error: /,"");}
+    }catch(err){$("create-error").textContent=bilingualError(err, "无法创建知识库，请检查名称和目录权限。");}
     finally{submit.disabled=false;}
   };
   bind("register",async()=>{
@@ -262,7 +262,19 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
   bind("connect",()=>{tab(false);choosePage("remote");$("link-host").focus();});
   bind("local",()=>choosePage("library"));
   bind("manage",async()=>{$("link-range").hidden=!$("link-range").hidden;if(!$("link-range").hidden)await refresh();});
+  function validateUser(required=false) {
+    const user=value("user").toLowerCase(), existing=$("link-existing").open;
+    const valid=(!required&&!user) || (user && [...user].length<=48 &&
+      (existing ? !/[\p{C}\p{Zl}\p{Zp}]/u.test(user) : /^[\p{L}\p{N}_. -]+$/u.test(user)));
+    const hint=$("link-user-error");
+    hint.hidden=!!valid;
+    hint.textContent=valid?"":"用户名需为 1–48 个字符，可用字母、数字、空格和 - _ . / Use 1–48 letters, numbers, spaces, hyphens, underscores or periods.";
+    $("link-user").setAttribute("aria-invalid",String(!valid));
+    return valid;
+  }
+  $("link-user").oninput=()=>validateUser();
   $("link-existing").ontoggle=()=>{
+    validateUser();
     $("link-user-label").textContent=$("link-existing").open?tr("用户名"):tr("创建用户名");
     $("link-proof").value="";
   };
@@ -304,7 +316,8 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
   };
   bind("join",async()=>{
     const ids=selected("link-space");
-    if(!ids.length || !value("user")) throw Error(tr("请至少选择一个知识库并填写用户名。"));
+    if(!validateUser(true)) { $("link-user").focus(); return; }
+    if(!ids.length) throw Error(tr("请至少选择一个知识库并填写用户名。"));
     if($("link-existing").open&&!value("proof"))throw Error(tr("请输入已有身份的密钥。"));
     tell(tr("正在加入…"));
     const r=await request("enroll",{...connection(),ids,provide:$("link-provide").checked,username:value("user"),proof:$("link-existing").open?value("proof"):""});
@@ -518,11 +531,56 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
     }
     return item;
   }
+  let activeSearch;
+  const listening=window.__TAURI__.event.listen("library-search-progress",({payload})=>{
+    if(activeSearch && payload.id===activeSearch.id) activeSearch.update(payload);
+  }).catch(()=>{ /* Elapsed time remains available without the event bridge. */ });
   app.links={
-    async search(query,mode,limit,focus) {
+    async withProgress(linked, runSearch) {
+      const panel=$("search-progress"), phase=$("search-phase"), list=$("search-libraries");
+      const rows=new Map(), completed=new Set(), id=crypto.randomUUID(), start=performance.now();
+      list.replaceChildren();
+      phase.textContent=linked?tr("正在确认检索范围…"):tr("本机检索中…");
+      for(const lib of linked?enabled:[]) {
+        const state=node("span",tr("等待检索"));
+        const row=node("div");
+        row.append(node("span",lib.local?tr("本机 · @",lib.name):tr("远端 · @",lib.name)),state);
+        rows.set(lib.id,{state,name:lib.name});
+        list.append(row);
+      }
+      const stages={directory:tr("正在获取远端知识库列表…"),graph:tr("正在核对远端关联…"),
+        supplement:tr("正在补查本机知识库…"),notes:tr("正在读取远端关联记忆…"),merge:tr("正在合并检索结果…")};
+      const labels={searching:tr("检索中"),done:tr("检索完成"),failed:tr("未能访问")};
+      activeSearch={id,update({stage,library}){
+        const row=rows.get(library);
+        if(Object.hasOwn(stages,stage)) {
+          phase.textContent=stages[stage]+(row?" · "+row.name:"");
+        } else if(row && Object.hasOwn(labels,stage)) {
+          row.state.dataset.stage=stage;
+          row.state.textContent=labels[stage];
+          if(stage!=="searching") completed.add(library);
+          phase.textContent=tr("正在检索 · 已处理 @ / @ 个库",completed.size,rows.size);
+        }
+      }};
+      const tick=()=>$("search-elapsed").textContent=tr("已用 @ 秒",Math.floor((performance.now()-start)/1000));
+      tick();
+      const timer=setInterval(tick,1000);
+      panel.hidden=false;
+      try {
+        if(linked) await listening;
+        return await runSearch(id);
+      } finally {
+        clearInterval(timer);
+        activeSearch=null;
+        panel.hidden=true;
+        list.replaceChildren();
+      }
+    },
+    async search(query,mode,limit,focus,progressId) {
       if(!enabled.length) throw Error(tr("请先选择一个知识库。"));
       const range=app.libraryRange;
       const args={query,mode:mode==="hybrid"?"guided":mode,limit,libraries:enabled.map(lib=>lib.id)};
+      if(progressId) args.progress_id=progressId;
       if(focus) {
         const ref=reference(focus.id,focus.version);
         await this.verify(focus.id,focus.version);
