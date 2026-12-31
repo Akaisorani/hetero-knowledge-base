@@ -87,13 +87,16 @@ GitHub 备用清单为 `https://github.com/Akaisorani/hetero-knowledge-base/rele
 | Windows 组件就绪 | `python -B scripts/release-candidate.py --windows OUT --draft ID` 包含预检。离线包先构建、解包、核验模型及运行时，随后上传与在线包构建重叠。两次打包共用锁。7z 不在 PATH 时加 `--seven-zip 路径`。本地构建省略 `--draft ID`。 |
 | Linux 每个架构验收通过 | `python -B scripts/release-candidate.py --linux OUT --arch ARCH --draft ID` 可在另一终端提前传完整包。同步执行下方 sas207 暂存与各端升级测试。 |
 | 两路结束且签名和校验表已备齐 | `python -B scripts/release-candidate.py --check OUT --draft ID` 校验十二个文件、桌面签名与 APK 大小和哈希，并发补传缺件，核对草稿全量。省略 `--draft ID` 仅本地校验。 |
+| 发布稳定版 | `python -B scripts/publish-updates.py OUT --release ID` 复核本地文件、远端标签与附件，发布为 GitHub Latest，切换 sas207，再从两个客户端入口读回同一份签名清单。两处都验证通过才算发布完成。 |
 
-ID 是当前版本已有 GitHub 草稿的数字编号，上传需 requests 和发布环境的 GH_TOKEN 或 GITHUB_TOKEN。失败后保留成品，待文件齐全重跑 `--check` 即可跳过相同文件。冲突时人工检查，不自动删除。脚本不切换 Latest 或 sas207。发布前仍需完成包级回归、APK 签名核对、标签提交和发布说明复核。草稿上传期间可继续复测，避免并发改写打包输入和产物。
+ID 是当前版本 GitHub Release 的数字编号，两步使用同一 ID。需 requests 和发布环境的 GH_TOKEN 或 GITHUB_TOKEN。构建期间保持草稿，缺包时重跑 `--check OUT --draft ID` 即可跳过相同文件。发布前完成包级回归、APK 签名核对和发布说明复核，将当前 HEAD 的版本标签推送到 GitHub。仅上传安装包不会让旧客户端发现更新。
+
+若发布中断，保留原目录和标签，重跑 `--release ID` 会复核已公开的附件，跳过已完成的切换。自动模式优先使用 sas207，只要该源返回有效清单，就不会继续查询 GitHub。任一来源仍返回旧清单时，发布命令会报错。
 
 1. Windows、Linux 与连接工具共享稳定版号。同步 Cargo、桌面配置、连接工具及云端信息接口的版本。只有破坏兼容性的通信改动才需要调整协议版本，届时一起更新主机、桌面、Linux 与手机的支持范围。
 2. [Linux 引擎工作流](../.github/workflows/linux-engine.yml) 为 x86_64、aarch64 各生成一份引擎。ARM64 在 AlmaLinux 8 编译并附带 OpenSSL 3，普通更新包必须同时在 glibc 2.28 和 Ubuntu 24.04 解包验收。按架构运行[完整包工作流](../.github/workflows/linux-bundle.yml)，填引擎运行 ID 和架构。它核对引擎来源，提取固定版本的同一 E5 模型，并在原生运行器验收解包结果与升级切换。下载对应的 `linux-ARCH-bundle` 工件并校验摘要，将包放在 OUT。也可在目标机器按 [Linux 部署](linux-deployment.md) 本机构建。分步组装时，`stage-linux-runtime.py`、`stage-linux-link.py`、`assemble-linux.py` 均传相同的 `--arch ARCH`，为每个架构使用独立空目录。清单保留旧键 `linux` 对应 x86_64，`linux-aarch64` 对应 ARM64，轻量连接包共用 `client`。
 3. 发布目录 OUT 需要同版 Windows 在线安装程序、Linux x86_64 和 aarch64 完整包、heterokb-agent-linux.tar.gz。发布账户执行 `python -B scripts/publish-updates.py OUT` 签名并回验 updates.json。脚本使用 Windows 当前账户 DPAPI 保护的本机签名密钥。私钥不得进入仓库、更新服务器、客户端或 GitHub。保留可恢复的发布账户及密钥备份。换签需先安排现有版本可验证的过渡发布。
-4. 复核哈希后加 `--publish` 上传到 sas207。可提前用 `--stage linux --stage linux-aarch64` 等仅上传文件。服务只分发 /desktop/updates.json 和清单引用的 /desktop/文件哈希，客户端验证 Ed25519 清单、平台文件名、版本、长度和 SHA-256。sas207 还需匹配已固定的 TLS 公钥。任一来源的安装文件必须与签名清单完全相同。
+4. 可提前用 `--stage linux --stage linux-aarch64` 等仅暂存文件。正式发布使用上表的 `--release ID`，`--publish` 仅维护 sas207。服务只分发 /desktop/updates.json 和清单引用的 /desktop/文件哈希，客户端验证 Ed25519 清单、平台文件名、版本、长度和 SHA-256。sas207 还需匹配已固定的 TLS 公钥。任一来源的安装文件必须与签名清单完全相同。
 5. 按[手机发布流程](../apps/android/updates/README.md)独立提高 versionCode 并沿用原有 APK 签名。GitHub 最新稳定 Release 保留 updates.json、上述四个安装文件、android.json、heterokb-android.apk 和 SHA256SUMS.txt。单独发布某一端时也要保留其他端的有效更新入口。Windows 离线包、DSH 和 [CodeAgent CAC](../integrations/codeagent/README.md) 随附。商店 MSIX 单独在 Partner Center 发布。
 6. 分别检查两个来源。Linux 用 `./kb update --check --source github` 和 `--source sas207`。Windows 在通用设置选择两个来源，手机在应用更新页切换。为修复错误发布，请提高版号重新发版，客户端不自动降级。
 7. 每次发布后用 `ssh sas207 'df -h /; du -sh /opt/heterokb-updates/releases'` 复查空间。桌面和 Android 的 `--publish` 在发布锁内核对原清单、校验新文件、切换清单，再删除上一清单中已被替换的安装包。保留共用文件、暂停清单引用的 APK 和其他暂存包。`--stage` 不清理。若提示清理失败，核对当前清单和待发布任务后单独处理遗留文件。

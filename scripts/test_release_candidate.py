@@ -1,4 +1,4 @@
-"""Offline regression cases for draft staging. No live credentials or HTTP."""
+"""Offline regression cases for draft staging and stable releases."""
 
 from pathlib import Path
 import runpy
@@ -11,6 +11,7 @@ from unittest.mock import Mock, patch
 import requests
 
 candidate = runpy.run_path(str(Path(__file__).with_name("release-candidate.py")))
+publisher = runpy.run_path(str(Path(__file__).with_name("publish-updates.py")))
 Draft = candidate["Draft"]
 
 
@@ -159,6 +160,68 @@ class Staging(unittest.TestCase):
             )
             with self.assertRaises(ValueError):
                 candidate["check_assets"](sums.parent)
+
+
+class Publication(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name)
+        (self.path / "updates.json").write_bytes(b"signed")
+        self.files = {"updates.json": candidate["digest"](self.path / "updates.json")}
+        self.tag = "v" + candidate["VERSION"]
+        self.release = dict(id=17, tag_name=self.tag, draft=True, prerelease=False, assets=[
+            dict(name="updates.json", size=6, state="uploaded", digest="sha256:" + self.files["updates.json"])
+        ])
+        self.old = dict(id=16, tag_name="v1.0.0")
+        self.http = Mock()
+        self.http.patch.return_value.status_code = 200
+        self.enterContext(patch("subprocess.check_output", return_value="head\n"))
+
+    def promote(self, latest, after=None):
+        replies = [{"object": {"type": "commit", "sha": "head"}}, self.release, latest, after]
+        self.http.get.side_effect = [Mock(status_code=200, json=Mock(return_value=r)) for r in replies]
+        publisher["promote"](candidate, self.http, 17, self.path, self.files)
+
+    def test_missing_manifest_or_newer_latest_blocks_publication(self):
+        with self.assertRaises(ValueError):
+            self.promote(dict(id=18, tag_name="v99.0.0"))
+        self.release["assets"].clear()
+        with self.assertRaisesRegex(ValueError, "Incomplete"):
+            self.promote(self.old)
+        self.http.patch.assert_not_called()
+
+    def test_make_latest_requires_confirmation_and_is_resumable(self):
+        with self.assertRaisesRegex(ValueError, "GitHub Latest"):
+            self.promote(self.old, self.old)
+        self.assertEqual(self.http.patch.call_args.kwargs["json"], {"draft": False, "make_latest": "true"})
+        self.release["draft"] = False
+        self.promote(self.release)
+        self.http.patch.assert_called_once()
+
+    def test_retry_with_sas207_already_live_still_checks_both_sources(self):
+        publish = publisher["publish"]
+        promote = Mock()
+        transfer = Mock()
+        with patch.dict(publish.__globals__, remote=Mock(return_value=b"signed")), \
+                patch.object(publisher["updates"], "transfer", transfer), patch("subprocess.run") as run:
+            for source in ("sas207", "github"):
+                transfer.reset_mock()
+                transfer.side_effect = lambda name: b"old" if name == source else b"signed"
+                with self.assertRaisesRegex(ValueError, source):
+                    publish(self.path, b"signed", {}, promote)
+            self.assertEqual(promote.call_count, 2)
+            self.assertEqual([c.args[0] for c in transfer.call_args_list], ["sas207", "github"])
+            run.assert_not_called()
+
+    def test_failed_github_publish_leaves_sas207_manifest_untouched(self):
+        publish = publisher["publish"]
+        promote = Mock(side_effect=ValueError("Incomplete"))
+        with patch.dict(publish.__globals__, remote=Mock(return_value=b"")), patch("subprocess.run") as run:
+            with self.assertRaisesRegex(ValueError, "Incomplete"):
+                publish(self.path, b"signed", {}, promote)
+            run.assert_called_once()
+            self.assertEqual(run.call_args.args[0][0], "scp")
 
 
 if __name__ == "__main__":

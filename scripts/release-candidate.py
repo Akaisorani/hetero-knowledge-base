@@ -180,14 +180,19 @@ def check_assets(directory):
     return expected
 
 
+def github_session():
+    import requests
+
+    session = requests.Session()
+    token = os.getenv("GH_TOKEN") or os.getenv("GITHUB_TOKEN")
+    require(token, "Set GH_TOKEN or GITHUB_TOKEN for GitHub releases")
+    session.headers["Authorization"] = "Bearer " + token
+    return session
+
+
 class Draft:
     def __init__(self, number):
-        import requests
-
-        self.session = requests.Session()
-        token = os.getenv("GH_TOKEN") or os.getenv("GITHUB_TOKEN")
-        require(token, "Set GH_TOKEN or GITHUB_TOKEN for draft uploads")
-        self.session.headers["Authorization"] = "Bearer " + token
+        self.session = github_session()
         self.route = f"/releases/{number}"
         self.assets()
 
@@ -211,7 +216,7 @@ class Draft:
             and asset.get("name") == path.name
             and asset.get("size") == path.stat().st_size
             and asset.get("digest") == "sha256:" + sha,
-            f"Conflicting draft asset: {path.name}. Inspect the draft, nothing was deleted.",
+            f"Conflicting release asset: {path.name}. Inspect the release, nothing was deleted.",
         )
 
     def pending(self, directory, files):
@@ -387,6 +392,9 @@ def main():
     if args.check and draft:
         require(not draft.pending(args.check, files), "Missing draft files")
     print("PASS. No public release or update channel was changed.")
+    if args.check and draft:
+        print(f"To publish GitHub Latest and sas207: python -B scripts/publish-updates.py "
+              f'"{args.check}" --release {args.draft}')
 
 
 if __name__ == "__main__":
