@@ -15,9 +15,12 @@ from sync_status import Progress, TransferIssue, failure, safe_label, source_err
 
 from federated_index import Index, InvalidFile, db, digest, terms
 from hub import Hub, Problem, encode, require
-from link import offload
+from link import interactive, offload
 
 PATH = "/v1/federation"
+INTERACTIVE = {"query", "notes"}
+YIELDING = {"list", "blocks"}
+SYNC_SLICE = .1
 
 
 def state(home):
@@ -85,9 +88,9 @@ class Origin:
 
     def handle(self, request):
         action = request["op"]
+        active_delta = self.delta
         entries = self.offered()
         if action == "list":
-            self.delta.clear()
             out = []
             for sid, (name, root, opt) in entries.items():
                 mode = opt.get("sync", "on")
@@ -118,6 +121,10 @@ class Origin:
                     row["stamp"] = None
                     row["issue"] = code
                 out.append(row)
+            # A slow export can still serve the previous manifest. Drop the
+            # old (potentially very large) sets only at handover. Reads that
+            # already started keep their own snapshot until they finish.
+            self.delta = {}
             with db(state(self.home), True) as c:
                 return c.execute("SELECT identity FROM hosts").fetchone()[0], out
         sid = request["sid"]
@@ -139,9 +146,12 @@ class Origin:
                 return True
             return idx.blocks(request["files"])
         if action == "query":
-            return idx.query(
-                request["args"], delta=self.delta[sid] if request.get("delta") else None
+            result = idx.query(
+                request["args"], delta=active_delta[sid] if request.get("delta") else None
             )
+            if idx.status()[0] != request["stamp"]:
+                raise TransferIssue("snapshot")
+            return result
         if action == "contribute":
             require(opt.get("write") is True)
             return contribute(
@@ -150,6 +160,59 @@ class Origin:
         if action == "notes":
             return notes(self.home, sid, request["args"])
         raise Problem("不支持此操作")
+
+
+async def origin_reply(origin, job):
+    try:
+        run = interactive if job["op"] in INTERACTIVE else offload
+        return dict(result=await run(origin.handle, job))
+    except TransferIssue as exc:
+        return dict(error=True, issue=exc.code, file=exc.name)
+    except (KeyError, ValueError, OSError, Problem, sqlite3.Error):
+        return dict(error=True)
+
+
+async def serve_offer(origin, pipe):
+    """One outstanding export or file read, plus one interactive call.
+
+    Both ends keep single-reader, ordered framing even on a TLS relay. A
+    slow sync job continues in the executor while its caller polls for the
+    result. Queries can take the next turn without opening another tunnel.
+    """
+    pending = None
+    try:
+        while True:
+            job = await pipe.recv()
+            op = job["op"]
+            if "sync_id" in job:
+                ticket = job["sync_id"]
+                require(type(ticket) is int and 0 < ticket < 2**63)
+                if op == "poll":
+                    require(pending is not None and pending[0] == ticket)
+                else:
+                    require(op in YIELDING and pending is None)
+                    pending = ticket, asyncio.create_task(origin_reply(origin, job))
+                work = pending[1]
+                if not (await asyncio.wait({work}, timeout=SYNC_SLICE))[0]:
+                    await pipe.send(dict(busy=True, sync_id=ticket))
+                    continue
+                pending = None
+                await pipe.send(dict(work.result(), sync_id=ticket))
+                continue
+            # A legacy center sends untagged requests only. In particular,
+            # never run a mutation concurrently with an unfinished export.
+            require(op != "poll" and (pending is None or op in INTERACTIVE))
+            work = asyncio.create_task(origin_reply(origin, job))
+            try:
+                while not (await asyncio.wait({work}, timeout=10))[0]:
+                    await pipe.send(dict(busy=True))
+                await pipe.send(work.result())
+            finally:
+                work.cancel()
+    finally:
+        if pending:
+            pending[1].cancel()
+            await asyncio.gather(pending[1], return_exceptions=True)
 
 
 async def offer(home, host, source):
@@ -162,26 +225,10 @@ async def offer(home, host, source):
         pipe = await negotiate(Relay(sock), options(), False)
         try:
             await pipe.send(
-                dict(path=PATH, method="ATTACH", token=source["token"], host=host)
+                dict(path=PATH, method="ATTACH", token=source["token"], host=host,
+                     yield_sync=True)
             )
-            while True:
-                job = await pipe.recv()
-                try:
-                    # Building the portable index for a large first scan can
-                    # exceed the relay idle limit. Keep this dedicated channel
-                    # alive without replaying a write.
-                    work = asyncio.create_task(offload(origin.handle, job))
-                    try:
-                        while not (await asyncio.wait({work}, timeout=10))[0]:
-                            await pipe.send(dict(busy=True))
-                        value = work.result()
-                    finally:
-                        work.cancel()
-                    await pipe.send(dict(result=value))
-                except TransferIssue as exc:
-                    await pipe.send(dict(error=True, issue=exc.code, file=exc.name))
-                except (KeyError, ValueError, OSError, Problem, sqlite3.Error):
-                    await pipe.send(dict(error=True))
+            await serve_offer(origin, pipe)
         finally:
             if isinstance(pipe, Direct):
                 await pipe.close()
@@ -225,28 +272,65 @@ async def maintain(home):
 
 
 class Peer:
-    def __init__(self, pipe):
+    def __init__(self, pipe, yield_sync=False):
         self.pipe = pipe
         self.lock = asyncio.Lock()
+        self.sync_lock = asyncio.Lock()
+        self.yield_sync = yield_sync
+        self.ticket = 0
         self.live = {}
         self.failed = False
         self.withdrawn = set()
 
+    async def frame(self, msg):
+        require(not self.failed)
+        if msg["op"] in INTERACTIVE or msg["op"] == "contribute":
+            require(msg["sid"] not in self.withdrawn)
+        try:
+            await self.pipe.send(msg)
+            while True:
+                reply = await asyncio.wait_for(self.pipe.recv(), 30)
+                require(reply.get("sync_id") == msg.get("sync_id"))
+                if "sync_id" in msg or reply.get("busy") is not True:
+                    return reply
+        except BaseException:
+            self.failed = True
+            raise
+
+    async def exchange(self, msg):
+        if msg["op"] not in INTERACTIVE:
+            async with self.lock:
+                return await self.frame(msg)
+        # A caller may time out while a reply is in flight. Finish draining
+        # that one frame before releasing the channel to the next caller.
+        await self.lock.acquire()
+        def drained(task):
+            self.lock.release()
+            if not task.cancelled():
+                task.exception()
+        task = asyncio.create_task(self.frame(msg))
+        task.add_done_callback(drained)
+        return await asyncio.shield(task)
+
     async def call(self, op, **args):
-        async with self.lock:
-            require(not self.failed)
-            try:
-                await self.pipe.send(dict(op=op, **args))
-                while True:
-                    reply = await asyncio.wait_for(self.pipe.recv(), 30)
-                    if reply.get("busy") is not True:
-                        break
-            except BaseException:
-                self.failed = True
-                raise
-            if "result" not in reply:
-                raise TransferIssue(reply.get("issue"), reply.get("file"))
-            return reply["result"]
+        msg = dict(op=op, **args)
+        if not self.yield_sync or op in INTERACTIVE:
+            reply = await self.exchange(msg)
+        else:
+            # Keep writes and sync operations in order. asyncio.Lock is fair,
+            # so an already waiting read runs before the next poll.
+            async with self.sync_lock:
+                if op in YIELDING:
+                    self.ticket += 1
+                    msg["sync_id"] = self.ticket
+                reply = await self.exchange(msg)
+                while reply.get("busy") is True:
+                    reply = await self.exchange(dict(op="poll", sync_id=self.ticket))
+        if op in INTERACTIVE:
+            require(not self.failed and args["sid"] not in self.withdrawn)
+        if "result" not in reply:
+            raise TransferIssue(reply.get("issue"), reply.get("file"))
+        return reply["result"]
 
 
 class Center:
@@ -258,6 +342,7 @@ class Center:
         self.progress = Progress(self.registry, db)
         self.archive_retries = {}
         self.peers = {}
+        self.prebuilder = None
         self.relay_rate = max(0, int(os.environ.get("HKB_RELAY_SYNC_KIB", "0"))) * 1024
         self.relay_next = 0.0
         with db(self.registry) as c:
@@ -295,6 +380,8 @@ class Center:
         from replica_engines import purge
 
         p = self.path(key)
+        if self.prebuilder:
+            self.prebuilder.cancel(p)
         purge(p)
         for suffix in ("", "-shm", "-wal"):
             Path(str(p) + suffix).unlink(missing_ok=True)
@@ -409,6 +496,10 @@ class Center:
                 self.progress.failed(key, name, previous, info, exc)
             if peer.failed:
                 raise
+        finally:
+            # A paused or interrupted pass must revert to full live reads.
+            if key in peer.live:
+                peer.live[key].pop("delta", None)
 
     async def transfer(self, peer, op, **args):
         """Pace bulk relay traffic without holding the peer lock during sleep."""
@@ -510,11 +601,11 @@ class Center:
         info["stage"] = "提交副本"
         if first_error:
             await offload(idx.publish_verified, ref["stamp"])
-            peer.live[key].pop("delta", None)
             info["stage"] = first_stage
             raise first_error
         await offload(idx.commit, ref["stamp"])
-        peer.live[key].pop("delta", None)
+        if self.prebuilder:
+            self.prebuilder.schedule(idx.path, ref["stamp"])
         return True
 
     async def attach(self, pipe, msg):
@@ -525,7 +616,7 @@ class Center:
             and not workspace.startswith("private:")
             and device not in self.peers
         )
-        peer = self.peers[device] = Peer(pipe)
+        peer = self.peers[device] = Peer(pipe, yield_sync=msg.get("yield_sync") is True)
         try:
             while True:
                 grants(self.home, token)
@@ -600,17 +691,20 @@ class Center:
         idx = Index(self.path(key)) if self.path(key).exists() else None
         stamp = idx.status()[0] if idx else ""
         if not ref and not stamp and idx and idx.partial():
-            return await offload(idx.query, args, False, None, True)
+            return await interactive(idx.query, args, False, None, True)
         if not ref or stamp == ref["stamp"]:
             require(stamp)
-            return await offload(idx.query, args)
+            return await interactive(idx.query, args)
         delta = ref.get("delta", False)
         try:
-            hits = await peer.call("query", args=args, **ref)
             if delta and stamp:
-                central = await offload(idx.query, args, True)
+                # Only the manifest-confirmed unchanged subset is safe to
+                # read concurrently with the live delta. Keep result order.
+                hits, central = await asyncio.gather(
+                    peer.call("query", args=args, **ref), interactive(idx.query, args, True)
+                )
                 if idx.status()[0] == ref["stamp"]:
-                    return await offload(idx.query, args)
+                    return await interactive(idx.query, args)
                 # Alternate the two ranked lists so a broad delta cannot bury all
                 # unchanged matches. The client applies its cross-library rerank.
                 hits = [
@@ -619,10 +713,12 @@ class Center:
                     for group in (hits, central)
                     for row in group[i : i + 1]
                 ]
+            else:
+                hits = await peer.call("query", args=args, **ref)
             return hits[: args.get("limit", 10)]
         except (ConnectionError, EOFError, OSError):
             require(stamp)
-            return await offload(idx.query, args)
+            return await interactive(idx.query, args)
 
     async def request(self, msg):
         try:
@@ -691,7 +787,7 @@ class Center:
                     stamp = Index(path).status()[0]
                     require(stamp and (not ref or ref["stamp"] == stamp))
                     paths[lib] = path
-                value = await offload(traverse, paths, args["seeds"])
+                value = await interactive(traverse, paths, args["seeds"])
                 for lib in keys:
                     self.library(lib)
             elif op == "notes":
@@ -732,6 +828,9 @@ class Center:
                     value = contribute(self.home, scope, author, args)
             else:
                 raise Problem("未知请求")
+            if key and op in INTERACTIVE:
+                self.library(key)
+                grants(self.home, header[7:])
             return dict(status=200, body=encode(value).decode())
         except (
             ValueError,

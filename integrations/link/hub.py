@@ -336,12 +336,50 @@ def lookup(source, query, scope, mode, candidates, focus=None):
     return results, warnings
 
 
+def parallel_reads(sources, read):
+    """Allow four in-flight reads per center, with eight workers across centers."""
+    if not sources:
+        return {}
+    from collections import deque
+    from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+
+    # Import once before a cold zipapp starts several transport threads.
+    if any(src.get("url","").startswith("kb://") for src in sources.values()):
+        __import__("network")
+    queues = {}
+    for key, src in sources.items():
+        host = src.get("host_id") or src.get("url")
+        queues.setdefault(host, deque()).append(key)
+    jobs, pending = {}, {}
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        def start(host):
+            key = queues[host].popleft()
+            job = jobs[key] = pool.submit(read, key, sources[key])
+            pending[job] = host
+
+        # Schedule one per host before filling spare lanes. Never occupy a
+        # worker waiting for a fifth connection to the same busy server.
+        for _ in range(4):
+            for host, queue in queues.items():
+                if queue:
+                    start(host)
+        while any(queues.values()):
+            finished, _ = wait(pending, return_when=FIRST_COMPLETED)
+            for job in finished:
+                host = pending.pop(job)
+                if queues[host]:
+                    start(host)
+    # Progress is live. Ranking and per-library errors retain selection order.
+    return {key:jobs[key] for key in sources}
+
+
 def expand_graph(sources,ranked,warnings,errors,focus,progress=None):
     # Never send IDs to another host, an origin node or a personal library.
     groups={}
     for key,src in sources.items():
         if src.get("federated") and src.get("status") in ("synced","offline") and key not in errors:
             groups.setdefault(src["host_id"],[]).append(key)
+    requests={}
     for keys in groups.values():
         roots=sorted(((s,h) for s,h in ranked if h["library"] in keys and
                       not h["object_id"].startswith("memory:") and
@@ -350,11 +388,17 @@ def expand_graph(sources,ranked,warnings,errors,focus,progress=None):
             continue
         score=roots[0][0]
         seeds=[[h["library"],h["object_id"],h["file_version"]] for s,h in roots[:4] if s>=score*.8]
-        first=keys[0]
+        requests[keys[0]]=(score,dict(libraries=keys,seeds=seeds))
+    def traverse(first, src):
         if progress:
             progress("graph", first)
+        return center_call(src,"traverse",requests[first][1])
+    replies=parallel_reads({key:sources[key] for key in requests}, traverse)
+    for first,reply in replies.items():
+        score,request=requests[first]
+        keys=request["libraries"]
         try:
-            results=center_call(sources[first],"traverse",dict(libraries=keys,seeds=seeds))
+            results=reply.result()
             for item in results:
                 lib=item["library"]
                 r=item["retrieval"]
@@ -407,12 +451,7 @@ def search(sources, args, progress=None):
     if limit is not None:
         require(type(limit) is int and limit > 0)
         candidates = min(30, max(limit, candidates))
-    # A cold zipapp can expose a partially initialised network module to a
-    # second loader thread. Finish importing it before the first parallel fan-out.
-    if any(src.get("url","").startswith("kb://") for src in sources.values()):
-        __import__("network")
     # Each source receives exactly the user's query. Never forward local snippets, memory or IDs.
-    import concurrent.futures
     def query_library(key, src):
         if progress:
             progress("searching", key)
@@ -426,37 +465,34 @@ def search(sources, args, progress=None):
             progress("done", key)
         return result
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-        futures = {key:pool.submit(query_library, key, src) for key,src in sources.items()}
-        # Progress follows actual completion order, ranking retains selection order.
-        for key, future in futures.items():
-            try:
-                items, notes = future.result()
-                if notes:
-                    warnings[key] = notes
-                seen = set()
-                for i, item in enumerate(items):
-                    oid = item.get("object_id")
-                    rev = item.get("file_version") or item.get("source",{}).get("version")
-                    if not oid or not rev or (oid,rev) in seen:
-                        continue
-                    seen.add((oid,rev))
-                    text = preview(item)
-                    if not text and str(oid).startswith("file-"):
-                        continue
-                    score = 1/(4+i) + 0.18*sum(t in text.lower() for t in terms)/max(1,len(terms))
-                    hit = dict(library=key, name=sources[key]["name"],
-                               object_id=oid,file_version=rev,excerpt=text,
-                               visibility=item.get("visibility"),rank=i+1,**citation_location(item))
-                    if oid.startswith("memory:link-"):
-                        hit.update({k:item[k] for k in ("author","relation","reference","created","title")})
-                    if args.get("_desktop") or sources[key].get("federated"):
-                        for field in ("kind","retrieval","visual"):
-                            if field in item:
-                                hit[field] = item[field]
-                    ranked.append((score,hit))
-            except Exception:
-                errors.append(key)
+    for key, future in parallel_reads(sources,query_library).items():
+        try:
+            items, notes = future.result()
+            if notes:
+                warnings[key] = notes
+            seen = set()
+            for i, item in enumerate(items):
+                oid = item.get("object_id")
+                rev = item.get("file_version") or item.get("source",{}).get("version")
+                if not oid or not rev or (oid,rev) in seen:
+                    continue
+                seen.add((oid,rev))
+                text = preview(item)
+                if not text and str(oid).startswith("file-"):
+                    continue
+                score = 1/(4+i) + 0.18*sum(t in text.lower() for t in terms)/max(1,len(terms))
+                hit = dict(library=key, name=sources[key]["name"],
+                           object_id=oid,file_version=rev,excerpt=text,
+                           visibility=item.get("visibility"),rank=i+1,**citation_location(item))
+                if oid.startswith("memory:link-"):
+                    hit.update({k:item[k] for k in ("author","relation","reference","created","title")})
+                if args.get("_desktop") or sources[key].get("federated"):
+                    for field in ("kind","retrieval","visual"):
+                        if field in item:
+                            hit[field] = item[field]
+                ranked.append((score,hit))
+        except Exception:
+            errors.append(key)
     if mode in ("guided","prepared","contextual","hybrid") and scope!="memory" and args.get("graph",True):
         expand_graph(sources,ranked,warnings,errors,focus,progress)
     # Only a public, syntactically bounded issue number can trigger a follow-up.
@@ -485,18 +521,26 @@ def search(sources, args, progress=None):
     if scope=="all":
         # A correction need not repeat the search terms. Send only public IDs
         # back to their own center, and only to selected contribution stores.
+        lookups={}
         for key,src in sources.items():
             if not src.get("center") or key in errors:
                 continue
             refs={(s["federated"],hit["object_id"],hit["file_version"]):score
                   for score,hit in ranked for s in [sources[hit["library"]]]
                   if s.get("federated") and s["host_id"]==src["host_id"] and not hit["object_id"].startswith("memory:")}
-            if not refs:
-                continue
-            if progress:
-                progress("notes", key)
+            if refs:
+                lookups[key]=refs
+        if lookups and progress:
+            progress("notes", next(iter(lookups)) if len(lookups)==1 else None)
+        # Overlap independent reads, but keep the same stable tie-breaking order.
+        def read_notes(key,src):
+            return center_call(src,"notes",dict(refs=list(lookups[key])[:64]))
+        replies=parallel_reads({key:sources[key] for key in lookups}, read_notes)
+        for key,reply in replies.items():
+            refs=lookups[key]
+            src=sources[key]
             try:
-                related=center_call(src,"notes",dict(refs=list(refs)[:64]))
+                related=reply.result()
                 for row in related:
                     ref=row["reference"]
                     score=refs[ref["workspace_id"],ref["object_id"],ref["file_version"]]
@@ -540,16 +584,15 @@ def answer_evidence(group, hits):
                 "检索范围已变化，请重新检索")
         refs.append((group[key], dict(object_id=oid, file_version=version)))
 
-    def read(pair):
-        source, ref = pair
+    def read(index, source):
+        ref = refs[index][1]
         item = evidence(source, ref)
         require(item.get("object_id") == ref["object_id"] and
                 item.get("file_version") == ref["file_version"], "引用版本已变化，请重新检索")
         return (item.get("excerpt") or item.get("text") or "")[:1600]
 
-    import concurrent.futures
-    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-        return dict(texts=list(pool.map(read, refs)))
+    replies = parallel_reads({i:src for i,(src,_) in enumerate(refs)}, read)
+    return dict(texts=[reply.result() for reply in replies.values()])
 
 
 def proposal(source, args):
@@ -694,25 +737,41 @@ class Hub:
             self.children={}
             self.local_copies={}
             self.unavailable_centers=[]
-            seen=set()
-            for src in sorted(self.sources.values(),key=lambda s:not self.authorized(s)):
+            candidates={}
+            ordered=sorted(self.sources.values(),key=lambda s:not self.authorized(s))
+            for position,src in enumerate(ordered):
                 host=src.get("host_id")
-                if not src.get("center") or src.get("personal") or host in seen:
+                if not src.get("center") or src.get("personal"):
                     continue
                 selected=self.authorized(src)
                 explicit=self.grants.get("children",{}).get(src["id"],[])
                 if self.agent and not selected and not explicit and (
                         not manage or src.get("agent_only") not in (None, self.agent)):
                     continue
-                if self.progress:
-                    self.progress("directory", src["id"])
-                try:
-                    listing=center_call(src,"list")
-                except Exception:
-                    if manage:
-                        self.unavailable_centers.append(host)
-                    continue
-                seen.add(host)
+                candidates.setdefault(host,[]).append((position,src,selected,explicit))
+
+            def directory(host,_):
+                # Try alternate grants only after the preceding one fails.
+                for position,src,selected,explicit in candidates[host]:
+                    if self.progress:
+                        self.progress("directory", src["id"])
+                    try:
+                        listing=center_call(src,"list")
+                    except Exception:
+                        continue
+                    return position,src,selected,explicit,listing
+
+            replies=parallel_reads({host:rows[0][1] for host,rows in candidates.items()}, directory)
+            # A successful fallback can occur later than another center's
+            # primary in the original order. Preserve that order on merge.
+            listings=[]
+            for host,reply in replies.items():
+                result=reply.result()
+                if result is not None:
+                    listings.append(result)
+                elif manage:
+                    self.unavailable_centers.append(host)
+            for _,src,selected,explicit,listing in sorted(listings,key=lambda row:row[0]):
                 for lib in listing:
                     key=lib["workspace_id"]
                     require(re.fullmatch("fed-[a-f0-9]{40}",key))
@@ -723,7 +782,6 @@ class Hub:
                                             name=lib["name"],sync=lib["sync"],status=lib["status"],
                                             updated=lib["updated"],write=lib["write"] is True,
                                             enabled=key not in self.data.get("hidden_federated",[]))
-            self.unavailable_centers=list(dict.fromkeys(h for h in self.unavailable_centers if h not in seen))
             if self.children:
                 local=self.local_list()
                 pairs=same_workspaces(self.root,[*local.values(),*self.children.values()],self.sources.values())

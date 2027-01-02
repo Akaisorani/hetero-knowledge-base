@@ -60,13 +60,13 @@ Extract Linux into a dedicated directory and run `./kb update`, or `./kb-link up
 
 ## Connect devices and configure agents
 
-For CodeAgent install [codeagent-heterokb.zip](https://github.com/Akaisorani/hetero-knowledge-base/releases/download/v1.8.9/codeagent-heterokb.zip) and select libraries with `/heterokb:hkb-settings`. CodeAgent, Codex, Claude and DSH can look up project decisions, documents and test evidence without a slash command. The host model decides when to search. You can limit a lookup to one library or ask to skip it.
+For CodeAgent install [codeagent-heterokb.zip](https://github.com/Akaisorani/hetero-knowledge-base/releases/download/v1.8.10/codeagent-heterokb.zip) and select libraries with `/heterokb:hkb-settings`. CodeAgent, Codex, Claude and DSH can look up project decisions, documents and test evidence without a slash command. The host model decides when to search. You can limit a lookup to one library or ask to skip it.
 
-These steps apply to [GitHub v1.8.9](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.8.9). The Store version can differ.
+These steps apply to [GitHub v1.8.10](https://github.com/Akaisorani/hetero-knowledge-base/releases/tag/v1.8.10). The Store version can differ.
 
 1. **On the host**, open **Device sharing → Share local libraries**, choose libraries, and select **Share and create code**. Keep the app running. Share the invitation privately. Sharing includes entire libraries. Keep sensitive files in a separate unshared library.
 2. **On another computer**, choose **Device sharing → Join server**. Paste the invitation, select libraries and create a username. Keep the one-time display of your identity key safe. Choose **Use existing identity** on later devices. Select **Search → Choose libraries** to search across devices.
-3. **Agent only** works without the desktop app. In DSH, remove earlier versions, add `dsh-heterokb-1.3.5-windows-x64.tgz`, restart, then go to **Settings → 知识库** and select English. For Codex or Claude Code, extract the matching `heterokb-agent` archive into a permanent folder. Run the following there. Replace codex with claude for Claude Code. Use `.\kb-link.exe` on Windows. Add `--terminal` to the second command on headless Linux. Linux needs Python 3 and cryptography.
+3. **Agent only** works without the desktop app. In DSH, remove earlier versions, add `dsh-heterokb-1.3.6-windows-x64.tgz`, restart, then go to **Settings → 知识库** and select English. For Codex or Claude Code, extract the matching `heterokb-agent` archive into a permanent folder. Run the following there. Replace codex with claude for Claude Code. Use `.\kb-link.exe` on Windows. Add `--terminal` to the second command on headless Linux. Linux needs Python 3 and cryptography.
 
 ```sh
 ./kb-link install --agent codex

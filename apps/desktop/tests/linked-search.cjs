@@ -118,6 +118,8 @@ async function testBusyUpdate(page, english) {
   await page.evaluate(() => window.endSearch());
   await tasks.waitFor({state:"hidden"});
   assert.equal(await page.isVisible("#search-progress"),false);
+  await page.click("#search-timings summary");
+  assert.match(await page.innerText("#search-timings"),english?/Total time excludes answer generation/:/总时间不含综合回答/);
   assert.equal(await button.innerText(), english ? "Install and restart" : "安装并重启");
   assert.deepEqual(await page.evaluate(() => window.updates), ["download"]);
   await button.click();

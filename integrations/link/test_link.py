@@ -14,6 +14,49 @@ from setup_link import create
 
 
 class FederationReconnect(unittest.IsolatedAsyncioTestCase):
+    async def test_slow_reads_overlap_without_mixing_frames_or_parallelizing_writes(self):
+        import network
+        url = "kb://localhost:38763/test"
+        gate = asyncio.Event()
+        full = asyncio.Event()
+        pipes = []
+        class Tunnel:
+            def __init__(self):
+                self.sock = Mock()
+                self.pending = None
+                pipes.append(self)
+            async def send(self, message):
+                assert self.pending is None
+                self.pending = message
+                if len(pipes) == 4:
+                    full.set()
+            async def recv(self):
+                await gate.wait()
+                response, self.pending = self.pending, None
+                return self, response
+
+        def call(op, i):
+            msg = dict(path="/v1/federation", method="POST", body=json.dumps(dict(op=op, id=i)))
+            return asyncio.create_task(network.exchange(url, msg))
+
+        with patch.dict(network._sessions, {}, clear=True), patch.dict(network._read_slots, {}, clear=True), \
+                patch("network.offload", new=AsyncMock()), patch("network.negotiate", side_effect=lambda *_: Tunnel()):
+            reads = [call("query", i) for i in range(8)]
+            try:
+                await asyncio.wait_for(full.wait(), 3)
+                write = call("contribute", 8)
+                await asyncio.sleep(0)
+                self.assertFalse(write.done())
+            finally:
+                gate.set()
+            results = await asyncio.gather(*reads, write)
+            self.assertEqual(len(pipes), 4)
+            self.assertEqual([json.loads(m["body"])["id"] for _,m in results], list(range(9)))
+            self.assertIs(results[-1][0], network._sessions[url].pipe)
+            self.assertIs((await call("query", 9))[0], network._sessions[url].pipe)
+            for session in network._sessions.values():
+                await session.close()
+
     async def test_only_clean_frame_boundary_is_normal(self):
         for data, exit_code, error in (
             (b"", 0, None), (b"", 1, ConnectionResetError),

@@ -6,33 +6,28 @@ import hashlib
 import json
 import os
 import shutil
-import threading
 
 from federated_index import db
 from hub import Problem, require
 from replica_features import VISUAL
+from replica_locks import locked
 
 ASSETS = {
     "e5": "HKB_E5_MODEL",
     "fixed": "HKB_VISION_MODEL",
     "naflex": "HKB_NAFLEX_MODEL",
 }
-# Serialize model loads, derived index publication and withdrawal. SQLite readers
-# hold a consistent snapshot even if the next generation commits concurrently.
-LOCK = threading.RLock()
 
 
 def purge(path):
-    with LOCK:
+    with locked(path):
         root = path.with_suffix(".engines")
         if root.exists():
             shutil.rmtree(root)
 
 
 def embed(profile, text):
-    return native.call(
-        "embed", profile=profile, text=text, model=os.environ[ASSETS[profile]]
-    )
+    return native.query_vector(profile, text, os.environ[ASSETS[profile]])
 
 
 def shards(c, root, stamp):
@@ -54,15 +49,20 @@ def shards(c, root, stamp):
     return ids
 
 
-def build(c, profile, prefix, path):
+def build(c, profile, prefix, path, subset=None, *, call=None):
     dim = 384 if profile == "e5" else 768
 
     def batches():
         rows = []
+        if subset:
+            condition = "files.key IN (" + ",".join("?" for _ in subset) + ")"
+            params = subset
+        else:
+            condition = "files.key>=? AND files.key<?"
+            params = (prefix, prefix + "g")
         for oid, key, raw in c.execute(
-            """SELECT oid,key,value FROM files CROSS JOIN refs USING(key)
-                         WHERE files.key>=? AND files.key<? ORDER BY files.key""",
-            (prefix, prefix + "g"),
+            f"""SELECT oid,key,value FROM files CROSS JOIN refs USING(key)
+                         WHERE {condition} ORDER BY files.key""", params,
         ):
             item = json.loads(raw)
             if profile in item:
@@ -83,7 +83,7 @@ def build(c, profile, prefix, path):
     temp = path.with_suffix(".building")
     if temp.exists():
         shutil.rmtree(temp)
-    native.call(
+    (call or native.call)(
         "build",
         path=str(temp.resolve()),
         dim=dim,
@@ -93,10 +93,18 @@ def build(c, profile, prefix, path):
     temp.rename(path)
 
 
-def nearest(c, root, stamp, profile, query, k, keys):
+def nearest(c, root, stamp, profile, query, k, keys, delta=None):
     q = embed(profile, query)
-    parts = shards(c, root, stamp)
-    directory = root / profile
+    # Filtering a full exact scan down to a handful of changed files can
+    # keep doubling take until every vector has crossed the worker pipe.
+    # Build one bounded, content-addressed subset without evicting full shards.
+    subset = sorted(delta) if delta and len(delta) <= 128 else None
+    if subset:
+        parts = {"": hashlib.sha256(json.dumps(subset).encode()).hexdigest()}
+        directory = root / ("delta-" + profile)
+    else:
+        parts = shards(c, root, stamp)
+        directory = root / profile
     directory.mkdir(exist_ok=True)
     valid = set(parts.values())
     for old in directory.glob("*.lance"):
@@ -106,7 +114,7 @@ def nearest(c, root, stamp, profile, query, k, keys):
     for prefix, part in parts.items():
         path = directory / (part + ".lance")
         if not path.exists():
-            build(c, profile, prefix, path)
+            build(c, profile, prefix, path, subset)
         take = k
         while True:
             count, result = native.call(
@@ -183,7 +191,7 @@ def search(index, args, unchanged, delta, partial):
     k = max(20, limit)
     groups = []
     try:
-        with LOCK, db(index.path, True) as c:
+        with locked(index.path), db(index.path, True) as c:
             stamp = c.execute("SELECT stamp FROM state").fetchone()[0]
             root = index.path.with_suffix(".engines")
             root.mkdir(exist_ok=True, mode=0o700)
@@ -215,13 +223,13 @@ def search(index, args, unchanged, delta, partial):
             if mode != "vision" and (
                 mode != "multimodal" or os.environ.get("HKB_E5_MODEL")
             ):
-                groups.append(("e5", nearest(c, root, stamp, "e5", query, k, keys)))
+                groups.append(("e5", nearest(c, root, stamp, "e5", query, k, keys, delta)))
             if mode in ("vision", "multimodal"):
                 profiles = [p for p in VISUAL if os.environ.get(ASSETS[p])]
                 require(profiles, "视觉模型不可用")
                 for profile in profiles:
                     groups.append(
-                        (profile, nearest(c, root, stamp, profile, query, k, keys))
+                        (profile, nearest(c, root, stamp, profile, query, k, keys, delta))
                     )
         return fuse(groups, limit)
     except Problem:

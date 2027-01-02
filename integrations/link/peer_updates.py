@@ -262,8 +262,7 @@ def restart(inbox):
     import native
     import network
     network.shutdown()
-    for worker in (native.replica, native.control, native.storage, native.sync):
-        worker.close()
+    native.close_workers()
     launcher = Path(sys.argv[0]).resolve()
     cwd = Path.cwd()
     try:

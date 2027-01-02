@@ -10,7 +10,8 @@ import native
 
 from federated_index import db
 from hub import Problem, require
-from replica_engines import LOCK, public
+from replica_engines import public
+from replica_locks import locked
 
 ANCHOR = re.compile(
     r"\b(?:[A-Z]{2,9}-[1-9][0-9]{1,7}|[a-zA-Z][a-zA-Z0-9]{2,30}(?:_[a-zA-Z0-9]{2,30}){1,4})\b"
@@ -64,12 +65,16 @@ def lookup(sql, oid):
         return public(json.loads(row[0]))
 
 
+def graph_name(stamp):
+    # Derived caches from the old Python binding use a different storage version.
+    return "native-" + sha256(stamp.encode()).hexdigest() + ".lbug"
+
+
 def graph(path, sql):
     stamp = sql.execute("SELECT stamp FROM state").fetchone()[0]
     root = path.with_suffix(".engines")
     root.mkdir(mode=0o700, exist_ok=True)
-    # Derived caches from the old Python binding use a different storage version.
-    dest = root / ("native-" + sha256(stamp.encode()).hexdigest() + ".lbug")
+    dest = root / graph_name(stamp)
     if not dest.exists():
         tmp = root / "build.lbug.tmp"
         for old in root.glob("build.lbug.tmp*"):
@@ -90,7 +95,7 @@ def adjacent(graphs, key, oid):
 def traverse(paths, seeds):
     require(0 < len(paths) <= 16 and 0 < len(seeds) <= 8)
     try:
-        with LOCK, ExitStack() as stack:
+        with locked(*paths.values()), native.foreground(), ExitStack() as stack:
             sql = {k: stack.enter_context(db(p, True)) for k, p in paths.items()}
             graphs = list(paths)
             native.call("open_graphs", paths=[graph(paths[k], sql[k]) for k in graphs])

@@ -462,6 +462,8 @@ class Index:
             )
 
     def query(self, args, unchanged=False, delta=None, partial=False, connection=None):
+        if delta is not None and not delta:
+            return []
         limit = args.get("limit", 10)
         require(type(limit) is int and 1 <= limit <= 100)
         if delta is not None and not delta:
@@ -498,12 +500,18 @@ class Index:
                 if not tokens:
                     return []
                 expr = " OR ".join('"' + t + '"' for t in tokens)
+                params = [expr]
+                if delta and len(delta) <= 128:
+                    # Avoid materializing unrelated excerpts and base64 vectors
+                    # in Python while looking for a few new files.
+                    condition += " AND r.key IN (" + ",".join("?" for _ in delta) + ")"
+                    params.extend(delta)
                 rows = c.execute(
                     f"""SELECT r.value,f.key FROM words JOIN refs r ON r.rowid=words.rowid
                     JOIN {table} f USING(key) WHERE words MATCH ?"""
                     + condition
                     + " ORDER BY rank",
-                    (expr,),
+                    params,
                 )
             hits = []
             for value, key in rows:

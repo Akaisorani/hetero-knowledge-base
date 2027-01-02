@@ -8,7 +8,7 @@ import sys
 import tempfile
 import time
 
-VERSION = "1.8.9"
+VERSION = "1.8.10"
 
 
 def require(ok):

@@ -532,6 +532,11 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
     return item;
   }
   let activeSearch;
+  const timings=node("details",undefined,"subtle");
+  timings.id="search-timings";
+  timings.hidden=true;
+  $("search-progress").after(timings);
+  $("search-source").addEventListener("change",()=>{timings.hidden=true;});
   const listening=window.__TAURI__.event.listen("library-search-progress",({payload})=>{
     if(activeSearch && payload.id===activeSearch.id) activeSearch.update(payload);
   }).catch(()=>{ /* Elapsed time remains available without the event bridge. */ });
@@ -539,6 +544,17 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
     async withProgress(linked, runSearch) {
       const panel=$("search-progress"), phase=$("search-phase"), list=$("search-libraries");
       const rows=new Map(), completed=new Set(), id=crypto.randomUUID(), start=performance.now();
+      const range=app.libraryRange, measurements=[];
+      const duration=ms=>tr("@ 秒",(ms/1000).toFixed(2));
+      timings.hidden=true;
+      timings.open=false;
+      timings.replaceChildren();
+      let since=start, step=tr("确认检索范围");
+      const transition=(label,now)=>{
+        if(step) measurements.push([step,now-since]);
+        step=label;
+        since=now;
+      };
       list.replaceChildren();
       phase.textContent=linked?tr("正在确认检索范围…"):tr("本机检索中…");
       for(const lib of linked?enabled:[]) {
@@ -552,10 +568,19 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
         supplement:tr("正在补查本机知识库…"),notes:tr("正在读取远端关联记忆…"),merge:tr("正在合并检索结果…")};
       const labels={searching:tr("检索中"),done:tr("检索完成"),failed:tr("未能访问")};
       activeSearch={id,update({stage,library}){
-        const row=rows.get(library);
+        const row=rows.get(library), now=performance.now();
         if(Object.hasOwn(stages,stage)) {
           phase.textContent=stages[stage]+(row?" · "+row.name:"");
+          // Directory and graph requests can overlap across centers.
+          // Count their shared wall time once, not as per-center durations.
+          if(step!==stages[stage]) transition(stages[stage],now);
         } else if(row && Object.hasOwn(labels,stage)) {
+          if(stage==="searching") {
+            transition(null,now);
+            row.start=now;
+          } else if(row.start!==undefined) {
+            measurements.push([row.name+" · "+labels[stage],now-row.start]);
+          }
           row.state.dataset.stage=stage;
           row.state.textContent=labels[stage];
           if(stage!=="searching") completed.add(library);
@@ -574,6 +599,14 @@ export function bindLinks({ $, api, app, node, button, clipboard, choosePage }) 
         activeSearch=null;
         panel.hidden=true;
         list.replaceChildren();
+        if(linked && app.libraryRange===range && !$("search-source").value) {
+          const end=performance.now();
+          transition(null,end);
+          timings.append(node("summary",tr("本次检索用时 @ · 查看明细",duration(end-start))),
+            node("div",tr("各库可能同时检索，耗时不相加。总时间不含综合回答。")));
+          for(const [label,ms] of measurements) timings.append(node("div",label+" · "+duration(ms)));
+          timings.hidden=false;
+        }
       }
     },
     async search(query,mode,limit,focus,progressId) {

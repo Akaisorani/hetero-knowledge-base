@@ -1,10 +1,10 @@
 # HeteroKB for CodeAgent（CAC）
 
-安装包名为 `codeagent-heterokb.zip`，扩展 ID 为 `heterokb`，版本为 1.3.3。ZIP 内含连接程序，无需单独安装或注册 kb-link。上传市场前可按要求重命名 ZIP，保留包内清单和目录结构。
+安装包名为 `codeagent-heterokb.zip`，扩展 ID 为 `heterokb`，版本为 1.3.4。ZIP 内含连接程序，无需单独安装或注册 kb-link。上传市场前可按要求重命名 ZIP，保留包内清单和目录结构。
 
 打包时会在 ZIP 根目录生成 AgentCenter 的 `agcpm.json`，类型为 `extension`，名称和版本与 CAC 扩展清单一致。`files` 包含隐藏配置、命令、技能、Hook、启动脚本和 Windows、Linux 连接程序目录。无需通过 AgentCenter 安装额外插件或 CLI。宿主仍需提供下文列出的运行环境。
 
-已有本地 marketplace 的用户请替换插件源目录，更新清单中固定的版本号（如有），再通过 CodeAgent 升级并新开会话。如曾安装 ID 为 `codeagent-heterokb` 的旧包，先停用旧插件，以免重复注册同一组工具和 Hook。请核对已启用的插件为 `heterokb` 1.3.3。
+已有本地 marketplace 的用户请替换插件源目录，更新清单中固定的版本号（如有），再通过 CodeAgent 升级并新开会话。如曾安装 ID 为 `codeagent-heterokb` 的旧包，先停用旧插件，以免重复注册同一组工具和 Hook。请核对已启用的插件为 `heterokb` 1.3.4。
 
 ## 第一次使用
 

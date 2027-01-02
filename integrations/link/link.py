@@ -1,6 +1,9 @@
 """Persistent rendezvous with independent TLS sessions. Only MCP and workspace enrollment cross the link."""
 import argparse
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from contextvars import ContextVar
 import hashlib
 import hmac
 import json
@@ -14,6 +17,25 @@ import sys
 
 async def offload(fn, *args):
     return await asyncio.get_running_loop().run_in_executor(None, fn, *args)
+
+
+_reads = ContextVar("federation_reads", default=None)
+
+
+@contextmanager
+def read_pool():
+    # Relay socket waits, manifest exports and sync writes use the default
+    # executor. Reserve separate capacity for local replica and origin reads.
+    with ThreadPoolExecutor(max_workers=4, thread_name_prefix="hkb-read") as pool:
+        token = _reads.set(pool)
+        try:
+            yield
+        finally:
+            _reads.reset(token)
+
+
+async def interactive(fn, *args):
+    return await asyncio.get_running_loop().run_in_executor(_reads.get(), fn, *args)
 
 
 MAX_FRAME = 4 * 1024 * 1024

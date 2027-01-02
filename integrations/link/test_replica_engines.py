@@ -35,6 +35,32 @@ def record():
 
 
 class ReplicaProtocol(unittest.TestCase):
+    def test_sparse_delta_uses_its_own_exact_index(self):
+        import native
+        with tempfile.TemporaryDirectory() as tmp:
+            idx = Index(Path(tmp) / "export.sqlite")
+            with db(idx.path) as c:
+                c.execute("INSERT INTO state VALUES('generation',1)")
+                for i in range(48):
+                    key = digest(str(i).encode())
+                    item = dict(record(), object_id=f"chunk-{i}")
+                    c.execute("INSERT INTO files VALUES(?,?,NULL,'',0)", (str(i), key))
+                    c.execute("INSERT INTO refs(key,oid,value) VALUES(?,?,?)",
+                              (key, item["object_id"], encode(item).decode()))
+            args = dict(query="sample", retrieval_mode="vector", limit=3)
+            with patch("replica_engines.embed", return_value=[1.] + [0.] * 383), \
+                    patch("native.call", wraps=native.call) as calls:
+                self.assertEqual(idx.query(args, delta=set()), [])
+                calls.assert_not_called()
+                self.assertEqual(len(idx.query(args)), 3)
+                calls.reset_mock()
+                for i in (47, 47, 23):
+                    rows = idx.query(args, delta={digest(str(i).encode())})
+                    self.assertEqual([r["object_id"] for r in rows], [f"chunk-{i}"])
+                self.assertEqual(len(idx.query(args)), 3)
+                self.assertEqual([c.args[0] for c in calls.call_args_list],
+                                 ["build", "nearest", "nearest", "build", "nearest", "nearest"])
+
     def test_legacy_note_retry_and_isolation(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)

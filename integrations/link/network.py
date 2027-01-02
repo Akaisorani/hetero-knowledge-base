@@ -86,6 +86,7 @@ def options(directory=None,port=0):
 class Session:
     """Each native call is scoped to a single server. Lost writes are never replayed."""
     IDLE = 40
+    CONNECT_TIMEOUT = None
 
     def __init__(self, url):
         origin=urlsplit(url)
@@ -108,7 +109,8 @@ class Session:
                                   isinstance(self.pipe,Direct) and self.pipe.process.returncode is not None):
                     await self.close()
                 if not self.pipe:
-                    sock=await offload(connect,self.cfg,None,False)
+                    async with asyncio.timeout(self.CONNECT_TIMEOUT):
+                        sock=await offload(connect,self.cfg,None,False)
                     try:
                         self.pipe=await negotiate(Relay(sock),options(),False)
                         if isinstance(self.pipe,Direct):
@@ -142,6 +144,7 @@ _loop=None
 _thread=None
 _guard=threading.Lock()
 _sessions={}
+_read_slots={}
 
 
 def using_gateway(url):
@@ -149,22 +152,70 @@ def using_gateway(url):
     return session is not None and isinstance(session.pipe, Relay)
 
 
+async def parallel_read(url, msg):
+    # Each tunnel has ordered frames and no request IDs. Lease whole tunnels,
+    # never interleave two exchanges on one pipe. Give quick sequential calls
+    # a chance to reuse the primary before negotiating an extra connection.
+    if url not in _read_slots:
+        _read_slots[url] = set(), asyncio.Event()
+    active, released = _read_slots[url]
+    deadline = time.monotonic() + .1
+    while True:
+        # Prefer the primary or an already open tunnel. Expired auxiliary
+        # tunnels should not force new handshakes on the next quick search.
+        available = [key for key in (url, (url,1), (url,2), (url,3)) if key not in active]
+        key = next((k for k in available if k == url or k in _sessions and _sessions[k].pipe), None)
+        if key is not None:
+            break
+        remaining = deadline - time.monotonic()
+        if available and remaining <= 0:
+            key = available[0]
+            if key not in _sessions:
+                extra = _sessions[key] = Session(url)
+                extra.IDLE = 8
+                extra.CONNECT_TIMEOUT = 4
+            break
+        released.clear()
+        try:
+            async with asyncio.timeout(remaining if available else None):
+                await released.wait()
+        except TimeoutError:
+            pass
+    active.add(key)
+    try:
+        try:
+            return await _sessions[key].send(msg)
+        except (TimeoutError, ConnectionRefusedError):
+            if key == url:
+                raise
+            # A gateway may have no spare session capacity. Keep using the
+            # established channel for this read under the original deadline.
+            return await _sessions[url].send(msg)
+    finally:
+        active.remove(key)
+        released.set()
+
+
 async def exchange(url, msg):
     if url not in _sessions:
         _sessions[url]=Session(url)
     # A cached channel may have been closed by a sleeping device. Replay safe reads only.
     read_only = msg["method"] == "GET"
+    parallel = False
     if msg["method"] == "POST" and msg["body"]:
         if msg["path"] == "/mcp":
             tool = json.loads(msg["body"]).get("params", {}).get("name")
             read_only = tool in {"search_knowledge", "get_evidence", "recall_memories"}
+            parallel = read_only
         elif msg["path"] == "/v1/federation":
             # The center also uses POST for discovery and versioned evidence.
             req = json.loads(msg["body"])
+            parallel = req.get("op") in {"query", "traverse", "notes"}
             read_only = req.get("op") in {"list", "query", "traverse", "notes", "original"} or (
                 req.get("op") == "manage" and (req.get("args") or {}).get("action") == "status")
     try:
-        return await asyncio.wait_for(_sessions[url].send(msg),45)
+        send = parallel_read(url,msg) if parallel else _sessions[url].send(msg)
+        return await asyncio.wait_for(send,45)
     except (EOFError,ssl.SSLEOFError,ConnectionResetError,BrokenPipeError):
         if not read_only:
             raise
@@ -198,6 +249,7 @@ def request(url,path,headers,body):
 async def close_all():
     await asyncio.gather(*(item.close() for item in list(_sessions.values())),return_exceptions=True)
     _sessions.clear()
+    _read_slots.clear()
     await asyncio.sleep(0)
     remaining=asyncio.all_tasks()-{asyncio.current_task()}
     if remaining:
@@ -268,8 +320,20 @@ def configure_models(home, runtime):
 
 async def service(home,runtime,public,lan_port,managed=False,lan=True):
     from replica_store import guard
-    with guard(home):
+    from link import read_pool
+    with guard(home), read_pool():
         return await _serve(home,runtime,public,lan_port,managed,lan)
+
+
+def start_prebuilder(center):
+    from federated_index import db
+    from replica_warm import Prebuilder
+    with db(center.registry, True) as c:
+        paths = [center.path(key) for key, in c.execute("SELECT id FROM libraries WHERE mode!='off'")]
+    center.prebuilder = Prebuilder()
+    for path in paths:
+        if path.is_file():
+            center.prebuilder.schedule(path)
 
 
 async def _serve(home,runtime,public,lan_port,managed,lan):
@@ -291,6 +355,7 @@ async def _serve(home,runtime,public,lan_port,managed,lan):
                     creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
     tasks=[]
     listener=None
+    center=None
     status=home/"sharing-status.json"
     stop=asyncio.Event()
     inbox = None
@@ -327,8 +392,9 @@ async def _serve(home,runtime,public,lan_port,managed,lan):
         args=options(folder,apiport)
         from federation import Center, maintain
         configure_models(home, runtime)
-        args.center=Center(home)
+        center=args.center=Center(home)
         args.center.runtime=runtime
+        start_prebuilder(center)
         from center_storage import scheduler
         tasks.append(asyncio.create_task(scheduler(args.center)))
         tasks.append(asyncio.create_task(maintain(home)))
@@ -371,6 +437,8 @@ async def _serve(home,runtime,public,lan_port,managed,lan):
         pending=asyncio.all_tasks()-{asyncio.current_task()}
         if pending:
             await asyncio.wait(pending,timeout=.5)
+        if center is not None and center.prebuilder:
+            await offload(center.prebuilder.close)
         child.stdin.close()
         if child.returncode is None:
             await asyncio.wait_for(child.wait(),5)

@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import tempfile
+import threading
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -197,9 +198,20 @@ class Versions(unittest.TestCase):
 
             # Hold publication between manifest and commit. Exercise A's actual
             # merge, including old-version removal, without relying on timing.
+            started = threading.Event()
+            release = threading.Event()
+            query = Index.query
+            def concurrent_query(index, *args, **kwargs):
+                if index.path == m.path:
+                    started.set()
+                    assert release.wait(5)
+                return query(index, *args, **kwargs)
+
             class Live:
                 async def call(self, op, args, delta, stamp):
                     assert op == "query" and delta and stamp == s.status()[0]
+                    assert await asyncio.to_thread(started.wait, 5)
+                    release.set()
                     return s.query(args, delta=changes)
 
             class DuringSync(Center):
@@ -210,9 +222,10 @@ class Versions(unittest.TestCase):
                     return Live(), dict(stamp=stamp, delta=True), False
 
             center = DuringSync(p)
-            hits = asyncio.run(
-                center.query("test", dict(query="KEEP888 OLDFLAG599 DELETED451 NEWFLAG238 ADDED123"))
-            )
+            with patch.object(Index, "query", concurrent_query):
+                hits = asyncio.run(
+                    center.query("test", dict(query="KEEP888 OLDFLAG599 DELETED451 NEWFLAG238 ADDED123"))
+                )
             self.assertEqual({r["excerpt"] for r in hits}, {"KEEP888", "NEWFLAG238", "ADDED123"})
             self.assertEqual(len(hits), 3)
             with self.assertRaises(Problem):
